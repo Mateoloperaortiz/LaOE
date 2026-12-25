@@ -3,9 +3,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { attempt, firstIssue, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   addCardNoteAs,
@@ -23,40 +23,47 @@ import {
   stageInputSchema,
   updateCardAs,
 } from "@/modules/crm";
-import { requireAdminActor, safeNextPath } from "@/modules/identity";
+import { safeNextPath } from "@/modules/identity";
 import { admitInputSchema } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
-// Kanban de un pipeline (ADR-037 reglas 7 y 8): mover (selector o arrastre), tarjeta nueva, datos de
-// la tarjeta, notas y tareas sobre el sujeto, etapas y "dar de alta" en admisión.
+type Query = Record<string, string>;
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
-function blank(value: string): string | undefined {
-  return value === "" ? undefined : value;
-}
-
-function back(pipelineId: string, extra: Record<string, string> = {}): string {
+function back(pipelineId: string, extra: Query = {}): string {
   return withQuery(`/admin/pipelines/${pipelineId}`, extra);
 }
 
-function failed(pipelineId: string, error: unknown, extra: Record<string, string> = {}): never {
-  if (error instanceof DomainError) {
-    redirect(back(pipelineId, { ...extra, error: error.message }));
-  }
-  throw error;
-}
-
-async function actorFor(pipelineId: string) {
-  const actor = await requireAdminActor(back(pipelineId));
-  return actorContext(actor);
-}
-
-function done(pipelineId: string, extra: Record<string, string> = {}): never {
+function done(pipelineId: string, extra: Query): never {
   revalidatePath(`/admin/pipelines/${pipelineId}`);
   redirect(back(pipelineId, { guardado: "1", ...extra }));
 }
+
+async function save(
+  pipelineId: string,
+  panel: Query,
+  command: () => Promise<unknown>,
+  saved: Query = panel,
+): Promise<never> {
+  await attempt(back(pipelineId, panel), command);
+  done(pipelineId, saved);
+}
+
+async function pipelineOf(formData: FormData) {
+  const pipelineId = idSchema.parse(formData.get("pipelineId"));
+  return { pipelineId, actor: await requireAdminContext(back(pipelineId)) };
+}
+
+async function cardOf(formData: FormData) {
+  const cardId = idSchema.parse(formData.get("cardId"));
+  return { cardId, panel: { tarjeta: cardId }, ...(await pipelineOf(formData)) };
+}
+
+async function stageOf(formData: FormData) {
+  const stageId = idSchema.parse(formData.get("stageId"));
+  return { stageId, ...(await pipelineOf(formData)) };
+}
+
+const STAGES: Query = { etapas: "1" };
 
 export async function moveCardAction(formData: FormData): Promise<void> {
   const cardId = idSchema.parse(formData.get("cardId"));
@@ -65,175 +72,112 @@ export async function moveCardAction(formData: FormData): Promise<void> {
   if (!card) {
     redirect("/admin/pipelines");
   }
-  const actor = await actorFor(card.pipelineId);
+  const actor = await requireAdminContext(back(card.pipelineId));
   const returnTo = safeNextPath(formData.get("returnTo"), back(card.pipelineId));
-  try {
-    await moveCardAs(actor, cardId, stageId);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(
-        `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}`,
-      );
-    }
-    throw error;
-  }
+  await attempt(returnTo, () => moveCardAs(actor, cardId, stageId));
   revalidatePath(`/admin/pipelines/${card.pipelineId}`);
-  redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}movida=${stageId}`);
+  redirect(withQuery(returnTo, { movida: stageId }));
 }
 
 export async function createCardAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const actor = await actorFor(pipelineId);
+  const { pipelineId, actor } = await pipelineOf(formData);
   const subject = formText(formData, "subject"); // "person:<id>" u "organization:<id>"
   const [kind, subjectId] = subject.split(":");
-  const parsed = cardInputSchema.safeParse({
-    personId: kind === "person" ? subjectId : undefined,
-    organizationId: kind === "organization" ? subjectId : undefined,
-    editionId: blank(formText(formData, "editionId")),
-    title: blank(formText(formData, "title")),
-    ownerId: blank(formText(formData, "ownerId")),
-    dueAt: blank(formText(formData, "dueAt")),
-  });
-  if (!parsed.success) {
-    redirect(
-      back(pipelineId, { nueva: "1", error: parsed.error.issues[0]?.message ?? t("T-974") }),
-    );
-  }
-  try {
-    const created = await createCardAs(actor, pipelineId, parsed.data);
-    done(pipelineId, { tarjeta: created.id });
-  } catch (error) {
-    failed(pipelineId, error, { nueva: "1" });
-  }
+  const panel = back(pipelineId, { nueva: "1" });
+  const input = validInput(
+    panel,
+    cardInputSchema.safeParse({
+      personId: kind === "person" ? subjectId : undefined,
+      organizationId: kind === "organization" ? subjectId : undefined,
+      editionId: formOptional(formData, "editionId"),
+      title: formOptional(formData, "title"),
+      ownerId: formOptional(formData, "ownerId"),
+      dueAt: formOptional(formData, "dueAt"),
+    }),
+    firstIssue,
+  );
+  const created = await attempt(panel, () => createCardAs(actor, pipelineId, input));
+  done(pipelineId, { tarjeta: created.id });
 }
 
 export async function updateCardAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const cardId = idSchema.parse(formData.get("cardId"));
-  const actor = await actorFor(pipelineId);
-  const parsed = cardUpdateSchema.safeParse({
-    title: formText(formData, "title"),
-    ownerId: blank(formText(formData, "ownerId")),
-    dueAt: blank(formText(formData, "dueAt")),
-    amount: blank(formText(formData, "amount")),
-    counterpart: formData.has("counterpart") ? formText(formData, "counterpart") : undefined,
-  });
-  if (!parsed.success) {
-    redirect(back(pipelineId, { tarjeta: cardId, error: parsed.error.issues[0]?.message ?? "" }));
-  }
-  try {
-    await updateCardAs(actor, cardId, parsed.data, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { tarjeta: cardId });
-  }
-  done(pipelineId, { tarjeta: cardId });
+  const { pipelineId, cardId, panel, actor } = await cardOf(formData);
+  const input = validInput(
+    back(pipelineId, panel),
+    cardUpdateSchema.safeParse({
+      title: formText(formData, "title"),
+      ownerId: formOptional(formData, "ownerId"),
+      dueAt: formOptional(formData, "dueAt"),
+      amount: formOptional(formData, "amount"),
+      counterpart: formData.has("counterpart") ? formText(formData, "counterpart") : undefined,
+    }),
+    firstIssue,
+  );
+  await save(pipelineId, panel, () => updateCardAs(actor, cardId, input, { pipelineId }));
 }
 
 export async function addCardNoteAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const cardId = idSchema.parse(formData.get("cardId"));
-  const actor = await actorFor(pipelineId);
+  const { pipelineId, cardId, panel, actor } = await cardOf(formData);
   const body = formText(formData, "body").slice(0, 4000);
   if (body.length < 2) {
-    redirect(back(pipelineId, { tarjeta: cardId }));
+    redirect(back(pipelineId, panel));
   }
-  try {
-    await addCardNoteAs(actor, cardId, body, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { tarjeta: cardId });
-  }
-  done(pipelineId, { tarjeta: cardId });
+  await save(pipelineId, panel, () => addCardNoteAs(actor, cardId, body, { pipelineId }));
 }
 
 export async function createCardTaskAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const cardId = idSchema.parse(formData.get("cardId"));
-  const actor = await actorFor(pipelineId);
-  const parsed = cardTaskInputSchema.safeParse({
-    title: formText(formData, "title"),
-    assigneeId: blank(formText(formData, "assigneeId")),
-    dueAt: blank(formText(formData, "dueAt")),
-  });
-  if (!parsed.success) {
-    redirect(back(pipelineId, { tarjeta: cardId, error: parsed.error.issues[0]?.message ?? "" }));
-  }
-  try {
-    await createCardTaskAs(actor, cardId, parsed.data, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { tarjeta: cardId });
-  }
-  done(pipelineId, { tarjeta: cardId });
+  const { pipelineId, cardId, panel, actor } = await cardOf(formData);
+  const input = validInput(
+    back(pipelineId, panel),
+    cardTaskInputSchema.safeParse({
+      title: formText(formData, "title"),
+      assigneeId: formOptional(formData, "assigneeId"),
+      dueAt: formOptional(formData, "dueAt"),
+    }),
+    firstIssue,
+  );
+  await save(pipelineId, panel, () => createCardTaskAs(actor, cardId, input, { pipelineId }));
 }
 
 export async function admitFromCardAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const cardId = idSchema.parse(formData.get("cardId"));
-  const actor = await actorFor(pipelineId);
-  const parsed = admitInputSchema.safeParse({
-    termId: formText(formData, "termId"),
-    committeeIds: formData
-      .getAll("committeeIds")
-      .filter((item): item is string => typeof item === "string" && item !== ""),
+  const { pipelineId, cardId, panel, actor } = await cardOf(formData);
+  const admission = { ...panel, alta: "1" };
+  const input = validInput(
+    back(pipelineId, admission),
+    admitInputSchema.safeParse({
+      termId: formText(formData, "termId"),
+      committeeIds: formIds(formData, "committeeIds"),
+    }),
+    t("T-451", { min: 1, max: 3 }),
+  );
+  await save(pipelineId, admission, () => admitFromCardAs(actor, cardId, input, { pipelineId }), {
+    ...panel,
+    alta: "ok",
   });
-  if (!parsed.success) {
-    redirect(
-      back(pipelineId, { tarjeta: cardId, alta: "1", error: t("T-451", { min: 1, max: 3 }) }),
-    );
-  }
-  try {
-    await admitFromCardAs(actor, cardId, parsed.data, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { tarjeta: cardId, alta: "1" });
-  }
-  done(pipelineId, { tarjeta: cardId, alta: "ok" });
 }
 
 export async function saveStageAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const actor = await actorFor(pipelineId);
-  const stageId = blank(formText(formData, "stageId")) ?? null;
-  const parsed = stageInputSchema.safeParse({
-    name: formText(formData, "name"),
-    isWon: formData.get("isWon") === "on",
-    isLost: formData.get("isLost") === "on",
-  });
-  if (!parsed.success) {
-    redirect(back(pipelineId, { etapas: "1", error: parsed.error.issues[0]?.message ?? "" }));
-  }
-  try {
-    await saveStageAs(
-      actor,
-      pipelineId,
-      stageId && idSchema.safeParse(stageId).success ? stageId : null,
-      parsed.data,
-    );
-  } catch (error) {
-    failed(pipelineId, error, { etapas: "1" });
-  }
-  done(pipelineId, { etapas: "1" });
+  const { pipelineId, actor } = await pipelineOf(formData);
+  const stageId = idSchema.safeParse(formText(formData, "stageId")).data ?? null;
+  const input = validInput(
+    back(pipelineId, STAGES),
+    stageInputSchema.safeParse({
+      name: formText(formData, "name"),
+      isWon: formChecked(formData, "isWon"),
+      isLost: formChecked(formData, "isLost"),
+    }),
+    firstIssue,
+  );
+  await save(pipelineId, STAGES, () => saveStageAs(actor, pipelineId, stageId, input));
 }
 
 export async function moveStageAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const stageId = idSchema.parse(formData.get("stageId"));
+  const { pipelineId, stageId, actor } = await stageOf(formData);
   const direction = formText(formData, "direction") === "up" ? "up" : "down";
-  const actor = await actorFor(pipelineId);
-  try {
-    await moveStageAs(actor, stageId, direction, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { etapas: "1" });
-  }
-  done(pipelineId, { etapas: "1" });
+  await save(pipelineId, STAGES, () => moveStageAs(actor, stageId, direction, { pipelineId }));
 }
 
 export async function deleteStageAction(formData: FormData): Promise<void> {
-  const pipelineId = idSchema.parse(formData.get("pipelineId"));
-  const stageId = idSchema.parse(formData.get("stageId"));
-  const actor = await actorFor(pipelineId);
-  try {
-    await deleteStageAs(actor, stageId, { pipelineId });
-  } catch (error) {
-    failed(pipelineId, error, { etapas: "1" });
-  }
-  done(pipelineId, { etapas: "1" });
+  const { pipelineId, stageId, actor } = await stageOf(formData);
+  await save(pipelineId, STAGES, () => deleteStageAs(actor, stageId, { pipelineId }));
 }

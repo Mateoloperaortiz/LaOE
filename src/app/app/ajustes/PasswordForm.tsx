@@ -1,11 +1,11 @@
 "use client";
 
 import { ActionForm } from "@/shared/ui/ActionForm";
-
+import { DoneNotice } from "@/shared/ui/Notice";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { changePasswordAction, type PasswordState } from "./actions";
 
-export interface PasswordLabels {
+interface PasswordLabels {
   title: string;
   currentLabel: string;
   passwordLabel: string;
@@ -20,15 +20,14 @@ type Props = {
   labels: PasswordLabels;
 };
 
-const inicial: PasswordState = { status: "idle" };
+const initialState: PasswordState = { status: "idle" };
 
-const campo =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-tinta focus:border-titulo focus:outline-none";
+const inputClass = "px-4 py-3";
 
 export function PasswordForm({ hasPassword, labels }: Props) {
   const [state, action, pending] = useGuardedActionState(
     changePasswordAction,
-    inicial,
+    initialState,
     ({ message }) => ({ status: "error" as const, message }),
   );
 
@@ -46,7 +45,7 @@ export function PasswordForm({ hasPassword, labels }: Props) {
             type="password"
             autoComplete="current-password"
             required
-            className={campo}
+            className={inputClass}
           />
         </div>
       ) : null}
@@ -61,7 +60,7 @@ export function PasswordForm({ hasPassword, labels }: Props) {
           autoComplete="new-password"
           required
           aria-describedby="new-password-hint"
-          className={campo}
+          className={inputClass}
         />
         <p id="new-password-hint" className="text-sm text-tinta-suave">
           {labels.hint}
@@ -79,7 +78,7 @@ export function PasswordForm({ hasPassword, labels }: Props) {
           required
           aria-invalid={state.status === "error" ? true : undefined}
           aria-describedby={state.status === "error" ? "password-error" : undefined}
-          className={campo}
+          className={inputClass}
         />
       </div>
       {state.status === "error" ? (
@@ -91,14 +90,8 @@ export function PasswordForm({ hasPassword, labels }: Props) {
           {state.message}
         </p>
       ) : null}
-      {state.status === "done" ? (
-        <output className="block text-sm font-semibold text-titulo">{state.message}</output>
-      ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="boton-secundario self-start disabled:opacity-60"
-      >
+      <DoneNotice look="small">{state.status === "done" ? state.message : null}</DoneNotice>
+      <button type="submit" disabled={pending} className="boton-secundario self-start">
         {labels.submit}
       </button>
     </ActionForm>

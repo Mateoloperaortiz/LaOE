@@ -1,96 +1,118 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
-import { createBudgetAs } from "@/modules/finance/domain/commands";
-import { eventApproval } from "@/modules/finance/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
-import { seedCommittee, seedMember } from "../factories";
+import { seedAppointment, seedCommittee, seedMember, seedPermission, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { onlyDecidedBy } from "../helpers/decided-by";
+import { approvalOf } from "../helpers/event-approvals";
+import { requestedNotices, writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122 regla 1: la Presidencia decide un aval desde la página de un
-// presupuesto, que muestra los avales del comité de ese presupuesto. El comando recibe el presupuesto
-// de la página y lo comprueba: el aval de otro comité responde como uno que no existe (T-032).
+// ADR-195: el aval de evento lo decide la Presidencia por su cargo, de cualquier comité y sin pasar
+// por la página de un presupuesto. Ni ADMIN ni otra VP lo deciden. Rechazar exige el motivo. A la
+// Presidencia le llega un aviso cuando se pide, y a quien lo pidió, otro cuando se decide.
 
-const admin = { personId: null, ip: null };
-
-async function setup() {
-  const a3 = await seedCommittee("a3", "A3");
+async function setup(withPresident = true) {
+  const termId = await seedTerm();
   const pixel = await seedCommittee("pixel", "PIXEL");
-  const requester = { personId: await seedMember("fin.alcance@eafit.edu.co"), ip: null };
-  const { id: a3Budget } = await createBudgetAs(admin, { committeeId: a3, year: 2026 });
-  const { id: pixelBudget } = await createBudgetAs(admin, { committeeId: pixel, year: 2026 });
-  const { id: pixelApproval } = await requestEventApprovalAs(requester, {
+  const requesterId = await seedMember("fin.alcance@eafit.edu.co");
+  const presidentId = await seedMember("presidencia.avales@eafit.edu.co");
+  if (withPresident) await seedAppointment(presidentId, termId, "PRESIDENT");
+  const financeId = await seedAppointee("financiera.avales@eafit.edu.co", termId, "VP_FINANCE");
+  const { id: approvalId } = await requestEventApprovalAs(actor(requesterId), {
     committeeId: pixel,
     title: "Evento sintético",
-    eventOn: "2026-11-20",
+    eventOn: "2099-11-20",
+    riskLevel: "GREEN",
+    riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
-  return { a3Budget, pixelBudget, pixelApproval };
+  return { requesterId, presidentId, financeId, approvalId };
 }
 
-async function approvalOf(id: string) {
-  const [row] = await getDb()
-    .select({ status: eventApproval.status, decidedAt: eventApproval.decidedAt })
-    .from(eventApproval)
-    .where(eq(eventApproval.id, id));
-  return row;
-}
-
-async function audits(): Promise<number> {
-  return (await getDb().select({ id: auditLog.id }).from(auditLog)).length;
-}
-
-describe("decidir un aval desde la página de un presupuesto", () => {
+describe("quién decide el aval de evento", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  it("desde el presupuesto de un comité, el aval de otro responde como si no existiera y no escribe nada", async () => {
+  it("ni ADMIN, ni otra VP, ni quien lo pidió lo deciden: lo decide la Presidencia, y no escribe nada", async () => {
     const f = await setup();
-    const before = await audits();
+    const adminId = await seedMember("admin.avales@eafit.edu.co");
+    await seedPermission(adminId, "ADMIN");
+    const before = await writtenRows();
 
-    for (const decision of ["APPROVED", "REJECTED"] as const) {
-      await expect(
-        decideEventApprovalAs(
-          admin,
-          f.pixelApproval,
-          { decision, note: "Desde la página de otro comité" },
-          { budgetId: f.a3Budget },
-        ),
-      ).rejects.toThrow(t("T-032"));
+    for (const who of [SYSTEM_ACTOR, ...[adminId, f.financeId, f.requesterId].map(actor)]) {
+      for (const decision of ["APPROVED", "REJECTED"] as const) {
+        await expect(
+          decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),
+        ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
+      }
     }
 
-    expect(await approvalOf(f.pixelApproval)).toEqual({ status: "PENDING", decidedAt: null });
-    expect(await audits()).toBe(before);
+    expect(await approvalOf(f.approvalId)).toMatchObject({ status: "PENDING", decidedById: null });
+    expect(await writtenRows()).toEqual(before);
   });
 
-  it("sin presupuesto, o con uno que no existe, no hay decisión", async () => {
+  it("la Presidencia decide el aval de cualquier comité, sin pasar por su presupuesto", async () => {
     const f = await setup();
 
-    for (const scope of [undefined, null, {}, { budgetId: "" }, { budgetId: "no-existe-000" }]) {
-      await expect(
-        decideEventApprovalAs(
-          admin,
-          f.pixelApproval,
-          { decision: "REJECTED", note: "Sin página" },
-          scope as never,
-        ),
-      ).rejects.toThrow(t("T-032"));
-    }
+    await decideEventApprovalAs(actor(f.presidentId), f.approvalId, { decision: "APPROVED" });
 
-    expect(await approvalOf(f.pixelApproval)).toEqual({ status: "PENDING", decidedAt: null });
+    expect(await approvalOf(f.approvalId)).toMatchObject({
+      status: "APPROVED",
+      decidedById: f.presidentId,
+    });
   });
 
-  it("desde un presupuesto de su comité, la decisión entra", async () => {
+  it("rechazar exige el motivo", async () => {
+    const f = await setup();
+    const president = actor(f.presidentId);
+
+    await expect(
+      decideEventApprovalAs(president, f.approvalId, { decision: "REJECTED", note: " " }),
+    ).rejects.toThrow(t("T-5087"));
+    expect((await approvalOf(f.approvalId))?.status).toBe("PENDING");
+
+    await decideEventApprovalAs(president, f.approvalId, {
+      decision: "REJECTED",
+      note: "El evento se cruza con la asamblea",
+    });
+    expect(await approvalOf(f.approvalId)).toMatchObject({
+      status: "REJECTED",
+      decisionNote: "El evento se cruza con la asamblea",
+    });
+  });
+
+  it("avisa a la Presidencia cuando se pide y a quien lo pidió cuando se decide, con el motivo", async () => {
     const f = await setup();
 
-    await decideEventApprovalAs(
-      admin,
-      f.pixelApproval,
-      { decision: "REJECTED", note: "No hay fecha" },
-      { budgetId: f.pixelBudget },
+    expect(await requestedNotices()).toEqual([
+      expect.objectContaining({
+        dedupeKey: `aval-evento:${f.approvalId}`,
+        recipients: [expect.objectContaining({ personId: f.presidentId })],
+      }),
+    ]);
+
+    await decideEventApprovalAs(actor(f.presidentId), f.approvalId, {
+      decision: "REJECTED",
+      note: "Falta el plan de seguridad",
+    });
+
+    const decided = (await requestedNotices()).find(
+      (row) => row.dedupeKey === `aval-evento-decidido:${f.approvalId}`,
     );
+    expect(decided?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
+    expect(decided?.body).toContain("Falta el plan de seguridad");
+  });
 
-    expect((await approvalOf(f.pixelApproval))?.status).toBe("REJECTED");
+  it("sin Presidencia activa el aval se crea y espera: nadie recibe aviso ni puede decidirlo", async () => {
+    const f = await setup(false);
+
+    expect(await requestedNotices()).toEqual([]);
+    await expect(
+      decideEventApprovalAs(actor(f.presidentId), f.approvalId, { decision: "APPROVED" }),
+    ).rejects.toThrow(onlyDecidedBy("PRESIDENT"));
+    expect((await approvalOf(f.approvalId))?.status).toBe("PENDING");
   });
 });

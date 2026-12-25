@@ -7,7 +7,11 @@ import { bucketOrigin } from "@/shared/lib/storage-origin";
 // Nunca decide roles ni estados: eso lo hace getActor() en servidor.
 
 const PROTECTED = [/^\/app(\/|$)/, /^\/admin(\/|$)/, /^\/a\//];
-const HOST_MODE = /^\/admin\/ocasiones\/[a-z0-9-]+\/anfitrion$/;
+/**
+ * Los lectores de códigos viven en Mi OE y en Operación. El navegador conserva la cabecera de la
+ * primera página que cargó, así que la cámara se permite en todo el marco y no solo en cada lector.
+ */
+const CAMERA = /^\/(app|admin)(\/|$)/;
 
 /** Origen del bucket (ADR-033): el navegador sigue el 302 de /api/media y sube directo con fetch. */
 function getBucketOrigin(): string {
@@ -28,7 +32,7 @@ function buildCsp(nonce: string, dev: boolean): string {
     `img-src 'self' data: blob: ${bucket}`,
     "font-src 'self'",
     `connect-src 'self' ${bucket}${dev ? " ws: wss:" : ""}`,
-    // El service worker de la PWA (ADR-038 regla 4) vive en /sw.js.
+    // El service worker de la PWA (ADR-038) vive en /sw.js.
     "worker-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -79,8 +83,7 @@ export function proxy(request: NextRequest) {
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("x-frame-options", "DENY");
   response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
-  // La cámara solo en el modo anfitrión (ADR-035 regla 8): lee el QR del carnet.
-  const camera = HOST_MODE.test(pathname) ? "camera=(self)" : "camera=()";
+  const camera = CAMERA.test(pathname) ? "camera=(self)" : "camera=()";
   response.headers.set(
     "permissions-policy",
     `${camera}, microphone=(), geolocation=(), payment=()`,
@@ -88,7 +91,7 @@ export function proxy(request: NextRequest) {
   if (!dev) {
     response.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
-  // Staging y local no se indexan (ADR-023, ADR-033); las páginas además llevan la meta robots.
+  // Staging y local no se indexan (ADR-023); las páginas además llevan la meta robots.
   if (!getEnv().PUBLIC_INDEXING) {
     response.headers.set("x-robots-tag", "noindex, nofollow");
   }

@@ -1,4 +1,4 @@
-// Estructura confirmada por GH el 2026-09-14 (ADR-064).
+// Estructura confirmada por GH (ADR-064).
 export const MACROEVENT_SLUGS = ["inventiva", "enfemenino", "dias-eafit"] as const;
 
 const COMMON_ROLES = [

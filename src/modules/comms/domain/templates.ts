@@ -1,13 +1,15 @@
-import { asc, count, desc, eq, ilike, or } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { onDuplicate } from "@/db/errors";
+import { containsText } from "@/db/filters";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { type Actor, type CommandContext, requirePersonId, runCommand } from "@/db/tx";
 import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { siteUrl } from "@/shared/lib/site-url";
 import { emailTemplate } from "../schema";
 import { sendTransactionalEmail } from "./send";
 import {
@@ -17,9 +19,6 @@ import {
   type TemplateValues,
   wrapEmail,
 } from "./templates-pure";
-
-// Plantillas de correo (ADR-038 regla 8): Markdown con variables por persona; vista previa y prueba
-// al propio correo desde el admin.
 
 export type TemplateRow = typeof emailTemplate.$inferSelect;
 
@@ -35,26 +34,16 @@ export const templateInputSchema = z.object({
 
 export type TemplateInput = z.infer<typeof templateInputSchema>;
 
-export async function listTemplates(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: TemplateRow[]; total: number }> {
-  const where = params.q
-    ? or(ilike(emailTemplate.name, `%${params.q}%`), ilike(emailTemplate.slug, `%${params.q}%`))
-    : undefined;
+export async function listTemplates(
+  params: PageRequest & { q: string },
+): Promise<Page<TemplateRow>> {
+  const where = containsText(params.q, emailTemplate.name, emailTemplate.slug);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(emailTemplate)
-      .where(where)
-      .orderBy(desc(emailTemplate.updatedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(emailTemplate).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(emailTemplate).where(where).orderBy(desc(emailTemplate.updatedAt)),
+    db.$count(emailTemplate, where),
+  );
 }
 
 export async function getTemplate(id: string): Promise<TemplateRow | null> {
@@ -69,25 +58,19 @@ export async function listTemplateOptions(): Promise<Array<{ id: string; name: s
     .orderBy(asc(emailTemplate.name));
 }
 
+const rejectTakenSlug = onDuplicate("email_template_slug_unique", t("T-1122"), "slug");
+
 export async function createTemplate(
   ctx: CommandContext,
   input: TemplateInput,
 ): Promise<{ id: string }> {
-  let row: { id: string } | undefined;
-  try {
-    [row] = await ctx.tx
+  const row = await writtenRow(
+    ctx.tx
       .insert(emailTemplate)
       .values({ ...input, createdById: ctx.actor.personId })
-      .returning({ id: emailTemplate.id });
-  } catch (error) {
-    if (isUniqueViolation(error, "email_template_slug_unique")) {
-      throw new DomainError(t("T-1122"), "slug");
-    }
-    throw error;
-  }
-  if (!row) {
-    throw new Error("No se pudo crear la plantilla");
-  }
+      .returning({ id: emailTemplate.id })
+      .catch(rejectTakenSlug),
+  );
   await ctx.audit({
     action: "email-template.created",
     entityType: "email_template",
@@ -102,18 +85,14 @@ export async function updateTemplate(
   id: string,
   input: TemplateInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(emailTemplate).where(eq(emailTemplate.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  try {
-    await ctx.tx.update(emailTemplate).set(input).where(eq(emailTemplate.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "email_template_slug_unique")) {
-      throw new DomainError(t("T-1122"), "slug");
-    }
-    throw error;
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(emailTemplate).where(eq(emailTemplate.id, id)),
+  );
+  await ctx.tx
+    .update(emailTemplate)
+    .set(input)
+    .where(eq(emailTemplate.id, id))
+    .catch(rejectTakenSlug);
   await ctx.audit({
     action: "email-template.updated",
     entityType: "email_template",
@@ -123,7 +102,7 @@ export async function updateTemplate(
   });
 }
 
-export interface RenderedEmail {
+interface RenderedEmail {
   subject: string;
   html: string;
   text: string;
@@ -131,7 +110,6 @@ export interface RenderedEmail {
   preview: string;
 }
 
-/** Asunto y cuerpo de una plantilla para una persona, envueltos según T-207 y T-208. */
 export function renderEmail(
   template: { subject: string; body: string },
   values: TemplateValues,
@@ -150,24 +128,19 @@ export function renderEmail(
   return { subject, html, text, preview };
 }
 
-export interface CommitteeIndex {
-  /** Comités del término vigente por persona, con sus nombres. */
-  byPerson: Map<string, string[]>;
-}
-
-/** Comités del término vigente por persona, para la variable {comités}. */
-export async function loadCommitteeIndex(personIds: string[]): Promise<CommitteeIndex> {
+/** Los comités del término vigente de cada persona, para la variable {comités}. */
+export async function loadCommitteeIndex(personIds: string[]): Promise<Map<string, string[]>> {
   const term = await getCurrentTerm();
   const byPerson = new Map<string, string[]>();
   if (!term || personIds.length === 0) {
-    return { byPerson };
+    return byPerson;
   }
   const wanted = new Set(personIds);
   const rows = (await listTermCommitteeMembers(term.id)).filter(
     (row) => wanted.has(row.personId) && row.leftAt === null,
   );
   const names = new Map(
-    (await listCommitteesByIds([...new Set(rows.map((row) => row.committeeId))])).map((item) => [
+    (await listCommitteesByIds(rows.map((row) => row.committeeId))).map((item) => [
       item.id,
       item.name,
     ]),
@@ -180,10 +153,10 @@ export async function loadCommitteeIndex(personIds: string[]): Promise<Committee
     }
     byPerson.set(row.personId, list);
   }
-  return { byPerson };
+  return byPerson;
 }
 
-export function valuesFor(
+export function templateValuesFor(
   ref: { firstName: string; lastName: string; preferredName: string | null; email: string },
   committees: string[],
   semester: string,
@@ -198,7 +171,6 @@ export function valuesFor(
   };
 }
 
-/** Vista previa con los datos de una persona (el actor, desde el admin). */
 export async function previewTemplateFor(
   templateId: string,
   personId: string,
@@ -207,35 +179,27 @@ export async function previewTemplateFor(
   if (!template) {
     return null;
   }
-  const refs = await listMailingRefs([personId]);
-  const ref = refs.get(personId);
+  const ref = (await listMailingRefs([personId])).get(personId);
   if (!ref) {
     return null;
   }
-  const [{ byPerson }, term] = await Promise.all([
-    loadCommitteeIndex([personId]),
-    getCurrentTerm(),
-  ]);
+  const [committees, term] = await Promise.all([loadCommitteeIndex([personId]), getCurrentTerm()]);
   return renderEmail(
     template,
-    valuesFor(ref, byPerson.get(personId) ?? [], term?.code ?? ""),
-    `${getEnv().APP_URL}/baja/ejemplo`,
+    templateValuesFor(ref, committees.get(personId) ?? [], term?.code ?? ""),
+    siteUrl("/baja/ejemplo"),
   );
 }
 
 /**
- * "Enviarme una prueba": la plantilla al correo del actor por el mailer transaccional, asunto con T-209.
- * Responde con lo que contestó el proveedor (ADR-118 regla 14): `sent` solo es cierto si aceptó el
- * correo, y solo entonces queda la auditoría de la prueba enviada. El rechazo queda en `message`.
+ * `sent` y la auditoría dependen de que el proveedor haya aceptado el correo (ADR-118); el rechazo
+ * queda en `message`.
  */
 export async function sendTemplateTestAs(
   actor: Actor,
   templateId: string,
 ): Promise<{ to: string; sent: boolean } | null> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
+  const personId = requirePersonId(actor);
   const rendered = await previewTemplateFor(templateId, personId);
   const ref = (await listMailingRefs([personId])).get(personId);
   if (!rendered || !ref) {

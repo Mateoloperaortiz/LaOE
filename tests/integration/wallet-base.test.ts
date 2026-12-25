@@ -5,7 +5,6 @@ import { type Env, getEnv } from "@/env";
 import {
   getCarnetCredential,
   getOrCreateCarnetCredential,
-  getOrCreateCarnetToken,
   rotateCarnetTokenAs,
 } from "@/modules/identity";
 import { membership, person } from "@/modules/people/schema";
@@ -22,6 +21,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
 import { truncateAll } from "./db";
 import { walletActor } from "./wallet-fixtures";
 
@@ -43,7 +43,7 @@ describe("datos y registro de pases", () => {
     expect(await getCarnetCredential(personId)).toBeNull();
     expect(await listPassesFor(personId)).toEqual([]);
     const firstTermId = await seedTerm("2025-1");
-    const currentTermId = await seedTerm(currentTermCode());
+    const currentTermId = await seedTerm();
     await getDb().update(membership).set({ firstTermId }).where(eq(membership.personId, personId));
     const committee = await seedCommittee("wallet-comite", "Comité sintético");
     await seedCommitteeMembership(personId, committee, currentTermId, "GENERAL");

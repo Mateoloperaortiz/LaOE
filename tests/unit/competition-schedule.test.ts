@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSeedSchedule,
   type Day,
   dayOneRounds,
   dayTwoRounds,
   findStarterAdders,
   nextPendingRotation,
-  pairCountKey,
-  pairCounts,
   type ScheduleRotation,
   type SeedPairing,
   STARTER_ADDERS_15,
   validateSchedule,
 } from "@/modules/competition/domain/schedule-pure";
 
-// Calendario de The Games (ADR-089 regla 8): 30 equipos, 15 bases y hasta 15 rotaciones por
-// jornada; cada equipo pasa una vez por cada base y se repite a lo sumo un rival.
+// Calendario de The Games (ADR-089): 30 equipos, 15 bases y hasta 15 rotaciones por jornada; cada
+// equipo pasa una vez por cada base y se repite a lo sumo un rival.
 
 function assertDay(rounds: SeedPairing[][], n: number): void {
   const visited = new Map<number, Set<number>>();
@@ -83,15 +80,11 @@ describe("jornada 1", () => {
 
 describe("jornada 2 y las dos jornadas juntas", () => {
   it("la construcción de 15 bases cumple todo", () => {
-    for (let r1 = 1; r1 <= 15; r1++) {
-      const rounds = dayTwoRounds(15, r1);
-      assertDay(rounds, 15);
-    }
+    for (let r1 = 1; r1 <= 15; r1++) assertDay(dayTwoRounds(15, r1), 15);
   });
 
   it("con 15 rotaciones el jueves, cada equipo tiene exactamente una revancha (la inevitable)", () => {
-    const schedule = buildSeedSchedule(15, { day1: 15, day2: 15 });
-    const all = [...schedule[1], ...schedule[2]];
+    const all = [...dayOneRounds(15), ...dayTwoRounds(15, 15)];
     const perTeam = rematchesPerTeam(all);
     expect(perTeam.size).toBe(30);
     expect([...perTeam.values()].every((times) => times === 1)).toBe(true);
@@ -101,15 +94,14 @@ describe("jornada 2 y las dos jornadas juntas", () => {
 
   it("con menos de 15 rotaciones el jueves no hay ninguna revancha", () => {
     for (const r1 of [1, 4, 6, 8, 10, 14]) {
-      const schedule = buildSeedSchedule(15, { day1: r1, day2: 15 });
-      expect(rematchesPerTeam([...schedule[1], ...schedule[2]]).size).toBe(0);
+      const all = [...dayOneRounds(15, r1), ...dayTwoRounds(15, r1)];
+      expect(rematchesPerTeam(all).size).toBe(0);
     }
   });
 
   it("es determinista", () => {
-    expect(buildSeedSchedule(15, { day1: 15, day2: 15 })).toEqual(
-      buildSeedSchedule(15, { day1: 15, day2: 15 }),
-    );
+    expect(dayOneRounds(15)).toEqual(dayOneRounds(15));
+    expect(dayTwoRounds(15, 15)).toEqual(dayTwoRounds(15, 15));
   });
 
   it("la búsqueda encuentra construcciones para otros tamaños impares, salvo 9", () => {
@@ -143,10 +135,10 @@ describe("validador", () => {
     { id: "t3", number: 3, active: true },
     { id: "t4", number: 4, active: false },
   ];
-  const bases = [
-    { id: "b1", day: 1 as Day },
-    { id: "b2", day: 1 as Day },
-    { id: "c1", day: 2 as Day },
+  const bases: { id: string; day: Day }[] = [
+    { id: "b1", day: 1 },
+    { id: "b2", day: 1 },
+    { id: "c1", day: 2 },
   ];
 
   it("un calendario limpio no tiene errores", () => {
@@ -192,8 +184,12 @@ describe("validador", () => {
     expect(report.errors).toEqual([]);
     const kinds = report.warnings.map((issue) => issue.kind);
     expect(kinds.filter((kind) => kind === "TEAM_IDLE")).toHaveLength(2);
-    expect(kinds).toContain("REPEATED_PAIR");
-    expect(pairCounts(rotations).get(pairCountKey("t2", "t1"))).toBe(2);
+    expect(report.warnings).toContainEqual({
+      kind: "REPEATED_PAIR",
+      teamAId: "t1",
+      teamBId: "t2",
+      times: 2,
+    });
   });
 
   it("un equipo que repite base en la jornada es error: todos juegan todas las bases (ADR-093)", () => {
@@ -210,7 +206,7 @@ describe("validador", () => {
   });
 });
 
-// «Siguiente» (ADR-118 regla 28): la primera pendiente de la jornada en curso o de una posterior.
+// «Siguiente» (ADR-118): la primera pendiente de la jornada en curso o de una posterior.
 describe("la rotación que sigue", () => {
   type Status = "PENDING" | "ACTIVE" | "CLOSED";
   const grid = (states: Record<string, Status>) =>

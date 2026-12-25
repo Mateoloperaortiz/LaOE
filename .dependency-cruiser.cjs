@@ -7,10 +7,12 @@ const { findModuleCycle } = require("./scripts/ci/module-cycle.mjs");
 // quedan fuera (regla schema-solo-importa-schema).
 const MODULE_DEPS = {
   availability: ["people", "permanence", "terms"],
-  comms: ["content", "participation", "people", "system", "terms"],
+  comms: ["content", "events", "participation", "people", "permanence", "system", "terms"],
   competition: ["events", "forms", "people"],
   content: [],
   crm: [
+    "comms",
+    "finance",
     "content",
     "events",
     "forms",
@@ -22,12 +24,16 @@ const MODULE_DEPS = {
     "terms",
   ],
   events: ["content"],
-  finance: ["people", "terms"],
+  finance: ["events", "identity", "people", "permanence", "terms"],
   forms: ["events", "people", "system"],
   identity: ["comms", "people"],
+  inventory: ["finance", "people", "permanence", "terms"],
   participation: ["events", "forms", "people", "system", "terms"],
   people: ["content", "events", "system", "terms"],
   permanence: ["events", "participation", "people", "system", "terms"],
+  // ADR-197 regla 7: los pronósticos del Athletic leen asistencias y escriben GH Points (participation)
+  // y saben quién lidera el Athletic (permanence); por eso no caben en ninguno de los dos.
+  predictions: ["participation", "people", "permanence", "terms"],
   system: [],
   terms: [],
   wallet: ["identity", "people", "terms"],
@@ -118,10 +124,21 @@ module.exports = {
     {
       name: "app-no-entra-al-dominio",
       comment:
-        "src/app usa la API pública de los módulos (index.ts y actions.ts), no domain/ ni schema.ts.",
+        "src/app usa la API pública de los módulos (index.ts y admin.ts), no domain/, admin/ ni schema.ts.",
       severity: "error",
       from: { path: "^src/app/" },
-      to: { path: "^src/modules/[^/]+/(domain/|schema\\.ts$|jobs\\.ts$)" },
+      to: { path: "^src/modules/[^/]+/(domain/|admin/|schema\\.ts$|jobs\\.ts$)" },
+    },
+    {
+      name: "lo-comun-no-entra-a-pantallas",
+      comment:
+        "Lo que comparten varias rutas vive en src/app/_lib, _reads, _ui o _authz; ni eso ni la API importan de la carpeta de una pantalla, salvo su acción o el kit del admin (ADR-083).",
+      severity: "error",
+      from: { path: "^src/app/(api|_lib|_reads|_ui|_authz)/" },
+      to: {
+        path: "^src/app/(app|admin|a|activar|autorizacion|ingresar|presentar|\\(public\\))/",
+        pathNot: "/actions\\.ts$|\\.css$|^src/app/admin/_kit/(registry|role-navigation)\\.ts$",
+      },
     },
     {
       name: "componentes-sin-servidor",

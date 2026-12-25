@@ -1,0 +1,10 @@
+CREATE TYPE "public"."budget_approval_cancellation" AS ENUM('WITHDRAWN', 'CANCELLED', 'REVOKED');--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD COLUMN "cancellation" "budget_approval_cancellation";--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD COLUMN "cancelled_by_id" text;--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD COLUMN "cancelled_as" text;--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD COLUMN "cancelled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD COLUMN "cancellation_note" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD CONSTRAINT "budget_approval_cancelled_by_id_person_id_fk" FOREIGN KEY ("cancelled_by_id") REFERENCES "public"."person"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD CONSTRAINT "budget_approval_cancellation_complete" CHECK (("budget_approval"."cancellation" is null) = ("budget_approval"."cancelled_at" is null));--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD CONSTRAINT "budget_approval_cancellation_state" CHECK ("budget_approval"."cancellation" is null or ("budget_approval"."proposal"->>'kind' = 'PURCHASE' and "budget_approval"."expense_id" is null and (("budget_approval"."cancellation" = 'WITHDRAWN' and "budget_approval"."status" = 'PENDING') or ("budget_approval"."cancellation" in ('CANCELLED','REVOKED') and "budget_approval"."status" = 'APPROVED'))));--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD CONSTRAINT "budget_approval_cancellation_authority" CHECK (("budget_approval"."cancellation" is not null and "budget_approval"."cancellation" = 'REVOKED') = ("budget_approval"."cancelled_as" is not null) and ("budget_approval"."cancelled_as" is null or "budget_approval"."cancelled_as" in ('HOLDER','PRESIDENCY')));

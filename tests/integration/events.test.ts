@@ -35,33 +35,32 @@ function localInput(date: Date): string {
   return local.toISOString().slice(0, 16);
 }
 
+const eventInput = (
+  slug: string,
+  name: string,
+  publicationStatus: "DRAFT" | "PUBLISHED",
+  sortOrder: number,
+) => ({
+  slug,
+  name,
+  summary: "",
+  description: "",
+  audience: "PUBLIC" as const,
+  publicationStatus,
+  sortOrder,
+});
+
 describe("eventos y ediciones", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("crea eventos y ediciones con organizadores, rechaza duplicados y fechas invertidas", async () => {
-    const dias = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createEvent(ctx, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "PUBLISHED",
-        sortOrder: 1,
-      }),
+    const diasEafit = await runCommand(SYSTEM_ACTOR, (ctx) =>
+      createEvent(ctx, eventInput("dias-eafit", "Días EAFIT", "PUBLISHED", 1)),
     );
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        createEvent(ctx, {
-          slug: "dias-eafit",
-          name: "Otro",
-          summary: "",
-          description: "",
-          audience: "PUBLIC",
-          publicationStatus: "DRAFT",
-          sortOrder: 0,
-        }),
+        createEvent(ctx, eventInput("dias-eafit", "Otro", "DRAFT", 0)),
       ),
     ).rejects.toBeInstanceOf(DomainError);
 
@@ -84,7 +83,7 @@ describe("eventos y ediciones", () => {
 
     const startsAt = new Date(Date.now() + 10 * day);
     const parsed = editionInputSchema.safeParse({
-      eventId: dias.id,
+      eventId: diasEafit.id,
       slug: "2026-2",
       name: "2026-2",
       startsAt: localInput(startsAt),
@@ -98,12 +97,12 @@ describe("eventos y ediciones", () => {
     // El datetime-local de Bogotá se guarda como instante UTC (+5 h).
     expect(Math.abs(parsed.data.startsAt.getTime() - startsAt.getTime())).toBeLessThan(60_000);
 
-    const invertida = editionInputSchema.safeParse({
+    const reversed = editionInputSchema.safeParse({
       ...parsed.data,
       startsAt: localInput(startsAt),
       endsAt: localInput(new Date(startsAt.getTime() - 60 * 60_000)),
     });
-    expect(invertida.success).toBe(false);
+    expect(reversed.success).toBe(false);
 
     const created = await runCommand(SYSTEM_ACTOR, (ctx) => createEdition(ctx, parsed.data));
     await expect(
@@ -136,7 +135,7 @@ describe("eventos y ediciones", () => {
     const [organizers] = await getDb().select({ n: count() }).from(editionCommittee);
     expect(organizers?.n).toBe(1);
 
-    const listed = await listEditions({ q: "", eventId: dias.id, page: 1, pageSize: 10 });
+    const listed = await listEditions({ q: "", eventId: diasEafit.id, page: 1, pageSize: 10 });
     expect(listed.total).toBe(1);
     const events = await listEvents({ q: "", page: 1, pageSize: 10 });
     expect(events.rows[0]).toMatchObject({ slug: "dias-eafit", editionCount: 1 });
@@ -149,28 +148,13 @@ describe("eventos y ediciones", () => {
   });
 
   it("expone al portal solo lo publicado y encuentra el próximo encuentro", async () => {
-    const crearEvento = (
-      slug: string,
-      name: string,
-      publicationStatus: "DRAFT" | "PUBLISHED",
-      sortOrder: number,
-    ) =>
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        createEvent(ctx, {
-          slug,
-          name,
-          summary: "",
-          description: "",
-          audience: "PUBLIC",
-          publicationStatus,
-          sortOrder,
-        }),
-      );
-    const inventiva = await crearEvento("inventiva", "Inventiva", "PUBLISHED", 2);
-    const dias = await crearEvento("dias-eafit", "Días EAFIT", "PUBLISHED", 1);
-    const borrador = await crearEvento("borrador", "Borrador", "DRAFT", 3);
+    const newEvent = (...input: Parameters<typeof eventInput>) =>
+      runCommand(SYSTEM_ACTOR, (ctx) => createEvent(ctx, eventInput(...input)));
+    const inventiva = await newEvent("inventiva", "Inventiva", "PUBLISHED", 2);
+    const diasEafit = await newEvent("dias-eafit", "Días EAFIT", "PUBLISHED", 1);
+    const draft = await newEvent("borrador", "Borrador", "DRAFT", 3);
 
-    const crearEdicion = (
+    const newEdition = (
       eventId: string,
       slug: string,
       daysFromNow: number,
@@ -188,19 +172,19 @@ describe("eventos y ediciones", () => {
           committeeIds: [],
         }),
       );
-    await crearEdicion(dias.id, "pasada", -30);
-    await crearEdicion(dias.id, "cercana", 5);
-    await crearEdicion(dias.id, "lejana", 40);
-    await crearEdicion(dias.id, "oculta", 2, "DRAFT");
-    await crearEdicion(inventiva.id, "inventiva-2026", 20);
-    await crearEdicion(borrador.id, "invisible", 1);
+    await newEdition(diasEafit.id, "pasada", -30);
+    await newEdition(diasEafit.id, "cercana", 5);
+    await newEdition(diasEafit.id, "lejana", 40);
+    await newEdition(diasEafit.id, "oculta", 2, "DRAFT");
+    await newEdition(inventiva.id, "inventiva-2026", 20);
+    await newEdition(draft.id, "invisible", 1);
 
     expect((await listPublishedEvents()).map((item) => item.slug)).toEqual([
       "dias-eafit",
       "inventiva",
     ]);
     expect(await getPublishedEvent("borrador")).toBeNull();
-    expect((await listPublishedEditionsOf(dias.id)).map((item) => item.slug)).toEqual([
+    expect((await listPublishedEditionsOf(diasEafit.id)).map((item) => item.slug)).toEqual([
       "lejana",
       "cercana",
       "pasada",
@@ -209,26 +193,18 @@ describe("eventos y ediciones", () => {
     expect(await getPublishedEdition("dias-eafit", "oculta")).toBeNull();
     expect(await getPublishedEdition("borrador", "invisible")).toBeNull();
 
-    const proximo = await findNextPublicEdition();
-    expect(proximo?.slug).toBe("cercana");
-    const porEvento = await findNextPublicEditions();
-    expect(porEvento.get(dias.id)?.slug).toBe("cercana");
-    expect(porEvento.get(inventiva.id)?.slug).toBe("inventiva-2026");
-    expect(porEvento.has(borrador.id)).toBe(false);
+    const nextEdition = await findNextPublicEdition();
+    expect(nextEdition?.slug).toBe("cercana");
+    const byEvent = await findNextPublicEditions();
+    expect(byEvent.get(diasEafit.id)?.slug).toBe("cercana");
+    expect(byEvent.get(inventiva.id)?.slug).toBe("inventiva-2026");
+    expect(byEvent.has(draft.id)).toBe(false);
 
     const ics = await listPublicEditionsForIcs();
     expect(ics.map((item) => item.slug)).toEqual(["pasada", "cercana", "inventiva-2026", "lejana"]);
 
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updateEvent(ctx, dias.id, {
-        slug: "dias-eafit",
-        name: "Días EAFIT",
-        summary: "",
-        description: "",
-        audience: "PUBLIC",
-        publicationStatus: "DRAFT",
-        sortOrder: 1,
-      }),
+      updateEvent(ctx, diasEafit.id, eventInput("dias-eafit", "Días EAFIT", "DRAFT", 1)),
     );
     // Un evento en borrador esconde todas sus ediciones.
     expect((await findNextPublicEdition())?.slug).toBe("inventiva-2026");

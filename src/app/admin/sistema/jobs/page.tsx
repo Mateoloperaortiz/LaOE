@@ -1,86 +1,64 @@
 import type { Metadata } from "next";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { listOutbox, type OutboxRow } from "@/modules/system";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { retryOutboxAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-241") };
 
-function Tabla({ rows, retry }: { rows: OutboxRow[]; retry: boolean }) {
-  const [evento, intentos, proximo, error, procesado, creado] = tList("T-246");
+function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boolean }) {
+  const [
+    eventLabel,
+    attemptsLabel,
+    nextAttemptLabel,
+    lastErrorLabel,
+    processedLabel,
+    createdLabel,
+  ] = tList("T-246");
   if (rows.length === 0) {
     return <p className="text-tinta-suave">{t("T-247")}</p>;
   }
+  const detailLabel = retry ? lastErrorLabel : nextAttemptLabel;
+  const dateLabel = retry ? createdLabel : processedLabel;
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-      <table className="admin-data-table w-full text-left text-sm">
-        <thead className="eyebrow bg-fondo-suave text-xs">
-          <tr>
-            <th scope="col" className="px-3 py-2">
-              {evento}
+    <div className="overflow-x-auto rounded-cartel border border-borde">
+      <table className="admin-data-table text-left">
+        <TableHead columns={[eventLabel, attemptsLabel, detailLabel, dateLabel]}>
+          {retry ? (
+            <th scope="col">
+              <span className="sr-only">{t("T-245")}</span>
             </th>
-            <th scope="col" className="px-3 py-2">
-              {intentos}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? error : proximo}
-            </th>
-            <th scope="col" className="px-3 py-2">
-              {retry ? creado : procesado}
-            </th>
-            {retry ? (
-              <th scope="col" className="px-3 py-2">
-                <span className="sr-only">{t("T-245")}</span>
-              </th>
-            ) : null}
-          </tr>
-        </thead>
+          ) : null}
+        </TableHead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-t border-borde align-top">
-              <td data-label={evento} className="px-3 py-2">
-                <code className="font-semibold">{row.eventType}</code>
-                {(row.dedupeKey ?? row.takenDedupeKey) ? (
-                  <div className="text-xs text-tinta-suave">
-                    {row.dedupeKey ?? row.takenDedupeKey}
-                  </div>
-                ) : null}
-              </td>
-              <td data-label={intentos} className="px-3 py-2">
-                {row.attempts}
-              </td>
-              <td data-label={retry ? error : proximo} className="max-w-xs px-3 py-2 text-xs">
-                {retry ? (row.lastError ?? "") : formatDateTime(row.nextAttemptAt)}
-              </td>
-              <td data-label={retry ? creado : procesado} className="px-3 py-2">
-                {retry
-                  ? formatDateTime(row.createdAt)
-                  : row.processedAt
-                    ? formatDateTime(row.processedAt)
-                    : ""}
-              </td>
-              {retry ? (
-                <td data-label={t("T-245")} className="px-3 py-2 text-right">
-                  <ActionForm action={retryOutboxAction}>
-                    <AdminFormBody>
-                      <input type="hidden" name="id" value={row.id} />
-                      <AdminSubmitButton
-                        type="submit"
-                        className="boton-secundario min-h-9 px-4 py-1 text-sm"
-                      >
-                        {t("T-245")}
-                      </AdminSubmitButton>
-                    </AdminFormBody>
-                  </ActionForm>
+          {rows.map((row) => {
+            const dedupeKey = row.dedupeKey ?? row.takenDedupeKey;
+            const date = retry ? row.createdAt : row.processedAt;
+            return (
+              <tr key={row.id} className="border-t border-borde align-top">
+                <td data-label={eventLabel}>
+                  <code className="font-semibold">{row.eventType}</code>
+                  {dedupeKey ? <div className="text-xs text-tinta-suave">{dedupeKey}</div> : null}
                 </td>
-              ) : null}
-            </tr>
-          ))}
+                <td data-label={attemptsLabel}>{row.attempts}</td>
+                <td data-label={detailLabel} className="max-w-xs text-xs">
+                  {retry ? (row.lastError ?? "") : formatDateTime(row.nextAttemptAt)}
+                </td>
+                <td data-label={dateLabel}>{date ? formatDateTime(date) : ""}</td>
+                {retry ? (
+                  <td data-label={t("T-245")} className="text-right">
+                    <RecordButton action={retryOutboxAction} hidden={{ id: row.id }}>
+                      {t("T-245")}
+                    </RecordButton>
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -98,22 +76,22 @@ export default async function JobsPage() {
     <div className="flex flex-col gap-10">
       <h1 className="text-display-lg">{t("T-241")}</h1>
       <section className="flex flex-col gap-4">
-        <BarraTitulo color="azul" nivel="h2" className="self-start text-display-md">
-          {t("T-242")} <Insignia fondo="azul">{pending.length}</Insignia>
+        <BarraTitulo color="azul" level="h2" className="self-start text-display-md">
+          {t("T-242")} <Insignia background="azul">{pending.length}</Insignia>
         </BarraTitulo>
-        <Tabla rows={pending} retry={false} />
+        <OutboxTable rows={pending} />
       </section>
       <section className="flex flex-col gap-4">
-        <BarraTitulo color="naranja" nivel="h2" className="self-start text-display-md">
-          {t("T-244")} <Insignia fondo="naranja">{dead.length}</Insignia>
+        <BarraTitulo color="naranja" level="h2" className="self-start text-display-md">
+          {t("T-244")} <Insignia background="naranja">{dead.length}</Insignia>
         </BarraTitulo>
-        <Tabla rows={dead} retry={true} />
+        <OutboxTable rows={dead} retry />
       </section>
       <section className="flex flex-col gap-4">
-        <BarraTitulo color="sky" nivel="h2" className="self-start text-display-md">
+        <BarraTitulo color="sky" level="h2" className="self-start text-display-md">
           {t("T-243")}
         </BarraTitulo>
-        <Tabla rows={done} retry={false} />
+        <OutboxTable rows={done} />
       </section>
     </div>
   );

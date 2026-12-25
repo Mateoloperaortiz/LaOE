@@ -1,131 +1,135 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseParams, ruleInputSchema } from "@/modules/permanence/domain/params";
 import { stripAccents } from "@/shared/lib/accents";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 export class GhImportError extends Error {}
-const key = z.string().regex(/^[A-Za-z0-9-]{2,80}$/);
-const day = z.iso.date();
-const hash = z.string().regex(/^[a-f0-9]{64}$/);
-const source = z.object({ key, path: z.string().min(1), sha256: hash }).strict();
-const attendanceEvidence = z
+const keySchema = z.string().regex(/^[A-Za-z0-9-]{2,80}$/);
+const daySchema = z.iso.date();
+const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const sourceSchema = z
+  .object({ key: keySchema, path: z.string().min(1), sha256: hashSchema })
+  .strict();
+const attendanceEvidenceSchema = z
   .object({
     list: z.enum(["FIRST", "SECOND"]),
-    sourceKey: key,
+    sourceKey: keySchema,
     sourceSheet: z.string().min(1).max(31).optional(),
     sourceRow: z.number().int().positive(),
   })
   .strict();
-const participant = z
+const participantSchema = z
   .object({
-    recordId: key,
+    recordId: keySchema,
     email: z.email().toLowerCase(),
     sourceRow: z.number().int().positive(),
     attendanceExtent: z.enum(["FULL", "PARTIAL"]).optional(),
-    attendanceEvidence: z.array(attendanceEvidence).min(1).max(2).optional(),
+    attendanceEvidence: z.array(attendanceEvidenceSchema).min(1).max(2).optional(),
   })
   .strict();
+const activitySchema = z
+  .object({
+    key: keySchema,
+    title: z.string().min(2).max(200),
+    type: z.enum(["PARTIDO", "JUEGOS", "DECORACION", "ASAMBLEA"]),
+    assemblyKind: z.enum(["ORDINARY", "BOARD_ELECTION", "RUNOFF"]).optional(),
+    date: daySchema,
+    endDate: daySchema,
+    datePrecision: z.literal("DAY"),
+    newMembersOnly: z.boolean(),
+    existingOccasionId: z.string().min(1).nullable(),
+    sourceKey: keySchema,
+    sourceSheet: z.string().min(1).max(31).optional(),
+    evidenceEvaluation: z.enum(["PENDING", "GOOD"]).default("PENDING"),
+    participants: z.array(participantSchema).min(1).max(1000),
+  })
+  .strict();
+export type GhActivity = z.infer<typeof activitySchema>;
+type GhParticipant = GhActivity["participants"][number];
+
+/** Una asamblea dura un día y declara su tipo; las demás actividades no lo llevan. */
+const assemblyShapeIsValid = (activity: GhActivity) =>
+  activity.type === "ASAMBLEA"
+    ? activity.assemblyKind !== undefined &&
+      !activity.newMembersOnly &&
+      activity.endDate === activity.date
+    : activity.assemblyKind === undefined;
+
+/** Solo las asambleas llevan listas: las dos si se asistió completa, una si fue parcial. */
+function attendanceMatchesLists(
+  activity: GhActivity,
+  participant: GhParticipant,
+  sources: Set<string>,
+) {
+  const partial = participant.attendanceExtent === "PARTIAL";
+  const evidence = participant.attendanceEvidence;
+  if (!evidence) return !partial;
+  return (
+    activity.type === "ASAMBLEA" &&
+    evidence.length === (partial ? 1 : 2) &&
+    new Set(evidence.map((e) => e.list)).size === evidence.length &&
+    evidence.every((e) => sources.has(e.sourceKey))
+  );
+}
+
 export const ghManifestSchema = z
   .object({
     format: z.literal("oe-ghpoints/2"),
-    batchId: key,
+    batchId: keySchema,
     termCode: z.string().regex(/^\d{4}-[12]$/),
     targetTermId: z.string().min(1),
     allowOnLeavePoints: z.boolean(),
     permanenceRules: z.array(ruleInputSchema).max(100).default([]),
-    sources: z.array(source).min(1).max(100),
+    sources: z.array(sourceSchema).min(1).max(100),
     confirmations: z.array(z.string()).default([]),
-    activities: z
-      .array(
-        z
-          .object({
-            key,
-            title: z.string().min(2).max(200),
-            type: z.enum(["PARTIDO", "JUEGOS", "DECORACION", "ASAMBLEA"]),
-            assemblyKind: z.enum(["ORDINARY", "BOARD_ELECTION", "RUNOFF"]).optional(),
-            date: day,
-            endDate: day,
-            datePrecision: z.literal("DAY"),
-            newMembersOnly: z.boolean(),
-            existingOccasionId: z.string().min(1).nullable(),
-            sourceKey: key,
-            sourceSheet: z.string().min(1).max(31).optional(),
-            evidenceEvaluation: z.enum(["PENDING", "GOOD"]).default("PENDING"),
-            participants: z.array(participant).min(1).max(1000),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(100),
+    activities: z.array(activitySchema).min(1).max(100),
   })
   .strict()
-  .superRefine((m, ctx) => {
+  .superRefine((manifest, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     const keys = new Set<string>();
-    const sources = new Set(m.sources.map((s) => s.key));
+    const sources = new Set(manifest.sources.map((s) => s.key));
     const records = new Set<string>();
     const assemblyDates = new Set<string>();
-    if (m.activities.filter((a) => a.assemblyKind === "BOARD_ELECTION").length > 1)
-      ctx.addIssue({ code: "custom", message: "El lote repite la elección de junta del término" });
-    if (sources.size !== m.sources.length)
-      ctx.addIssue({ code: "custom", message: "Fuentes repetidas" });
-    if (new Set(m.permanenceRules.map((r) => r.key)).size !== m.permanenceRules.length)
-      ctx.addIssue({ code: "custom", message: "Reglas de permanencia repetidas" });
-    for (const a of m.activities) {
+    if (manifest.activities.filter((a) => a.assemblyKind === "BOARD_ELECTION").length > 1)
+      issue("El lote repite la elección de junta del término");
+    if (sources.size !== manifest.sources.length) issue("Fuentes repetidas");
+    if (
+      new Set(manifest.permanenceRules.map((r) => r.key)).size !== manifest.permanenceRules.length
+    )
+      issue("Reglas de permanencia repetidas");
+    for (const activity of manifest.activities) {
       if (
-        keys.has(a.key) ||
-        a.endDate < a.date ||
-        !sources.has(a.sourceKey) ||
-        (a.type === "DECORACION" && !a.newMembersOnly)
+        keys.has(activity.key) ||
+        activity.endDate < activity.date ||
+        !sources.has(activity.sourceKey) ||
+        (activity.type === "DECORACION" && !activity.newMembersOnly)
       )
-        ctx.addIssue({
-          code: "custom",
-          message: "Actividad repetida, fechas/fuente inválidas o decoración abierta a veteranos",
-        });
-      keys.add(a.key);
-      if (a.type === "ASAMBLEA") {
-        if (assemblyDates.has(a.date))
-          ctx.addIssue({
-            code: "custom",
-            message: "Conciliá las asambleas repetidas del mismo día",
-          });
-        assemblyDates.add(a.date);
+        issue("Actividad repetida, fechas/fuente inválidas o decoración abierta a veteranos");
+      keys.add(activity.key);
+      if (activity.type === "ASAMBLEA") {
+        if (assemblyDates.has(activity.date))
+          issue("Conciliá las asambleas repetidas del mismo día");
+        assemblyDates.add(activity.date);
       }
-      if (
-        a.type === "ASAMBLEA"
-          ? !a.assemblyKind || a.newMembersOnly || a.endDate !== a.date
-          : a.assemblyKind !== undefined
-      )
-        ctx.addIssue({ code: "custom", message: "Tipo o período de asamblea inválido" });
+      if (!assemblyShapeIsValid(activity)) issue("Tipo o período de asamblea inválido");
       const emails = new Set<string>();
-      for (const p of a.participants) {
-        if (emails.has(p.email) || records.has(p.recordId))
-          ctx.addIssue({ code: "custom", message: "Participante o registro repetido" });
-        const extent = p.attendanceExtent ?? "FULL";
-        const evidence = p.attendanceEvidence;
-        if (
-          (a.type !== "ASAMBLEA" && (extent === "PARTIAL" || evidence)) ||
-          (extent === "PARTIAL" && evidence?.length !== 1) ||
-          (extent === "FULL" && evidence && evidence.length !== 2) ||
-          (evidence &&
-            (new Set(evidence.map((e) => e.list)).size !== evidence.length ||
-              evidence.some((e) => !sources.has(e.sourceKey))))
-        )
-          ctx.addIssue({
-            code: "custom",
-            message: "La asistencia completa o parcial no coincide con sus listas y fuentes",
-          });
-        emails.add(p.email);
-        records.add(p.recordId);
+      for (const participant of activity.participants) {
+        if (emails.has(participant.email) || records.has(participant.recordId))
+          issue("Participante o registro repetido");
+        if (!attendanceMatchesLists(activity, participant, sources))
+          issue("La asistencia completa o parcial no coincide con sus listas y fuentes");
+        emails.add(participant.email);
+        records.add(participant.recordId);
       }
     }
   });
 export type GhManifest = z.infer<typeof ghManifestSchema>;
-export type GhActivity = GhManifest["activities"][number];
 
 export interface GhSnapshot {
   queriedAt: string;
   environment: string;
-  projectId?: string;
   terms: {
     id: string;
     code: string;
@@ -205,23 +209,17 @@ export const categoryFor = (type: GhActivity["type"]) =>
   )[type];
 export const kindFor = (type: GhActivity["type"]) =>
   type === "ASAMBLEA" ? "ASSEMBLY" : "ACTIVITY";
-export const legacyKey = (m: GhManifest, a: GhActivity) => `gh-import:${m.batchId}:${a.key}`;
+export const legacyKey = (manifest: GhManifest, activity: GhActivity) =>
+  `gh-import:${manifest.batchId}:${activity.key}`;
 const normalize = (value: string) =>
   stripAccents(value)
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
-export function dayInBogota(value: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bogota",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(value));
-}
-export function dayWindow(a: Pick<GhActivity, "date" | "endDate">) {
-  const startsAt = new Date(`${a.date}T00:00:00-05:00`);
-  const endsAt = new Date(new Date(`${a.endDate}T00:00:00-05:00`).getTime() + 86_400_000);
+const dayInBogota = (value: string) => dayKeyFor(new Date(value));
+export function dayWindow(period: Pick<GhActivity, "date" | "endDate">) {
+  const startsAt = new Date(`${period.date}T00:00:00-05:00`);
+  const endsAt = new Date(new Date(`${period.endDate}T00:00:00-05:00`).getTime() + 86_400_000);
   return { startsAt, endsAt };
 }
 export interface GhPlannedRow {
@@ -243,12 +241,11 @@ export interface GhPlannedActivity {
   reason: string;
   rows: GhPlannedRow[];
 }
-export function evidenceGroup(a: GhActivity) {
-  return a.type === "DECORACION"
-    ? { code: "DECORACION", kind: "NEW_MEMBER_TASK" as const }
-    : a.type === "PARTIDO"
-      ? { code: "APOYO-ATHLETIC", kind: "BARRA_BRAVA" as const }
-      : null;
+export function evidenceGroup(activity: GhActivity) {
+  if (activity.type === "DECORACION")
+    return { code: "DECORACION", kind: "NEW_MEMBER_TASK" as const };
+  if (activity.type === "PARTIDO") return { code: "APOYO-ATHLETIC", kind: "BARRA_BRAVA" as const };
+  return null;
 }
 export function stableJson(value: unknown): string {
   if (value === undefined) return "null";
@@ -259,6 +256,244 @@ export function stableJson(value: unknown): string {
     .map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`)
     .join(",")}}`;
 }
+type GhTerm = GhSnapshot["terms"][number];
+type GhPerson = GhSnapshot["people"][number];
+type GhOccasion = GhSnapshot["occasions"][number];
+type GhCheckIn = GhSnapshot["checkIns"][number];
+type GhEntry = GhSnapshot["entries"][number];
+
+function planRule(
+  rule: GhManifest["permanenceRules"][number],
+  existing: GhSnapshot["rules"][number] | undefined,
+) {
+  if (!existing) return "CREATE";
+  const same =
+    existing.computation === rule.computation &&
+    Number(existing.weight) === rule.weight &&
+    existing.applies_to === rule.appliesTo &&
+    stableJson(parseParams(rule.computation, existing.params).params) ===
+      stableJson(parseParams(rule.computation, rule.params).params);
+  return same ? "EXISTS" : "BLOCKED";
+}
+
+function planRules(manifest: GhManifest, snapshot: GhSnapshot, term: GhTerm) {
+  const closed = term.permanence_closed_at || snapshot.generalTableLocked;
+  return manifest.permanenceRules.map((rule) => {
+    const existing = snapshot.rules.find((x) => x.key === rule.key);
+    const action = planRule(rule, existing);
+    return { key: rule.key, action: closed ? "BLOCKED" : action, ruleId: existing?.id ?? null };
+  });
+}
+
+const metadataDiffers = (activity: GhActivity, occasion: GhOccasion) =>
+  occasion.kind !== kindFor(activity.type) ||
+  (occasion.assembly_kind ?? null) !== (activity.assemblyKind ?? null) ||
+  occasion.category !== categoryFor(activity.type) ||
+  occasion.points !== pointsFor(activity.type) ||
+  occasion.new_members_only !== activity.newMembersOnly ||
+  dayInBogota(occasion.starts_at) !== activity.date ||
+  !["OPEN", "CLOSED"].includes(occasion.status);
+
+/** Otra asamblea vigente del mismo día, o la elección de junta que el término ya tiene. */
+const clashesWithAssembly = (activity: GhActivity, other: GhOccasion) =>
+  other.kind === "ASSEMBLY" &&
+  other.status !== "CANCELLED" &&
+  (dayInBogota(other.starts_at) === activity.date ||
+    (activity.assemblyKind === "BOARD_ELECTION" && other.assembly_kind === "BOARD_ELECTION"));
+
+/** Por qué la actividad no puede crear ni reutilizar su ocasión; vacío si puede. */
+function occasionBlock(
+  activity: GhActivity,
+  occasion: GhOccasion | undefined,
+  owned: GhOccasion[],
+  term: GhTerm,
+  occasions: GhOccasion[],
+) {
+  if (term.points_closed_at) return "TERM_CLOSED";
+  if (activity.type === "ASAMBLEA" && term.permanence_closed_at) return "PERMANENCE_CLOSED";
+  if (activity.date < term.starts_on || activity.endDate > term.ends_on) return "DATE_OUTSIDE_TERM";
+  if (activity.existingOccasionId && !occasion) return "OCCASION_MISSING";
+  if (owned.length > 1 || (owned[0] && occasion?.id !== owned[0].id)) return "OCCASION_CONFLICT";
+  if (occasion) {
+    if (metadataDiffers(activity, occasion)) return "OCCASION_METADATA_CONFLICT";
+    if (
+      activity.endDate > activity.date &&
+      (!occasion.ends_at || new Date(occasion.ends_at) < dayWindow(activity).endsAt)
+    )
+      return "OCCASION_PERIOD_CONFLICT";
+  } else if (
+    occasions.some(
+      (x) =>
+        normalize(x.title) === normalize(activity.title) &&
+        dayInBogota(x.starts_at) === activity.date,
+    )
+  )
+    return "EXISTING_OCCASION_NEEDS_MAPPING";
+  if (
+    activity.type === "ASAMBLEA" &&
+    occasions.some((x) => x.id !== occasion?.id && clashesWithAssembly(activity, x))
+  )
+    return "EXISTING_ASSEMBLY_NEEDS_MAPPING";
+  return "";
+}
+
+/** Por qué no se puede usar el grupo de trabajo que guarda la evidencia de la actividad. */
+function evidenceGroupBlock(activity: GhActivity, groups: GhSnapshot["groups"], term: GhTerm) {
+  const ref = evidenceGroup(activity);
+  if (!ref) return "";
+  if (term.permanence_closed_at) return "PERMANENCE_CLOSED";
+  const group = groups.find((g) => g.code === ref.code);
+  const usable = group ? group.kind === ref.kind : !groups.some((g) => g.kind === ref.kind);
+  return usable ? "" : "EVIDENCE_GROUP_NEEDS_MAPPING";
+}
+
+function personBlock(
+  person: GhPerson | undefined,
+  activity: GhActivity,
+  manifest: GhManifest,
+  term: GhTerm,
+) {
+  if (!person) return "PERSON_MISSING";
+  const eligible = ["ACTIVE", "HONORARY", ...(manifest.allowOnLeavePoints ? ["ON_LEAVE"] : [])];
+  if (person.anonymized_at || person.stage !== "MEMBER" || !eligible.includes(person.status ?? ""))
+    return "MEMBER_NOT_ELIGIBLE";
+  if (activity.newMembersOnly && person.first_term_id !== term.id) return "NEW_MEMBERS_ONLY";
+  return "";
+}
+
+/** El crédito vigente de una asistencia tiene que ser uno solo, de la persona y por el valor. */
+function creditDiffers(check: GhCheckIn, points: number, entries: GhEntry[]) {
+  const own = entries.filter((e) => e.check_in_id === check.id);
+  if (points === 0) return own.length > 0;
+  const live = own.filter((e) => e.kind === "CHECKIN" && !isReversed(e, entries));
+  return live.length !== 1 || live[0]?.points !== points || live[0]?.person_id !== check.person_id;
+}
+
+const isReversed = (entry: GhEntry, entries: GhEntry[]) =>
+  entries.some((r) => r.reversal_of_id === entry.id);
+
+/** Una consulta anterior a los campos de asistencia solo distingue completa o excusada. */
+function storedExtent(check: GhCheckIn) {
+  if (check.attendance_extent !== undefined) return check.attendance_extent;
+  return check.status === "EXCUSED" ? null : "FULL";
+}
+
+function existingCheckInBlock(
+  checks: GhCheckIn[],
+  activity: GhActivity,
+  attendance: Pick<GhPlannedRow, "attendanceExtent" | "attendanceList">,
+  entries: GhEntry[],
+) {
+  const [check] = checks;
+  if (!check) return "";
+  const settled =
+    check.status === "APPROVED" || (activity.type === "ASAMBLEA" && check.status === "EXCUSED");
+  if (checks.length !== 1 || !settled || creditDiffers(check, pointsFor(activity.type), entries))
+    return "EXISTING_CHECKIN_CONFLICT";
+  return storedExtent(check) === attendance.attendanceExtent &&
+    (check.attendance_list ?? null) === attendance.attendanceList
+    ? ""
+    : "EXISTING_ATTENDANCE_CONFLICT";
+}
+
+/** Un ajuste manual a favor puede ser esta misma asistencia: se revisa a mano. */
+function manualCreditBlock(person: GhPerson | undefined, activity: GhActivity, entries: GhEntry[]) {
+  const credited = entries.some(
+    (e) =>
+      e.person_id === person?.id &&
+      ["ADJUSTMENT", "LEGACY"].includes(e.kind) &&
+      e.points > 0 &&
+      !isReversed(e, entries),
+  );
+  return credited && pointsFor(activity.type) > 0 ? "MANUAL_CREDIT_REVIEW" : "";
+}
+
+interface ImportScope {
+  manifest: GhManifest;
+  snapshot: GhSnapshot;
+  term: GhTerm;
+  people: Map<string, GhPerson>;
+}
+
+/** Qué falta en el grupo que guarda la evidencia: la pertenencia, su evaluación o nada. */
+function evidenceOutcome(activity: GhActivity, evaluation: string | undefined) {
+  const good = activity.evidenceEvaluation === "GOOD";
+  let evidenceAction: GhPlannedRow["evidenceAction"] = "EXISTS";
+  if (!evaluation) evidenceAction = "ADD";
+  else if (evaluation === "PENDING" && good) evidenceAction = "EVALUATE";
+  let decoration: GhPlannedRow["decoration"] = "NONE";
+  if (activity.type === "DECORACION")
+    decoration = evidenceAction === "EXISTS" ? "EXISTS" : good ? "ADD_GOOD" : "ADD_PENDING";
+  return { evidenceAction, decoration };
+}
+
+function planRow(
+  { manifest, snapshot, term, people }: ImportScope,
+  participant: GhParticipant,
+  activity: GhActivity,
+  occasion: GhOccasion | undefined,
+  activityBlock: string,
+): GhPlannedRow {
+  const attendanceExtent = participant.attendanceExtent ?? "FULL";
+  const attendanceList =
+    attendanceExtent === "PARTIAL" ? (participant.attendanceEvidence?.[0]?.list ?? null) : null;
+  const person = people.get(participant.email);
+  const checks = snapshot.checkIns.filter(
+    (c) => c.occasion_id === occasion?.id && c.person_id === person?.id,
+  );
+  const groupRef = evidenceGroup(activity);
+  const group = snapshot.groups.find((g) => groupRef && g.code === groupRef.code);
+  const inGroup = snapshot.groupMemberships.find(
+    (m) => m.group_id === group?.id && m.person_id === person?.id,
+  );
+  const reason =
+    activityBlock ||
+    personBlock(person, activity, manifest, term) ||
+    (checks.length
+      ? existingCheckInBlock(
+          checks,
+          activity,
+          { attendanceExtent, attendanceList },
+          snapshot.entries,
+        )
+      : manualCreditBlock(person, activity, snapshot.entries)) ||
+    (inGroup?.left_at || inGroup?.evaluation === "INSUFFICIENT"
+      ? "EVIDENCE_MEMBERSHIP_CONFLICT"
+      : "");
+  const action = reason ? "BLOCKED" : checks.length ? "EXISTS" : "ADD";
+  return {
+    recordId: participant.recordId,
+    email: participant.email,
+    personId: person?.id ?? null,
+    action,
+    reason,
+    attendanceExtent,
+    attendanceList,
+    points: action === "ADD" ? pointsFor(activity.type) : 0,
+    ...(groupRef && !reason
+      ? evidenceOutcome(activity, inGroup?.evaluation)
+      : { evidenceAction: "NONE", decoration: "NONE" }),
+  };
+}
+
+function summarize(activities: GhPlannedActivity[]) {
+  const rows = activities.flatMap((a) => a.rows);
+  const added = rows.filter((r) => r.action === "ADD");
+  return {
+    activitiesToCreate: activities.filter(
+      (a) => a.action === "CREATE" && a.rows.some((r) => r.action === "ADD"),
+    ).length,
+    activitiesToReuse: activities.filter((a) => a.action === "REUSE").length,
+    rowsToAdd: added.length,
+    fullToAdd: added.filter((r) => r.attendanceExtent === "FULL").length,
+    partialToAdd: added.filter((r) => r.attendanceExtent === "PARTIAL").length,
+    rowsExisting: rows.filter((r) => r.action === "EXISTS").length,
+    rowsBlocked: rows.filter((r) => r.action === "BLOCKED").length,
+    pointsToAdd: rows.reduce((s, r) => s + r.points, 0),
+    decorationEvidence: rows.filter((r) => r.decoration.startsWith("ADD_")).length,
+  };
+}
+
 export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
   const term = snapshot.terms.find((t) => t.code === manifest.termCode);
   if (!term) throw new GhImportError("No existe el término del lote");
@@ -266,217 +501,39 @@ export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
     throw new GhImportError("El término no corresponde a la base de destino revisada");
   const people = new Map(snapshot.people.map((p) => [p.email, p]));
   if (people.size !== snapshot.people.length) throw new GhImportError("La consulta repite correos");
-  const existingTargets = new Set<string>();
-  const ruleChanges = manifest.permanenceRules.map((r) => {
-    const existing = snapshot.rules.find((x) => x.key === r.key);
-    const same =
-      existing &&
-      existing.computation === r.computation &&
-      Number(existing.weight) === r.weight &&
-      existing.applies_to === r.appliesTo &&
-      stableJson(parseParams(r.computation, existing.params).params) ===
-        stableJson(parseParams(r.computation, r.params).params);
-    const action = existing ? (same ? "EXISTS" : "BLOCKED") : "CREATE";
-    return {
-      key: r.key,
-      action: term.permanence_closed_at || snapshot.generalTableLocked ? "BLOCKED" : action,
-      ruleId: existing?.id ?? null,
-    };
-  });
+  const ruleChanges = planRules(manifest, snapshot, term);
   const ruleConflict = ruleChanges.some((r) => r.action === "BLOCKED");
-  const activities: GhPlannedActivity[] = manifest.activities.map((a) => {
-    const owned = snapshot.occasions.filter((o) => o.legacy_id === legacyKey(manifest, a));
-    const o = a.existingOccasionId
-      ? snapshot.occasions.find((o) => o.id === a.existingOccasionId)
+  const scope: ImportScope = { manifest, snapshot, term, people };
+
+  const mappedOccasions = new Set<string>();
+  const activities = manifest.activities.map((activity): GhPlannedActivity => {
+    const owned = snapshot.occasions.filter((o) => o.legacy_id === legacyKey(manifest, activity));
+    const occasion = activity.existingOccasionId
+      ? snapshot.occasions.find((o) => o.id === activity.existingOccasionId)
       : owned[0];
-    const groupRef = evidenceGroup(a);
-    const group = groupRef ? snapshot.groups.find((g) => g.code === groupRef.code) : undefined;
-    const alternateGroup =
-      groupRef && snapshot.groups.some((g) => g.kind === groupRef.kind && g.code !== groupRef.code);
-    let reason = "";
-    if (ruleConflict) reason = "PERMANENCE_RULE_CONFLICT";
-    else if (term.points_closed_at) reason = "TERM_CLOSED";
-    else if (a.type === "ASAMBLEA" && term.permanence_closed_at) reason = "PERMANENCE_CLOSED";
-    else if (a.date < term.starts_on || a.endDate > term.ends_on) reason = "DATE_OUTSIDE_TERM";
-    else if (a.existingOccasionId && !o) reason = "OCCASION_MISSING";
-    else if (owned.length > 1 || (owned[0] && o?.id !== owned[0].id)) reason = "OCCASION_CONFLICT";
-    else if (
-      o &&
-      (o.kind !== kindFor(a.type) ||
-        (o.assembly_kind ?? null) !== (a.assemblyKind ?? null) ||
-        o.category !== categoryFor(a.type) ||
-        o.points !== pointsFor(a.type) ||
-        o.new_members_only !== a.newMembersOnly ||
-        dayInBogota(o.starts_at) !== a.date ||
-        !["OPEN", "CLOSED"].includes(o.status))
-    )
-      reason = "OCCASION_METADATA_CONFLICT";
-    else if (o && a.endDate > a.date && (!o.ends_at || new Date(o.ends_at) < dayWindow(a).endsAt))
-      reason = "OCCASION_PERIOD_CONFLICT";
-    else if (
-      !o &&
-      snapshot.occasions.some(
-        (x) => normalize(x.title) === normalize(a.title) && dayInBogota(x.starts_at) === a.date,
-      )
-    )
-      reason = "EXISTING_OCCASION_NEEDS_MAPPING";
-    if (
-      !reason &&
-      a.type === "ASAMBLEA" &&
-      snapshot.occasions.some(
-        (x) =>
-          x.id !== o?.id &&
-          x.kind === "ASSEMBLY" &&
-          x.status !== "CANCELLED" &&
-          (dayInBogota(x.starts_at) === a.date ||
-            (a.assemblyKind === "BOARD_ELECTION" && x.assembly_kind === "BOARD_ELECTION")),
-      )
-    )
-      reason = "EXISTING_ASSEMBLY_NEEDS_MAPPING";
-    if (o) {
-      if (existingTargets.has(o.id)) reason = "REPEATED_OCCASION_MAPPING";
-      existingTargets.add(o.id);
-    }
-    if (
-      groupRef &&
-      ((group && group.kind !== groupRef.kind) ||
-        (!group && alternateGroup) ||
-        term.permanence_closed_at)
-    )
-      reason = term.permanence_closed_at ? "PERMANENCE_CLOSED" : "EVIDENCE_GROUP_NEEDS_MAPPING";
-    const rows = a.participants.map((p) => {
-      const attendanceExtent = p.attendanceExtent ?? "FULL";
-      const attendanceList =
-        attendanceExtent === "PARTIAL" ? (p.attendanceEvidence?.[0]?.list ?? null) : null;
-      const person = people.get(p.email);
-      let block = reason;
-      if (!block && !person) block = "PERSON_MISSING";
-      const eligible = ["ACTIVE", "HONORARY", ...(manifest.allowOnLeavePoints ? ["ON_LEAVE"] : [])];
-      if (
-        !block &&
-        person &&
-        (person.anonymized_at ||
-          person.stage !== "MEMBER" ||
-          !eligible.includes(person.status ?? ""))
-      )
-        block = "MEMBER_NOT_ELIGIBLE";
-      if (!block && person && a.newMembersOnly && person.first_term_id !== term.id)
-        block = "NEW_MEMBERS_ONLY";
-      const checks =
-        person && o
-          ? snapshot.checkIns.filter((c) => c.occasion_id === o.id && c.person_id === person.id)
-          : [];
-      const check = checks[0];
-      const live = check
-        ? snapshot.entries.filter(
-            (e) =>
-              e.check_in_id === check.id &&
-              e.kind === "CHECKIN" &&
-              !snapshot.entries.some((r) => r.reversal_of_id === e.id),
-          )
-        : [];
-      const expectedPoints = pointsFor(a.type);
-      const creditConflict =
-        expectedPoints === 0
-          ? snapshot.entries.some((e) => e.check_in_id === check?.id)
-          : live.length !== 1 ||
-            live[0]?.points !== expectedPoints ||
-            live[0]?.person_id !== person?.id;
-      if (!block && check) {
-        const compatibleStatus =
-          check.status === "APPROVED" || (a.type === "ASAMBLEA" && check.status === "EXCUSED");
-        if (checks.length !== 1 || !compatibleStatus || creditConflict)
-          block = "EXISTING_CHECKIN_CONFLICT";
-        else {
-          const storedExtent =
-            check.attendance_extent === undefined
-              ? check.status === "EXCUSED"
-                ? null
-                : "FULL"
-              : check.attendance_extent;
-          if (
-            storedExtent !== attendanceExtent ||
-            (check.attendance_list ?? null) !== attendanceList
-          )
-            block = "EXISTING_ATTENDANCE_CONFLICT";
-        }
-      }
-      if (
-        !block &&
-        !check &&
-        expectedPoints > 0 &&
-        person &&
-        snapshot.entries.some(
-          (e) =>
-            e.person_id === person.id &&
-            ["ADJUSTMENT", "LEGACY"].includes(e.kind) &&
-            e.points > 0 &&
-            !snapshot.entries.some((r) => r.reversal_of_id === e.id),
-        )
-      )
-        block = "MANUAL_CREDIT_REVIEW";
-      const gm =
-        person && group
-          ? snapshot.groupMemberships.find(
-              (x) => x.person_id === person.id && x.group_id === group.id,
-            )
-          : undefined;
-      if (!block && groupRef && (gm?.left_at || gm?.evaluation === "INSUFFICIENT"))
-        block = "EVIDENCE_MEMBERSHIP_CONFLICT";
-      const action = block ? "BLOCKED" : check ? "EXISTS" : "ADD";
-      const evidenceAction =
-        !groupRef || block
-          ? "NONE"
-          : !gm
-            ? "ADD"
-            : gm.evaluation === "PENDING" && a.evidenceEvaluation === "GOOD"
-              ? "EVALUATE"
-              : "EXISTS";
-      return {
-        recordId: p.recordId,
-        email: p.email,
-        personId: person?.id ?? null,
-        action,
-        reason: block,
-        attendanceExtent,
-        attendanceList,
-        points: action === "ADD" ? pointsFor(a.type) : 0,
-        evidenceAction,
-        decoration:
-          a.type !== "DECORACION" || block
-            ? "NONE"
-            : evidenceAction === "EXISTS"
-              ? "EXISTS"
-              : a.evidenceEvaluation === "GOOD"
-                ? "ADD_GOOD"
-                : "ADD_PENDING",
-      } satisfies GhPlannedRow;
-    });
+    let reason = ruleConflict
+      ? "PERMANENCE_RULE_CONFLICT"
+      : occasionBlock(activity, occasion, owned, term, snapshot.occasions);
+    if (occasion && mappedOccasions.has(occasion.id)) reason = "REPEATED_OCCASION_MAPPING";
+    if (occasion) mappedOccasions.add(occasion.id);
+    reason = evidenceGroupBlock(activity, snapshot.groups, term) || reason;
     return {
-      key: a.key,
-      occasionId: o?.id ?? null,
-      action: reason ? "BLOCKED" : o ? "REUSE" : "CREATE",
+      key: activity.key,
+      occasionId: occasion?.id ?? null,
+      action: reason ? "BLOCKED" : occasion ? "REUSE" : "CREATE",
       reason,
-      rows,
+      rows: activity.participants.map((p) => planRow(scope, p, activity, occasion, reason)),
     };
   });
-  const rows = activities.flatMap((a) => a.rows);
-  const summary = {
-    activitiesToCreate: activities.filter(
-      (a) => a.action === "CREATE" && a.rows.some((r) => r.action === "ADD"),
-    ).length,
-    activitiesToReuse: activities.filter((a) => a.action === "REUSE").length,
-    rowsToAdd: rows.filter((r) => r.action === "ADD").length,
-    fullToAdd: rows.filter((r) => r.action === "ADD" && r.attendanceExtent === "FULL").length,
-    partialToAdd: rows.filter((r) => r.action === "ADD" && r.attendanceExtent === "PARTIAL").length,
-    rowsExisting: rows.filter((r) => r.action === "EXISTS").length,
-    rowsBlocked: rows.filter((r) => r.action === "BLOCKED").length,
-    pointsToAdd: rows.reduce((s, r) => s + r.points, 0),
-    decorationEvidence: rows.filter((r) => ["ADD_PENDING", "ADD_GOOD"].includes(r.decoration))
-      .length,
-  };
+
+  const summary = summarize(activities);
   const warnings = snapshot.rules.length === 0 ? ["NO_GENERAL_PERMANENCE_RULES"] : [];
   const core = { termId: term.id, activities, summary, warnings, ruleChanges };
-  const planHash = createHash("sha256").update(stableJson({ manifest, core })).digest("hex");
+  const planHash = sha256Hex(stableJson({ manifest, core }));
   return { ...core, planHash, queriedAt: snapshot.queriedAt, environment: snapshot.environment };
 }
+export type GhPlan = ReturnType<typeof planGhImport>;
+
+/** Si una actividad o una regla del plan está retenida: así no se carga nada. */
+export const hasConflicts = (plan: GhPlan) =>
+  [...plan.activities, ...plan.ruleChanges].some((item) => item.action === "BLOCKED");

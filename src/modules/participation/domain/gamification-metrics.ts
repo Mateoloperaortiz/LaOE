@@ -8,9 +8,7 @@ import {
   reward,
 } from "../schema";
 
-// Panel de la gamificación (ADR-067 regla 13/16): participación, premios y errores del término.
-
-export interface GamificationOverview {
+interface GamificationOverview {
   uniqueParticipants: number;
   pendingSubmissions: number;
   reservedRewards: { count: number; points: number };
@@ -21,7 +19,7 @@ export interface GamificationOverview {
 
 export async function gamificationOverview(termId: string): Promise<GamificationOverview> {
   const db = getDb();
-  const [[participants], [pending], rewardRows, [boosters], [errors]] = await Promise.all([
+  const [[participants], [pending], rewardRows, boosters, [errors]] = await Promise.all([
     db
       .select({ n: countDistinct(challengeParticipation.personId) })
       .from(challengeParticipation)
@@ -43,10 +41,7 @@ export async function gamificationOverview(termId: string): Promise<Gamification
       .innerJoin(challenge, eq(challenge.id, challengeParticipation.challengeId))
       .where(eq(challenge.termId, termId))
       .groupBy(reward.status),
-    db
-      .select({ n: count() })
-      .from(boosterItem)
-      .where(and(eq(boosterItem.termId, termId), eq(boosterItem.status, "CONSUMED"))),
+    db.$count(boosterItem, and(eq(boosterItem.termId, termId), eq(boosterItem.status, "CONSUMED"))),
     db
       .select({ n: count() })
       .from(challengeEvidenceFile)
@@ -65,7 +60,7 @@ export async function gamificationOverview(termId: string): Promise<Gamification
     pendingSubmissions: pending?.n ?? 0,
     reservedRewards: byStatus.get("RESERVED") ?? { count: 0, points: 0 },
     grantedRewards: byStatus.get("GRANTED") ?? { count: 0, points: 0 },
-    boostersUsed: boosters?.n ?? 0,
+    boostersUsed: boosters,
     processingErrors: errors?.n ?? 0,
   };
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Executor } from "@/db/tx";
 import {
   competition,
   competitionBase,
@@ -10,9 +11,11 @@ import {
   competitionRotation,
   competitionTeam,
 } from "../schema";
+import type { HubState } from "./hub-pure";
 import {
   finishedDays,
   type GrantState,
+  type GrantStatus,
   grantState,
   isCompleteSplit,
   POWER_TYPES,
@@ -23,12 +26,13 @@ import {
   powerNotices,
   resolvePowers,
 } from "./powers-pure";
+import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 
-// Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
-// las tarjetas del equipo en el hub. Ninguna lleva datos personales.
+// Ninguna de estas lecturas lleva datos personales (ADR-098).
 
-async function rotationsOf(competitionId: string) {
+async function finishedDaysOf(competitionId: string) {
   const db = getDb();
   const [row] = await db
     .select({ status: competition.status })
@@ -42,13 +46,33 @@ async function rotationsOf(competitionId: string) {
   return finishedDays(row?.status ?? "LIVE", rotations);
 }
 
+/** En el orden en que se recibieron. */
+export function activePowerUses(exec: Executor, rotationId: string, teamIds: string[]) {
+  return exec
+    .select({
+      id: competitionPowerUse.id,
+      teamId: competitionPowerUse.teamId,
+      power: competitionPowerGrant.power,
+      receivedAt: competitionPowerUse.createdAt,
+    })
+    .from(competitionPowerUse)
+    .innerJoin(competitionPowerGrant, eq(competitionPowerGrant.id, competitionPowerUse.grantId))
+    .where(
+      and(
+        eq(competitionPowerUse.rotationId, rotationId),
+        eq(competitionPowerUse.status, "ACTIVE"),
+        inArray(competitionPowerUse.teamId, teamIds),
+      ),
+    )
+    .orderBy(asc(competitionPowerUse.createdAt), asc(competitionPowerUse.id));
+}
+
 /** El efecto de cada uso en el resultado vigente de su base, si ya lo hay. */
-async function effectsOf(uses: ReadonlyArray<{ rotationId: string; teamId: string }>) {
-  const db = getDb();
+async function effectsOf(uses: ReadonlyArray<{ rotationId: string }>) {
   const rotationIds = [...new Set(uses.map((use) => use.rotationId))];
   const effects = new Map<string, PowerEffect>();
   if (rotationIds.length === 0) return effects;
-  const results = await db
+  const results = await getDb()
     .select({ detail: competitionResult.powerDetail })
     .from(competitionResult)
     .innerJoin(competitionMatchup, eq(competitionMatchup.id, competitionResult.matchupId))
@@ -63,8 +87,6 @@ async function effectsOf(uses: ReadonlyArray<{ rotationId: string; teamId: strin
   }
   return effects;
 }
-
-// --- Pantalla del líder de base ------------------------------------------------------------------
 
 export interface JudgeMatchupPowers {
   /** Los poderes registrados, con cómo están antes del resultado. */
@@ -81,37 +103,43 @@ export interface JudgeMatchupPowers {
   preview: Record<Outcome, { official: Outcome; points: { a: number; b: number } }> | null;
 }
 
-/** Los poderes de los enfrentamientos de una rotación que ve un líder. */
+interface PoweredMatchup {
+  id: string;
+  baseKind: BaseKind;
+  teamAId: string;
+  teamBId: string;
+}
+
+function declaredPowers(
+  { baseKind, teamAId, teamBId }: PoweredMatchup,
+  rotationUses: ReadonlyArray<{ id: string; teamId: string; power: Power; receivedAt: Date }>,
+): Pick<JudgeMatchupPowers, "uses" | "preview"> {
+  const uses = rotationUses
+    .filter((use) => use.teamId === teamAId || use.teamId === teamBId)
+    .map(({ teamId, ...use }) => ({
+      ...use,
+      side: teamId === teamAId ? ("A" as const) : ("B" as const),
+    }));
+  if (uses.length === 0) return { uses: [], preview: null };
+  return {
+    uses: powerNotices(baseKind, uses),
+    preview: Object.fromEntries(
+      OUTCOMES.map((outcome) => {
+        const { official, points } = resolvePowers({ baseKind, outcome, uses });
+        return [outcome, { official, points }];
+      }),
+    ) as JudgeMatchupPowers["preview"],
+  };
+}
+
 export async function judgePowers(
-  rotation: { id: string; day: number },
-  matchups: ReadonlyArray<{
-    id: string;
-    baseKind: BaseKind;
-    teamAId: string;
-    teamBId: string;
-  }>,
+  rotation: { id: string; day: Day },
+  matchups: readonly PoweredMatchup[],
 ): Promise<Map<string, JudgeMatchupPowers>> {
-  const view = new Map<string, JudgeMatchupPowers>();
-  if (matchups.length === 0) return view;
+  if (matchups.length === 0) return new Map();
   const db = getDb();
   const teamIds = matchups.flatMap((matchup) => [matchup.teamAId, matchup.teamBId]);
-  const uses = await db
-    .select({
-      id: competitionPowerUse.id,
-      teamId: competitionPowerUse.teamId,
-      power: competitionPowerGrant.power,
-      receivedAt: competitionPowerUse.createdAt,
-    })
-    .from(competitionPowerUse)
-    .innerJoin(competitionPowerGrant, eq(competitionPowerGrant.id, competitionPowerUse.grantId))
-    .where(
-      and(
-        eq(competitionPowerUse.rotationId, rotation.id),
-        eq(competitionPowerUse.status, "ACTIVE"),
-        inArray(competitionPowerUse.teamId, teamIds),
-      ),
-    )
-    .orderBy(asc(competitionPowerUse.createdAt), asc(competitionPowerUse.id));
+  const uses = await activePowerUses(db, rotation.id, teamIds);
   const delivered = await db
     .select({
       id: competitionPowerGrant.id,
@@ -148,41 +176,22 @@ export async function judgePowers(
       ).length;
       return count > 0 ? [{ power, count }] : [];
     });
-  for (const matchup of matchups) {
-    const own = uses
-      .filter((use) => use.teamId === matchup.teamAId || use.teamId === matchup.teamBId)
-      .map((use) => ({
-        id: use.id,
-        side: use.teamId === matchup.teamAId ? ("A" as const) : ("B" as const),
-        power: use.power,
-        receivedAt: use.receivedAt,
-      }));
-    const notices = powerNotices(matchup.baseKind, own);
-    const preview =
-      own.length > 0
-        ? (Object.fromEntries(
-            OUTCOMES.map((outcome) => {
-              const resolution = resolvePowers({ baseKind: matchup.baseKind, outcome, uses: own });
-              return [outcome, { official: resolution.official, points: resolution.points }];
-            }),
-          ) as JudgeMatchupPowers["preview"])
-        : null;
-    view.set(matchup.id, {
-      uses: own.map((use, index) => ({ ...use, state: notices[index]?.state ?? "ACTIVE" })),
-      available: { A: availableOf(matchup.teamAId), B: availableOf(matchup.teamBId) },
-      preview,
-    });
-  }
-  return view;
+  return new Map(
+    matchups.map((matchup) => [
+      matchup.id,
+      {
+        ...declaredPowers(matchup, uses),
+        available: { A: availableOf(matchup.teamAId), B: availableOf(matchup.teamBId) },
+      },
+    ]),
+  );
 }
-
-// --- Panel de Poderes ----------------------------------------------------------------------------
 
 export interface PowerBoardGrant {
   id: string;
   power: Power;
-  day: 1 | 2;
-  status: "ASSIGNED" | "DELIVERED" | "VOIDED";
+  day: Day;
+  status: GrantStatus;
   state: GrantState;
   deliveredAt: Date | null;
   voidReason: string | null;
@@ -202,10 +211,10 @@ export interface PowerBoardTeam {
 
 export interface PowerBoardUse {
   id: string;
-  day: number;
+  day: Day;
   rotation: number;
   base: string;
-  team: { number: number; name: string };
+  team: TeamName;
   power: Power;
   status: "ACTIVE" | "REVERTED";
   receivedAt: Date;
@@ -220,7 +229,18 @@ export interface PowerBoard {
   totals: { grants: number; delivered: number; completeTeams: number; teams: number };
 }
 
-/** El reparto de cada equipo con el estado de sus tarjetas y los poderes registrados. */
+function grantCounts(grants: readonly PowerBoardGrant[]) {
+  const active = grants.filter((grant) => grant.status !== "VOIDED");
+  const dayOne = active.filter((grant) => grant.day === 1).length;
+  const dayTwo = active.length - dayOne;
+  return {
+    dayOne,
+    dayTwo,
+    delivered: active.filter((grant) => grant.status === "DELIVERED").length,
+    complete: isCompleteSplit(dayOne, dayTwo),
+  };
+}
+
 export async function listPowerBoard(competitionId: string): Promise<PowerBoard> {
   const db = getDb();
   const teams = await db
@@ -262,11 +282,10 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
       asc(competitionRotation.number),
       asc(competitionPowerUse.createdAt),
     );
-  const finished = await rotationsOf(competitionId);
-  const effects = await effectsOf(uses.filter((use) => use.status === "ACTIVE"));
-  const activeUse = new Set(
-    uses.filter((use) => use.status === "ACTIVE").map((use) => use.grantId),
-  );
+  const finished = await finishedDaysOf(competitionId);
+  const active = uses.filter((use) => use.status === "ACTIVE");
+  const effects = await effectsOf(active);
+  const usedGrantIds = new Set(active.map((use) => use.grantId));
   const teamById = new Map(teams.map((team) => [team.id, team]));
   const board = teams.map((team): PowerBoardTeam => {
     const own = grants
@@ -275,42 +294,29 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
         (grant): PowerBoardGrant => ({
           id: grant.id,
           power: grant.power,
-          day: grant.day === 2 ? 2 : 1,
+          day: grant.day,
           status: grant.status,
-          state: grantState(grant, activeUse.has(grant.id), finished),
+          state: grantState(grant, usedGrantIds.has(grant.id), finished),
           deliveredAt: grant.deliveredAt,
           voidReason: grant.voidReason,
         }),
       );
-    const active = own.filter((grant) => grant.status !== "VOIDED");
-    const dayOne = active.filter((grant) => grant.day === 1).length;
-    const dayTwo = active.filter((grant) => grant.day === 2).length;
-    return {
-      ...team,
-      grants: own,
-      dayOne,
-      dayTwo,
-      delivered: active.filter((grant) => grant.status === "DELIVERED").length,
-      complete: isCompleteSplit(dayOne, dayTwo),
-    };
+    return { ...team, grants: own, ...grantCounts(own) };
   });
   return {
     teams: board,
-    uses: uses.map((use) => {
-      const team = teamById.get(use.teamId);
-      return {
-        id: use.id,
-        day: use.day,
-        rotation: use.rotation,
-        base: use.base,
-        team: { number: team?.number ?? 0, name: team?.name ?? "" },
-        power: use.power,
-        status: use.status,
-        receivedAt: use.receivedAt,
-        revertReason: use.revertReason,
-        effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
-      };
-    }),
+    uses: uses.map((use) => ({
+      id: use.id,
+      day: use.day,
+      rotation: use.rotation,
+      base: use.base,
+      team: numberAndName(teamById.get(use.teamId)),
+      power: use.power,
+      status: use.status,
+      receivedAt: use.receivedAt,
+      revertReason: use.revertReason,
+      effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
+    })),
     totals: {
       grants: board.reduce((sum, team) => sum + team.dayOne + team.dayTwo, 0),
       delivered: board.reduce((sum, team) => sum + team.delivered, 0),
@@ -320,21 +326,43 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
   };
 }
 
-// --- Hub de capitanes ----------------------------------------------------------------------------
+type TeamPower = HubState["powers"][number];
 
-export interface TeamPower {
-  power: Power;
-  day: 1 | 2;
-  status: Exclude<GrantState, "VOIDED">;
-  use: {
-    rotation: number;
-    base: string;
-    rival: { number: number; name: string };
-    effect: PowerEffect | "PENDING";
-  } | null;
+async function rivalsOf(
+  teamId: string,
+  rotationIds: string[],
+): Promise<Map<string, TeamName | undefined>> {
+  if (rotationIds.length === 0) return new Map();
+  const db = getDb();
+  const matchups = await db
+    .select({
+      rotationId: competitionMatchup.rotationId,
+      teamAId: competitionMatchup.teamAId,
+      teamBId: competitionMatchup.teamBId,
+    })
+    .from(competitionMatchup)
+    .where(
+      and(
+        inArray(competitionMatchup.rotationId, rotationIds),
+        or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
+      ),
+    );
+  if (matchups.length === 0) return new Map();
+  const rivals = matchups.map(({ rotationId, teamAId, teamBId }) => ({
+    rotationId,
+    id: teamAId === teamId ? teamBId : teamAId,
+  }));
+  const rivalIds = rivals.map((rival) => rival.id);
+  const teams = await db
+    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
+    .from(competitionTeam)
+    .where(inArray(competitionTeam.id, rivalIds));
+  return new Map(
+    rivals.map(({ rotationId, id }) => [rotationId, teams.find((team) => team.id === id)]),
+  );
 }
 
-/** Las tarjetas de un equipo para su hub (ADR-096 enmendada por ADR-098): sin ids ni las anuladas. */
+/** Para el hub (ADR-096): sin ids ni tarjetas anuladas. */
 export async function listTeamPowers(competitionId: string, teamId: string): Promise<TeamPower[]> {
   const db = getDb();
   const grants = await db
@@ -375,56 +403,24 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
         eq(competitionPowerUse.status, "ACTIVE"),
       ),
     );
-  const rivals = uses.length
-    ? await db
-        .select({
-          rotationId: competitionMatchup.rotationId,
-          teamAId: competitionMatchup.teamAId,
-          teamBId: competitionMatchup.teamBId,
-        })
-        .from(competitionMatchup)
-        .where(
-          and(
-            inArray(
-              competitionMatchup.rotationId,
-              uses.map((use) => use.rotationId),
-            ),
-            or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
-          ),
-        )
-    : [];
-  const rivalIds = rivals.map((row) => (row.teamAId === teamId ? row.teamBId : row.teamAId));
-  const rivalTeams = rivalIds.length
-    ? await db
-        .select({
-          id: competitionTeam.id,
-          number: competitionTeam.number,
-          name: competitionTeam.name,
-        })
-        .from(competitionTeam)
-        .where(inArray(competitionTeam.id, rivalIds))
-    : [];
-  const finished = await rotationsOf(competitionId);
+  const rivals = await rivalsOf(
+    teamId,
+    uses.map((use) => use.rotationId),
+  );
+  const finished = await finishedDaysOf(competitionId);
   const effects = await effectsOf(uses);
   return grants.map((grant): TeamPower => {
     const use = uses.find((item) => item.grantId === grant.id);
-    const matchup = use ? rivals.find((row) => row.rotationId === use.rotationId) : undefined;
-    const rivalId = matchup
-      ? matchup.teamAId === teamId
-        ? matchup.teamBId
-        : matchup.teamAId
-      : null;
-    const rival = rivalTeams.find((team) => team.id === rivalId);
     const state = grantState(grant, use !== undefined, finished);
     return {
       power: grant.power,
-      day: grant.day === 2 ? 2 : 1,
+      day: grant.day,
       status: state === "VOIDED" ? "ASSIGNED" : state,
       use: use
         ? {
             rotation: use.rotation,
             base: use.base,
-            rival: { number: rival?.number ?? 0, name: rival?.name ?? "" },
+            rival: numberAndName(rivals.get(use.rotationId)),
             effect: effects.get(use.id) ?? "PENDING",
           }
         : null,

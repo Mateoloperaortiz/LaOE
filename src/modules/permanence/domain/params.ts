@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { OccasionCategory, OccasionKind } from "@/modules/participation";
 
-// Parámetros de cada tipo de cálculo (ADR-036 regla 3): se validan al escribir la regla y se
-// vuelven a parsear al leerla. `weight` vive en la regla y es el máximo del criterio.
+// Los parámetros se validan al escribir la regla y se vuelven a parsear al leerla (ADR-036).
+// `weight` vive en la regla y es el máximo del criterio.
 
-export const SCOPES = ["GENERAL", "COMMITTEE"] as const;
+const SCOPES = ["GENERAL", "COMMITTEE"] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const APPLIES_TO = ["ALL", "NEW", "VETERAN"] as const;
@@ -31,12 +31,23 @@ export const WORK_GROUP_KINDS = [
 ] as const;
 export type WorkGroupKind = (typeof WORK_GROUP_KINDS)[number];
 
+export const MACROEVENT_GROUP_KINDS = [
+  "GT_MACROEVENT",
+  "GAP",
+] as const satisfies readonly WorkGroupKind[];
+export type MacroeventGroupKind = (typeof MACROEVENT_GROUP_KINDS)[number];
+
+export function isMacroeventGroup(kind: string): kind is MacroeventGroupKind {
+  return MACROEVENT_GROUP_KINDS.some((item) => item === kind);
+}
+
 export const GROUP_MODES = ["FIXED", "PER_GROUP", "TIERS"] as const;
 
 export const NEW_MEMBERS_FILTERS = ["ANY", "ONLY", "EXCLUDE"] as const;
 export const COMMITTEE_FILTERS = ["ANY", "OWN"] as const;
 
-const CATEGORIES = [
+/** Las categorías que admite un criterio: las de una ocasión menos la inducción. */
+export const RULE_CATEGORIES = [
   "INTEGRATION",
   "ATHLETIC_MATCH",
   "COMMITTEE_MEETING",
@@ -45,20 +56,20 @@ const CATEGORIES = [
   "SOCIAL",
   "OTHER",
 ] as const satisfies readonly OccasionCategory[];
-const KINDS = [
+export const RULE_OCCASION_KINDS = [
   "ACTIVITY",
   "ASSEMBLY",
   "EDITION_SESSION",
 ] as const satisfies readonly OccasionKind[];
 
 export const GROUP_CODE = /^[A-Z0-9-]{2,20}$/;
-export const RULE_KEY = /^[a-z0-9-]{2,40}$/;
+const RULE_KEY = /^[a-z0-9-]{2,40}$/;
 
-/** Qué ocasiones cuentan: categoría o tipo (al menos uno, salvo que se listen ocasiones concretas). */
-export const occasionFilterSchema = z
+/** Categoría o tipo: al menos uno, salvo que se listen ocasiones concretas. */
+const occasionFilterSchema = z
   .object({
-    category: z.enum(CATEGORIES).optional(),
-    kind: z.enum(KINDS).optional(),
+    category: z.enum(RULE_CATEGORIES).optional(),
+    kind: z.enum(RULE_OCCASION_KINDS).optional(),
     committee: z.enum(COMMITTEE_FILTERS).default("ANY"),
     occasionIds: z.array(z.string().min(1)).max(20).optional(),
     newMembersOnly: z.enum(NEW_MEMBERS_FILTERS).default("ANY"),
@@ -83,26 +94,26 @@ export const groupParamsSchema = z
     /** Otros tipos de grupo que también cumplen el criterio (ADR-071); un código fijo los ignora. */
     alsoCounts: z.array(z.enum(WORK_GROUP_KINDS)).max(5).default([]),
   })
-  .superRefine((p, ctx) => {
-    if (p.mode === "PER_GROUP" && !p.perGroup) {
+  .superRefine((params, ctx) => {
+    if (params.mode === "PER_GROUP" && !params.perGroup) {
       ctx.addIssue({ code: "custom", message: "per-group", path: ["perGroup"] });
     }
-    if (p.mode === "TIERS" && (!p.tiers || p.tiers.length === 0)) {
+    if (params.mode === "TIERS" && (!params.tiers || params.tiers.length === 0)) {
       ctx.addIssue({ code: "custom", message: "tiers", path: ["tiers"] });
     }
-    if (p.alsoCounts.includes(p.groupKind)) {
+    if (params.alsoCounts.includes(params.groupKind)) {
       ctx.addIssue({ code: "custom", message: "also-counts-propio", path: ["alsoCounts"] });
     }
-    if (new Set(p.alsoCounts).size !== p.alsoCounts.length) {
+    if (new Set(params.alsoCounts).size !== params.alsoCounts.length) {
       ctx.addIssue({ code: "custom", message: "also-counts-repetido", path: ["alsoCounts"] });
     }
   });
 
-export const PARAMS_SCHEMAS = {
+const PARAMS_SCHEMAS = {
   CHECKIN_COUNT: occasionFilterSchema.safeExtend({ perUnit: z.number().positive() }),
   CHECKIN_THRESHOLD: occasionFilterSchema.safeExtend({ minCount: z.number().int().min(1) }),
   CHECKIN_RATE: z.object({
-    category: z.enum(CATEGORIES).default("COMMITTEE_MEETING"),
+    category: z.enum(RULE_CATEGORIES).default("COMMITTEE_MEETING"),
     committee: z.literal("OWN").default("OWN"),
   }),
   GROUP_EVALUATED: groupParamsSchema,
@@ -118,14 +129,14 @@ export const PARAMS_SCHEMAS = {
   MANUAL: z.object({}),
 } as const;
 
-export type ParamsOf<C extends Computation> = z.infer<(typeof PARAMS_SCHEMAS)[C]>;
+type ParamsOf<C extends Computation> = z.infer<(typeof PARAMS_SCHEMAS)[C]>;
 
-/** Regla tipada por su cálculo: el discriminante es `computation` y `params` ya viene parseado. */
-export type RuleSpec = {
+/** `computation` es el discriminante y `params` ya viene parseado. */
+type RuleSpec = {
   [C in Computation]: { computation: C; params: ParamsOf<C> };
 }[Computation];
 
-export interface RuleBase {
+interface RuleBase {
   id: string;
   termId: string;
   scope: Scope;
@@ -140,8 +151,8 @@ export interface RuleBase {
 
 export type Rule = RuleBase & RuleSpec;
 
-export function paramsSchemaFor(computation: Computation): z.ZodType<Record<string, unknown>> {
-  return PARAMS_SCHEMAS[computation] as unknown as z.ZodType<Record<string, unknown>>;
+function paramsSchemaFor(computation: Computation): z.ZodType<Record<string, unknown>> {
+  return PARAMS_SCHEMAS[computation];
 }
 
 export function parseParams(computation: Computation, raw: unknown): RuleSpec {
@@ -149,7 +160,6 @@ export function parseParams(computation: Computation, raw: unknown): RuleSpec {
   return { computation, params: parsed } as RuleSpec;
 }
 
-/** Lo que se escribe desde el editor: la clave, el peso, a quién aplica, el cálculo y sus parámetros. */
 export const ruleInputSchema = z
   .object({
     key: z.string().trim().regex(RULE_KEY),
@@ -173,7 +183,6 @@ export type RuleInput = z.infer<typeof ruleInputSchema>;
 /** Lo que llega antes de aplicar los valores por defecto (formularios, plantillas y pruebas). */
 export type RuleInputValues = z.input<typeof ruleInputSchema>;
 
-/** Una regla leída de la base: `params` se parsea con el esquema de su cálculo. */
 export function toRule(row: RuleBase & { computation: Computation; params: unknown }): Rule {
   return { ...row, ...parseParams(row.computation, row.params) };
 }

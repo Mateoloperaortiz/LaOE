@@ -1,15 +1,13 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { getChallengeAdmin, listPendingReviews } from "@/modules/participation";
-import { submitTrivia } from "@/modules/participation/domain/challenge-participation";
+import { submitTrivia } from "@/modules/participation/domain/challenge-submissions";
 import {
   challengeInputSchema,
   findChallenge,
-  getChallengeForMember,
   hasGrantedRewards,
-  listChallengesForMember,
 } from "@/modules/participation/domain/challenges";
 import { cancelOccasionAs, checkInSelfAs } from "@/modules/participation/domain/commands";
 import {
@@ -25,6 +23,10 @@ import {
 } from "@/modules/participation/domain/gamification-commands";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
+  getChallengeForMember,
+  listChallengesForMember,
+} from "@/modules/participation/domain/member-challenges";
+import {
   loadGamificationSettings,
   resolveMemberContext,
 } from "@/modules/participation/domain/member-context";
@@ -36,8 +38,7 @@ import {
   pointEntry,
   reward,
 } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -46,34 +47,22 @@ import {
   seedCommitteeMembership,
   seedMember,
   seedOccasion,
-  seedQuestion,
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { participationOf } from "../helpers/challenge-reads";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification, seedTrivia } from "../helpers/gamification";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { auditRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Retos (ADR-067 reglas 2, 3, 5, 12 y 17): ciclo de vida, entregas de trivia y evidencia,
-// revisión, anulación y el gancho presencial sobre los check-ins.
-
-const db = () => getDb();
-
-async function enableGamification(personId: string): Promise<void> {
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
-}
-
-async function participationOf(challengeId: string, personId: string) {
+async function rewardStatusOf(participation: Awaited<ReturnType<typeof participationOf>>) {
   const [row] = await db()
-    .select()
-    .from(challengeParticipation)
-    .where(
-      and(
-        eq(challengeParticipation.challengeId, challengeId),
-        eq(challengeParticipation.personId, personId),
-      ),
-    );
-  return row ?? null;
+    .select({ status: reward.status })
+    .from(reward)
+    .where(eq(reward.id, participation?.rewardId ?? ""));
+  return row?.status;
 }
 
 async function outboxTypes(): Promise<string[]> {
@@ -81,11 +70,21 @@ async function outboxTypes(): Promise<string[]> {
   return rows.map((row) => row.type);
 }
 
-/** Trivia publicada con una pregunta de dos opciones; la correcta es la 0. */
-async function seedTrivia(termId: string, overrides: Parameters<typeof seedChallenge>[1] = {}) {
-  const challengeId = await seedChallenge(termId, overrides);
-  await seedQuestion(challengeId);
-  return challengeId;
+/** Un reto presencial de 5 puntos en una ocasión de 10 que se aprueba a mano, y la persona ya registrada. */
+async function presentialPending(personId: string, termId: string) {
+  const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
+  const challengeId = await seedChallenge(termId, {
+    kind: "PRESENTIAL",
+    occasionId: occasion.id,
+    passPercent: null,
+    basePoints: 5,
+  });
+  const checkInResult = await checkInSelfAs(
+    { personId, ip: null },
+    { publicId: occasion.publicId },
+  );
+  if (!checkInResult.ok) throw new Error("check-in manual falló");
+  return { challengeId, checkInId: checkInResult.checkInId };
 }
 
 describe("retos: ciclo de vida", () => {
@@ -96,10 +95,10 @@ describe("retos: ciclo de vida", () => {
     const termId = await seedTerm();
     const adminId = await seedMember("retos.admin@eafit.edu.co");
     const base = {
-      kind: "TRIVIA" as const,
+      kind: "TRIVIA",
       title: "Trivia sintética",
       description: "Descripción",
-      audience: "ALL" as const,
+      audience: "ALL",
       audienceCommitteeIds: [],
       opensAt: new Date(Date.now() - 3_600_000),
       closesAt: new Date(Date.now() + 86_400_000),
@@ -171,7 +170,7 @@ describe("retos: ciclo de vida", () => {
   });
 
   it("publicar exige ventana futura y trivia con preguntas", async () => {
-    const termId = await seedTerm();
+    await seedTerm();
     const adminId = await seedMember("retos.publicar@eafit.edu.co");
     const { id: expired } = await createChallengeAs(
       { personId: adminId, ip: null },
@@ -189,7 +188,7 @@ describe("retos: ciclo de vida", () => {
       }),
     );
     await expect(publishChallengeAs({ personId: adminId, ip: null }, expired)).rejects.toThrow(
-      tList("T-2520")[0] ?? "",
+      tList("T-2520")[0],
     );
 
     const { id: noQuestions } = await createChallengeAs(
@@ -212,9 +211,8 @@ describe("retos: ciclo de vida", () => {
       .set({ kind: "TRIVIA", passPercent: 80 })
       .where(eq(challenge.id, noQuestions));
     await expect(publishChallengeAs({ personId: adminId, ip: null }, noQuestions)).rejects.toThrow(
-      tList("T-2520")[2] ?? "",
+      tList("T-2520")[2],
     );
-    void termId;
   });
 
   it("cancelar libera reservas, rechaza pendientes con T-2581 y emite challenge.rejected", async () => {
@@ -245,11 +243,7 @@ describe("retos: ciclo de vida", () => {
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("REJECTED");
     expect(participation?.reason).toBe(t("T-2581", { motivo: "Motivo de prueba" }));
-    const [rewardRow] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, participation?.rewardId ?? ""));
-    expect(rewardRow?.status).toBe("RELEASED");
+    expect(await rewardStatusOf(participation)).toBe("RELEASED");
     expect(await outboxTypes()).toContain("challenge.rejected");
   });
 
@@ -281,10 +275,10 @@ describe("retos: lecturas del miembro", () => {
   it("lista solo retos del público de cada miembro", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("gh");
-    const nuevo = await seedMember("retos.nuevo@eafit.edu.co");
-    const veterano = await seedVeteran("retos.veterano@eafit.edu.co");
-    const deComite = await seedVeteran("retos.comite@eafit.edu.co");
-    await seedCommitteeMembership(deComite, committeeId, termId);
+    const newcomer = await seedMember("retos.nuevo@eafit.edu.co");
+    const veteran = await seedVeteran("retos.veterano@eafit.edu.co");
+    const committeeOnly = await seedVeteran("retos.comite@eafit.edu.co");
+    await seedCommitteeMembership(committeeOnly, committeeId, termId);
 
     await seedChallenge(termId, { title: "Para todos", audience: "ALL" });
     await seedChallenge(termId, { title: "Para nuevos", audience: "NEW" });
@@ -299,9 +293,9 @@ describe("retos: lecturas del miembro", () => {
     const titles = async (personId: string) =>
       (await listChallengesForMember(personId, termId)).map((row) => row.title).sort();
 
-    expect(await titles(nuevo)).toEqual(["Para nuevos", "Para todos"]);
-    expect(await titles(veterano)).toEqual(["Para todos", "Para veteranos"]);
-    expect(await titles(deComite)).toEqual(["Para comité", "Para todos", "Para veteranos"]);
+    expect(await titles(newcomer)).toEqual(["Para nuevos", "Para todos"]);
+    expect(await titles(veteran)).toEqual(["Para todos", "Para veteranos"]);
+    expect(await titles(committeeOnly)).toEqual(["Para comité", "Para todos", "Para veteranos"]);
   });
 
   it("oculta correctIndex hasta que el reto cierra", async () => {
@@ -443,14 +437,16 @@ describe("retos: trivia", () => {
     const requestId = "5f0c1f0e-6f0a-4d53-9d5f-2f3c8f0f7a11";
     const answers = { challengeId: trivia, requestId, answers: [0] };
 
-    const deAna = await submitTriviaAs({ personId: ana, ip: null }, answers);
-    const deBruno = await submitTriviaAs({ personId: bruno, ip: null }, answers);
-    expect(deAna.ok && deAna.participation.status).toBe("COMPLETED");
-    expect(deBruno.ok && deBruno.participation.status).toBe("COMPLETED");
+    const fromAna = await submitTriviaAs({ personId: ana, ip: null }, answers);
+    const fromBruno = await submitTriviaAs({ personId: bruno, ip: null }, answers);
+    expect(fromAna.ok && fromAna.participation.status).toBe("COMPLETED");
+    expect(fromBruno.ok && fromBruno.participation.status).toBe("COMPLETED");
     expect(await balanceFor(bruno, termId)).toBe(5);
 
-    const repetida = await submitTriviaAs({ personId: bruno, ip: null }, answers);
-    expect(repetida.ok && repetida.participation.id).toBe(deBruno.ok && deBruno.participation.id);
+    const repeated = await submitTriviaAs({ personId: bruno, ip: null }, answers);
+    expect(repeated.ok && repeated.participation.id).toBe(
+      fromBruno.ok && fromBruno.participation.id,
+    );
     expect(await balanceFor(bruno, termId)).toBe(5);
     expect(
       await submitTriviaAs({ personId: bruno, ip: null }, { ...answers, requestId: "otra" }),
@@ -465,13 +461,13 @@ describe("retos: trivia", () => {
       text: "Fuimos a la actividad del comité y dejamos el registro completo.",
       keys: [],
     };
-    const pruebaDeAna = await submitEvidenceAs({ personId: ana, ip: null }, proof);
-    const pruebaDeBruno = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
-    expect(pruebaDeAna.ok && pruebaDeAna.participation.status).toBe("PENDING");
-    expect(pruebaDeBruno.ok && pruebaDeBruno.participation.status).toBe("PENDING");
-    const pruebaRepetida = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
-    expect(pruebaRepetida.ok && pruebaRepetida.participation.id).toBe(
-      pruebaDeBruno.ok && pruebaDeBruno.participation.id,
+    const anaEvidence = await submitEvidenceAs({ personId: ana, ip: null }, proof);
+    const brunoEvidence = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
+    expect(anaEvidence.ok && anaEvidence.participation.status).toBe("PENDING");
+    expect(brunoEvidence.ok && brunoEvidence.participation.status).toBe("PENDING");
+    const repeatedEvidence = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
+    expect(repeatedEvidence.ok && repeatedEvidence.participation.id).toBe(
+      brunoEvidence.ok && brunoEvidence.participation.id,
     );
   });
 
@@ -504,28 +500,24 @@ describe("retos: trivia", () => {
     const member = await resolveMemberContext(personId, termId);
     const settings = await loadGamificationSettings();
     await warmPool();
-    const results = await Promise.allSettled([
-      runCommand({ personId, ip: null }, (ctx) =>
-        submitTrivia(
-          ctx,
-          { challengeId, personId, requestId: "req-c-1", answers: [0] },
-          { member, settings, booster: null, campaign: null },
+    const results = await Promise.all(
+      ["req-c-1", "req-c-2"].map((requestId) =>
+        runCommand({ personId, ip: null }, (ctx) =>
+          submitTrivia(
+            ctx,
+            { challengeId, personId, requestId, answers: [0] },
+            { member, settings, booster: null, campaign: null },
+          ),
         ),
       ),
-      runCommand({ personId, ip: null }, (ctx) =>
-        submitTrivia(
-          ctx,
-          { challengeId, personId, requestId: "req-c-2", answers: [0] },
-          { member, settings, booster: null, campaign: null },
-        ),
-      ),
-    ]);
+    );
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("COMPLETED");
     expect(await balanceFor(personId, termId)).toBe(5);
-    expect(results.filter((result) => result.status === "fulfilled").length).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(results.map((result) => (result.ok ? "ok" : result.reason)).sort()).toEqual([
+      "ALREADY",
+      "ok",
+    ]);
   });
 
   it("bandera apagada, no elegible y reto programado se rechazan sin escribir", async () => {
@@ -539,13 +531,12 @@ describe("retos: trivia", () => {
     ).toEqual({ ok: false, reason: "DISABLED" });
 
     await enableGamification(personId);
-    // No elegible: veterano excluido de un reto para nuevos.
-    const veterano = await seedVeteran("retos.excluido@eafit.edu.co");
-    const soloNuevos = await seedTrivia(termId, { audience: "NEW" });
+    const veteran = await seedVeteran("retos.excluido@eafit.edu.co");
+    const newcomersOnly = await seedTrivia(termId, { audience: "NEW" });
     expect(
       await submitTriviaAs(
-        { personId: veterano, ip: null },
-        { challengeId: soloNuevos, requestId: "r-2", answers: [0] },
+        { personId: veteran, ip: null },
+        { challengeId: newcomersOnly, requestId: "r-2", answers: [0] },
       ),
     ).toEqual({ ok: false, reason: "NOT_ELIGIBLE" });
 
@@ -614,25 +605,17 @@ describe("retos: evidencia y revisión", () => {
     const personId = await seedMember("retos.revision@eafit.edu.co");
     await enableGamification(adminId);
 
-    const submit = (requestId: string) => submitEvidence(termId, personId, requestId);
-
-    // APPROVE → GRANTED + COMPLETED.
-    const approved = await submit("req-ap-1");
+    const approved = await submitEvidence(termId, personId, "req-ap-1");
     await reviewParticipationAs(
       { personId: adminId, ip: null },
       { participationId: approved.participationId, decision: "APPROVE" },
     );
     const approvedRow = await participationOf(approved.challengeId, personId);
     expect(approvedRow?.status).toBe("COMPLETED");
-    const [approvedReward] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, approvedRow?.rewardId ?? ""));
-    expect(approvedReward?.status).toBe("GRANTED");
+    expect(await rewardStatusOf(approvedRow)).toBe("GRANTED");
     expect(await balanceFor(personId, termId)).toBe(5);
 
-    // REJECT sin motivo → T-2564; con motivo → RELEASED + REJECTED.
-    const rejected = await submit("req-re-1");
+    const rejected = await submitEvidence(termId, personId, "req-re-1");
     await expect(
       reviewParticipationAs(
         { personId: adminId, ip: null },
@@ -649,13 +632,8 @@ describe("retos: evidencia y revisión", () => {
     );
     const rejectedRow = await participationOf(rejected.challengeId, personId);
     expect(rejectedRow?.status).toBe("REJECTED");
-    const [rejectedReward] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, rejectedRow?.rewardId ?? ""));
-    expect(rejectedReward?.status).toBe("RELEASED");
+    expect(await rewardStatusOf(rejectedRow)).toBe("RELEASED");
 
-    // Anular la aprobada → REVERSED + ANNULLED y saldo neto cero.
     await annulParticipationAs(
       { personId: adminId, ip: null },
       approved.participationId,
@@ -663,17 +641,12 @@ describe("retos: evidencia y revisión", () => {
     );
     const annulled = await participationOf(approved.challengeId, personId);
     expect(annulled?.status).toBe("ANNULLED");
-    const [annulledReward] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, annulled?.rewardId ?? ""));
-    expect(annulledReward?.status).toBe("REVERSED");
+    expect(await rewardStatusOf(annulled)).toBe("REVERSED");
     expect(await balanceFor(personId, termId)).toBe(0);
   });
 
-  // DT-344: las dos lecturas que alimentan las tablas del admin traen también la entrega anulada.
-  // Qué le muestra cada tabla (hoy, el código `ANNULLED`) lo fija
-  // `tests/unit/admin-participation-states.test.ts` y espera la decisión abierta 75.
+  // Qué muestra cada tabla del admin de la entrega anulada lo fija
+  // `tests/unit/admin-participation-states.test.ts`.
   it("una entrega anulada sigue llegando a la bandeja de revisión con «todas» y al detalle de su reto; sin «todas», la bandeja trae solo la pendiente", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("retos.bandeja.revisor@eafit.edu.co");
@@ -755,38 +728,17 @@ describe("retos: presencial con check-in", () => {
     const adminId = await seedMember("retos.mesa@eafit.edu.co");
     const personId = await seedMember("retos.manual@eafit.edu.co");
     await enableGamification(adminId);
-    const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
-    const challengeId = await seedChallenge(termId, {
-      kind: "PRESENTIAL",
-      occasionId: occasion.id,
-      passPercent: null,
-      basePoints: 5,
-    });
-
-    const checkInResult = await checkInSelfAs(
-      { personId, ip: null },
-      { publicId: occasion.publicId },
-    );
-    expect(checkInResult.ok).toBe(true);
-    if (!checkInResult.ok) return;
+    const { challengeId, checkInId } = await presentialPending(personId, termId);
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("PENDING");
-    const [reserved] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, participation?.rewardId ?? ""));
-    expect(reserved?.status).toBe("RESERVED");
+    expect(await rewardStatusOf(participation)).toBe("RESERVED");
     expect(await balanceFor(personId, termId)).toBe(0);
 
-    await decideInOwnOccasion(
-      { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "APPROVE" },
-    );
+    await decideInOwnOccasion({ personId: adminId, ip: null }, { checkInId, decision: "APPROVE" });
     const approved = await participationOf(challengeId, personId);
     expect(approved?.status).toBe("COMPLETED");
     expect(await balanceFor(personId, termId)).toBe(15);
 
-    // Rechazo sobre una ocasión manual nueva: libera la reserva y rechaza la entrega.
     const person2 = await seedMember("retos.manual2@eafit.edu.co");
     const occasion2 = await seedOccasion(termId, {
       points: 10,
@@ -810,11 +762,7 @@ describe("retos: presencial con check-in", () => {
     const rejected = await participationOf(challenge2, person2);
     expect(rejected?.status).toBe("REJECTED");
     expect(rejected?.reason).toBe(t("T-2579", { actividad: "Actividad manual" }));
-    const [released] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, rejected?.rewardId ?? ""));
-    expect(released?.status).toBe("RELEASED");
+    expect(await rewardStatusOf(rejected)).toBe("RELEASED");
     expect(await balanceFor(person2, termId)).toBe(0);
   });
 
@@ -823,32 +771,19 @@ describe("retos: presencial con check-in", () => {
     const adminId = await seedMember("retos.revisa.presencial@eafit.edu.co");
     const personId = await seedMember("retos.presencial.pendiente@eafit.edu.co");
     await enableGamification(adminId);
-    const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
-    const challengeId = await seedChallenge(termId, {
-      kind: "PRESENTIAL",
-      occasionId: occasion.id,
-      passPercent: null,
-      basePoints: 5,
-    });
-    const registered = await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId });
-    if (!registered.ok) throw new Error("check-in manual falló");
+    const { challengeId, checkInId } = await presentialPending(personId, termId);
     const pending = await participationOf(challengeId, personId);
     if (!pending) throw new Error("sin entrega presencial");
 
-    /** La entrega, su premio, el saldo y la asistencia, que es la que la decide. */
     const snapshot = async () => {
-      const delivery = await participationOf(challengeId, personId);
-      const [prize] = await db()
-        .select({ status: reward.status })
-        .from(reward)
-        .where(eq(reward.id, delivery?.rewardId ?? ""));
+      const participation = await participationOf(challengeId, personId);
       const [attendance] = await db()
         .select({ status: checkIn.status })
         .from(checkIn)
-        .where(eq(checkIn.id, registered.checkInId));
+        .where(eq(checkIn.id, checkInId));
       return {
-        participation: delivery?.status,
-        reward: prize?.status,
+        participation: participation?.status,
+        reward: await rewardStatusOf(participation),
         balance: await balanceFor(personId, termId),
         checkIn: attendance?.status,
       };
@@ -869,25 +804,17 @@ describe("retos: presencial con check-in", () => {
         () => null,
         (reason: unknown) => reason,
       );
-      // Sin la guarda, aprobar confirmaba el premio con la asistencia todavía pendiente.
+      // Sin la guarda, aprobar confirmaría el premio con la asistencia todavía pendiente.
       expect(await snapshot()).toEqual(untouched);
       expect(error).toBeInstanceOf(DomainError);
       expect((error as DomainError).message).toBe(t("T-032"));
     }
-    const reviewed = await db()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "challenge.reviewed"), eq(auditLog.entityId, pending.id)));
-    expect(reviewed).toHaveLength(0);
+    expect(await auditRows("challenge.reviewed", pending.id)).toHaveLength(0);
     const emitted = await outboxTypes();
     expect(emitted).not.toContain("challenge.completed");
     expect(emitted).not.toContain("challenge.rejected");
 
-    // La asistencia sigue siendo la que decide la entrega.
-    await decideInOwnOccasion(
-      { personId: adminId, ip: null },
-      { checkInId: registered.checkInId, decision: "APPROVE" },
-    );
+    await decideInOwnOccasion({ personId: adminId, ip: null }, { checkInId, decision: "APPROVE" });
     expect(await snapshot()).toEqual({
       participation: "COMPLETED",
       reward: "GRANTED",
@@ -895,14 +822,14 @@ describe("retos: presencial con check-in", () => {
       checkIn: "APPROVED",
     });
 
-    // Ya decidida, la revisión responde por el estado antes que por el formato (ADR-122 regla 7).
+    // Ya decidida, la revisión responde por el estado antes que por el formato (ADR-122).
     for (const decision of ["APPROVE", "REJECT"] as const) {
       await expect(
         reviewParticipationAs(
           { personId: adminId, ip: null },
           { participationId: pending.id, decision, reason: "Ya está decidida" },
         ),
-      ).rejects.toThrow(t("T-676", { estado: (tList("T-3266")[1] ?? "").toLowerCase() }));
+      ).rejects.toThrow(t("T-676", { estado: tList("T-3266")[1].toLowerCase() }));
     }
   });
 
@@ -924,19 +851,10 @@ describe("retos: presencial con check-in", () => {
           { personId: adminId, ip: null },
           { participationId: result.participation.id, decision, reason: "No es una evidencia" },
         ),
-      ).rejects.toThrow(t("T-676", { estado: (tList("T-3266")[1] ?? "").toLowerCase() }));
+      ).rejects.toThrow(t("T-676", { estado: tList("T-3266")[1].toLowerCase() }));
     }
 
-    const reviewed = await db()
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.action, "challenge.reviewed"),
-          eq(auditLog.entityId, result.participation.id),
-        ),
-      );
-    expect(reviewed).toHaveLength(0);
+    expect(await auditRows("challenge.reviewed", result.participation.id)).toHaveLength(0);
     expect(await balanceFor(personId, termId)).toBe(5);
   });
 
@@ -945,35 +863,17 @@ describe("retos: presencial con check-in", () => {
     const adminId = await seedMember("retos.anula@eafit.edu.co");
     const personId = await seedMember("retos.anulado@eafit.edu.co");
     await enableGamification(adminId);
-    const occasion = await seedOccasion(termId, { points: 10, approval: "MANUAL" });
-    const challengeId = await seedChallenge(termId, {
-      kind: "PRESENTIAL",
-      occasionId: occasion.id,
-      passPercent: null,
-      basePoints: 5,
-    });
-    const checkInResult = await checkInSelfAs(
-      { personId, ip: null },
-      { publicId: occasion.publicId },
-    );
-    if (!checkInResult.ok) throw new Error("check-in manual falló");
-    await decideInOwnOccasion(
-      { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "APPROVE" },
-    );
+    const { challengeId, checkInId } = await presentialPending(personId, termId);
+    await decideInOwnOccasion({ personId: adminId, ip: null }, { checkInId, decision: "APPROVE" });
     expect(await balanceFor(personId, termId)).toBe(15);
 
     await decideInOwnOccasion(
       { personId: adminId, ip: null },
-      { checkInId: checkInResult.checkInId, decision: "CANCEL", reason: "Error de registro" },
+      { checkInId, decision: "CANCEL", reason: "Error de registro" },
     );
     const participation = await participationOf(challengeId, personId);
     expect(participation?.status).toBe("ANNULLED");
-    const [rewardRow] = await db()
-      .select()
-      .from(reward)
-      .where(eq(reward.id, participation?.rewardId ?? ""));
-    expect(rewardRow?.status).toBe("REVERSED");
+    expect(await rewardStatusOf(participation)).toBe("REVERSED");
     expect(await balanceFor(personId, termId)).toBe(0);
   });
 
@@ -982,7 +882,6 @@ describe("retos: presencial con check-in", () => {
     const personId = await seedMember("retos.tarde@eafit.edu.co");
     await enableGamification(personId);
     const occasion = await seedOccasion(termId, { points: 10, approval: "AUTO" });
-    // Reto ya cerrado cuando llega el check-in.
     const challengeId = await seedChallenge(termId, {
       kind: "PRESENTIAL",
       occasionId: occasion.id,

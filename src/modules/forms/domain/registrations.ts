@@ -1,12 +1,13 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { getEdition, listEditions } from "@/modules/events";
+import type { Page, PageRequest } from "@/db/rows";
+import { editionLabel, getEdition, listEditions } from "@/modules/events";
 import { getPeopleByIds } from "@/modules/people";
 import { editionRegistration } from "../schema";
 
-// Inscripciones a ediciones (ADR-013, ADR-037 regla 5): nacen de la acción `editionId` de un formulario.
+// Inscripciones a ediciones (ADR-013, ADR-037): nacen de la acción `editionId` de un formulario.
 
-export type RegistrationRecord = typeof editionRegistration.$inferSelect;
+type RegistrationRecord = typeof editionRegistration.$inferSelect;
 
 export interface RegistrationRow extends RegistrationRecord {
   fullName: string;
@@ -14,17 +15,29 @@ export interface RegistrationRow extends RegistrationRecord {
   editionName: string;
 }
 
-export interface RegistrationListParams {
+interface RegistrationListParams extends PageRequest {
   editionId: string;
   q: string;
-  page: number;
-  pageSize: number;
 }
 
-/** Inscritos de una edición con nombre y correo; la búsqueda filtra por nombre o correo en la página completa. */
+function toRow(
+  row: RegistrationRecord,
+  people: Awaited<ReturnType<typeof getPeopleByIds>>,
+  edition: Awaited<ReturnType<typeof getEdition>>,
+): RegistrationRow {
+  const person = people.get(row.personId);
+  return {
+    ...row,
+    fullName: person?.fullName ?? "",
+    email: person?.email ?? "",
+    editionName: edition?.name ?? "",
+  };
+}
+
+/** La búsqueda y la paginación van en memoria: el nombre y el correo son de `people`. */
 export async function listRegistrations(
   params: RegistrationListParams,
-): Promise<{ rows: RegistrationRow[]; total: number }> {
+): Promise<Page<RegistrationRow>> {
   const [rows, edition] = await Promise.all([
     getDb()
       .select()
@@ -36,12 +49,7 @@ export async function listRegistrations(
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   const needle = params.q.trim().toLowerCase();
   const all = rows
-    .map((row) => ({
-      ...row,
-      fullName: people.get(row.personId)?.fullName ?? "",
-      email: people.get(row.personId)?.email ?? "",
-      editionName: edition?.name ?? "",
-    }))
+    .map((row) => toRow(row, people, edition))
     .filter(
       (row) =>
         !needle ||
@@ -65,15 +73,9 @@ export async function getRegistration(id: string): Promise<RegistrationRow | nul
     getPeopleByIds([row.personId]),
     getEdition(row.editionId),
   ]);
-  return {
-    ...row,
-    fullName: people.get(row.personId)?.fullName ?? "",
-    email: people.get(row.personId)?.email ?? "",
-    editionName: edition?.name ?? "",
-  };
+  return toRow(row, people, edition);
 }
 
-/** Inscripciones de una persona con el nombre de la edición (pestaña Formularios de la 360, edición pública). */
 export async function listRegistrationsByPerson(
   personId: string,
 ): Promise<
@@ -93,33 +95,27 @@ export async function listRegistrationsByPerson(
     const edition = byId.get(row.editionId);
     return {
       ...row,
-      editionName: edition ? `${edition.eventName} · ${edition.name}` : "",
+      editionName: edition ? editionLabel(edition) : "",
       eventSlug: edition?.eventSlug ?? "",
       editionSlug: edition?.slug ?? "",
     };
   });
 }
 
-/** Cuántos inscritos vigentes tiene cada edición (columna del admin de ediciones). */
 export async function countRegistrationsByEdition(
   editionIds: string[],
 ): Promise<Map<string, number>> {
-  const map = new Map<string, number>();
   if (editionIds.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb()
     .select({ editionId: editionRegistration.editionId, n: count() })
     .from(editionRegistration)
     .where(inArray(editionRegistration.editionId, editionIds))
     .groupBy(editionRegistration.editionId);
-  for (const row of rows) {
-    map.set(row.editionId, row.n);
-  }
-  return map;
+  return new Map(rows.map((row) => [row.editionId, row.n]));
 }
 
-/** Si la persona ya está inscrita a la edición (botón T-869 en la edición pública). */
 export async function isRegistered(editionId: string, personId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: editionRegistration.id })

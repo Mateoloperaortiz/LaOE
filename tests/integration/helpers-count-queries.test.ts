@@ -1,16 +1,13 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { term } from "@/modules/terms/schema";
 import { seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// El ayudante que cuenta consultas (ciclo 8, DT-224, DT-225 y DT-294): lo que afirma una prueba de
-// «esta lectura hace N consultas» vale lo que valga esta cuenta.
-
-const db = () => getDb();
+// Toda prueba de «esta lectura hace N consultas» vale lo que valga esta cuenta.
 
 describe("ayudante que cuenta las consultas de una lectura", () => {
   beforeEach(truncateAll);
@@ -68,13 +65,12 @@ describe("ayudante que cuenta las consultas de una lectura", () => {
 
   it("deja de contar al terminar, también cuando la función falla", async () => {
     const original = Client.prototype.query;
-    const seen: string[] = [];
 
     await expect(
       countQueries(async () => {
         await db().execute(sql`select 1`);
         throw new Error("falla de la lectura");
-      }).then(({ queries }) => seen.push(...queries.map((query) => query.text))),
+      }),
     ).rejects.toThrow("falla de la lectura");
     expect(Client.prototype.query).toBe(original);
 
@@ -83,7 +79,6 @@ describe("ayudante que cuenta las consultas de una lectura", () => {
     });
     await db().execute(sql`select 3`);
 
-    expect(seen).toEqual([]);
     expect(queries.map((query) => query.text)).toEqual(["select 2"]);
   });
 

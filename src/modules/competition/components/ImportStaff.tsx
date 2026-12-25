@@ -1,0 +1,206 @@
+"use client";
+
+import { useState } from "react";
+import { t, tList } from "@/shared/copy/client";
+import { formRaw } from "@/shared/lib/form-data";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
+
+// Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
+// «Guardar» manda la huella de esa revisión.
+
+export interface StaffPreviewState {
+  summary: string;
+  changes: string;
+  warnings: string[];
+  partial: string[];
+  removals: string[];
+  bases: Array<{
+    name: string;
+    location: string | null;
+    roles: Array<{ label: string; names: string }>;
+  }>;
+  /** Hay algo que guardar: si la jornada ya tiene ese personal, no se ofrece «Guardar». */
+  canSave: boolean;
+  save: string;
+}
+
+export interface ImportStaffState {
+  attempt: number;
+  day: "1" | "2";
+  text: string;
+  errors: string[];
+  notice: string | null;
+  fingerprint: string | null;
+  preview: StaffPreviewState | null;
+}
+
+const IMPORT_STAFF_IDLE: ImportStaffState = {
+  attempt: 0,
+  day: "1",
+  text: "",
+  errors: [],
+  notice: null,
+  fingerprint: null,
+  preview: null,
+};
+
+type Props = {
+  competitionId: string;
+  action: (state: ImportStaffState, form: FormData) => Promise<ImportStaffState>;
+};
+
+function PreviewList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="font-semibold">{title}</p>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Preview({ preview }: { preview: StaffPreviewState }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="font-semibold">{preview.summary}</p>
+      <p className="text-sm text-tinta-suave">{preview.changes}</p>
+      {preview.warnings.length > 0 ? (
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-oe-orange">
+          {preview.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      ) : null}
+      <PreviewList title={t("T-3132")} items={preview.partial} />
+      <PreviewList title={t("T-3134")} items={preview.removals} />
+      <ol className="m-0 flex list-none flex-col divide-y divide-borde p-0 text-sm">
+        {preview.bases.map((base) => (
+          <li key={base.name} className="flex flex-col gap-1 py-2">
+            <p className="font-semibold">
+              {base.name}
+              {base.location ? (
+                <span className="font-normal text-tinta-suave"> · {base.location}</span>
+              ) : null}
+            </p>
+            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+              {base.roles.map((role) => (
+                <div key={role.label} className="contents">
+                  <dt className="text-tinta-suave">{role.label}</dt>
+                  <dd className="m-0">{role.names}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function StaffForm({
+  competitionId,
+  state,
+  submit,
+  pending,
+}: {
+  competitionId: string;
+  state: ImportStaffState;
+  submit: (form: FormData) => void;
+  pending: boolean;
+}) {
+  // Lo revisado vale solo para lo que se pegó y la jornada elegida: si cambian, se revisa otra vez.
+  const [dirty, setDirty] = useState(false);
+  const preview = dirty ? null : state.preview;
+  return (
+    <ActionForm action={submit} className="mt-3 flex flex-col gap-3">
+      <input type="hidden" name="competitionId" value={competitionId} />
+      <input type="hidden" name="fingerprint" value={dirty ? "" : (state.fingerprint ?? "")} />
+      <SheetHelp id="personal">{t("T-3125")}</SheetHelp>
+      <label htmlFor="personal-jornada" className="flex max-w-xs flex-col gap-1">
+        <span className="font-semibold">{t("T-3127")}</span>
+        <select
+          id="personal-jornada"
+          name="day"
+          defaultValue={state.day}
+          onChange={() => setDirty(true)}
+          className={inputClass}
+        >
+          {tList("T-3048").map((label, index) => (
+            <option key={label} value={String(index + 1)}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <SheetField
+        id="personal"
+        label={t("T-3126")}
+        rows={10}
+        autoComplete="off"
+        defaultValue={state.text}
+        onChange={() => setDirty(true)}
+      />
+      <SheetErrors errors={state.errors} />
+      {state.notice && !dirty ? (
+        <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
+          {state.notice}
+        </output>
+      ) : null}
+      {preview ? <Preview preview={preview} /> : null}
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="submit"
+          name="intent"
+          value="preview"
+          className={preview?.canSave ? "boton-secundario" : "boton-primario"}
+          disabled={pending}
+        >
+          {pending ? t("T-3020") : t("T-3128")}
+        </button>
+        {preview?.canSave ? (
+          <button
+            type="submit"
+            name="intent"
+            value="apply"
+            className="boton-primario"
+            disabled={pending}
+          >
+            {preview.save}
+          </button>
+        ) : null}
+      </div>
+    </ActionForm>
+  );
+}
+
+export function ImportStaff({ competitionId, action }: Props) {
+  const [state, submit, pending] = useSheetAction(
+    action,
+    IMPORT_STAFF_IDLE,
+    // Sin respuesta no hay vista previa que valga: se vuelve a pedir con la hoja que quedó escrita.
+    (payload) => ({
+      day: formRaw(payload, "day") === "2" ? ("2" as const) : ("1" as const),
+      notice: null,
+      fingerprint: null,
+      preview: null,
+    }),
+  );
+  return (
+    <details className="rounded-xl border border-borde p-4" open={state.attempt > 0}>
+      <summary className="cursor-pointer font-semibold">{t("T-3124")}</summary>
+      <StaffForm
+        key={state.attempt}
+        competitionId={competitionId}
+        state={state}
+        submit={submit}
+        pending={pending}
+      />
+    </details>
+  );
+}

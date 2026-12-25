@@ -1,9 +1,10 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedCard, seedOrganization, seedPipeline } from "../factories";
 import { test } from "./fixtures";
-import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
+import { holdPost } from "./hold-post";
+import { expectSameDocument, markDocument } from "./same-document";
+import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -29,7 +30,6 @@ async function seedLongBoard() {
       if (stage.id === origin.id && index === 12) movedCard = { id, title };
     }
   }
-  await closeDb();
   return { pipelineId: pipeline.id, origin, destination, movedCard };
 }
 
@@ -63,8 +63,7 @@ test("arrastrar una tarjeta entre columnas conserva la posición del tablero", a
   expect(to.y).toBeLessThan(targetBox.y + targetBox.height);
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(500);
-  const marker = crypto.randomUUID();
-  await page.evaluate((value) => Reflect.set(window, "__e2eKanbanDocument", value), marker);
+  const marker = await markDocument(page);
   const finish = await trackScroll(page);
   const { started, release } = await holdPost(page, `**${path}*`);
   const response = page.waitForResponse(
@@ -95,6 +94,6 @@ test("arrastrar una tarjeta entre columnas conserva la posición del tablero", a
   await expect(originColumn.getByRole("listitem")).toHaveCount(19);
   await expect(destinationColumn.getByRole("listitem")).toHaveCount(21);
   await expect(board).toHaveAttribute("aria-busy", "false");
-  expect(await page.evaluate(() => Reflect.get(window, "__e2eKanbanDocument"))).toBe(marker);
+  await expectSameDocument(page, marker);
   expectNoPageJump(await finish(), before);
 });

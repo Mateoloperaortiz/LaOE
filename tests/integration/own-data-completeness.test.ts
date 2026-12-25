@@ -76,8 +76,7 @@ let personId = "";
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
+vi.mock("@/modules/identity/current", () => ({
   getActor: () => Promise.resolve({ personId, otpVerifiedAt: new Date() }),
 }));
 const { GET } = await import("@/app/api/mis-datos/route");
@@ -179,6 +178,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
             termId,
             source: "CHALLENGE",
             participationId,
+            expectedTarget: { challengeId },
             base: 10,
             personalPercent: 0,
             campaignPercent: 0,
@@ -425,7 +425,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
         id: `${prefix}-asistencia`,
         reason: "NOTA_INTERNA_SECRETA",
       });
-      // El libro es el único escritor de los movimientos, también en pruebas (ADR-119 regla 8).
+      // El libro es el único escritor de los movimientos, también en pruebas (ADR-119).
       await runCommand({ personId: other, ip: null }, (ctx) =>
         adjustPoints(ctx, { personId: who, termId, points: 1, reason: "NOTA_INTERNA_SECRETA" }),
       );
@@ -563,12 +563,8 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
     const termId = await seedTerm();
     personId = await seedMember("titular.auditoria@example.test");
     const other = await seedMember("otra.auditoria@example.test");
-    const committees = [
-      await seedCommittee("export-auditoria-a"),
-      await seedCommittee("export-auditoria-b"),
-    ];
-    const committeeId = committees[0];
-    if (!committeeId) throw new Error("Falta el comité sintético");
+    const committeeId = await seedCommittee("export-auditoria-a");
+    const committees = [committeeId, await seedCommittee("export-auditoria-b")];
     const leaderRuleId = await seedRule(termId, "lider-auditoria", {
       committeeId,
       computation: "LEADER_SCORE",
@@ -583,7 +579,7 @@ describe("Mis datos incluye las categorías de la política con aislamiento por 
         await markOnboardingStep(ctx, who, termId, "exportacion");
         await scoreCriterion(
           ctx,
-          { scope: "COMMITTEE", committeeId, termId },
+          { committeeId, termId },
           { personId: who, ruleId: leaderRuleId, value: 10, note: "" },
           { personName: "Persona sintética", committeeName: "Comité sintético", closed: false },
         );

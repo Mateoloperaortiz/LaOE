@@ -3,13 +3,14 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { committeeCapabilities } from "@/app/_authz/committee";
 import { canOperateOccasion } from "@/app/_authz/occasion";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { markOnboardingStepAs } from "@/modules/crm";
 import { onboardingProgress } from "@/modules/crm/schema";
 import { getPublicForm, submitFormAs } from "@/modules/forms";
 import { editionRegistration, formSubmission } from "@/modules/forms/schema";
 import { issueCarnet } from "@/modules/identity/domain/carnet";
+import { ForbiddenError } from "@/modules/identity/domain/errors";
 import { createSession, resolveActor } from "@/modules/identity/domain/session";
 import { permission } from "@/modules/identity/schema";
 import { checkInSelfAs, hostCheckInAs } from "@/modules/participation/domain/commands";
@@ -33,9 +34,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 async function onLeave(personId: string) {
   await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -81,13 +80,17 @@ describe("consulta de Mi OE en licencia", () => {
     });
     expect(await db().select().from(permission)).toHaveLength(3);
     await runCommand({ personId: actor.personId, ip: null }, (ctx) =>
-      updateOwnContact(ctx, personId, { phone: "3001234567", personalEmail: "propia@example.com" }),
+      updateOwnContact(ctx, personId, {
+        phone: "3001234567",
+        personalEmail: "propia@example.com",
+        cardUid: "00 11 22 33",
+      }),
     );
     expect(await getPersonRecord(personId)).toMatchObject({
       phone: "+573001234567",
       personalEmail: "propia@example.com",
     });
-    await expect(issueCarnet(personId)).rejects.toThrow();
+    await expect(issueCarnet(personId)).rejects.toThrow(ForbiddenError);
     await db()
       .update(person)
       .set({ sessionsRevokedAt: new Date(Date.now() + 1000) })
@@ -99,11 +102,10 @@ describe("consulta de Mi OE en licencia", () => {
     expect(await resolveActor(session.token)).toBeNull();
   });
 
-  // DT-383. `committeeCapabilities` y `canOperateOccasion` le dan todo a `actor.isAdmin` sin preguntar
-  // `canOperate`, que es lo que `assertLeader` sí pregunta (DT-356). Hoy eso no abre nada: a quien no
-  // participa `resolveActor` no le carga permisos, y sin permisos no hay `isAdmin`. Acá queda fijado
-  // por el camino de la sesión, que es por donde llega el actor de todo request. La persona no tiene
-  // cargo de dirección: lo que conserva un cargo en licencia es la decisión abierta 7 (DT-024).
+  // `committeeCapabilities` y `canOperateOccasion` le dan todo a `actor.isAdmin` sin preguntar si
+  // participa. No abre nada porque `resolveActor` no le carga permisos a quien no participa, y acá
+  // queda fijado por el camino de la sesión. Lo que conserva un cargo en licencia es la decisión
+  // abierta 7.
   it("quien es ADMIN y líder de un comité, en licencia, no recibe ninguna capacidad sobre el comité ni opera sus ocasiones: su sesión llega sin permisos", async () => {
     const personId = await seedMember("admin.licencia@eafit.edu.co");
     const committeeId = await seedCommittee("capacidades");

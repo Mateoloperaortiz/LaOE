@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { splitCopyList } from "@/shared/copy/format";
-import { textosCliente } from "@/shared/copy/textos.client.generated";
-import { textos } from "@/shared/copy/textos.generated";
+import { clientCopyCatalog } from "@/shared/copy/textos.client.generated";
+import { copyCatalog } from "@/shared/copy/textos.generated";
 import {
   CLIENT_COPY_TARGET,
   COPY_SOURCE,
@@ -22,19 +22,19 @@ import {
 
 describe("catálogo de textos", () => {
   it("el generado coincide con docs/14: si falla, corré npm run copy:sync", () => {
-    expect(textos).toEqual(parseCopy(readFileSync(COPY_SOURCE, "utf8")));
+    expect(copyCatalog).toEqual(parseCopy(readFileSync(COPY_SOURCE, "utf8")));
   });
 
   it("el subconjunto de cliente trae los códigos que usa el navegador: si falla, corré npm run copy:sync", () => {
     const entries = parseCopy(readFileSync(COPY_SOURCE, "utf8"));
-    expect(textosCliente).toEqual(clientCopyOf(entries, collectClientCodes()));
+    expect(clientCopyCatalog).toEqual(clientCopyOf(entries, collectClientCodes()));
   });
 
   it("el subconjunto de cliente es una fracción del catálogo y no lleva metadatos editoriales", () => {
-    const codes = Object.keys(textosCliente);
+    const codes = Object.keys(clientCopyCatalog);
     expect(codes.length).toBeGreaterThan(0);
-    expect(codes.length).toBeLessThan(Object.keys(textos).length / 4);
-    expect(Object.values(textosCliente).every((text) => typeof text === "string")).toBe(true);
+    expect(codes.length).toBeLessThan(Object.keys(copyCatalog).length / 4);
+    expect(Object.values(clientCopyCatalog).every((text) => typeof text === "string")).toBe(true);
   });
 
   it("un código de cliente que no está en el inventario detiene la generación", () => {
@@ -53,12 +53,11 @@ describe("catálogo de textos", () => {
   });
 });
 
-// DT-365: `tLabels` y la tabla de pares comparan posiciones y leen la misma lista que el código, así
-// que ninguna prueba ve una lista del inventario con las mismas piezas en otro orden: cada valor
-// pasaría a mostrar la etiqueta de otro. Un reorden solo llega al código por `copy:sync`, y ahí se
-// detiene hasta que alguien lo confirme (ADR-128 regla 9).
+// Ninguna otra prueba ve una lista del inventario con las mismas piezas en otro orden: cada valor
+// mostraría la etiqueta de otro. `copy:sync` se detiene ahí hasta que alguien lo confirme
+// (ADR-128).
 describe("copy:sync compara el orden de cada lista con el del generado anterior", () => {
-  const sanctions = textos["T-2229"].text;
+  const sanctions = copyCatalog["T-2229"].text;
   const inverted = splitCopyList(sanctions).reverse().join(" · ");
 
   it("devuelve el código de la lista que trae las mismas piezas en otro orden", () => {
@@ -99,7 +98,7 @@ describe("copy:sync compara el orden de cada lista con el del generado anterior"
   it("lee del generado de verdad los textos que trae el catálogo, sin importarlo", () => {
     const read = generatedTexts(readFileSync(COPY_TARGET, "utf8"));
     expect(read).toEqual(
-      Object.fromEntries(Object.entries(textos).map(([code, entry]) => [code, entry.text])),
+      Object.fromEntries(Object.entries(copyCatalog).map(([code, entry]) => [code, entry.text])),
     );
   });
 
@@ -134,9 +133,10 @@ describe("copy:sync no escribe una lista reordenada sin que se la confirmen", ()
   });
 
   const BEFORE = [row("T-001", "Título"), row("T-002", "Borrador · Abierto · Cerrado")];
+  const INVERTED = [row("T-001", "Título"), row("T-002", "Cerrado · Abierto · Borrador")];
 
   it("con una lista invertida en el inventario no escribe ninguno de los dos generados y nombra el código", () => {
-    house([row("T-001", "Título"), row("T-002", "Cerrado · Abierto · Borrador")], BEFORE);
+    house(INVERTED, BEFORE);
     const untouched = generated();
 
     const result = syncCopy({ root });
@@ -173,7 +173,7 @@ describe("copy:sync no escribe una lista reordenada sin que se la confirmen", ()
   });
 
   it("confirmado el código, escribe los dos generados con el orden nuevo", () => {
-    house([row("T-001", "Título"), row("T-002", "Cerrado · Abierto · Borrador")], BEFORE);
+    house(INVERTED, BEFORE);
 
     const result = syncCopy({ root, confirmed: " T-002 " });
 
@@ -183,15 +183,7 @@ describe("copy:sync no escribe una lista reordenada sin que se la confirmen", ()
   });
 
   it("confirmar una lista no deja pasar otra: la nombra y no escribe nada", () => {
-    const before = [...BEFORE, row("T-003", "Sí · No")];
-    house(
-      [
-        row("T-001", "Título"),
-        row("T-002", "Cerrado · Abierto · Borrador"),
-        row("T-003", "No · Sí"),
-      ],
-      before,
-    );
+    house([...INVERTED, row("T-003", "No · Sí")], [...BEFORE, row("T-003", "Sí · No")]);
     const untouched = generated();
 
     expect(syncCopy({ root, confirmed: "T-002" }).reordered).toEqual(["T-003"]);
@@ -201,7 +193,7 @@ describe("copy:sync no escribe una lista reordenada sin que se la confirmen", ()
   });
 
   it("si no hay generado anterior, escribe los dos y avisa que no comparó", () => {
-    house([row("T-001", "Título"), row("T-002", "Cerrado · Abierto · Borrador")], null);
+    house(INVERTED, null);
 
     const result = syncCopy({ root });
 
@@ -212,8 +204,8 @@ describe("copy:sync no escribe una lista reordenada sin que se la confirmen", ()
   });
 
   it("si el generado anterior no se puede leer, escribe los dos y lo avisa", () => {
-    house([row("T-001", "Título"), row("T-002", "Cerrado · Abierto · Borrador")], null);
-    writeFileSync(join(root, COPY_TARGET), "export const textos = ;\n");
+    house(INVERTED, null);
+    writeFileSync(join(root, COPY_TARGET), "export const copyCatalog = ;\n");
 
     const result = syncCopy({ root });
 

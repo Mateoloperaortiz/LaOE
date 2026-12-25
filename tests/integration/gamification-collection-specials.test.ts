@@ -12,9 +12,8 @@ import {
 import { countQueries } from "../helpers/queries";
 import { truncateAll } from "./db";
 
-// Ediciones especiales en la colección (ADR-067 regla 9): cada una sale con el título de la ocasión
-// o del reto que la sostiene. Lo que la colección devuelve de ellas se fija primero, y después
-// cuántas consultas le cuesta (DT-294).
+// Ediciones especiales en la colección (ADR-067): cada una sale con el título de la ocasión o del
+// reto que la sostiene.
 
 let badgeCounter = 0;
 
@@ -34,7 +33,7 @@ async function seedSpecial(
   const code = `especial-${String(badgeCounter).padStart(3, "0")}`;
   const badgeId = await seedSpecialBadge(code, target, {
     name: `Edición especial ${badgeCounter}`,
-    active: overrides.active ?? true,
+    ...overrides,
   });
   if (holder) {
     await seedAchievement(holder.personId, badgeId, holder.termId, {
@@ -47,8 +46,8 @@ async function seedSpecial(
 
 const summary = (collection: Awaited<ReturnType<typeof collectionFor>>) =>
   collection.specials
-    .map((item) => [item.badge.code, item.origin, item.achievement.badgeId === item.badge.id])
-    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    .toSorted((a, b) => a.badge.code.localeCompare(b.badge.code))
+    .map((item) => [item.badge.code, item.origin, item.achievement.badgeId === item.badge.id]);
 
 describe("colección: ediciones especiales con su origen", () => {
   beforeEach(truncateAll);

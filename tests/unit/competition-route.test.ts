@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { teamRouteSchema, toRouteStops } from "@/modules/competition/domain/route-pure";
+import { DIAS } from "../helpers/hub";
 
 // El recorrido de un equipo (ADR-097): una parada por rotación, con base, rival y resultado desde el
 // punto de vista del equipo. Sin ids.
@@ -11,10 +12,10 @@ const team = (id: string, number: number) => ({
   color: null,
 });
 const rotations = [
-  { id: "r2", day: 1, number: 2, status: "ACTIVE" as const },
-  { id: "r1", day: 1, number: 1, status: "CLOSED" as const },
-  { id: "r16", day: 2, number: 16, status: "PENDING" as const },
-  { id: "r3", day: 1, number: 3, status: "PENDING" as const },
+  { id: "r2", day: 1 as const, number: 2, status: "ACTIVE" as const },
+  { id: "r1", day: 1 as const, number: 1, status: "CLOSED" as const },
+  { id: "r16", day: 2 as const, number: 16, status: "PENDING" as const },
+  { id: "r3", day: 1 as const, number: 3, status: "PENDING" as const },
 ];
 const base = (name: string, kind: "NORMAL" | "MACRO" = "NORMAL") => ({
   name,
@@ -33,35 +34,40 @@ describe("recorrido de un equipo", () => {
           base: base("Base 1"),
           teamA: team("t7", 7),
           teamB: team("t9", 9),
-          outcome: "B_WIN",
+          official: "B_WIN",
+          points: null,
         },
         {
           rotationId: "r2",
           base: base("Inflable", "MACRO"),
           teamA: team("t3", 3),
           teamB: team("t7", 7),
-          outcome: "B_WIN",
+          official: "B_WIN",
+          points: null,
         },
         {
           rotationId: "r3",
           base: base("Base 3"),
           teamA: team("t7", 7),
           teamB: team("t4", 4),
-          outcome: null,
+          official: null,
+          points: null,
         },
         {
           rotationId: "r16",
           base: base("Base 16"),
           teamA: team("t5", 5),
           teamB: team("t7", 7),
-          outcome: "DRAW",
+          official: "DRAW",
+          points: null,
         },
         {
           rotationId: "r1",
           base: base("Base 2"),
           teamA: team("t1", 1),
           teamB: team("t2", 2),
-          outcome: "A_WIN",
+          official: "A_WIN",
+          points: null,
         },
       ],
     });
@@ -108,7 +114,6 @@ describe("recorrido de un equipo", () => {
           base: base("Base 1"),
           teamA: team("t7", 7),
           teamB: team("t9", 9),
-          outcome: "A_WIN",
           official: "A_WIN",
           points: { a: 2000, b: 0 },
         },
@@ -117,7 +122,6 @@ describe("recorrido de un equipo", () => {
           base: base("Base 2"),
           teamA: team("t7", 7),
           teamB: team("t3", 3),
-          outcome: "A_WIN",
           official: "B_WIN",
           points: { a: 0, b: 1000 },
         },
@@ -132,13 +136,13 @@ describe("recorrido de un equipo", () => {
 
 const competitionModule = vi.hoisted(() => ({ getTeamRoute: vi.fn() }));
 vi.mock("@/modules/competition", () => competitionModule);
-vi.mock("@/env", () => ({ getEnv: () => ({ PUBLIC_API_ORIGINS: ["https://dias.oeeafit.com"] }) }));
+vi.mock("@/env", () => import("../helpers/hub"));
 
 describe("ruta GET /api/v1/the-games/[slug]/equipos/[numero]", async () => {
   const { GET } = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
-  const call = (slug: string, numero: string) =>
-    GET(new Request(`http://localhost/api/v1/the-games/${slug}/equipos/${numero}`), {
-      params: Promise.resolve({ slug, numero }),
+  const call = (slug: string, teamNumber: string) =>
+    GET(new Request(`http://localhost/api/v1/the-games/${slug}/equipos/${teamNumber}`), {
+      params: Promise.resolve({ slug, numero: teamNumber }),
     });
 
   beforeEach(() => vi.resetAllMocks());
@@ -150,7 +154,7 @@ describe("ruta GET /api/v1/the-games/[slug]/equipos/[numero]", async () => {
     expect(ok.headers.get("cache-control")).toBe(
       "public, max-age=5, s-maxage=5, stale-while-revalidate=30",
     );
-    expect(ok.headers.get("access-control-allow-origin")).toBe("https://dias.oeeafit.com");
+    expect(ok.headers.get("access-control-allow-origin")).toBe(DIAS);
     expect(competitionModule.getTeamRoute).toHaveBeenCalledWith("the-games-2026", 7);
     expect((await call("the-games-2026", "0")).status).toBe(404);
     expect((await call("the-games-2026", "100")).status).toBe(404);

@@ -1,18 +1,24 @@
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { publicationStatus } from "@/db/enums";
+import { duplicateError } from "@/db/errors";
+import { containsText, filterBy, resembles } from "@/db/filters";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { committee } from "../schema";
+import { uniqueIds } from "@/shared/lib/unique-ids";
+import { committee, committeeMembership, committeeStatus } from "../schema";
 import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
-// Comités: ficha editorial con logo, presentación y contacto (03-modelo-de-datos.md).
-
 export type CommitteeRow = typeof committee.$inferSelect;
+export type CommitteeStatus = CommitteeRow["status"];
+
+const COMMITTEE_STATUSES = committeeStatus.enumValues;
+const PUBLICATION_STATUSES = publicationStatus.enumValues;
 
 export const committeeInputSchema = z.object({
   slug: z
@@ -23,8 +29,8 @@ export const committeeInputSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9-]+$/),
   name: z.string().trim().min(2).max(80),
-  status: z.enum(["ACTIVE", "INACTIVE", "ON_TRIAL"]).default("ACTIVE"),
-  /** Periodo de prueba de un comité creado o reactivado (Regl. art. 25; ADR-060 regla 8). */
+  status: z.enum(COMMITTEE_STATUSES).default("ACTIVE"),
+  /** Periodo de prueba de un comité creado o reactivado (Regl. art. 25; ADR-060). */
   trialStartsOn: z.union([z.literal(""), z.iso.date()]).default(""),
   trialEndsOn: z.union([z.literal(""), z.iso.date()]).default(""),
   /** Cuándo la junta lo desactivó (Regl. art. 26). */
@@ -42,48 +48,33 @@ export const committeeInputSchema = z.object({
     .optional(),
   presentation: z.string().trim().max(5_000).optional(),
   contactUrl: z.url().optional(),
-  publicationStatus: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
+  publicationStatus: z.enum(PUBLICATION_STATUSES).default("DRAFT"),
 });
+
+/** Descarta antes de ir a la base lo que no puede ser el slug de un comité. */
+export const isCommitteeSlug = (value: string) => /^[a-z0-9-]{2,40}$/.test(value);
 
 /** Lo que reciben los comandos: los valores por defecto (estado, publicación, fechas) los aplica `toValues`. */
 export type CommitteeInput = z.input<typeof committeeInputSchema>;
 
-export interface CommitteeListParams {
+interface CommitteeListParams extends PageRequest {
   q: string;
   status?: string | undefined;
   publicationStatus?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listCommittees(
-  params: CommitteeListParams,
-): Promise<{ rows: CommitteeRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(
-      or(ilike(committee.name, `%${params.q}%`), ilike(committee.slug, `%${params.q}%`)),
-    );
-  }
-  if (params.status === "ACTIVE" || params.status === "INACTIVE" || params.status === "ON_TRIAL") {
-    conditions.push(eq(committee.status, params.status));
-  }
-  if (params.publicationStatus === "DRAFT" || params.publicationStatus === "PUBLISHED") {
-    conditions.push(eq(committee.publicationStatus, params.publicationStatus));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+export async function listCommittees(params: CommitteeListParams): Promise<Page<CommitteeRow>> {
+  const where = and(
+    containsText(params.q, committee.name, committee.slug),
+    filterBy(committee.status, params.status),
+    filterBy(committee.publicationStatus, params.publicationStatus),
+  );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(committee)
-      .where(where)
-      .orderBy(asc(committee.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(committee).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(committee).where(where).orderBy(asc(committee.name)),
+    db.$count(committee, where),
+  );
 }
 
 export async function getCommittee(id: string): Promise<CommitteeRow | null> {
@@ -91,48 +82,36 @@ export async function getCommittee(id: string): Promise<CommitteeRow | null> {
   return row ?? null;
 }
 
-export async function listAllCommittees(exec: Executor = getDb()): Promise<
-  Array<{
-    id: string;
-    slug: string;
-    name: string;
-    status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
-    trialEndsOn: string | null;
-  }>
-> {
-  return exec
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      status: committee.status,
-      trialEndsOn: committee.trialEndsOn,
-    })
-    .from(committee)
-    .orderBy(asc(committee.name));
+type CommitteeOption = Pick<CommitteeRow, "id" | "slug" | "name" | "status" | "trialEndsOn">;
+
+const optionColumns = {
+  id: committee.id,
+  slug: committee.slug,
+  name: committee.name,
+  status: committee.status,
+  trialEndsOn: committee.trialEndsOn,
+};
+
+export async function listAllCommittees(exec: Executor = getDb()): Promise<CommitteeOption[]> {
+  return exec.select(optionColumns).from(committee).orderBy(asc(committee.name));
 }
 
-/** Los estados que siguen recibiendo gente (ADR-073 regla 1); `INACTIVE` queda afuera. */
-const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
+/** Los estados que siguen recibiendo gente (ADR-073). */
+export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
 
-type CommitteeOption = Awaited<ReturnType<typeof listAllCommittees>>[number];
+export const liveCommitteeMembershipIn = (termId: string) =>
+  and(eq(committeeMembership.termId, termId), isNull(committeeMembership.leftAt));
 
 /**
- * Comités que se pueden elegir (ADR-073 regla 2): los vivos más los ids que el registro que se está
- * editando ya tiene, para que un valor guardado en un comité desactivado no se pierda al guardar.
+ * Comités que se pueden elegir: los vivos más los ids que el registro que se está editando ya
+ * tiene, para que un valor guardado en un comité desactivado no se pierda al guardar.
  */
 export async function listCommitteesForSelection(
   includeIds: ReadonlyArray<string> = [],
 ): Promise<CommitteeOption[]> {
   const ids = [...new Set(includeIds)];
   return getDb()
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      status: committee.status,
-      trialEndsOn: committee.trialEndsOn,
-    })
+    .select(optionColumns)
     .from(committee)
     .where(
       ids.length > 0
@@ -142,7 +121,7 @@ export async function listCommitteesForSelection(
     .orderBy(asc(committee.name));
 }
 
-/** Ids de los comités vivos, para los cálculos que no pueden leer la tabla de `people`. */
+/** Para los cálculos que no pueden leer la tabla de `people`. */
 export async function listLiveCommitteeIds(): Promise<Set<string>> {
   const rows = await getDb()
     .select({ id: committee.id })
@@ -154,26 +133,18 @@ export async function listLiveCommitteeIds(): Promise<Set<string>> {
 /** Búsqueda por similitud (pg_trgm) para la paleta ⌘K. */
 export async function searchCommittees(
   q: string,
-  limit = 6,
 ): Promise<Array<{ id: string; slug: string; name: string }>> {
-  const pattern = `%${q}%`;
   return getDb()
     .select({ id: committee.id, slug: committee.slug, name: committee.name })
     .from(committee)
-    .where(
-      or(
-        sql`similarity(${committee.name}, ${q}) > 0.2`,
-        ilike(committee.name, pattern),
-        ilike(committee.slug, pattern),
-      ),
-    )
+    .where(or(resembles(committee.name, q), containsText(q, committee.slug)))
     .orderBy(
       sql`greatest(similarity(${committee.name}, ${q}), similarity(${committee.slug}, ${q})) desc`,
     )
-    .limit(limit);
+    .limit(6);
 }
 
-/** Ficha editorial pública: logo, presentación y contacto; el roster nunca sale (ADR-014). */
+/** El roster nunca sale en la ficha pública (ADR-014). */
 export interface PublicCommittee {
   id: string;
   slug: string;
@@ -183,7 +154,8 @@ export interface PublicCommittee {
   contactUrl: string | null;
 }
 
-const publicColumns = {
+/** Sale en la página pública: un dato solo interno no va acá, se suma en `directory.ts`. */
+export const publicCommitteeColumns = {
   id: committee.id,
   slug: committee.slug,
   name: committee.name,
@@ -193,55 +165,72 @@ const publicColumns = {
 };
 
 const isPublic = and(
-  inArray(committee.status, ["ACTIVE", "ON_TRIAL"]),
+  inArray(committee.status, LIVE_COMMITTEE_STATUSES),
   eq(committee.publicationStatus, "PUBLISHED"),
 );
 
-export const listPublishedCommittees = cache(async (): Promise<PublicCommittee[]> => {
-  return getDb().select(publicColumns).from(committee).where(isPublic).orderBy(asc(committee.name));
-});
+export const listPublishedCommittees = cache(
+  async (): Promise<PublicCommittee[]> =>
+    getDb()
+      .select(publicCommitteeColumns)
+      .from(committee)
+      .where(isPublic)
+      .orderBy(asc(committee.name)),
+);
 
-/** Organizadores de una edición: nombre y logo; solo los publicados enlazan a su ficha. */
+/** Un comité para nombrarlo en otra pantalla, con su logo; solo los publicados enlazan a su ficha. */
 export interface CommitteeRef {
   id: string;
   slug: string;
   name: string;
   logoKey: string | null;
   isPublished: boolean;
-  /** Sigue recibiendo gente (ADR-073 regla 1); un desactivado se nombra, pero no se elige. */
+  /** Sigue recibiendo gente; un desactivado se nombra, pero no se elige. */
   live: boolean;
 }
 
-export const listCommitteesByIds = cache(async (ids: string[]): Promise<CommitteeRef[]> => {
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      logoKey: committee.logoKey,
-      status: committee.status,
-      publicationStatus: committee.publicationStatus,
-    })
-    .from(committee)
-    .where(inArray(committee.id, ids))
-    .orderBy(asc(committee.name));
-  return rows.map((row) => ({
+export const committeeRefColumns = {
+  id: committee.id,
+  slug: committee.slug,
+  name: committee.name,
+  logoKey: committee.logoKey,
+  status: committee.status,
+  publicationStatus: committee.publicationStatus,
+};
+
+export function toCommitteeRef(
+  row: Pick<CommitteeRow, keyof typeof committeeRefColumns>,
+): CommitteeRef {
+  const live = row.status !== "INACTIVE";
+  return {
     id: row.id,
     slug: row.slug,
     name: row.name,
     logoKey: row.logoKey,
-    isPublished: row.status !== "INACTIVE" && row.publicationStatus === "PUBLISHED",
-    live: row.status !== "INACTIVE",
-  }));
-});
+    isPublished: live && row.publicationStatus === "PUBLISHED",
+    live,
+  };
+}
+
+export const listCommitteesByIds = cache(
+  async (ids: ReadonlyArray<string | null>): Promise<CommitteeRef[]> => {
+    const wanted = uniqueIds(ids);
+    if (wanted.length === 0) {
+      return [];
+    }
+    const rows = await getDb()
+      .select(committeeRefColumns)
+      .from(committee)
+      .where(inArray(committee.id, wanted))
+      .orderBy(asc(committee.name));
+    return rows.map(toCommitteeRef);
+  },
+);
 
 export const getPublishedCommittee = cache(
   async (slug: string): Promise<PublicCommittee | null> => {
     const [row] = await getDb()
-      .select(publicColumns)
+      .select(publicCommitteeColumns)
       .from(committee)
       .where(and(isPublic, eq(committee.slug, slug)))
       .limit(1);
@@ -266,20 +255,27 @@ function toValues(raw: CommitteeInput) {
   };
 }
 
+function assertLifecycle(
+  next: ReturnType<typeof toValues>,
+  previous: CommitteeRow | null,
+  reason = "",
+): void {
+  const error = committeeLifecycleError(next, previous, reason, todayKey());
+  if (error) {
+    throw new DomainError(t(error));
+  }
+}
+
 export async function createCommittee(
   ctx: CommandContext,
   input: CommitteeInput,
 ): Promise<{ id: string }> {
   const values = toValues(input);
-  const error = committeeLifecycleError(values, null, input.lifecycleReason ?? "", todayKey());
-  if (error) {
-    throw new DomainError(t(error));
-  }
+  assertLifecycle(values, null, input.lifecycleReason);
   try {
-    const [row] = await ctx.tx.insert(committee).values(values).returning({ id: committee.id });
-    if (!row) {
-      throw new Error("No se pudo crear el comité");
-    }
+    const row = await writtenRow(
+      ctx.tx.insert(committee).values(values).returning({ id: committee.id }),
+    );
     await ctx.audit({
       action: "committee.created",
       entityType: "committee",
@@ -288,10 +284,7 @@ export async function createCommittee(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "committee_slug_unique")) {
-      throw new DomainError(t("T-292"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "committee_slug_unique", t("T-292"), "slug");
   }
 }
 
@@ -308,13 +301,12 @@ export async function updateCommitteeProfile(
   id: string,
   input: CommitteeProfileInput,
 ): Promise<void> {
-  const [before] = await ctx.tx
-    .select({ presentation: committee.presentation, contactUrl: committee.contactUrl })
-    .from(committee)
-    .where(eq(committee.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx
+      .select({ presentation: committee.presentation, contactUrl: committee.contactUrl })
+      .from(committee)
+      .where(eq(committee.id, id)),
+  );
   const values = {
     presentation: input.presentation || null,
     contactUrl: input.contactUrl || null,
@@ -334,23 +326,12 @@ export async function updateCommittee(
   id: string,
   input: CommitteeInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(committee).where(eq(committee.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(committee).where(eq(committee.id, id)).for("update"),
+  );
   const values = { ...toValues(input), slug: before.slug }; // la sigla no cambia: es parte de la URL y del logo
-  const error = committeeLifecycleError(values, before, input.lifecycleReason ?? "", todayKey());
-  if (error) {
-    throw new DomainError(t(error));
-  }
-  try {
-    await ctx.tx.update(committee).set(values).where(eq(committee.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "committee_slug_unique")) {
-      throw new DomainError(t("T-292"), "slug");
-    }
-    throw error;
-  }
+  assertLifecycle(values, before, input.lifecycleReason);
+  await ctx.tx.update(committee).set(values).where(eq(committee.id, id));
   await ctx.audit({
     action: "committee.updated",
     entityType: "committee",

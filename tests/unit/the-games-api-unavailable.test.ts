@@ -1,17 +1,16 @@
-import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { captureLogs, type LoggedLine } from "../helpers/logs";
+import { IP } from "../helpers/admin-session";
+import { DIAS, hubRequest, hubSession } from "../helpers/hub";
+import { withCode } from "../helpers/log-fixtures";
+import { captureLogs, errOf } from "../helpers/logs";
+import { formData } from "../helpers/next";
 
-// Lo que la API pública de The Games hace cuando el dominio lanza algo que no esperaba (ADR-118 regla
-// 24): le responde a DÍAS lo mismo de siempre, 503 «no disponible» con su CORS y sin caché, y deja en
-// el registro de la casa una línea de error con la causa. Antes no dejaba nada: la respuesta sale bien
-// formada y Next tampoco registra. El dominio va simulado para poder hacerlo lanzar; las rutas, el CORS
-// y el logger son los de verdad, y las líneas se leen ya serializadas.
+// Cuando el dominio lanza, la ruta responde un 503 bien formado y Next no lo registra: la línea de
+// error con la causa la deja la casa (ADR-118). El dominio va simulado para poder hacerlo lanzar.
 
-const DIAS = "https://dias.oeeafit.com";
 const TEAM_CODE = "ABCD-EFGH";
 const COOKIE = "cookie-firmada-sintetica";
 
@@ -23,7 +22,7 @@ const competitionModule = vi.hoisted(() => ({
   placeHubBetAs: vi.fn(),
   createCompetitionAs: vi.fn(),
   hubSessionFromCookie: vi.fn(),
-  hubCookieValue: vi.fn(() => "sesion-firmada"),
+  hubCookieValue: vi.fn(),
   HUB_COOKIE: "oe_capitanes",
   HUB_API_PATH: "/api/v1/the-games/hub",
 }));
@@ -34,40 +33,17 @@ vi.mock("@/modules/competition", async () => {
   );
   return { ...competitionModule, HubBetError: pure.HubBetError };
 });
-vi.mock("@/env", () => ({
-  getEnv: () => ({ PUBLIC_API_ORIGINS: [DIAS], APP_URL: "https://oeeafit.com" }),
-}));
+vi.mock("@/env", () => import("../helpers/hub"));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
 }));
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-
-const session = {
-  competitionId: "comp1abcdefgh",
-  teamId: "team1abcdefgh",
-  codeIssuedAt: 1,
-  expiresAt: Date.now() + 60_000,
-};
+vi.mock("next/headers", () => import("../helpers/admin-session"));
 
 /** Un fallo interno cualquiera, con el código que trae un error de Postgres. */
-const boom = () => Object.assign(new Error("la base no respondió (sintético)"), { code: "57P01" });
+const boom = () => withCode("la base no respondió (sintético)", "57P01");
 
-function hubRequest(path: string, init: { method?: string; json?: unknown } = {}): NextRequest {
-  const headers = new Headers({ origin: DIAS, cookie: `oe_capitanes=${COOKIE}` });
-  if (init.json !== undefined) headers.set("content-type", "application/json");
-  return new NextRequest(`https://oeeafit.com/api/v1/the-games/hub${path}`, {
-    method: init.method ?? "GET",
-    headers,
-    ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
-  });
-}
+const teamRequest = (path: string, init: Parameters<typeof hubRequest>[1] = {}) =>
+  hubRequest(path, { origin: DIAS, cookie: COOKIE, ...init });
 
 function publicRequest(path: string): Request {
   return new Request(`https://oeeafit.com/api/v1/the-games/${path}`, { headers: { origin: DIAS } });
@@ -94,20 +70,20 @@ const hubHeaders = (methods: string) => ({
   vary: "Origin",
 });
 
-const errorLines = (lines: LoggedLine[]) => lines.filter(({ record }) => record.level === 50);
-
 describe("la API pública de The Games cuando el dominio lanza", async () => {
-  const vitrina = await import("@/app/api/v1/the-games/[slug]/route");
-  const recorrido = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
-  const estado = await import("@/app/api/v1/the-games/hub/route");
-  const sesion = await import("@/app/api/v1/the-games/hub/sesion/route");
-  const apuestas = await import("@/app/api/v1/the-games/hub/apuestas/route");
+  const showcase = await import("@/app/api/v1/the-games/[slug]/route");
+  const teamRoute = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
+  const status = await import("@/app/api/v1/the-games/hub/route");
+  const sessionRoute = await import("@/app/api/v1/the-games/hub/sesion/route");
+  const bets = await import("@/app/api/v1/the-games/hub/apuestas/route");
 
   const enter = () =>
-    sesion.POST(hubRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }));
+    sessionRoute.POST(
+      teamRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }),
+    );
   const bet = () =>
-    apuestas.POST(
-      hubRequest("/apuestas", {
+    bets.POST(
+      teamRequest("/apuestas", {
         method: "POST",
         json: { marketId: "mercado1", pick: 7, stake: 100 },
       }),
@@ -126,7 +102,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       headers: PUBLIC_HEADERS,
       arrange: (error) => competitionModule.getShowcase.mockRejectedValue(error),
       call: () =>
-        vitrina.GET(publicRequest("the-games-2026"), {
+        showcase.GET(publicRequest("the-games-2026"), {
           params: Promise.resolve({ slug: "the-games-2026" }),
         }),
     },
@@ -136,7 +112,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       headers: PUBLIC_HEADERS,
       arrange: (error) => competitionModule.getTeamRoute.mockRejectedValue(error),
       call: () =>
-        recorrido.GET(publicRequest("the-games-2026/equipos/7"), {
+        teamRoute.GET(publicRequest("the-games-2026/equipos/7"), {
           params: Promise.resolve({ slug: "the-games-2026", numero: "7" }),
         }),
     },
@@ -145,7 +121,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       route: "GET /api/v1/the-games/hub",
       headers: hubHeaders("GET, OPTIONS"),
       arrange: (error) => competitionModule.getHubState.mockRejectedValue(error),
-      call: () => estado.GET(hubRequest("")),
+      call: () => status.GET(teamRequest("")),
     },
     {
       name: "entrar al hub con el código del equipo",
@@ -159,7 +135,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       route: "POST /api/v1/the-games/hub/sesion",
       headers: hubHeaders("POST, DELETE, OPTIONS"),
       arrange: (error) => {
-        competitionModule.enterHubAs.mockResolvedValue({ ok: true, session });
+        competitionModule.enterHubAs.mockResolvedValue({ ok: true, session: hubSession });
         competitionModule.getHubState.mockRejectedValue(error);
       },
       call: enter,
@@ -186,7 +162,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
   beforeEach(() => {
     vi.resetAllMocks();
     competitionModule.hubSessionFromCookie.mockImplementation((value?: string) =>
-      value === COOKIE ? session : null,
+      value === COOKIE ? hubSession : null,
     );
     competitionModule.hubCookieValue.mockReturnValue("sesion-firmada");
   });
@@ -215,14 +191,14 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
     arrange(boom());
     const { lines } = await captureLogs(call);
     expect(lines).toHaveLength(1);
-    const [entry] = errorLines(lines);
+    const [entry] = lines;
     expect(entry?.record).toMatchObject({
       level: 50,
       msg: "API pública no disponible",
       route,
       err: { type: "Error", message: "la base no respondió (sintético)", code: "57P01" },
     });
-    expect((entry?.record.err as { stack?: unknown }).stack).toEqual(
+    expect(errOf(entry).stack).toEqual(
       expect.stringContaining("the-games-api-unavailable.test.ts"),
     );
     expect(entry?.line).not.toContain(TEAM_CODE);
@@ -256,11 +232,7 @@ describe("crear una competencia desde el admin", async () => {
   const { createCompetitionAction } = await import("@/app/admin/the-games/actions");
 
   function form(): FormData {
-    const data = new FormData();
-    data.set("editionId", "edicion-sintetica");
-    data.set("slug", "the-games-2026");
-    data.set("name", "The Games");
-    return data;
+    return formData({ editionId: "edicion-sintetica", slug: "the-games-2026", name: "The Games" });
   }
 
   beforeEach(() => vi.resetAllMocks());
@@ -292,7 +264,7 @@ describe("crear una competencia desde el admin", async () => {
       "redirect:/admin/the-games/comp1abcdefgh",
     );
     expect(competitionModule.createCompetitionAs).toHaveBeenCalledWith(
-      { personId: "admin-sintetico", isAdmin: true, ip: "203.0.113.7" },
+      { personId: "admin-sintetico", isAdmin: true, ip: IP },
       {
         editionId: "edicion-sintetica",
         slug: "the-games-2026",

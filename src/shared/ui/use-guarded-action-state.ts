@@ -4,17 +4,13 @@ import { unstable_rethrow } from "next/navigation";
 import { useActionState } from "react";
 import { t } from "@/shared/copy/client";
 
-// Los formularios aguantan el rechazo de su acción (ADR-118 regla 20). Una acción de servidor rechaza
-// cuando el pedido no llega (se cayó la red) o cuando el servidor lanza algo que no atrapó; con
-// `useActionState` a secas React relanza ese rechazo al renderizar, la pantalla entera cae al error raíz
-// y lo escrito se pierde. Acá el rechazo vuelve como un estado más del formulario, que sigue montado.
-// Es la única puerta: `tests/unit/guarded-action.test.ts` falla si un componente llama `useActionState`
-// sin manejar el rechazo.
+// Los formularios aguantan el rechazo de su acción (ADR-118). Con `useActionState` a secas React lo
+// relanza al renderizar, la pantalla cae al error raíz y lo escrito se pierde; acá vuelve como un
+// estado más del formulario. Es la única puerta: lo exige `tests/unit/guarded-action.test.ts`.
 
 type Action<State, Payload> = (previous: State, payload: Payload) => State | Promise<State>;
 
 export type ActionFailure<State, Payload> = {
-  /** El estado que tenía el formulario al enviar. */
   previous: State;
   /** Lo que se envió: de acá sale lo escrito, para devolverlo a los campos que React reinicia. */
   payload: Payload;
@@ -54,10 +50,4 @@ export function useGuardedActionState<State, Payload = FormData>(
     initialState as Awaited<State>,
   );
   return [state as State, dispatch, pending];
-}
-
-/** Un campo de texto de lo enviado, tal como se escribió; ausente o archivo cuenta como vacío. */
-export function submittedText(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
 }

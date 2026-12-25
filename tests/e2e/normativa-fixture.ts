@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   confirmDocumentAs,
   prepareDocumentUpload,
@@ -12,9 +13,9 @@ import { putObject } from "@/shared/adapters/storage";
 import { seedMediaAsset } from "../factories";
 import {
   sampleArticlesJson,
-  sampleNormativaPdf,
-  sampleNormativaV2Json,
-  sampleNormativaV2Pdf,
+  sampleDocumentPdf,
+  sampleDocumentV2Json,
+  sampleDocumentV2Pdf,
 } from "../helpers/pdf";
 
 /** Los lectores preparan su propio documento; la publicación por UI tiene sus pruebas separadas. */
@@ -37,12 +38,11 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
     });
     await processMedia(assetId);
   }
-  const bytes = version === 1 ? sampleNormativaPdf() : sampleNormativaV2Pdf();
+  const bytes = version === 1 ? sampleDocumentPdf() : sampleDocumentV2Pdf();
   const filename = "e2e-normativa.pdf";
   const upload = await prepareDocumentUpload({ filename, byteSize: bytes.length });
   await putObject(upload.key, bytes, "application/pdf");
-  const actor = { personId: null, ip: null };
-  const document = await confirmDocumentAs(actor, {
+  const document = await confirmDocumentAs(SYSTEM_ACTOR, {
     key: upload.key,
     filename,
     title,
@@ -51,9 +51,9 @@ export async function prepareReaderDocument(title: string, version: 1 | 2): Prom
     audience: "MEMBERS",
   });
   const parsed = parseArticlesJson(
-    version === 1 ? sampleArticlesJson() : sampleNormativaV2Json(assetId),
+    version === 1 ? sampleArticlesJson() : sampleDocumentV2Json(assetId),
   );
   if (!parsed.ok) throw new Error("Contenido sintético inválido");
-  await replaceArticlesAs(actor, document.id, parsed.data);
-  await publishDocumentAs(actor, document.id);
+  await replaceArticlesAs(SYSTEM_ACTOR, document.id, parsed.data);
+  await publishDocumentAs(SYSTEM_ACTOR, document.id);
 }

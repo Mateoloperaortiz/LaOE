@@ -1,12 +1,12 @@
-import { dateKeyIn, hourIn } from "@/shared/lib/dates-pure";
+import { addDays, dateKeyIn, hourIn } from "@/shared/lib/dates-pure";
 import type { OccasionCategory, OccasionKind, OccasionStatus } from "./occasion-pure";
 
-// Recordatorios de participación sin I/O (ADR-038 regla 9): qué ocasiones abiertas merecen aviso en
-// este tick horario, en la hora de Bogotá. `today` y `eve` salen de `reminders.hours`.
+// Recordatorios de participación sin I/O (ADR-038): qué ocasiones abiertas merecen aviso en este
+// tick horario, en la hora de Bogotá. `today` y `eve` salen de `reminders.hours`.
 
-export type ReminderSlot = "TODAY" | "MEETING_EVE" | "ASSEMBLY_EVE" | "ASSEMBLY_SOON";
+type ReminderSlot = "TODAY" | "MEETING_EVE" | "ASSEMBLY_EVE" | "ASSEMBLY_SOON";
 
-export interface ReminderHours {
+interface ReminderHours {
   today: number;
   eve: number;
 }
@@ -25,7 +25,6 @@ export interface DueReminder {
 }
 
 const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
 
 /**
  * A la hora `today`, las actividades de hoy que aún no empezaron (las reuniones de comité no: tienen
@@ -40,32 +39,23 @@ export function reminderSlots(
 ): DueReminder[] {
   const hour = hourIn(timeZone, now);
   const today = dateKeyIn(timeZone, now);
-  const tomorrow = dateKeyIn(timeZone, new Date(now.getTime() + DAY_MS));
+  const tomorrow = addDays(today, 1);
   const due: DueReminder[] = [];
   for (const occasion of occasions) {
     if (occasion.status !== "OPEN") {
       continue;
     }
+    const add = (slot: ReminderSlot) => due.push({ slot, occasionId: occasion.id });
     const day = dateKeyIn(timeZone, occasion.startsAt);
     const untilStart = occasion.startsAt.getTime() - now.getTime();
-    const meeting = occasion.kind === "ACTIVITY" && occasion.category === "COMMITTEE_MEETING";
+    const isEve = hour === hours.eve && day === tomorrow;
     if (occasion.kind === "ASSEMBLY") {
-      if (hour === hours.eve && day === tomorrow) {
-        due.push({ slot: "ASSEMBLY_EVE", occasionId: occasion.id });
-      }
-      if (untilStart >= 2 * HOUR_MS && untilStart < 3 * HOUR_MS) {
-        due.push({ slot: "ASSEMBLY_SOON", occasionId: occasion.id });
-      }
-      continue;
-    }
-    if (meeting) {
-      if (hour === hours.eve && day === tomorrow) {
-        due.push({ slot: "MEETING_EVE", occasionId: occasion.id });
-      }
-      continue;
-    }
-    if (hour === hours.today && day === today && untilStart > 0) {
-      due.push({ slot: "TODAY", occasionId: occasion.id });
+      if (isEve) add("ASSEMBLY_EVE");
+      if (untilStart >= 2 * HOUR_MS && untilStart < 3 * HOUR_MS) add("ASSEMBLY_SOON");
+    } else if (occasion.kind === "ACTIVITY" && occasion.category === "COMMITTEE_MEETING") {
+      if (isEve) add("MEETING_EVE");
+    } else if (hour === hours.today && day === today && untilStart > 0) {
+      add("TODAY");
     }
   }
   return due;

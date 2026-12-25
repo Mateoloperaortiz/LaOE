@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   cancelCampaignAs,
@@ -16,29 +16,19 @@ import {
   startDueCampaigns,
   unsubscribeByToken,
   updateCampaignAs,
-  updatePreferencesAs,
 } from "@/modules/comms";
-import { campaignRecipient, message } from "@/modules/comms/schema";
+import { message } from "@/modules/comms/schema";
 import { recordConsentAs } from "@/modules/people";
-import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
+import type { MailMessage } from "@/shared/adapters/mail";
+import { t } from "@/shared/copy";
 import { seedMember, seedMemberships, seedPerson, seedSegment, seedTerm } from "../factories";
+import { optOutOfCampaigns } from "../helpers/campaigns";
+import { mailInto } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// Campañas (ADR-038 regla 8): audiencia congelada con elegibilidad por motivo, lotes por minuto por
-// el transporte de desbordamiento, baja por token y cancelación en curso.
-
-const db = () => getDb();
-
-function fakeTransport(name: MailTransport["name"], sent: MailMessage[]): MailTransport {
-  return {
-    name,
-    async send(mail) {
-      sent.push(mail);
-      return { id: `${name}_${sent.length}` };
-    },
-  };
-}
+// Campañas (ADR-038): audiencia congelada con elegibilidad por motivo, lotes por minuto por el
+// transporte de desbordamiento, baja por token y cancelación en curso.
 
 async function seedTemplate(slug = "prueba"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -60,8 +50,8 @@ describe("campañas", () => {
     primary.length = 0;
     overflow.length = 0;
     setMailTransportsForTests({
-      primary: fakeTransport("resend", primary),
-      overflow: fakeTransport("ses", overflow),
+      primary: mailInto(primary),
+      overflow: mailInto(overflow, null, "ses"),
     });
   });
   afterAll(async () => {
@@ -71,26 +61,18 @@ describe("campañas", () => {
 
   it("congela la audiencia con la elegibilidad de cada persona y manda por SES con el enlace de baja", async () => {
     const termId = await seedTerm();
-    const activa = await seedMember("activa@eafit.edu.co", { firstName: "Ana" });
-    const baja = await seedMember("baja@eafit.edu.co");
-    const egresadoSin = await seedPerson("egresado.sin@eafit.edu.co", { stage: "ALUMNI" });
-    const egresadoCon = await seedPerson("egresado.con@eafit.edu.co", {
+    const active = await seedMember("activa@eafit.edu.co", { firstName: "Ana" });
+    const departed = await seedMember("baja@eafit.edu.co");
+    const alumnusWithoutConsent = await seedPerson("egresado.sin@eafit.edu.co", {
+      stage: "ALUMNI",
+    });
+    const alumnusWithConsent = await seedPerson("egresado.con@eafit.edu.co", {
       stage: "ALUMNI",
       personalEmail: "egresado@gmail.com",
     });
-    await seedMemberships([egresadoSin, egresadoCon], termId, "INACTIVE");
-    await recordConsentAs(SYSTEM_ACTOR, egresadoCon, "COMMUNICATIONS", "SELF");
-    await updatePreferencesAs(
-      { personId: baja, ip: null },
-      {
-        emailCampaigns: false,
-        pushAnnouncements: true,
-        pushPoints: true,
-        pushReminders: true,
-        pushWordle: true,
-        pushGamerStreak: false,
-      },
-    );
+    await seedMemberships([alumnusWithoutConsent, alumnusWithConsent], termId, "INACTIVE");
+    await recordConsentAs(SYSTEM_ACTOR, alumnusWithConsent, "COMMUNICATIONS", "SELF");
+    await optOutOfCampaigns(departed);
     const segmentId = await seedSegment("todos");
     const templateId = await seedTemplate();
     const { id } = await createCampaignAs(SYSTEM_ACTOR, {
@@ -114,13 +96,13 @@ describe("campañas", () => {
     });
     const { rows } = await listRecipients(id);
     const byPerson = new Map(rows.map((row) => [row.personId, row]));
-    expect(byPerson.get(activa)).toMatchObject({ status: "SENT" });
-    expect(byPerson.get(baja)).toMatchObject({ status: "SKIPPED", skipReason: "OPTED_OUT" });
-    expect(byPerson.get(egresadoSin)).toMatchObject({
+    expect(byPerson.get(active)).toMatchObject({ status: "SENT" });
+    expect(byPerson.get(departed)).toMatchObject({ status: "SKIPPED", skipReason: "OPTED_OUT" });
+    expect(byPerson.get(alumnusWithoutConsent)).toMatchObject({
       status: "SKIPPED",
       skipReason: "NO_CONSENT",
     });
-    expect(byPerson.get(egresadoCon)).toMatchObject({ status: "SENT" });
+    expect(byPerson.get(alumnusWithConsent)).toMatchObject({ status: "SENT" });
 
     expect(primary).toHaveLength(0);
     expect(overflow).toHaveLength(2);
@@ -134,7 +116,6 @@ describe("campañas", () => {
     const messages = await db().select().from(message).where(eq(message.campaignId, id));
     expect(messages).toHaveLength(2);
     expect(messages.every((row) => row.kind === "CAMPAIGN" && row.provider === "ses")).toBe(true);
-    void termId;
   });
 
   it("respeta el lote por minuto, la baja por token omite en la siguiente y cancelar deja lo pendiente omitido", async () => {
@@ -149,12 +130,14 @@ describe("campañas", () => {
     await scheduleCampaignAs(SYSTEM_ACTOR, id, new Date(Date.now() - 1000));
     expect(await startDueCampaigns()).toBe(1);
     expect(await processCampaignBatch(2)).toBe(2);
-    let campaign = await getCampaign(id);
-    expect(campaign).toMatchObject({ status: "SENDING", sentCount: 2, totalCount: 5 });
+    expect(await getCampaign(id)).toMatchObject({
+      status: "SENDING",
+      sentCount: 2,
+      totalCount: 5,
+    });
     expect(await processCampaignBatch(2)).toBe(2);
     expect(await processCampaignBatch(2)).toBe(1);
-    campaign = await getCampaign(id);
-    expect(campaign).toMatchObject({ status: "SENT", sentCount: 5 });
+    expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 5 });
     expect(await processCampaignBatch(2)).toBe(0);
 
     // La baja por el token del pie: la siguiente campaña la omite.
@@ -176,18 +159,12 @@ describe("campañas", () => {
     });
     expect(await processCampaignBatch(2)).toBe(2);
     await cancelCampaignAs(SYSTEM_ACTOR, second.id);
-    const cancelled = await getCampaign(second.id);
-    expect(cancelled?.status).toBe("CANCELLED");
-    const [pending] = await db()
-      .select()
-      .from(campaignRecipient)
-      .where(eq(campaignRecipient.campaignId, second.id));
-    expect(pending).toBeDefined();
+    expect((await getCampaign(second.id))?.status).toBe("CANCELLED");
     const left = await listRecipients(second.id);
     expect(left.rows.filter((row) => row.status === "PENDING")).toHaveLength(0);
     expect(left.rows.filter((row) => row.skipReason === "CANCELLED")).toHaveLength(2);
     await expect(
       updateCampaignAs(SYSTEM_ACTOR, second.id, { name: "x", templateId, segmentId }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-1137"));
   });
 });

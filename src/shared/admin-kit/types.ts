@@ -1,9 +1,10 @@
 import type { z } from "zod";
+import { formRaw } from "@/shared/lib/form-data";
 
-// Contratos del admin kit (ADR-017). Un módulo declara su recurso; el kit lo lista, edita y exporta.
-// El kit no conoce a los módulos: recibe estas definiciones por parámetro.
+// El kit no conoce a los módulos: cada uno declara su recurso y el kit recibe esa definición por
+// parámetro (ADR-017).
 
-export interface ListParams {
+interface ListParams {
   q: string;
   page: number;
   pageSize: number;
@@ -12,7 +13,7 @@ export interface ListParams {
   actor?: KitViewer;
 }
 
-export interface ListResult<Row> {
+interface ListResult<Row> {
   rows: Row[];
   total: number;
 }
@@ -32,7 +33,7 @@ export type CellValue =
   | number
   | null
   | { text: string; badge: Badge }
-  // `note` va debajo del enlace: lo que hay que saber antes de seguirlo (ADR-121 regla 12).
+  // `note` va debajo del enlace: lo que hay que saber antes de seguirlo (ADR-121).
   | { text: string; href: string; note?: string };
 
 export interface Column<Row> {
@@ -53,7 +54,7 @@ export interface FilterDefinition {
   options: FilterOption[];
 }
 
-export type FieldType =
+type FieldType =
   | "text"
   | "textarea"
   | "number"
@@ -66,6 +67,16 @@ export type FieldType =
   | "email"
   | "color";
 
+/** El `type` del `<input>` de los campos que lo usan; el color se escribe como texto. */
+export const INPUT_TYPES: Partial<Record<FieldType, string>> = {
+  text: "text",
+  number: "number",
+  date: "date",
+  datetime: "datetime-local",
+  email: "email",
+  url: "url",
+};
+
 export interface FieldDefinition {
   name: string;
   label: string;
@@ -75,7 +86,6 @@ export interface FieldDefinition {
   emptyOption?: string;
   required?: boolean;
   help?: string;
-  /** No se puede cambiar al editar (por ejemplo, una sigla). */
   lockedOnEdit?: boolean;
   placeholder?: string;
   /** Alto de un textarea en líneas (por defecto 5; los cuerpos en Markdown piden más). */
@@ -84,17 +94,15 @@ export interface FieldDefinition {
   textVariant?: "prose" | "code";
 }
 
-/** Quién lista o exporta: el kit solo necesita saber su id y si es ADMIN. */
-export interface KitViewer {
+/** Quién lista o exporta. */
+interface KitViewer {
   personId: string;
   isAdmin: boolean;
 }
 
 /**
- * Quién escribe por el kit: el actor del comando tal como lo arma `actorContext` (ADR-082 regla 2;
- * ADR-116 regla 10), con la IP del request y nada más de la sesión. El recurso lo entrega entero a
- * `runCommand` o a su comando «As»: es lo que lleva la IP a la auditoría. `ip` no es opcional; `null`
- * dice que el request no la trajo.
+ * Quién escribe por el kit, como lo arma `actorContext` (ADR-082). El recurso lo entrega entero a
+ * `runCommand`, que lleva la IP a la auditoría; `null` dice que el request no la trajo.
  */
 export interface KitActor {
   personId: string;
@@ -104,7 +112,6 @@ export interface KitActor {
 export interface RowAction<Row> {
   key: string;
   label: string;
-  /** Solo se muestra cuando aplica a la fila. */
   applies?(row: Row): boolean;
 }
 
@@ -133,19 +140,29 @@ export interface ResourceDefinition<Row extends { id: string }, Input> {
   /** Accesos visibles a las vistas del registro, junto a Editar. */
   rowLinks?: RowLink<Row>[];
   runRowAction?(actor: KitActor, actionKey: string, id: string): Promise<void>;
+  /**
+   * Columnas que se editan en la celda, con el campo del formulario que cambian (ADR-167). Solo
+   * campos simples (`INLINE_FIELD_TYPES`) y sin bloqueo al editar; guardar pasa por el mismo
+   * `update`.
+   */
+  inlineEdit?: Readonly<Record<string, string>>;
+  /**
+   * Acciones de fila que también se hacen en lote, con vista previa (ADR-170): cada una corre
+   * `runRowAction` fila por fila, con su propio comando y su auditoría.
+   */
+  batchActions?: readonly string[];
   /** Las escrituras exigen un OTP reciente (ADR-010, step-up). */
   stepUp?: boolean;
   /**
    * El export tiene datos personales: paso de seguridad reciente y fila de auditoría `export.csv`.
-   * Obligatoria: un recurso que no la declara no compila (ADR-119 regla 9).
+   * Obligatoria: un recurso que no la declara no compila (ADR-119).
    */
   personalData: boolean;
-  /** Quién puede listar y exportar: solo ADMIN (por defecto) o también la junta (ADR-036 regla 12). */
+  /** Quién puede listar y exportar: solo ADMIN (por defecto) o también la junta (ADR-036). */
   access?: "ADMIN" | "ADMIN_OR_BOARD";
   exportRow(row: Row): Record<string, string | number | null>;
 }
 
-// Solo las claves que existen en el inventario de textos.
 export type AnyResource = ResourceDefinition<{ id: string }, unknown>;
 
 /** Recursos por clave. Dos con la misma clave es un error de registro: el segundo taparía al primero. */
@@ -160,6 +177,12 @@ export function indexResources(resources: readonly AnyResource[]): Map<string, A
   return byKey;
 }
 
+export async function resolveFields(resource: {
+  fields: FieldDefinition[] | (() => Promise<FieldDefinition[]>);
+}): Promise<FieldDefinition[]> {
+  return typeof resource.fields === "function" ? resource.fields() : resource.fields;
+}
+
 export async function resolveFilters(resource: AnyResource): Promise<FilterDefinition[]> {
   return typeof resource.filters === "function" ? resource.filters() : (resource.filters ?? []);
 }
@@ -171,14 +194,18 @@ export interface FormState {
   values: Record<string, string>;
 }
 
-/** Separador de los valores de un multiselect dentro de `FormState.values`. */
 /**
- * Tope de filas de un exporte CSV (ADR-118 regla 13). Lo que pasa de ahí no viaja: el archivo, la
- * pantalla y la auditoría lo dicen.
+ * Tope de filas de un exporte CSV (ADR-118). Lo que pasa de ahí no viaja: el archivo, la pantalla y
+ * la auditoría lo dicen.
  */
 export const EXPORT_ROW_LIMIT = 10_000;
 
-export const MULTI_SEPARATOR = "";
+/** Separador de los valores de un multiselect dentro de `FormState.values`. */
+export const MULTI_SEPARATOR = "\u001f";
+
+export function selectedValues(value: string): string[] {
+  return value ? value.split(MULTI_SEPARATOR) : [];
+}
 
 /** Convierte un FormData en un objeto plano según los campos: vacíos a undefined, checkbox a booleano, multiselect a lista. */
 export function formDataToInput(
@@ -198,9 +225,7 @@ export function formDataToInput(
         .filter((item): item is string => typeof item === "string" && item.trim() !== "");
       continue;
     }
-    const raw = formData.get(field.name);
-    const value = typeof raw === "string" ? raw.trim() : "";
-    input[field.name] = value === "" ? undefined : value;
+    input[field.name] = formRaw(formData, field.name).trim() || undefined;
   }
   return input;
 }
@@ -218,10 +243,23 @@ export function formDataToValues(
         .join(MULTI_SEPARATOR);
       continue;
     }
-    const raw = formData.get(field.name);
-    values[field.name] = typeof raw === "string" ? raw : "";
+    values[field.name] = formRaw(formData, field.name);
   }
   return values;
+}
+
+function setStoredValue(
+  data: FormData,
+  { name, type }: FieldDefinition,
+  storedValues: Record<string, string>,
+): void {
+  const value = storedValues[name] ?? "";
+  data.delete(name);
+  if (type === "multiselect") {
+    for (const selected of selectedValues(value)) data.append(name, selected);
+  } else {
+    data.set(name, value);
+  }
 }
 
 /** Los campos inmutables conservan el valor del servidor, aunque el cliente los omita o cambie. */
@@ -233,16 +271,41 @@ export function withLockedFormValues(
   const result = new FormData();
   for (const [key, value] of formData) result.append(key, value);
   for (const field of fields) {
-    if (!field.lockedOnEdit) continue;
-    result.delete(field.name);
-    const value = storedValues[field.name] ?? "";
-    if (field.type === "multiselect") {
-      for (const selected of value ? value.split(MULTI_SEPARATOR) : []) {
-        result.append(field.name, selected);
-      }
-    } else {
-      result.set(field.name, value);
-    }
+    if (field.lockedOnEdit) setStoredValue(result, field, storedValues);
   }
   return result;
+}
+
+const INLINE_FIELD_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+  "text",
+  "number",
+  "date",
+  "datetime",
+  "email",
+  "url",
+  "select",
+]);
+
+export function isInlineField(field: FieldDefinition): boolean {
+  return INLINE_FIELD_TYPES.has(field.type) && !field.lockedOnEdit;
+}
+
+/**
+ * El formulario del panel armado con los valores guardados de un registro (`toFormValues`), para
+ * cambiarle un campo y validarlo entero, como si se hubiera enviado el panel.
+ */
+export function storedFormData(
+  fields: FieldDefinition[],
+  storedValues: Record<string, string>,
+): FormData {
+  const data = new FormData();
+  for (const field of fields) {
+    if (field.type === "checkbox") {
+      const value = storedValues[field.name];
+      if (value === "true" || value === "on") data.set(field.name, "on");
+    } else {
+      setStoredValue(data, field, storedValues);
+    }
+  }
+  return data;
 }

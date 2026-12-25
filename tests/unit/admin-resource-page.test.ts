@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { DownloadNotice } from "@/app/admin/_kit/notices";
 import { ResourcePage } from "@/app/admin/_kit/ResourcePage";
 import { ResourceToolbar } from "@/shared/admin-kit";
 import { type AnyResource, EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
@@ -23,22 +23,36 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${path}`);
   },
 }));
-vi.mock("@/modules/identity", () => ({
-  requireAdminActor: state.actor,
-  hasRecentStepUp: state.stepUp,
-}));
+vi.mock("@/modules/identity", async () => {
+  const { stepUpUrl } = await import("@/modules/identity/require-actor");
+  return { requireAdminActor: state.actor, hasRecentStepUp: state.stepUp, stepUpUrl };
+});
 vi.mock("@/app/admin/_kit/actions", () => ({
+  batchRowAction: vi.fn(),
+  deleteViewAction: vi.fn(),
+  inlineEditAction: vi.fn(),
   rowActionAction: vi.fn(),
   saveResourceAction: vi.fn(),
+  saveViewAction: vi.fn(),
+}));
+vi.mock("@/modules/system", () => ({
+  listSavedViews: async () => [],
+  savedViewQuery: (raw: string) => raw,
 }));
 vi.mock("@/shared/admin-kit", async () => {
-  const { resolveFilters } = await import("@/shared/admin-kit/types");
+  const { isInlineField, resolveFilters } = await import("@/shared/admin-kit/types");
+  const { buildHref, COLUMNS_PARAM, visibleColumnKeys } = await import(
+    "@/shared/admin-kit/table-view"
+  );
   return {
+    buildHref,
+    COLUMNS_PARAM,
+    isInlineField,
     resolveFilters,
+    visibleColumnKeys,
     Pagination: () => null,
     ResourceForm: () => null,
     ResourcePanel: () => null,
-    ResourceSubmitButton: () => null,
     ResourceTable: () => null,
     ResourceToolbar: () => null,
   };
@@ -70,7 +84,7 @@ function downloadNotice(page: ReactNode): AnyElement | null {
   if (!notice) {
     throw new Error("la página no monta el aviso de descarga");
   }
-  return DownloadNotice(notice.props as Parameters<typeof DownloadNotice>[0]) as AnyElement | null;
+  return DownloadNotice(notice.props as Parameters<typeof DownloadNotice>[0]);
 }
 
 beforeEach(() => {
@@ -126,8 +140,8 @@ describe("navegación y capacidades de un recurso administrativo", () => {
   });
 
   it("no entrega al listado un número de página infinito o inseguro", async () => {
-    for (const pagina of ["1e100", "Infinity", "4.5", "no-es-un-numero"]) {
-      await ResourcePage({ resource: resource(), searchParams: { pagina } });
+    for (const page of ["1e100", "Infinity", "4.5", "no-es-un-numero"]) {
+      await ResourcePage({ resource: resource(), searchParams: { pagina: page } });
       expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
     }
   });
@@ -182,7 +196,6 @@ describe("navegación y capacidades de un recurso administrativo", () => {
 });
 
 describe("aviso de exporte recortado en el listado", () => {
-  /** Los textos sueltos que pinta la página. */
   function texts(page: ReactNode): unknown[] {
     return elements(page).map((element) => element.props.children);
   }

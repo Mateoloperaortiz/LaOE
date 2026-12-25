@@ -1,0 +1,147 @@
+import { requireInventoryAccess } from "@/app/_authz/inventory";
+import { single, withQuery } from "@/app/_lib/search";
+import { ReservationBadge } from "@/app/_ui/reservation-status";
+import {
+  type InventoryReservationView,
+  isLiveReservation,
+  listReservations,
+  readCatalog,
+} from "@/modules/inventory";
+import { t } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { buttonClass } from "@/shared/ui/Button";
+import { EmptyState } from "@/shared/ui/States";
+import { ResultBanner } from "../../_kit/ResultBanner";
+import { DeliveryConsole } from "./_ui/DeliveryConsole";
+import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
+
+// La pantalla de campo del CML y de la VP administrativa (ADR-150, ADR-191).
+
+export default async function DeliveriesPage({
+  searchParams,
+}: PageProps<"/admin/inventario/entregas">) {
+  const { session } = await requireInventoryAccess("/admin/inventario/entregas", "OPERATE");
+  const [query, reservations, items] = await Promise.all([
+    searchParams,
+    listReservations(session.personId),
+    readCatalog(),
+  ]);
+  const operable = reservations.filter(isLiveReservation);
+  const selected = reservations.find((row) => row.id === single(query.reserva));
+  const places = Object.fromEntries(
+    items.map((item) => [item.id, { location: item.location, box: item.box }]),
+  );
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <h1 className="titulo-pantalla">{t("T-4301")}</h1>
+        {selected ? (
+          <Link href="/admin/inventario/entregas" className="self-start text-sm font-semibold">
+            {t("T-4407")}
+          </Link>
+        ) : (
+          <p className="text-tinta-secundaria">{t("T-4382")}</p>
+        )}
+      </header>
+      <ResultBanner query={query} />
+      {selected ? (
+        <>
+          <ReservationSummary reservation={selected} />
+          {isLiveReservation(selected) ? (
+            <DeliveryConsole
+              reservation={{
+                id: selected.id,
+                status: selected.status,
+                collectorId: selected.collectorId,
+                lines: selected.lines,
+              }}
+              places={places}
+              checkout={checkoutAction}
+              receive={returnAction}
+            />
+          ) : null}
+          {selected.status === "OUT" || selected.status === "RETURNED" ? (
+            <IncidentForm reservationId={selected.id} />
+          ) : null}
+        </>
+      ) : operable.length === 0 ? (
+        <EmptyState title={t("T-4321")} />
+      ) : (
+        <OperableList reservations={operable} />
+      )}
+    </div>
+  );
+}
+
+function ReservationSummary({ reservation }: { reservation: InventoryReservationView }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="text-lg font-semibold">{reservation.scopeLabel}</h2>
+        <ReservationBadge row={reservation} />
+      </div>
+      <p className="text-sm text-tinta-secundaria">
+        {formatDateTime(reservation.startsAt)} · {formatDateTime(reservation.endsAt)}
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
+        <dd>{reservation.requesterName}</dd>
+        <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
+        <dd className="font-semibold">{reservation.collectorName}</dd>
+      </dl>
+    </section>
+  );
+}
+
+function IncidentForm({ reservationId }: { reservationId: string }) {
+  return (
+    <details className="rounded-tarjeta bg-superficie p-4 sombra-flota">
+      <summary className="cursor-pointer font-semibold">{t("T-4381")}</summary>
+      <form action={recordIncidentAction} className="mt-3 flex flex-col gap-3">
+        <input type="hidden" name="reservationId" value={reservationId} />
+        <label className="flex flex-col gap-1">
+          <span>{t("T-4380")}</span>
+          <textarea
+            name="note"
+            minLength={5}
+            maxLength={2000}
+            required
+            rows={3}
+            className="campo"
+          />
+        </label>
+        <button type="submit" className="boton-secundario self-start">
+          {t("T-4381")}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function OperableList({ reservations }: { reservations: InventoryReservationView[] }) {
+  return (
+    <ul className="flex list-none flex-col gap-3 p-0">
+      {reservations.map((row) => (
+        <li
+          key={row.id}
+          className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="font-semibold">{row.scopeLabel}</p>
+            <ReservationBadge row={row} />
+          </div>
+          <p className="text-sm text-tinta-secundaria">
+            {t("T-4324")}: {row.collectorName} · {formatDateTime(row.startsAt)}
+          </p>
+          <Link
+            href={withQuery("/admin/inventario/entregas", { reserva: row.id })}
+            className={buttonClass({ area: "operation", className: "self-start" })}
+          >
+            {t(row.status === "CONFIRMED" ? "T-4375" : "T-4376")}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

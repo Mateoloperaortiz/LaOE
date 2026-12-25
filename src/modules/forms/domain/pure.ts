@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { normalizePhone } from "@/modules/people";
+import type { CopyCode } from "@/shared/copy";
+import { parseDayKey } from "@/shared/lib/dates-pure";
+import { emailSchema } from "@/shared/lib/email";
 
-// Formularios propios sin I/O (ADR-013, ADR-037): esquema de campos y de acciones, validación de las
-// respuestas por tipo, estado de apertura y constantes del rate limit. Los textos de error viajan como
-// códigos de copy (T-853 a T-857) y los resuelve quien pinta.
+// Sin I/O. Los textos de error viajan como códigos de copy y los resuelve quien pinta.
 
 export const FIELD_TYPES = [
   "TEXT",
@@ -24,24 +25,23 @@ export const HONEYPOT_FIELD = "sitio_web";
 export const FORM_WINDOW_MS = 15 * 60_000;
 export const FORM_MAX_PER_IP = 10;
 
-export const FORM_SLUG = /^[a-z0-9-]{2,60}$/;
-export const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
+const FIELD_KEY = /^[a-z0-9_]{1,40}$/;
 
-const baseField = z.object({
-  key: z.string().trim().regex(FIELD_KEY),
-  label: z.string().trim().min(1).max(120),
-  type: z.enum(FIELD_TYPES),
-  required: z.boolean().default(false),
-  help: z.string().trim().max(200).optional(),
-  options: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
-});
-
-export const fieldSchema = baseField.superRefine((field, ctx) => {
-  const needsOptions = field.type === "SELECT" || field.type === "MULTISELECT";
-  if (needsOptions && (!field.options || field.options.length === 0)) {
-    ctx.addIssue({ code: "custom", path: ["options"], message: "T-927" });
-  }
-});
+const fieldSchema = z
+  .object({
+    key: z.string().trim().regex(FIELD_KEY),
+    label: z.string().trim().min(1).max(120),
+    type: z.enum(FIELD_TYPES),
+    required: z.boolean().default(false),
+    help: z.string().trim().max(200).optional(),
+    options: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+  })
+  .superRefine((field, ctx) => {
+    const needsOptions = field.type === "SELECT" || field.type === "MULTISELECT";
+    if (needsOptions && !field.options?.length) {
+      ctx.addIssue({ code: "custom", path: ["options"], message: "T-927" });
+    }
+  });
 
 export type FormField = z.infer<typeof fieldSchema>;
 
@@ -58,18 +58,18 @@ export const fieldsSchema = z
     });
   });
 
-const actionsBase = z.object({
-  createPerson: z.boolean().default(false),
-  pipelineId: z.string().trim().min(1).optional(),
-  editionId: z.string().trim().min(1).optional(),
-  tagIds: z.array(z.string().trim().min(1)).max(20).default([]),
-});
-
-/** Entrar a un pipeline o inscribirse a una edición exige crear la persona (ADR-037 regla 3). */
-export const actionsSchema = actionsBase.transform((actions) => ({
-  ...actions,
-  createPerson: actions.createPerson || Boolean(actions.pipelineId) || Boolean(actions.editionId),
-}));
+/** Entrar a un pipeline o inscribirse a una edición exige crear la persona. */
+export const actionsSchema = z
+  .object({
+    createPerson: z.boolean().default(false),
+    pipelineId: z.string().trim().min(1).optional(),
+    editionId: z.string().trim().min(1).optional(),
+    tagIds: z.array(z.string().trim().min(1)).max(20).default([]),
+  })
+  .transform((actions) => ({
+    ...actions,
+    createPerson: actions.createPerson || Boolean(actions.pipelineId) || Boolean(actions.editionId),
+  }));
 
 export type FormActions = z.infer<typeof actionsSchema>;
 
@@ -85,14 +85,13 @@ export function parseActions(raw: unknown): FormActions {
 
 export type FormOpenState = "OPEN" | "CLOSED" | "FULL";
 
-export interface FormWindow {
+interface FormWindow {
   status: "DRAFT" | "OPEN" | "CLOSED";
   opensAt: Date | null;
   closesAt: Date | null;
   maxSubmissions: number | null;
 }
 
-/** Abierto cuando está OPEN, dentro de su ventana y por debajo del tope (ADR-037 regla 3). */
 export function formOpenState(
   form: FormWindow,
   submissions: number,
@@ -115,16 +114,13 @@ export function formOpenState(
 
 export type AnswerValue = string | string[] | boolean | number;
 
-export type AnswersResult =
+export type FieldErrors = Record<string, CopyCode>;
+
+type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
-  | { ok: false; errors: Record<string, string> };
+  | { ok: false; errors: FieldErrors };
 
-const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
-
-function readText(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim() : "";
-}
+const PHONE_VALUE = /^\+?[\d\s().-]{7,20}$/;
 
 function readList(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -133,126 +129,69 @@ function readList(raw: unknown): string[] {
   return typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
 }
 
-function validDate(value: string): boolean {
-  if (!isoDate.test(value)) {
-    return false;
+type CheckedAnswer = { value: AnswerValue } | { error: CopyCode };
+
+const REQUIRED: CheckedAnswer = { error: "T-853" };
+
+/** `text` llega recortado y nunca vacío. */
+function checkText(field: FormField, text: string): CheckedAnswer {
+  switch (field.type) {
+    case "EMAIL": {
+      const parsed = emailSchema.safeParse(text);
+      return parsed.success ? { value: parsed.data } : { error: "T-854" };
+    }
+    case "PHONE": {
+      const phone = normalizePhone(text).value;
+      return PHONE_VALUE.test(phone) ? { value: phone } : { error: "T-855" };
+    }
+    case "SELECT":
+      return field.options?.includes(text) ? { value: text } : { error: "T-856" };
+    case "DATE":
+      return parseDayKey(text) ? { value: text } : { error: "T-857" };
+    // Un entero, para promediar en la encuesta (ADR-038).
+    case "RATING":
+      return /^[1-5]$/.test(text) ? { value: Number(text) } : { error: "T-1171" };
+    case "TEXTAREA":
+      return { value: text.slice(0, 4000) };
+    default:
+      return { value: text.slice(0, 200) };
   }
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/**
- * Valida las respuestas contra los campos del formulario: obligatorios, correo, celular normalizado,
- * opción de la lista, selección múltiple, casilla y fecha. Devuelve valores limpios por clave.
- */
+/** Nulo cuando el campo es opcional y viene vacío. */
+function checkAnswer(field: FormField, raw: unknown): CheckedAnswer | null {
+  if (field.type === "CHECKBOX") {
+    const checked = raw === true || raw === "on" || raw === "true" || raw === "1";
+    return !checked && field.required ? REQUIRED : { value: checked };
+  }
+  if (field.type === "MULTISELECT") {
+    const list = readList(raw).filter(Boolean);
+    if (list.length === 0) {
+      return field.required ? REQUIRED : null;
+    }
+    return list.every((item) => field.options?.includes(item))
+      ? { value: [...new Set(list)] }
+      : { error: "T-856" };
+  }
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) {
+    return field.required ? REQUIRED : null;
+  }
+  return checkText(field, text);
+}
+
 export function validateAnswers(fields: FormField[], raw: Record<string, unknown>): AnswersResult {
   const answers: Record<string, AnswerValue> = {};
-  const errors: Record<string, string> = {};
+  const errors: FieldErrors = {};
   for (const field of fields) {
-    const value = raw[field.key];
-    switch (field.type) {
-      case "TEXT":
-      case "TEXTAREA": {
-        const text = readText(value).slice(0, field.type === "TEXT" ? 200 : 4000);
-        if (!text && field.required) {
-          errors[field.key] = "T-853";
-        } else if (text) {
-          answers[field.key] = text;
-        }
-        break;
-      }
-      case "EMAIL": {
-        const text = readText(value);
-        if (!text) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        const parsed = email.safeParse(text);
-        if (!parsed.success) {
-          errors[field.key] = "T-854";
-        } else {
-          answers[field.key] = parsed.data;
-        }
-        break;
-      }
-      case "PHONE": {
-        const text = readText(value);
-        if (!text) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        const phone = normalizePhone(text);
-        if (!/^\+?[\d\s().-]{7,20}$/.test(phone.value)) {
-          errors[field.key] = "T-855";
-        } else {
-          answers[field.key] = phone.value;
-        }
-        break;
-      }
-      case "SELECT": {
-        const text = readText(value);
-        if (!text) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        if (!(field.options ?? []).includes(text)) {
-          errors[field.key] = "T-856";
-        } else {
-          answers[field.key] = text;
-        }
-        break;
-      }
-      case "MULTISELECT": {
-        const list = readList(value).filter(Boolean);
-        if (list.length === 0) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        const options = field.options ?? [];
-        if (list.some((item) => !options.includes(item))) {
-          errors[field.key] = "T-856";
-        } else {
-          answers[field.key] = [...new Set(list)];
-        }
-        break;
-      }
-      case "CHECKBOX": {
-        const checked = value === true || value === "on" || value === "true" || value === "1";
-        if (!checked && field.required) {
-          errors[field.key] = "T-853";
-        } else {
-          answers[field.key] = checked;
-        }
-        break;
-      }
-      case "DATE": {
-        const text = readText(value);
-        if (!text) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        if (!validDate(text)) {
-          errors[field.key] = "T-857";
-        } else {
-          answers[field.key] = text;
-        }
-        break;
-      }
-      // Calificación de 1 a 5 (ADR-038 regla 13): un entero, para promediar en la encuesta.
-      case "RATING": {
-        const text = readText(value);
-        if (!text) {
-          if (field.required) errors[field.key] = "T-853";
-          break;
-        }
-        const rating = Number.parseInt(text, 10);
-        if (!/^[1-5]$/.test(text) || rating < 1 || rating > 5) {
-          errors[field.key] = "T-1171";
-        } else {
-          answers[field.key] = rating;
-        }
-        break;
-      }
+    const checked = checkAnswer(field, raw[field.key]);
+    if (!checked) {
+      continue;
+    }
+    if ("error" in checked) {
+      errors[field.key] = checked.error;
+    } else {
+      answers[field.key] = checked.value;
     }
   }
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, answers };
@@ -263,19 +202,18 @@ export function personDataFromAnswers(answers: Record<string, AnswerValue>): {
   phone?: string;
   program?: string;
 } {
-  const phone = answers.phone;
-  const program = answers.program;
+  const { phone, program } = answers;
   return {
     ...(typeof phone === "string" && phone ? { phone } : {}),
     ...(typeof program === "string" && program ? { program } : {}),
   };
 }
 
-/** Nombre, apellido y correo: implícitos en un formulario público. */
+/** Un formulario público siempre pide estos tres datos, aunque no estén entre sus campos. */
 export const publicIdentitySchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
-  email,
+  email: emailSchema,
 });
 
-export { answersFromFormData } from "../form-data";
+export { answerFieldName, answersFromFormData } from "../form-data";

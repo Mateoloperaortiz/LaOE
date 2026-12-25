@@ -1,0 +1,52 @@
+// El reparto por bolsa (ADR-197, precisión de la regla 7), el mismo de The Games (ADR-091): cada
+// acertante recibe su apuesta más ⌊apuesta × bolsa perdedora / bolsa ganadora⌋, y el sobrante va de a
+// uno por mayor resto, orden de llegada e id. Si nadie acertó, se devuelve todo.
+
+interface PoolEntry {
+  id: string;
+  stake: number;
+  createdAt: Date;
+  won: boolean;
+}
+
+interface PoolOutcome {
+  kind: "PAID" | "REFUNDED";
+  payouts: Map<string, number>;
+}
+
+export function distributePool(entries: readonly PoolEntry[]): PoolOutcome {
+  const winners = entries.filter((entry) => entry.won);
+  if (winners.length === 0) {
+    return { kind: "REFUNDED", payouts: new Map(entries.map((entry) => [entry.id, entry.stake])) };
+  }
+  const winningPool = winners.reduce((sum, entry) => sum + entry.stake, 0);
+  const losingPool = entries
+    .filter((entry) => !entry.won)
+    .reduce((sum, entry) => sum + entry.stake, 0);
+  const shares = winners.map((entry) => {
+    const exact = (entry.stake * losingPool) / winningPool;
+    const base = Math.floor(exact);
+    return {
+      entry,
+      payout: entry.stake + base,
+      remainder: entry.stake * losingPool - base * winningPool,
+    };
+  });
+  const leftover =
+    losingPool - shares.reduce((sum, share) => sum + (share.payout - share.entry.stake), 0);
+  const order = [...shares].sort(
+    (a, b) =>
+      b.remainder - a.remainder ||
+      a.entry.createdAt.getTime() - b.entry.createdAt.getTime() ||
+      a.entry.id.localeCompare(b.entry.id),
+  );
+  for (const share of order.slice(0, leftover)) share.payout += 1;
+  return { kind: "PAID", payouts: new Map(shares.map((share) => [share.entry.id, share.payout])) };
+}
+
+/** Un parley acierta si acertó en cada pronóstico que incluye. */
+export function parlayWon(
+  picks: ReadonlyArray<{ optionId: string; winningOptionId: string | null }>,
+): boolean {
+  return picks.length > 0 && picks.every((pick) => pick.optionId === pick.winningOptionId);
+}

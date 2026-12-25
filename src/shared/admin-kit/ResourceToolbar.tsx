@@ -4,6 +4,10 @@ import { useEffect, useId, useRef } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { XIcon } from "@/shared/ui/icons/XIcon";
+import { ColumnsMenu, type SavedViews, SavedViewsMenu } from "./ToolbarMenus";
+import { buildHref, COLUMNS_PARAM } from "./table-view";
 import type { FilterDefinition } from "./types";
 
 type Props = {
@@ -11,28 +15,40 @@ type Props = {
   q: string;
   filters: FilterDefinition[];
   filterValues: Record<string, string>;
-  labels: { search: string; create: string; exportCsv: string; all: string };
-  createHref: string;
   exportHref: string;
-  canCreate: boolean;
+  columns: { key: string; label: string }[];
+  /** Las visibles; `null` cuando se ven todas. */
+  visibleColumns: string[] | null;
+  views: SavedViews;
 };
 
-// GET conserva una URL compartible. Cambiar búsqueda o filtros reinicia la paginación.
-export function ResourceToolbar({
-  basePath,
-  q,
-  filters,
-  filterValues,
-  labels,
-  createHref,
-  exportHref,
-  canCreate,
-}: Props) {
-  const id = useId();
+type Chip = { key: string; text: string; href: string };
+
+/** Una ficha por la búsqueda y otra por cada filtro activo; su enlace quita solo esa. */
+function activeChips(
+  basePath: string,
+  filters: FilterDefinition[],
+  query: Record<string, string>,
+): Chip[] {
+  const chip = (key: string, text: string) => ({
+    key,
+    text,
+    href: buildHref(basePath, { ...query, [key]: "" }),
+  });
+  return [
+    ...(query.q ? [chip("q", t("T-4907", { q: query.q }))] : []),
+    ...filters.flatMap((filter) => {
+      const value = query[filter.key];
+      if (!value) return [];
+      const option = filter.options.find((item) => item.value === value);
+      return [chip(filter.key, `${filter.label}: ${option?.label ?? value}`)];
+    }),
+  ];
+}
+
+/** Los filtros se ven abiertos en pantallas anchas; en el teléfono, solo si hay alguno activo. */
+function useFilterDisclosure(activeFilters: number) {
   const disclosure = useRef<HTMLDetailsElement>(null);
-  const visibleFilters = filters.filter((filter) => filter.options.length > 0);
-  const activeFilters = visibleFilters.filter((filter) => Boolean(filterValues[filter.key])).length;
-  const hasQuery = Boolean(q || activeFilters);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
     const sync = () => {
@@ -42,89 +58,146 @@ export function ResourceToolbar({
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, [activeFilters]);
+  return disclosure;
+}
+
+function ActiveFilters({ chips, clearHref }: { chips: Chip[]; clearHref: string }) {
   return (
-    <div className="admin-resource-toolbar flex min-w-0 flex-col gap-4">
+    <ul className="admin-chips">
+      {chips.map((chip) => (
+        <li key={chip.key}>
+          <Link
+            href={chip.href}
+            className="admin-chip"
+            aria-label={t("T-4906", { filtro: chip.text })}
+          >
+            <span>{chip.text}</span>
+            <XIcon size={14} />
+          </Link>
+        </li>
+      ))}
+      <li>
+        <Link
+          href={clearHref}
+          className="inline-flex min-h-8 items-center text-sm font-semibold underline underline-offset-4"
+        >
+          {t("T-1422")}
+        </Link>
+      </li>
+    </ul>
+  );
+}
+
+function FilterFields({
+  id,
+  filters,
+  values,
+}: {
+  id: string;
+  filters: FilterDefinition[];
+  values: Record<string, string>;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-end gap-3 pb-3">
+      {filters.map((filter) => (
+        <div key={filter.key} className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
+          <label htmlFor={`${id}-${filter.key}`} className="text-sm font-medium">
+            {filter.label}
+          </label>
+          <select
+            id={`${id}-${filter.key}`}
+            name={filter.key}
+            defaultValue={values[filter.key] ?? ""}
+            className={inputClass}
+          >
+            <option value="">{t("T-1434")}</option>
+            {filter.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      <button type="submit" className="boton-secundario">
+        {t("T-1421")}
+      </button>
+    </div>
+  );
+}
+
+// GET conserva una URL compartible. Cambiar búsqueda o filtros reinicia la paginación; las columnas
+// elegidas se conservan.
+export function ResourceToolbar({
+  basePath,
+  q,
+  filters,
+  filterValues,
+  exportHref,
+  columns,
+  visibleColumns,
+  views,
+}: Props) {
+  const id = useId();
+  const visibleFilters = filters.filter((filter) => filter.options.length > 0);
+  const activeFilters = visibleFilters.filter((filter) => Boolean(filterValues[filter.key])).length;
+  const disclosure = useFilterDisclosure(activeFilters);
+  const columnsParam = visibleColumns ? visibleColumns.join(",") : "";
+  const keep = { [COLUMNS_PARAM]: columnsParam };
+  const chips = activeChips(basePath, visibleFilters, { q, ...filterValues, ...keep });
+  return (
+    <div className="admin-resource-toolbar">
       <ActionForm
         key={`${q}:${JSON.stringify(filterValues)}`}
         action={basePath}
         method="get"
-        className="flex min-w-0 flex-col gap-3"
+        className="contents"
       >
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
-            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
-              <label htmlFor={`${id}-q`} className="text-sm font-semibold">
-                {labels.search}
-              </label>
-              <input
-                id={`${id}-q`}
-                name="q"
-                type="search"
-                defaultValue={q}
-                className="admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
-              />
-            </div>
-            <button type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
-              {labels.search}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a href={exportHref} className="boton-secundario min-h-11 px-4 py-2 text-sm">
-              {labels.exportCsv}
-            </a>
-            {canCreate ? (
-              <Link href={createHref} className="boton-calido min-h-11 px-4 py-2 text-sm">
-                {labels.create}
-              </Link>
-            ) : null}
-          </div>
+        {columnsParam ? <input type="hidden" name={COLUMNS_PARAM} value={columnsParam} /> : null}
+        <div className="admin-resource-search flex min-w-0 items-center gap-2">
+          <label htmlFor={`${id}-q`} className="sr-only">
+            {t("T-250")}
+          </label>
+          <input
+            id={`${id}-q`}
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={t("T-250")}
+            className="min-w-0 flex-1 px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
+          />
+          <button type="submit" className="boton-secundario">
+            {t("T-250")}
+          </button>
         </div>
         {visibleFilters.length > 0 ? (
-          <details
-            ref={disclosure}
-            open={activeFilters > 0}
-            className="admin-filter-disclosure rounded-xl border border-borde"
-          >
-            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
+          <details ref={disclosure} open={activeFilters > 0} className="admin-filter-disclosure">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-titulo">
               {t("T-1420")}
               {activeFilters ? ` (${activeFilters})` : ""}
             </summary>
-            <div className="admin-filter-fields flex min-w-0 flex-wrap items-end gap-3 px-4 pb-4">
-              {visibleFilters.map((filter) => (
-                <div key={filter.key} className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
-                  <label htmlFor={`${id}-${filter.key}`} className="text-sm font-medium">
-                    {filter.label}
-                  </label>
-                  <select
-                    id={`${id}-${filter.key}`}
-                    name={filter.key}
-                    defaultValue={filterValues[filter.key] ?? ""}
-                    className="admin-input min-h-11 w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
-                  >
-                    <option value="">{labels.all}</option>
-                    {filter.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-              <button type="submit" className="boton-secundario min-h-11 px-4 py-2 text-sm">
-                {t("T-1421")}
-              </button>
-            </div>
+            <FilterFields id={id} filters={visibleFilters} values={filterValues} />
           </details>
         ) : null}
-        {hasQuery ? (
-          <Link
-            href={basePath}
-            className="self-start text-sm font-semibold underline underline-offset-4"
-          >
-            {t("T-1422")}
-          </Link>
-        ) : null}
       </ActionForm>
+      {chips.length > 0 ? (
+        <ActiveFilters chips={chips} clearHref={buildHref(basePath, keep)} />
+      ) : null}
+      <div className="admin-resource-tools">
+        <SavedViewsMenu id={id} basePath={basePath} views={views} />
+        {columns.length > 1 ? (
+          <ColumnsMenu
+            id={id}
+            basePath={basePath}
+            query={{ q, ...filterValues }}
+            columns={columns}
+            visibleColumns={visibleColumns}
+          />
+        ) : null}
+        <a href={exportHref} className="boton-secundario">
+          {t("T-255")}
+        </a>
+      </div>
     </div>
   );
 }

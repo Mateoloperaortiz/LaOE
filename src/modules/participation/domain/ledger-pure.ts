@@ -1,35 +1,22 @@
 // Aritmética del ledger y de los tableros (ADR-007, ADR-008, ADR-009, ADR-024): sin I/O.
 
-export type PointEntryKind =
-  | "CHECKIN"
-  | "ADJUSTMENT"
-  | "REVERSAL"
-  | "LEGACY"
-  | "WORDLE"
-  | "CHALLENGE"
-  | "BOOST"
-  | "GAME2048"
-  | "SUDOKU"
-  | "PANAL"
-  | "PRESENCE_STREAK"
-  | "COLOR";
 export const POINT_ENTRY_KINDS = [
   "CHECKIN",
   "ADJUSTMENT",
   "REVERSAL",
   "LEGACY",
   "WORDLE",
-  // ADR-067: premio base y extra de la gamificación; cierran la lista T-085.
   "CHALLENGE",
   "BOOST",
-  // ADR-075: premio del 2048.
   "GAME2048",
-  // ADR-078: premio del Sudoku; cierra la lista T-085.
   "SUDOKU",
   "PANAL",
   "PRESENCE_STREAK",
   "COLOR",
-] as const satisfies readonly PointEntryKind[];
+  "PREDICTION_STAKE",
+  "PREDICTION_PAYOUT",
+  "PREDICTION_REFUND",
+] as const;
 
 export interface Level {
   /** Posición del nivel en la lista de cortes (0 = el primero). */
@@ -42,10 +29,9 @@ export interface Level {
   remaining: number | null;
 }
 
-// ADR-035/0005: los semestres anteriores a la separación conservan esta escala sobre su saldo mixto.
+// Los semestres anteriores a la separación conservan esta escala sobre su saldo mixto (ADR-131).
 const HISTORICAL_LEVEL_CUTOFFS: readonly number[] = [0, 100, 250, 500, 1000];
 
-/** ADR-131: los cortes nuevos acompañan la separación de juegos, nunca el saldo mixto histórico. */
 export function levelCutoffsForTerm(
   term: { gamePointsSeparated: boolean },
   separatedCutoffs: readonly number[],
@@ -56,12 +42,10 @@ export function levelCutoffsForTerm(
 /** Nivel de un saldo según cortes crecientes (`points.levels`, etiquetas de T-082). */
 export function levelFor(total: number, cutoffs: readonly number[]): Level {
   const sorted = [...cutoffs].sort((a, b) => a - b);
-  let index = 0;
-  for (let i = 0; i < sorted.length; i += 1) {
-    if (total >= (sorted[i] ?? 0)) {
-      index = i;
-    }
-  }
+  const index = Math.max(
+    0,
+    sorted.findLastIndex((cutoff) => total >= cutoff),
+  );
   const next = sorted[index + 1] ?? null;
   return {
     index,
@@ -92,7 +76,7 @@ export function competitionRanks<T>(
   let previousRank = 0;
   sorted.forEach((row, position) => {
     const value = total(row);
-    const rank = previousTotal !== null && value === previousTotal ? previousRank : position + 1;
+    const rank = value === previousTotal ? previousRank : position + 1;
     ranked.push({ rank, total: value, row });
     previousTotal = value;
     previousRank = rank;
@@ -109,7 +93,7 @@ export function meanRate(rates: ReadonlyArray<number>): number {
   return rates.length === 0 ? 0 : rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
 }
 
-/** `(presentes + k·μ) / (elegibles + k)`: los chicos se acercan a la media hasta acumular evidencia (ADR-024). */
+/** `(presentes + k·μ) / (elegibles + k)`: los chicos se acercan a la media hasta acumular evidencia. */
 export function smoothedRate(present: number, eligible: number, mu: number, k: number): number {
   return eligible + k > 0 ? (present + k * mu) / (eligible + k) : 0;
 }

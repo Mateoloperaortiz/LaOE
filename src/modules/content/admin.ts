@@ -1,5 +1,11 @@
 import { runCommand } from "@/db/tx";
-import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
+import {
+  audienceCell,
+  audienceOptions,
+  statusCell,
+  statusOptions,
+} from "@/shared/admin-kit/publication";
+import type { CellValue, FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import {
@@ -25,27 +31,29 @@ import {
   updatePage,
 } from "./domain/pages";
 
-// Recursos del admin de Contenido (ADR-017, ADR-033).
+const titleField: FieldDefinition = {
+  name: "title",
+  label: t("T-335"),
+  type: "text",
+  required: true,
+};
 
-const [borrador, publicado] = tList("T-288");
-const [publico, soloMiembros] = tList("T-339");
+const audienceField: FieldDefinition = {
+  name: "audience",
+  label: t("T-338"),
+  type: "select",
+  required: true,
+  options: audienceOptions,
+};
 
-const statusOptions = [
-  { value: "DRAFT", label: borrador },
-  { value: "PUBLISHED", label: publicado },
-];
-const audienceOptions = [
-  { value: "PUBLIC", label: publico },
-  { value: "MEMBERS", label: soloMiembros },
-];
-
-function audienceCell(audience: "PUBLIC" | "MEMBERS") {
-  return audience === "PUBLIC"
-    ? { text: publico, badge: "amarillo" as const }
-    : { text: soloMiembros, badge: "navy" as const };
-}
-
-// Páginas fijas (La OE, Unirse, Privacidad y las que se creen).
+const bodyField = (rows: number): FieldDefinition => ({
+  name: "body",
+  label: t("T-336"),
+  type: "textarea",
+  textVariant: "code",
+  rows,
+  help: t("T-337"),
+});
 
 const [pagesPlural, pagesSingular] = tList("T-330");
 
@@ -58,23 +66,10 @@ const pageFields: FieldDefinition[] = [
     lockedOnEdit: true,
     placeholder: "la-oe",
   },
-  { name: "title", label: t("T-335"), type: "text", required: true },
-  {
-    name: "body",
-    label: t("T-336"),
-    type: "textarea",
-    textVariant: "code",
-    rows: 18,
-    help: t("T-337"),
-  },
+  titleField,
+  bodyField(18),
   { name: "status", label: t("T-279"), type: "select", required: true, options: statusOptions },
-  {
-    name: "audience",
-    label: t("T-338"),
-    type: "select",
-    required: true,
-    options: audienceOptions,
-  },
+  audienceField,
 ];
 
 export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
@@ -87,10 +82,7 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
     {
       key: "status",
       label: t("T-279"),
-      render: (row) =>
-        row.status === "PUBLISHED"
-          ? { text: publicado, badge: "azul" }
-          : { text: borrador, badge: "sky" },
+      render: (row) => statusCell(row.status),
     },
     { key: "audience", label: t("T-338"), render: (row) => audienceCell(row.audience) },
   ],
@@ -100,14 +92,8 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
   ],
   schema: pageInputSchema,
   fields: pageFields,
-  list: (params) =>
-    listPages({
-      q: params.q,
-      status: params.filters.status,
-      audience: params.filters.audience,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listPages({ ...params, status: filters.status, audience: filters.audience }),
   get: getPage,
   toFormValues: (row) => ({
     slug: row.slug,
@@ -128,34 +114,26 @@ export const pagesResource: ResourceDefinition<PageRow, PageInput> = {
   }),
 };
 
-// Cartelera: se publica, se avisa por push y se despublica con acciones de fila (ADR-038 regla 6).
-
-const [carteleraPlural, carteleraSingular] = tList("T-331");
+const [announcementsPlural, announcementsSingular] = tList("T-331");
 const [pushNone, pushSending, pushSent] = tList("T-1114");
 
+function pushCell(row: AnnouncementRow): CellValue {
+  if (row.pushSentAt) {
+    return { text: pushSent.replace("{n}", String(row.pushCount)), badge: "azul" };
+  }
+  return row.pushRequestedAt ? { text: pushSending, badge: "sky" } : pushNone;
+}
+
 const announcementFields: FieldDefinition[] = [
-  { name: "title", label: t("T-335"), type: "text", required: true },
-  {
-    name: "body",
-    label: t("T-336"),
-    type: "textarea",
-    textVariant: "code",
-    rows: 12,
-    help: t("T-337"),
-  },
-  {
-    name: "audience",
-    label: t("T-338"),
-    type: "select",
-    required: true,
-    options: audienceOptions,
-  },
+  titleField,
+  bodyField(12),
+  audienceField,
   { name: "pinned", label: t("T-340"), type: "checkbox" },
 ];
 
 export const announcementsResource: ResourceDefinition<AnnouncementRow, AnnouncementInput> = {
   key: "cartelera",
-  names: { plural: carteleraPlural, singular: carteleraSingular },
+  names: { plural: announcementsPlural, singular: announcementsSingular },
   basePath: "/admin/cartelera",
   columns: [
     { key: "title", label: t("T-335"), render: (row) => row.title },
@@ -166,7 +144,7 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
       render: (row) =>
         row.publishedAt
           ? { text: formatDateTime(row.publishedAt), badge: "azul" }
-          : { text: borrador, badge: "sky" },
+          : statusCell("DRAFT"),
     },
     {
       key: "pinned",
@@ -176,12 +154,7 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
     {
       key: "push",
       label: t("T-1113"),
-      render: (row) =>
-        row.pushSentAt
-          ? { text: pushSent.replace("{n}", String(row.pushCount)), badge: "azul" }
-          : row.pushRequestedAt
-            ? { text: pushSending, badge: "sky" }
-            : pushNone,
+      render: pushCell,
     },
   ],
   filters: [
@@ -190,14 +163,8 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
   ],
   schema: announcementInputSchema,
   fields: announcementFields,
-  list: (params) =>
-    listAnnouncements({
-      q: params.q,
-      audience: params.filters.audience,
-      publication: params.filters.publication,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listAnnouncements({ ...params, audience: filters.audience, publication: filters.publication }),
   get: getAnnouncement,
   toFormValues: (row) => ({
     title: row.title,
@@ -232,8 +199,8 @@ export const announcementsResource: ResourceDefinition<AnnouncementRow, Announce
   exportRow: (row) => ({
     titulo: row.title,
     audiencia: row.audience,
-    publicado_el: row.publishedAt ? row.publishedAt.toISOString() : null,
-    push_enviado_el: row.pushSentAt ? row.pushSentAt.toISOString() : null,
+    publicado_el: row.publishedAt?.toISOString() ?? null,
+    push_enviado_el: row.pushSentAt?.toISOString() ?? null,
     push_personas: row.pushCount,
     fijado: row.pinned ? "sí" : "no",
     creado: row.createdAt.toISOString(),

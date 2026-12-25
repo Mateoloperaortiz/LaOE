@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs, foldLine, icsDate, icsText } from "@/modules/events/domain/ics-pure";
-import { utcToZonedInput, zonedInputToUtc } from "@/shared/lib/dates";
+import { utcToZonedInput, zonedInputToUtc } from "@/shared/lib/dates-pure";
 
-// DT-129 (#164): RFC 5545 sección 3.3.11 no admite caracteres de control en un valor de texto, y un
-// cliente tolerante parte las líneas también por un retorno de carro o un salto sueltos.
+// RFC 5545, sección 3.3.11, no admite caracteres de control en un valor de texto, y un cliente
+// tolerante parte las líneas también por un retorno de carro o un salto sueltos.
 
 /** Las líneas de contenido como las lee un cliente: desplegadas y partidas por cualquier salto. */
 function contentLines(ics: string): string[] {
@@ -13,7 +13,6 @@ function contentLines(ics: string): string[] {
     .filter((line) => line !== "");
 }
 
-/** El nombre de la propiedad de cada línea, en orden. */
 function propertyNames(ics: string): string[] {
   return contentLines(ics).map((line) => line.slice(0, line.indexOf(":")));
 }
@@ -183,9 +182,9 @@ describe("ICS", () => {
     expect(lines).toContain("X-WR-CALNAME:Eventos de la OE\\nX-NOMBRE:1");
   });
 
-  // DT-179 (#164): RFC 5545 no cuenta como control los separadores de línea de Unicode ni los C1 y
-  // los admite en un texto, pero un cliente que parta las líneas con una función tolerante a ellos
-  // (`str.splitlines` de Python parte por U+0085, U+2028 y U+2029) leería una propiedad nueva.
+  // RFC 5545 no cuenta como control los separadores de línea de Unicode ni los C1 y los admite en un
+  // texto, pero un cliente que parta las líneas con una función tolerante a ellos (`str.splitlines`
+  // de Python parte por U+0085, U+2028 y U+2029) leería una propiedad nueva.
   it("un separador de línea de Unicode en un valor no abre una línea para un cliente que parta por ellos", () => {
     const ics = buildIcs({
       name: "Mi agenda OE\u2028X-NOMBRE:1",
@@ -253,7 +252,6 @@ describe("fechas en la zona de la app", () => {
     expect(utcToZonedInput(new Date("2026-09-03T23:00:00Z"), "America/Bogota")).toBe(
       "2026-09-03T18:00",
     );
-    // Medianoche en Bogotá es el día anterior a las 19:00 en UTC... o sea, el mismo día a las 05:00 UTC.
     expect(zonedInputToUtc("2026-01-01T00:00", "America/Bogota").toISOString()).toBe(
       "2026-01-01T05:00:00.000Z",
     );

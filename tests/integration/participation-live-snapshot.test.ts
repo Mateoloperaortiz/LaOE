@@ -1,19 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import type { CheckInSource, CheckInStatus } from "@/modules/participation";
 import { buildLiveSnapshot, getOccasion } from "@/modules/participation";
 import { checkIn } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
-import { currentTermCode, seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
+import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { countQueries } from "../helpers/queries";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// La consola en vivo de una ocasión (ADR-035 regla 16): cinco conteos por estado y los diez últimos
-// registros con nombre, hora, origen, estado y presencia. La consola lo pide cada 4 segundos (DT-225): lo que
-// devuelve se fija primero, y después cuánto lee para armarlo.
-
-const db = () => getDb();
+// La consola en vivo pide este snapshot cada 4 segundos (ADR-035): por eso también se fija cuánto
+// lee para armarlo.
 
 const SOURCES: readonly CheckInSource[] = ["SELF_QR", "HOST", "ADMIN", "IMPORT"];
 const BASE = Date.parse("2026-03-02T19:00:00.000Z");
@@ -94,7 +91,7 @@ describe("consola en vivo: lo que devuelve el snapshot", () => {
   afterAll(closeDb);
 
   it("cuenta todas las asistencias de la ocasión por estado y lista solo las diez últimas, de la más reciente a la más vieja", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     const other = await seedOccasion(termId);
     const seeded = await seedCheckIns(id, MIXED, "Ana");
@@ -122,7 +119,7 @@ describe("consola en vivo: lo que devuelve el snapshot", () => {
   });
 
   it("una ocasión sin registros da los cinco conteos en cero y ninguna fila", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     const other = await seedOccasion(termId);
     await seedCheckIns(other.id, ["APPROVED"], "Otra");
@@ -140,7 +137,7 @@ describe("consola en vivo: lo que devuelve el snapshot", () => {
   });
 
   it("el nombre sale sin espacios a los lados", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     const [first, second] = await seedCheckIns(id, ["APPROVED", "PENDING"], "Beto");
     const [row] = await db()
@@ -163,7 +160,7 @@ describe("consola en vivo: cuánto lee para armar el snapshot (DT-225)", () => {
   afterAll(closeDb);
 
   it("no trae las asistencias de la ocasión: ninguna consulta devuelve más filas que las diez que se muestran", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId);
     const seeded = await seedCheckIns(
       id,
@@ -178,8 +175,7 @@ describe("consola en vivo: cuánto lee para armar el snapshot (DT-225)", () => {
     expect(result.recent).toHaveLength(10);
     expect(Object.values(result.counts).reduce((sum, n) => sum + n, 0)).toBe(seeded.length);
     expect(Math.max(...queries.map((query) => query.rows))).toBeLessThanOrEqual(10);
-    // Un conteo por cada uno de los cinco estados, diez registros y sus diez personas. La ocasión
-    // llega leída (DT-308): ya no es una consulta de las del snapshot.
+    // Un conteo por cada uno de los cinco estados, diez registros y sus diez personas.
     expect(queries.reduce((sum, query) => sum + query.rows, 0)).toBeLessThanOrEqual(5 + 10 + 10);
     expect(queries.length).toBeLessThanOrEqual(3);
   });

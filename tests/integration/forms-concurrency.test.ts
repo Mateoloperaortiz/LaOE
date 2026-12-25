@@ -1,26 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { getPublicForm, submitFormAs } from "@/modules/forms";
-import { formSubmission } from "@/modules/forms/schema";
-import { seedForm, seedSubmission } from "../factories";
+import { submitFormAs } from "@/modules/forms";
+import { editionRegistration, formSubmission } from "@/modules/forms/schema";
+import { seedEdition, seedEvent, seedSubmission } from "../factories";
+import { allAtOnce, seedCrowd } from "../helpers/crowd";
+import { openForm } from "../helpers/forms";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// DT-148: un envío toma la fila del formulario con candado antes de contar las respuestas y de mirar
-// si ese correo ya respondió. Ningún índice único cubre el tope ni «una por correo»: el candado es la
-// única defensa. Estas pruebas mandan varios envíos a la vez. La de «una por correo» va con los dos
-// formularios: el que no crea persona, donde sin el candado entran las dos respuestas, y el que la
-// crea, donde lo que falla sin el candado es el `insert` repetido de la persona, sin traducir.
+// Ningún índice único cubre el tope ni «una por correo»: el candado de la fila del formulario es la
+// única defensa. Sin él, el formulario que no crea persona deja entrar dos respuestas y el que la
+// crea falla en el `insert` repetido de la persona.
 
 const fields = [{ key: "motivo", label: "¿Por qué?", type: "TEXTAREA", required: true }];
-
-async function openForm(slug: string, overrides: Parameters<typeof seedForm>[1] = {}) {
-  const id = await seedForm(slug, { fields, ...overrides });
-  const view = await getPublicForm(slug);
-  if (!view) throw new Error("form");
-  return { id, view };
-}
 
 type PublicForm = Awaited<ReturnType<typeof openForm>>["view"];
 
@@ -42,7 +35,7 @@ describe("envíos a la vez al mismo formulario", () => {
   afterAll(closeDb);
 
   it("tres envíos a la vez por el último cupo: entra uno y los otros dos reciben que el formulario está lleno", async () => {
-    const { id, view } = await openForm("ultimo-cupo", { maxSubmissions: 2 });
+    const { id, view } = await openForm("ultimo-cupo", { fields, maxSubmissions: 2 });
     await seedSubmission(id, "primera@gmail.com");
 
     await warmPool();
@@ -63,7 +56,7 @@ describe("envíos a la vez al mismo formulario", () => {
     ["que no crea persona", {}],
     ["que crea a la persona", { createPerson: true }],
   ])("dos envíos a la vez con el mismo correo a un formulario de una respuesta por persona %s: entra uno y el otro recibe que ya respondió", async (_kind, actions) => {
-    const { id, view } = await openForm("una-por-correo", { actions });
+    const { id, view } = await openForm("una-por-correo", { fields, actions });
 
     await warmPool();
     const results = await Promise.all([
@@ -76,5 +69,28 @@ describe("envíos a la vez al mismo formulario", () => {
       { ok: false, code: "DUPLICATE", errors: { email: "T-862" } },
     ]);
     expect(await submissionsOf(id)).toHaveLength(1);
+  });
+
+  it("se inscriben todos a la vez, más gente que conexiones: entran todos, cada uno con su entrada", async () => {
+    const editionId = await seedEdition(
+      await seedEvent("cupo-abierto", "Cupo abierto"),
+      "2026",
+      "Cupo abierto 2026",
+    );
+    const { id, view } = await openForm("inscripcion-abierta", { fields, actions: { editionId } });
+    const people = await seedCrowd("inscribe.formulario");
+
+    const results = await allAtOnce(people, (person) => send(view, person.email));
+
+    expect(results.filter((result) => !result.ok)).toEqual([]);
+    const submissions = await submissionsOf(id);
+    expect(submissions.map((row) => row.personId).sort()).toEqual(
+      people.map((person) => person.id).sort(),
+    );
+    const tickets = results.map((result) => (result.ok ? result.ticket : null));
+    expect(new Set(tickets.filter(Boolean)).size).toBe(people.length);
+    expect(
+      await getDb().$count(editionRegistration, eq(editionRegistration.editionId, editionId)),
+    ).toBe(people.length);
   });
 });

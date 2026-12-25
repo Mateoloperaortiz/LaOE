@@ -1,24 +1,22 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { confirmUploadAs, getMedia, listMedia, prepareUpload } from "@/modules/content";
-import { lockPersonAnonymization } from "@/modules/people";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Quién confirma qué clave (ADR-113 regla 5), por la interfaz pública de `content` y contra Garage en
-// local. El alcance lo declara quien llama; el comando decide con la clave, no con el propósito declarado.
+// El alcance lo declara quien llama; el comando decide con la clave, no con el propósito declarado
+// (ADR-113).
 
 const keys: string[] = [];
 
 type Scope = Parameters<typeof confirmUploadAs>[2];
 const ADMIN: Scope = { by: "ADMIN" };
 const SELF: Scope = { by: "SELF" };
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 // Errores de quien programa, no copy: la comprobación falta o respondió algo que no se reconoce.
 const MISSING_OWNER_CHECK = /exige la comprobación del dueño/;
 const NOT_AN_ANSWER = /respondió algo que no se reconoce/;
@@ -41,7 +39,6 @@ async function store(purpose: "media" | "photo", ownerId: string): Promise<strin
   return prepared.key;
 }
 
-/** Nada quedó registrado ni encolado, y el objeto sigue en el bucket para quien sí puede confirmarlo. */
 async function expectNothingConfirmed(key: string): Promise<void> {
   expect((await listMedia({ q: "", page: 1, pageSize: 20 })).total).toBe(0);
   expect(await drainOutbox()).toEqual({ processed: 0, failed: 0 });
@@ -52,6 +49,10 @@ const rejected = { name: "DomainError", message: t("T-363") };
 
 describe("confirmar un medio", () => {
   beforeEach(truncateAll);
+  afterAll(async () => {
+    await Promise.all(keys.map((key) => deleteObject(key).catch(() => undefined)));
+    await closeDb();
+  });
 
   it("sin la comprobación del dueño no se confirma nada: ni un medio ni una foto propia", async () => {
     const member = await seedMember("sin.comprobacion@eafit.edu.co");
@@ -92,12 +93,7 @@ describe("confirmar un medio", () => {
         ),
       ).rejects.toThrow(NOT_AN_ANSWER);
     }
-    // Es un error de quien programa: no se registra nada y el objeto queda para quien sí puede confirmarlo.
     await expectNothingConfirmed(photoKey);
-  });
-  afterAll(async () => {
-    await Promise.all(keys.map((key) => deleteObject(key).catch(() => undefined)));
-    await closeDb();
   });
 
   it("un miembro sin ADMIN no confirma como medio una clave que no es su foto, aunque declare que es una foto", async () => {
@@ -161,8 +157,18 @@ describe("confirmar un medio", () => {
     const admin = await seedMember("admin.alcance@eafit.edu.co");
     const mediaKey = await store("media", admin);
     const photoKey = await store("photo", admin);
-    const media = { key: mediaKey, filename: "medio.png", visibility: "PUBLIC", purpose: "media" };
-    const photo = { key: photoKey, filename: "foto.png", visibility: "PRIVATE", purpose: "photo" };
+    const media = {
+      key: mediaKey,
+      filename: "medio.png",
+      visibility: "PUBLIC",
+      purpose: "media",
+    } as const;
+    const photo = {
+      key: photoKey,
+      filename: "foto.png",
+      visibility: "PRIVATE",
+      purpose: "photo",
+    } as const;
 
     for (const scope of [
       undefined,
@@ -174,10 +180,10 @@ describe("confirmar un medio", () => {
       "ADMIN",
     ]) {
       await expect(
-        confirmUploadAs({ personId: admin, ip: null }, media as never, scope as never, ownerCheck),
+        confirmUploadAs({ personId: admin, ip: null }, media, scope as never, ownerCheck),
       ).rejects.toMatchObject(rejected);
       await expect(
-        confirmUploadAs({ personId: admin, ip: null }, photo as never, scope as never, ownerCheck),
+        confirmUploadAs({ personId: admin, ip: null }, photo, scope as never, ownerCheck),
       ).rejects.toMatchObject(rejected);
     }
     await expectNothingConfirmed(mediaKey);

@@ -1,5 +1,6 @@
-// API pública del módulo terms (el término como reloj universal, ADR-004; módulo propio sin dependencias, ADR-035).
+// Este módulo no depende de ningún otro (ADR-035).
 export {
+  assertPermanenceClosable,
   closeTermPermanence,
   closeTermPoints,
   conventionalTermDates,
@@ -10,12 +11,14 @@ export {
   getCurrentTerm,
   getTerm,
   listAllTerms,
-  lockOpenTermForClosing,
   lockOpenTermPoints,
   lockTermPoints,
   nextTermCode,
+  previousTermCode,
   semesterFromCode,
   TERM_CODE,
+  TermPointsClosedError,
   type TermRow,
+  termCodesById,
   updateTerm,
 } from "./domain/terms";

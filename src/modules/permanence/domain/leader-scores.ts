@@ -1,23 +1,20 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import {
-  leaderScoreRecorded,
-  manualCreditGranted,
-  permanenceRecompute,
-} from "@/domain-events/permanence";
+import { leaderScoreRecorded, manualCreditGranted } from "@/domain-events/permanence";
 import { isInInternalRoster } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { leaderScore, manualCredit, permanenceRule } from "../schema";
+import { requestRecompute } from "./recompute";
 import { getRule, rulesWhere, type TableRef } from "./rules";
 
-// Puntajes del líder (ADR-026) y créditos manuales de GH (ADR-025): siempre acotados al peso del
-// criterio, con observación o motivo, y con recompute de la persona. El líder solo puntúa criterios de
-// la tabla que autorizó la página (ADR-036 regla 7, ADR-072).
+// Ningún puntaje ni crédito pasa del peso del criterio. El líder solo puntúa criterios de la tabla
+// que autorizó la página (ADR-036, ADR-072).
 
 export const leaderScoreInputSchema = z.object({
   ruleId: z.string().min(1),
@@ -25,26 +22,16 @@ export const leaderScoreInputSchema = z.object({
   value: z.number().min(0),
   note: z.string().trim().max(1000).default(""),
 });
-export type LeaderScoreInput = z.infer<typeof leaderScoreInputSchema>;
+type LeaderScoreInput = z.infer<typeof leaderScoreInputSchema>;
 
 /**
- * Los nombres son solo para el texto del error. Que la persona esté en el comité no llega de afuera:
- * lo lee el comando en su transacción (ADR-122 regla 2).
+ * Los nombres son solo para el texto del error. Que la persona esté en el comité no llega de
+ * afuera: lo lee el comando en su transacción (ADR-122).
  */
-export interface LeaderScoreContext {
+interface LeaderScoreContext {
   personName: string;
   committeeName: string;
   closed: boolean;
-}
-
-function recompute(ctx: CommandContext, termId: string, personId: string) {
-  return ctx.emit(
-    eventOf(
-      permanenceRecompute,
-      { termId, personId },
-      { dedupeKey: `permanence:${termId}:${personId}` },
-    ),
-  );
 }
 
 export async function scoreCriterion(
@@ -57,7 +44,7 @@ export async function scoreCriterion(
   if (context.closed) {
     throw new DomainError(t("T-834"));
   }
-  // Un criterio de otra tabla o de otro término responde igual que uno inexistente (ADR-072).
+  // Un criterio de otra tabla o de otro término responde igual que uno inexistente.
   const [rule] = await ctx.tx
     .select()
     .from(permanenceRule)
@@ -65,9 +52,7 @@ export async function scoreCriterion(
   if (!rule || rule.computation !== "LEADER_SCORE") {
     throw new DomainError(t("T-777"));
   }
-  // ADR-122 regla 2: que la persona esté en el roster del comité se lee aquí, con el comité y el
-  // término de la regla, que ya salió filtrada por la tabla de la página. La tabla general no tiene
-  // comité y por eso no tiene a quién puntuar.
+  // La tabla general no tiene comité y por eso no tiene a quién puntuar.
   const inCommittee =
     rule.committeeId !== null &&
     (await isInInternalRoster(ctx.tx, input.personId, {
@@ -117,7 +102,7 @@ export async function scoreCriterion(
       note: input.note,
     }),
   );
-  await recompute(ctx, rule.termId, input.personId);
+  await requestRecompute(ctx, rule.termId, input.personId);
 }
 
 export const manualCreditInputSchema = z.object({
@@ -126,7 +111,7 @@ export const manualCreditInputSchema = z.object({
   value: z.number().min(0),
   reason: z.string().trim().min(1).max(1000),
 });
-export type ManualCreditInput = z.infer<typeof manualCreditInputSchema>;
+type ManualCreditInput = z.infer<typeof manualCreditInputSchema>;
 
 export async function grantManualCredit(
   ctx: CommandContext,
@@ -136,13 +121,9 @@ export async function grantManualCredit(
   if (context.closed) {
     throw new DomainError(t("T-834"));
   }
-  const [rule] = await ctx.tx
-    .select()
-    .from(permanenceRule)
-    .where(eq(permanenceRule.id, input.ruleId));
-  if (!rule) {
-    throw new DomainError(t("T-032"));
-  }
+  const rule = await requireRow(
+    ctx.tx.select().from(permanenceRule).where(eq(permanenceRule.id, input.ruleId)),
+  );
   if (rule.computation !== "MANUAL") {
     throw new DomainError(t("T-787"), "ruleId");
   }
@@ -179,10 +160,10 @@ export async function grantManualCredit(
       reason: input.reason,
     }),
   );
-  await recompute(ctx, rule.termId, input.personId);
+  await requestRecompute(ctx, rule.termId, input.personId);
 }
 
-export interface LeaderScoreView {
+interface LeaderScoreView {
   ruleId: string;
   personId: string;
   value: number;
@@ -190,7 +171,6 @@ export interface LeaderScoreView {
   scoredAt: Date;
 }
 
-/** Puntajes de los criterios de un comité en el término, para la vista del líder. */
 export async function listLeaderScores(
   termId: string,
   committeeId: string,
@@ -219,7 +199,7 @@ export async function listLeaderScores(
     );
 }
 
-export interface ManualCreditView {
+interface ManualCreditView {
   ruleId: string;
   label: string;
   weight: number;
@@ -246,32 +226,21 @@ export async function listManualCredits(
     .where(and(eq(manualCredit.termId, termId), eq(manualCredit.personId, personId)));
 }
 
-// Wrappers: leen el término y, en los créditos de GH, la regla antes de la transacción.
-
-/**
- * `ref` es la tabla del comité que autorizó la página (ADR-072). `names` trae solo los nombres para
- * el texto del error: que la persona sea del comité lo lee el comando (ADR-122 regla 2).
- */
+/** `ref` es la tabla del comité que autorizó la página. */
 export async function scoreCriterionAs(
   actor: Actor,
   ref: TableRef,
   input: LeaderScoreInput,
-  names: { personName: string; committeeName: string },
+  names: Omit<LeaderScoreContext, "closed">,
 ): Promise<void> {
   const term = await getTerm(ref.termId);
-  const context: LeaderScoreContext = {
-    personName: names.personName,
-    committeeName: names.committeeName,
-    closed: term?.permanenceClosedAt !== null,
-  };
-  return runCommand(actor, (ctx) => scoreCriterion(ctx, ref, input, context));
+  return runCommand(actor, (ctx) =>
+    scoreCriterion(ctx, ref, input, { ...names, closed: term?.permanenceClosedAt !== null }),
+  );
 }
 
 export async function grantManualCreditAs(actor: Actor, input: ManualCreditInput): Promise<void> {
-  const rule = await getRule(input.ruleId);
-  if (!rule) {
-    throw new DomainError(t("T-032"));
-  }
+  const rule = requireFound(await getRule(input.ruleId));
   const term = await getTerm(rule.termId);
   return runCommand(actor, (ctx) =>
     grantManualCredit(ctx, input, { closed: term?.permanenceClosedAt !== null }),

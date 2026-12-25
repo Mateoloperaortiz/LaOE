@@ -1,5 +1,5 @@
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MARKDOWN_REMARK_PLUGINS, MARKDOWN_SKIP_HTML } from "@/shared/lib/markdown";
 import { ContentLink } from "@/shared/ui/AppLink";
 
 type Props = {
@@ -13,8 +13,8 @@ export function Markdown({ source, className = "" }: Props) {
   return (
     <div className={`prosa ${className}`.trim()}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
+        remarkPlugins={[...MARKDOWN_REMARK_PLUGINS]}
+        skipHtml={MARKDOWN_SKIP_HTML}
         components={{
           a: ({ node: _node, ...props }) => <ContentLink {...props} />,
         }}

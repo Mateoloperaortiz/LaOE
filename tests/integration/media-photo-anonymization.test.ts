@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { personAnonymized } from "@/domain-events/people";
 import { confirmUploadAs, getMedia, prepareUpload } from "@/modules/content";
@@ -14,40 +14,35 @@ import {
   endMembershipAs,
   getPersonRecord,
   listAlumniByYear,
-  lockPersonAnonymization,
   recordConsentAs,
   requestDeletionAs,
   setOwnPhotoAs,
 } from "@/modules/people";
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import { person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedForm, seedMember, seedSubmission } from "../factories";
-import { holdCommand, waitingOn } from "../helpers/locks";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
-import { drainOutbox } from "../helpers/outbox";
+import { memberActor } from "../factories/actor";
+import { session } from "../helpers/current-actor";
+import { anonymize } from "../helpers/gh";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
+import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030 regla 4, ADR-116 regla 8):
-// con el dominio de verdad, contra Postgres y Garage en local, y por la ruta que entrega un medio. Del
-// bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba lo pida.
+// La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116), contra
+// Postgres y Garage en local. Del bucket solo se simula que falle, mientras la prueba lo pida.
 
-const admin = { personId: null, ip: null };
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 const keys: string[] = [];
-let signedInAs: string | null = null;
-
 const bucket = vi.hoisted(() => ({
-  /** La clave cuyo borrado rechaza el bucket. */
   rejectsDeleteOf: null as string | null,
   /** El bucket no deja leer: `media.process` falla y queda en espera. */
   unreadable: false,
   /** Lo que pasa justo después de la próxima escritura en el bucket, una sola vez. */
   afterNextPut: null as (() => Promise<unknown>) | null,
-  /** La clave cuya escritura rechaza el bucket. */
   rejectsPutOf: null as string | null,
 }));
 
@@ -91,33 +86,9 @@ vi.mock("@/shared/adapters/storage", async (importOriginal) => {
   };
 });
 
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    getActor: () =>
-      Promise.resolve(
-        signedInAs === null
-          ? null
-          : {
-              personId: signedInAs,
-              sessionId: "sesion-test",
-              email: "miembro@test.dev",
-              name: "Miembro Sintético",
-              firstName: "Miembro",
-              membershipStatus: "ACTIVE" as const,
-              permissions: [],
-              otpVerifiedAt: new Date(),
-              sessionLastSeenAt: new Date(),
-            },
-      ),
-  };
-});
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { GET } = await import("@/app/api/media/[id]/route");
-
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * 60_000);
 
 interface Uploaded {
   id: string;
@@ -125,13 +96,13 @@ interface Uploaded {
   objects: string[];
 }
 
-/** Sube como hace el navegador y confirma. Con `process`, además corre el outbox que arma las variantes. */
-async function upload(
+/** Devuelve lo que recibiría la confirmación. */
+async function uploadUnconfirmed(
   personId: string,
-  purpose: "media" | "photo",
-  options: { process: boolean; width?: number } = { process: true },
-): Promise<Uploaded> {
-  const bytes = await noisePng(options.width ?? 520, 400);
+  purpose: "media" | "photo" = "photo",
+  width = 520,
+) {
+  const bytes = await noisePng(width, 400);
   const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
   const contentType = "image/png";
   const prepared = await prepareUpload(
@@ -140,48 +111,33 @@ async function upload(
   );
   keys.push(prepared.key);
   await uploadAsBrowser(prepared, { bytes, contentType, filename: "retrato" });
+  return { key: prepared.key, filename: "retrato", visibility, purpose } as const;
+}
+
+/** Con `process`, además corre el outbox que arma las variantes. */
+async function upload(
+  personId: string,
+  purpose: "media" | "photo",
+  options: { process: boolean; width?: number } = { process: true },
+): Promise<Uploaded> {
+  const input = await uploadUnconfirmed(personId, purpose, options.width);
   const { id } = await confirmUploadAs(
     { personId, ip: null },
-    { key: prepared.key, filename: "retrato", visibility, purpose },
+    input,
     purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
     ownerCheck,
   );
   if (!options.process) {
-    return { id, objects: [prepared.key] };
+    return { id, objects: [input.key] };
   }
   await drainOutbox();
   const variants = Object.values((await getMedia(id))?.variants ?? {}).map(
     (variant) => variant.key,
   );
   keys.push(...variants);
-  return { id, objects: [prepared.key, ...variants] };
+  return { id, objects: [input.key, ...variants] };
 }
 
-/** Sube la foto como hace el navegador y no la confirma: devuelve lo que recibiría la confirmación. */
-async function uploadUnconfirmed(personId: string) {
-  const bytes = await noisePng(520, 400);
-  const contentType = "image/png";
-  const prepared = await prepareUpload(
-    {
-      filename: "retrato",
-      contentType,
-      byteSize: bytes.byteLength,
-      visibility: "PRIVATE",
-      purpose: "photo",
-    },
-    { personId },
-  );
-  keys.push(prepared.key);
-  await uploadAsBrowser(prepared, { bytes, contentType, filename: "retrato" });
-  return {
-    key: prepared.key,
-    filename: "retrato",
-    visibility: "PRIVATE" as const,
-    purpose: "photo" as const,
-  };
-}
-
-/** Cuántos medios hay registrados con esa clave. */
 async function registered(key: string): Promise<number> {
   const rows = await getDb()
     .select({ id: mediaAsset.id })
@@ -190,7 +146,6 @@ async function registered(key: string): Promise<number> {
   return rows.length;
 }
 
-/** Cuáles de esas claves siguen en el bucket. */
 async function stillStored(objectKeys: string[]): Promise<string[]> {
   const found = await Promise.all(
     objectKeys.map(async (key) => ((await headObject(key)) ? key : null)),
@@ -198,24 +153,18 @@ async function stillStored(objectKeys: string[]): Promise<string[]> {
   return found.filter((key) => key !== null);
 }
 
-/** Lo que responde la ruta a `/api/media/<id>` a quien tiene sesión como `viewerId`. */
 async function statusFor(viewerId: string, id: string): Promise<number> {
-  signedInAs = viewerId;
+  session.actor = memberActor(viewerId);
   const response = await GET(new Request(`https://oeeafit.com/api/media/${id}?w=480`), {
     params: Promise.resolve({ id }),
   });
   return response.status;
 }
 
-async function anonymize(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(admin, personId);
-}
-
 describe("la foto propia al anonimizar", () => {
   beforeEach(async () => {
     await truncateAll();
-    signedInAs = null;
+    session.actor = null;
     bucket.rejectsDeleteOf = null;
     bucket.unreadable = false;
     bucket.afterNextPut = null;
@@ -233,7 +182,6 @@ describe("la foto propia al anonimizar", () => {
     const other = await seedMember("otra.foto@eafit.edu.co");
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
-    // Antes: el original, la de 480 y la completa están en el bucket, y otro miembro la recibe.
     expect(photo.objects).toContain(fullVariantKey(photo.id));
     expect(photo.objects).toContain(variantKey(photo.id, 480));
     expect(await stillStored(photo.objects)).toHaveLength(3);
@@ -268,23 +216,12 @@ describe("la foto propia al anonimizar", () => {
     const input = await uploadUnconfirmed(leaving);
     await requestDeletionAs({ personId: leaving, ip: null });
     // La anonimización queda escrita y sin confirmar: quien confirma todavía lee a la persona viva.
-    const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving));
-    const confirming = confirmUploadAs(
-      { personId: leaving, ip: null },
-      input,
-      { by: "SELF" },
-      ownerCheck,
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, leaving));
+    const { during, after } = await heldThenSettled(held, () =>
+      confirmUploadAs({ personId: leaving, ip: null }, input, { by: "SELF" }, ownerCheck),
     );
-    void confirming.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await expect(confirming).rejects.toThrow(t("T-363"));
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, confirming]);
-    }
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(t("T-363"));
     await drainOutbox();
     expect(await registered(input.key)).toBe(0);
     expect(await stillStored([input.key])).toEqual([]);
@@ -298,17 +235,11 @@ describe("la foto propia al anonimizar", () => {
     const held = await holdCommand({ personId: leaving, ip: null }, (ctx) =>
       confirmUpload(ctx, input, { by: "SELF" }, ownerCheck),
     );
-    const anonymizing = anonymizePersonAs(admin, leaving);
-    void anonymizing.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      held.release();
-      await held.done;
-      await anonymizing;
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, anonymizing]);
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      anonymizePersonAs(SYSTEM_ACTOR, leaving),
+    );
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     expect(await registered(input.key)).toBe(1);
     await drainOutbox();
     expect(await registered(input.key)).toBe(0);
@@ -320,7 +251,7 @@ describe("la foto propia al anonimizar", () => {
     const stays = await seedMember("sigue.foto@eafit.edu.co");
     const old = await upload(gone, "photo");
     const kept = await upload(stays, "photo");
-    // Anonimizada antes de ADR-116 regla 8: su aviso se procesó cuando nadie borraba la foto.
+    // Anonimizada antes de ADR-116: su aviso se procesó cuando nadie borraba la foto.
     await getDb()
       .update(person)
       .set({ anonymizedAt: new Date("2026-09-01T12:00:00Z") })
@@ -328,8 +259,7 @@ describe("la foto propia al anonimizar", () => {
     expect(await statusFor(stays, old.id)).toBe(302);
 
     // Lo que encola el programado `prune` de las 3:00.
-    await enqueueEvent(getDb(), { type: "people.prune", payload: {} });
-    await drainOutbox();
+    await deliver({ type: "people.prune", payload: {} });
 
     expect(await getMedia(old.id)).toBeNull();
     expect(await stillStored(old.objects)).toEqual([]);
@@ -432,12 +362,10 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...written])).toEqual([]);
   });
 
-  // DT-173 (ADR-119 regla 12). El proceso descartaba lo escrito solo si llegaba al final y no
-  // encontraba fila. Si la foto se borraba entre dos escrituras y después algo fallaba, lo que
-  // alcanzó a escribir tras el borrado quedaba sin fila, y el reintento, que ya no encuentra el
-  // medio, no hacía nada. La foto de 1000 de ancho da tres escrituras: 480, 960 y la completa.
+  // Lo que el proceso escribe después de que otro worker borró la foto no puede quedar en el bucket sin
+  // fila, aunque falle a la mitad y el reintento ya no encuentre el medio (ADR-119). La foto de 1000 de
+  // ancho da tres escrituras: 480, 960 y la completa.
 
-  /** Una foto en proceso que se borra, por la anonimización de otro worker, justo después de su primera escritura. */
   async function photoRemovedAfterFirstWrite(email: string, then?: (photoId: string) => void) {
     const leaving = await seedMember(email);
     const photo = await upload(leaving, "photo", { process: false, width: 1000 });
@@ -458,10 +386,7 @@ describe("la foto propia al anonimizar", () => {
   }
 
   async function processError(): Promise<string | null> {
-    const [row] = await getDb()
-      .select({ lastError: outbox.lastError })
-      .from(outbox)
-      .where(eq(outbox.eventType, mediaProcess.type));
+    const [row] = await outboxRows(mediaProcess.type);
     return row?.lastError ?? null;
   }
 
@@ -522,16 +447,16 @@ describe("la foto propia al anonimizar", () => {
     expect(await stillStored([...photo.objects, ...variants])).toEqual([]);
   });
 
-  // Esto sí está decidido: ADR-030 regla 2 conserva la foto en el perfil de egresado si hay consentimiento
-  // (el de galería para aparecer y el de directorio para la foto). Anonimizar la borra; la baja no.
+  // ADR-030 conserva la foto en el perfil de egresado si hay consentimiento: el de galería para
+  // aparecer y el de directorio para la foto. Anonimizar la borra; la baja no.
   it("a la baja con consentimiento el perfil de egresado conserva la foto: la galería la muestra y la ruta la entrega", async () => {
     const leaving = await seedMember("egresa.foto@eafit.edu.co");
     const other = await seedMember("mira.galeria@eafit.edu.co");
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
-    await recordConsentAs(admin, leaving, "DIRECTORY_PHOTO", "SELF");
+    await recordConsentAs(SYSTEM_ACTOR, leaving, "DIRECTORY_PHOTO", "SELF");
 
-    await endMembershipAs(admin, leaving, {
+    await endMembershipAs(SYSTEM_ACTOR, leaving, {
       endReason: "GRADUATION",
       memorialConsent: true,
       contactConsent: false,
@@ -545,16 +470,15 @@ describe("la foto propia al anonimizar", () => {
     expect(await statusFor(other, photo.id)).toBe(302);
   });
 
-  // Lo que el código hace mientras la decisión abierta 20 no diga otra cosa. ADR-030 regla 2 conserva la
-  // foto del egresado si hay consentimiento; qué pasa con ella cuando no lo hay es la misma pregunta que
-  // revocar el consentimiento, y esa no se elige aquí.
+  // ADR-030 conserva la foto del egresado si hay consentimiento; qué pasa cuando no lo hay es la
+  // decisión abierta 20, y esta prueba fija lo que el código hace mientras tanto.
   it("mientras la decisión 20 siga abierta, a la baja sin consentimiento la foto se queda como estaba: su fila, sus objetos y la entrega con sesión", async () => {
     const leaving = await seedMember("baja.foto@eafit.edu.co");
     const other = await seedMember("mira.foto@eafit.edu.co");
     const photo = await upload(leaving, "photo");
     await setOwnPhotoAs({ personId: leaving, ip: null }, photo.id);
 
-    await endMembershipAs(admin, leaving, {
+    await endMembershipAs(SYSTEM_ACTOR, leaving, {
       endReason: "RESIGNATION",
       memorialConsent: false,
       contactConsent: false,

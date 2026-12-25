@@ -1,40 +1,40 @@
-import { sql } from "drizzle-orm";
-import type { CommandContext, Executor } from "@/db/tx";
-import { getMembershipRef } from "@/modules/people";
-import { findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
-import { DomainError } from "@/shared/lib/errors";
-import { dayKeyFor } from "./gamification-pure";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
+import { type CommandContext, type Executor, readSnapshot } from "@/db/tx";
+import { isOperative } from "@/modules/people";
+import { findTermContaining, type TermRow } from "@/modules/terms";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
+import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
+import type { colorRun, game2048Run, sudokuRun } from "../schema";
+import { nextDayAt } from "./gamification-pure";
+import { lockTermIfOpen } from "./locks";
 
-// La guardia de la partida diaria (ADR-119 regla 7): el día, el término, su candado, el candado
-// propio del juego, la elegibilidad y el vencimiento, en un solo lugar para el Wordle, el 2048, el
-// Sudoku y el Panal. Cada juego conserva su tabla, sus reglas y su vista. Es un módulo interno: no
-// sale por `index.ts`.
+// La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el
+// vencimiento, en un solo lugar para los juegos. Cada juego conserva su tabla, sus reglas y su
+// vista. Es un módulo interno: no sale por `index.ts`.
 
-type TermRow = NonNullable<Awaited<ReturnType<typeof findTermContaining>>>;
+/** El identificador de reintento que manda la pantalla. */
+export const gameRequestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
 
-/** Las razones con que la guardia rechaza. Se llaman igual en los cuatro juegos. */
-export type DailyGameRefusal = "NO_TERM" | "EXPIRED" | "NOT_ELIGIBLE" | "TERM_CLOSED";
 type ContinueRefusal = Exclude<DailyGameRefusal, "NO_TERM">;
 
 /**
- * Lo que un juego le declara a la guardia. El candado es un dato del juego. Los otros tres campos
- * son conductas que hoy no son iguales entre los juegos y que ninguna ADR decidió: se conservan
- * declaradas aquí, con su prueba (`tests/integration/game-daily-guard.test.ts`), hasta que se
- * cierren las decisiones abiertas 49 y 50.
+ * Lo que un juego le declara a la guardia. Los campos que no son el candado son conductas distintas
+ * entre los juegos que ninguna ADR decidió: se conservan declaradas, con su prueba
+ * (`tests/integration/game-daily-guard.test.ts`), hasta cerrar las decisiones abiertas 49 y 50.
  */
 export interface DailyGameRules {
   /**
-   * El candado consultivo propio, con la clave `<key>:<persona o día>`. `PERSON` serializa las
-   * partidas de una persona, al empezar y al seguir. `DAY` serializa el reparto del día entre todas
-   * las personas (las respuestas únicas del Wordle) y solo se toma al empezar.
+   * El candado consultivo propio, `<key>:<persona o día>`. `PERSON` serializa las partidas de una
+   * persona, al empezar y al seguir; `DAY`, el reparto del día entre todas, solo al empezar.
    */
   lock:
     | { key: "wordle-day"; per: "DAY" }
     | { key: "game2048" | "sudoku" | "panal" | "color"; per: "PERSON" };
   /**
-   * Empezar con el semestre cerrado (decisión abierta 49). `REFUSE` responde TERM_CLOSED sin mirar
-   * la partida guardada. `SAVED_FIRST` sigue con `open` en falso: el juego devuelve la partida
-   * guardada si la hay y responde TERM_CLOSED él mismo si no.
+   * Empezar con el semestre cerrado: `REFUSE` responde TERM_CLOSED sin mirar la partida guardada;
+   * `SAVED_FIRST` sigue con `open` en falso y el juego decide.
    */
   startWhenClosed: "REFUSE" | "SAVED_FIRST";
   /** Seguir con el día vencido y el semestre cerrado a la vez: la razón que gana (decisión 50). */
@@ -43,67 +43,158 @@ export interface DailyGameRules {
   movedTerm: ContinueRefusal;
 }
 
-export type DailyGameStart =
+type DailyGameStart =
   | { ok: false; reason: DailyGameRefusal }
   | { ok: true; day: string; term: TermRow; open: boolean; now: Date };
 
-/** Activos y honorarios (ADR-075 regla 12). Se relee en cada comando: no se confía en el actor. */
-export async function isEligibleToPlay(personId: string, exec: Executor): Promise<boolean> {
-  const membership = await getMembershipRef(personId, exec);
-  return membership?.status === "ACTIVE" || membership?.status === "HONORARY";
+interface TodayInGame {
+  now: Date;
+  day: string;
+  term: TermRow | null;
+  header: DailyGameToday;
 }
 
-/**
- * Toma el término compartido (ADR-041 regla 7) y dice si sus puntos siguen abiertos. Mantiene el
- * `FOR SHARE` aun cuando el semestre ya cerró, para poder reconocer reintentos.
- */
-async function lockTerm(ctx: CommandContext, termId: string): Promise<boolean> {
-  try {
-    await lockOpenTermPoints(ctx.tx, termId);
-    return true;
-  } catch (error) {
-    if (error instanceof DomainError && (await getTerm(termId, ctx.tx))?.pointsClosedAt) {
-      return false;
-    }
-    throw error;
+/** Lectura de la pantalla de hoy, sin crear partidas. */
+export function readToday<T>(
+  personId: string,
+  read: (db: Executor, today: TodayInGame) => Promise<T>,
+): Promise<T> {
+  const now = new Date();
+  const day = dayKeyFor(now);
+  return readSnapshot(async (db) => {
+    const term = await findTermContaining(day, db);
+    const eligible = await isOperative(personId, db);
+    const header = {
+      day,
+      nextAvailableAt: nextDayAt(day),
+      termId: term?.id ?? null,
+      availability: availabilityOf(term, eligible),
+    };
+    return read(db, { now, day, term, header });
+  });
+}
+
+function availabilityOf(term: TermRow | null, eligible: boolean): DailyGameToday["availability"] {
+  if (!eligible) return "NOT_ELIGIBLE";
+  if (!term) return "NO_TERM";
+  return term.pointsClosedAt ? "TERM_CLOSED" : "AVAILABLE";
+}
+
+/** Una partida en curso de otro día se muestra vencida aunque nadie la haya cerrado. */
+export function visibleStatus<S extends string>(
+  row: { status: S; day: string },
+  now: Date,
+): S | "EXPIRED" {
+  return row.status === "IN_PROGRESS" && row.day !== dayKeyFor(now) ? "EXPIRED" : row.status;
+}
+
+type RunTable = typeof game2048Run | typeof sudokuRun | typeof colorRun;
+
+/** De la más nueva a la más vieja. */
+export async function runsOf<T extends RunTable>(
+  db: Executor,
+  table: T,
+  personId: string,
+): Promise<T["$inferSelect"][]> {
+  return db
+    .select()
+    .from(table as RunTable)
+    .where(eq(table.personId, personId))
+    .orderBy(desc(table.day), desc(table.createdAt));
+}
+
+export async function todayRunsOf<T extends RunTable>(
+  db: Executor,
+  table: T,
+  personId: string,
+  { day, termId }: DailyGameToday,
+) {
+  const runs = await runsOf(db, table, personId);
+  const today = runs.filter((row) => row.day === day);
+  return {
+    open: today.find((row) => row.status === "IN_PROGRESS"),
+    credited: today.find((row) => row.creditedAt !== null),
+    ofTerm: runs.filter((row) => row.termId === termId),
+  };
+}
+
+/** La partida en curso de la persona, de cualquier día, con su fila tomada. */
+export async function lockOpenRun<T extends RunTable>(
+  ctx: CommandContext,
+  table: T,
+  personId: string,
+): Promise<T["$inferSelect"] | undefined> {
+  const [row] = await ctx.tx
+    .select()
+    .from(table as RunTable)
+    .where(and(eq(table.personId, personId), eq(table.status, "IN_PROGRESS")))
+    .limit(1)
+    .for("update");
+  return row;
+}
+
+/** Si la persona ya acreditó ese día: la partida se guarda igual, pero no acredita otra vez. */
+export async function hasCreditedRun(
+  ctx: CommandContext,
+  table: RunTable,
+  personId: string,
+  day: string,
+): Promise<boolean> {
+  const [credited] = await ctx.tx
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.personId, personId), eq(table.day, day), isNotNull(table.creditedAt)))
+    .limit(1);
+  return credited !== undefined;
+}
+
+/** Lo que responde una partida ya cerrada: el mismo envío la repite, otro contenido se rechaza. */
+export function closedAnswer(
+  row: { status: string; finishRequestId: string | null },
+  requestId: string,
+  sameContent: boolean,
+): { ok: true } | { ok: false; reason: "REQUEST_CONFLICT" | "FINISHED" } | null {
+  if (row.finishRequestId === requestId) {
+    return sameContent ? { ok: true } : { ok: false, reason: "REQUEST_CONFLICT" };
   }
+  return row.status === "IN_PROGRESS" ? null : { ok: false, reason: "FINISHED" };
 }
 
 async function lockOwn(ctx: CommandContext, key: string, subject: string): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`${key}:${subject}`}, 0))`,
-  );
+  await advisoryLock(ctx.tx, `${key}:${subject}`);
 }
 
 /**
- * Para empezar la partida de hoy. Orden fijo: día → término que lo contiene (sin él, NO_TERM) →
- * candado del término → candado propio → reloj otra vez (si los candados esperaron y el día
- * cambió, o la pantalla pedía otro día, EXPIRED) → elegibilidad (NOT_ELIGIBLE) → cierre. El
- * reloj llega como función porque se lee dos veces. Quien sigue recibe el día, el término, si sus
- * puntos están abiertos y el instante leído con los candados tomados.
+ * Para empezar la partida de hoy. Orden fijo: término (sin él, NO_TERM) → candado del término →
+ * candado propio → reloj otra vez, por si los candados esperaron hasta otro día o la pantalla pedía
+ * otro (EXPIRED) → elegibilidad → cierre.
  */
 export async function startDailyGame(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: {
+  {
+    personId,
+    now: clock = () => new Date(),
+    expectedDay = null,
+  }: {
     personId: string;
-    now: () => Date;
-    /** El día que la pantalla mostraba, si el juego lo manda (el Panal); `null` si no. */
-    expectedDay: string | null;
+    now?: () => Date;
+    /** El día que la pantalla mostraba, si el juego lo manda (el Panal). */
+    expectedDay?: string | null;
   },
 ): Promise<DailyGameStart> {
-  const day = dayKeyFor(input.now());
+  const day = dayKeyFor(clock());
   const current = await findTermContaining(day, ctx.tx);
   if (!current) {
     return { ok: false, reason: "NO_TERM" };
   }
-  const open = await lockTerm(ctx, current.id);
-  await lockOwn(ctx, rules.lock.key, rules.lock.per === "DAY" ? day : input.personId);
-  const now = input.now();
-  if (dayKeyFor(now) !== day || (input.expectedDay !== null && input.expectedDay !== day)) {
+  const open = await lockTermIfOpen(ctx.tx, current.id);
+  await lockOwn(ctx, rules.lock.key, rules.lock.per === "DAY" ? day : personId);
+  const now = clock();
+  if (dayKeyFor(now) !== day || (expectedDay !== null && expectedDay !== day)) {
     return { ok: false, reason: "EXPIRED" };
   }
-  if (!(await isEligibleToPlay(input.personId, ctx.tx))) {
+  if (!(await isOperative(personId, ctx.tx))) {
     return { ok: false, reason: "NOT_ELIGIBLE" };
   }
   if (!open && rules.startWhenClosed === "REFUSE") {
@@ -119,11 +210,11 @@ export async function startDailyGame(
 export async function lockDailyGame(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: { personId: string; termId: string },
+  game: { personId: string; termId: string },
 ): Promise<boolean> {
-  const open = await lockTerm(ctx, input.termId);
+  const open = await lockTermIfOpen(ctx.tx, game.termId);
   if (rules.lock.per === "PERSON") {
-    await lockOwn(ctx, rules.lock.key, input.personId);
+    await lockOwn(ctx, rules.lock.key, game.personId);
   }
   return open;
 }
@@ -138,27 +229,30 @@ export async function lockDailyGamePerson(
 }
 
 /**
- * Con la partida ya tomada: por qué no puede seguir, o `null` si puede. Mira que su día sea hoy,
- * que los puntos sigan abiertos, que hoy caiga en su término y que la persona siga elegible. El
- * instante lo trae el juego: cuándo lo lee es conducta suya (decisión abierta 50).
+ * Con la partida ya tomada: por qué no puede seguir, o `null` si puede. El instante lo trae el
+ * juego: cuándo lo lee es conducta suya.
  */
 export async function refusalToContinue(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: { personId: string; game: { day: string; termId: string }; open: boolean; now: Date },
+  {
+    game,
+    open,
+    now,
+  }: { game: { personId: string; day: string; termId: string }; open: boolean; now: Date },
 ): Promise<ContinueRefusal | null> {
-  const today = dayKeyFor(input.now);
-  const closedWins = !input.open && rules.expiredAndClosed === "TERM_CLOSED";
-  if (input.game.day !== today && !closedWins) {
+  const today = dayKeyFor(now);
+  const closedWins = !open && rules.expiredAndClosed === "TERM_CLOSED";
+  if (game.day !== today && !closedWins) {
     return "EXPIRED";
   }
-  if (!input.open) {
+  if (!open) {
     return "TERM_CLOSED";
   }
-  if ((await findTermContaining(today, ctx.tx))?.id !== input.game.termId) {
+  if ((await findTermContaining(today, ctx.tx))?.id !== game.termId) {
     return rules.movedTerm;
   }
-  if (!(await isEligibleToPlay(input.personId, ctx.tx))) {
+  if (!(await isOperative(game.personId, ctx.tx))) {
     return "NOT_ELIGIBLE";
   }
   return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { remapRosterPreviewAs } from "@/modules/people/domain/roster";
+import { remapRosterPreviewAs } from "@/modules/people/domain/roster-preview";
 import { DomainError } from "@/shared/lib/errors";
 
 vi.mock("@/db/client", () => ({

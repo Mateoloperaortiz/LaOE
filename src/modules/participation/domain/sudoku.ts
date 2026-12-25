@@ -1,63 +1,69 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { writtenRow } from "@/db/rows";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sudokuCompleted } from "@/domain-events/participation";
-import { findTermContaining } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { logger } from "@/shared/log";
 import { sudokuRun } from "../schema";
-import { SUDOKU_DIFFICULTIES, SUDOKU_RULES_VERSION, sudokuReward } from "../sudoku-engine";
+import {
+  isSudokuGrid,
+  SUDOKU_DIFFICULTIES,
+  SUDOKU_RULES_VERSION,
+  sudokuReward,
+} from "../sudoku-engine";
 import type {
   SudokuDifficulty,
   SudokuResult,
   SudokuRunView,
   SudokuStartedView,
   SudokuStartResult,
-  SudokuStatus,
   TodaySudoku,
 } from "../sudoku-types";
 import {
+  closedAnswer,
   type DailyGameRules,
-  isEligibleToPlay,
+  gameRequestId,
+  hasCreditedRun,
   lockDailyGame,
   lockDailyGamePerson,
+  lockOpenRun,
+  readToday,
   refusalToContinue,
+  runsOf,
   startDailyGame,
+  todayRunsOf,
+  visibleStatus,
 } from "./daily-game-guard";
-import { dayKeyFor, nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 import { generateSudoku } from "./sudoku-generator";
 
-// Sudoku (ADR-078). Aquí no hay replay: un Sudoku lo resuelve cualquier programa, así que una lista
-// de jugadas no probaría nada. El servidor genera el tablero desde una semilla que nunca sale de él,
-// guarda la solución y al cerrar compara la cuadrícula enviada. Se puede jugar sin límite; el único
-// parcial sobre `creditedAt` es lo que garantiza un solo crédito por día civil de Colombia.
+// Sudoku (ADR-078). No hay replay: un Sudoku lo resuelve cualquier programa, así que una lista de
+// jugadas no probaría nada. El único parcial sobre `creditedAt` garantiza un solo crédito por día
+// civil de Colombia.
 
 type RunRow = typeof sudokuRun.$inferSelect;
-type MemberActor = Actor & { personId: string };
 
 const SEEDS_PER_REQUEST = 3;
 
-const requestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
 const runId = z.string().min(1).max(80);
 const startSchema = z.object({
-  requestId,
+  requestId: gameRequestId,
   difficulty: z.enum(SUDOKU_DIFFICULTIES),
   assisted: z.boolean(),
 });
 const finishSchema = z.object({
   runId,
-  grid: z.string().regex(/^[1-9]{81}$/),
-  requestId,
+  grid: z.string().refine(isSudokuGrid),
+  requestId: gameRequestId,
 });
 const abandonSchema = z.object({ runId });
 
-/** Lo que el Sudoku le declara a la guardia de la partida diaria (ADR-119 regla 7). */
 const DAILY_RULES = {
-  // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "sudoku", per: "PERSON" },
   startWhenClosed: "SAVED_FIRST",
   expiredAndClosed: "EXPIRED",
@@ -66,12 +72,10 @@ const DAILY_RULES = {
 
 /** Proyección explícita: ni la semilla, ni las dadas, ni la solución salen por aquí. */
 function runView(row: RunRow, now: Date): SudokuRunView {
-  const status: SudokuStatus =
-    row.status === "IN_PROGRESS" && row.day !== dayKeyFor(now) ? "EXPIRED" : row.status;
   return {
     id: row.id,
     day: row.day,
-    status,
+    status: visibleStatus(row, now),
     difficulty: row.difficulty,
     assisted: row.assisted,
     points: row.creditedPoints ?? 0,
@@ -92,7 +96,7 @@ function startedView(row: RunRow, now: Date): SudokuStartedView {
   };
 }
 
-/** Hasta tres semillas por pedido. Medido (ADR-078): ninguna de 60.000 agotó sus 200 intentos. */
+/** Medido: ninguna de 60.000 semillas agotó sus 200 intentos. */
 function newBoard(difficulty: SudokuDifficulty) {
   for (let round = 0; round < SEEDS_PER_REQUEST; round += 1) {
     const seed = randomBytes(8).toString("hex");
@@ -107,43 +111,21 @@ function newBoard(difficulty: SudokuDifficulty) {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodaySudoku(personId: string): Promise<TodaySudoku> {
-  const now = new Date();
-  const day = dayKeyFor(now);
-  return getDb().transaction(
-    async (db): Promise<TodaySudoku> => {
-      const current = await findTermContaining(day, db);
-      const allowed = await isEligibleToPlay(personId, db);
-      const mine = await db
-        .select()
-        .from(sudokuRun)
-        .where(eq(sudokuRun.personId, personId))
-        .orderBy(desc(sudokuRun.createdAt));
-      const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day) ?? null;
-      const credited = mine.find((row) => row.day === day && row.creditedAt !== null) ?? null;
-      const solved: Record<SudokuDifficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0 };
-      for (const row of mine) {
-        if (row.status === "SOLVED" && row.termId === current?.id) {
-          solved[row.difficulty] += 1;
-        }
+  return readToday(personId, async (db, { now, header }) => {
+    const { open, credited, ofTerm } = await todayRunsOf(db, sudokuRun, personId, header);
+    const solved: Record<SudokuDifficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0 };
+    for (const row of ofTerm) {
+      if (row.status === "SOLVED") {
+        solved[row.difficulty] += 1;
       }
-      return {
-        day,
-        nextAvailableAt: nextDayAt(day),
-        termId: current?.id ?? null,
-        availability: !allowed
-          ? "NOT_ELIGIBLE"
-          : !current
-            ? "NO_TERM"
-            : current.pointsClosedAt
-              ? "TERM_CLOSED"
-              : "AVAILABLE",
-        open: open ? startedView(open, now) : null,
-        credited: credited ? runView(credited, now) : null,
-        solved,
-      };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+    }
+    return {
+      ...header,
+      open: open ? startedView(open, now) : null,
+      credited: credited ? runView(credited, now) : null,
+      solved,
+    };
+  });
 }
 
 async function closeRun(
@@ -166,12 +148,11 @@ async function closeRun(
 }
 
 /**
- * Empieza un tablero con la dificultad y el modo pedidos. Con una partida abierta hoy devuelve esa
- * misma si coincide, y si no coincide la rechaza: devolver en silencio un Fácil a quien pidió Difícil
- * confunde. Un GET nunca reparte un tablero.
+ * La partida abierta de hoy se devuelve si coincide; si no, se rechaza: devolver en silencio un
+ * Fácil a quien pidió Difícil confunde.
  */
 export async function startSudokuAs(
-  actor: MemberActor,
+  actor: PersonActor,
   input: unknown,
 ): Promise<SudokuStartResult> {
   const parsed = startSchema.safeParse(input);
@@ -189,21 +170,12 @@ export async function startSudokuAs(
   const generated = pending?.day === dayKeyFor(new Date()) ? null : newBoard(difficulty);
 
   return runCommand(actor, async (ctx) => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      now: () => new Date(),
-      expectedDay: null,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) {
       return { ok: false, reason: start.reason };
     }
     const { day, term: current, open, now } = start;
-    const [existing] = await ctx.tx
-      .select()
-      .from(sudokuRun)
-      .where(and(eq(sudokuRun.personId, actor.personId), eq(sudokuRun.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const existing = await lockOpenRun(ctx, sudokuRun, actor.personId);
     if (existing?.day === day) {
       return existing.difficulty === difficulty && existing.assisted === assisted
         ? { ok: true, run: startedView(existing, now) }
@@ -231,24 +203,23 @@ export async function startSudokuAs(
     }
     // La abierta que vio la lectura previa desapareció antes del lock: caso raro, se genera aquí.
     const board = generated ?? newBoard(difficulty);
-    const [created] = await ctx.tx
-      .insert(sudokuRun)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        seed: board.seed,
-        rulesVersion: SUDOKU_RULES_VERSION,
-        difficulty,
-        assisted,
-        givens: board.givens,
-        solution: board.solution,
-        startRequestId: parsed.data.requestId,
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo crear la partida de Sudoku");
-    }
+    const created = await writtenRow(
+      ctx.tx
+        .insert(sudokuRun)
+        .values({
+          personId: actor.personId,
+          termId: current.id,
+          day,
+          seed: board.seed,
+          rulesVersion: SUDOKU_RULES_VERSION,
+          difficulty,
+          assisted,
+          givens: board.givens,
+          solution: board.solution,
+          startRequestId: parsed.data.requestId,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "sudoku.started",
       entityType: "sudoku_run",
@@ -266,34 +237,88 @@ function creditReason(row: RunRow): string {
   return (reasons[row.assisted ? 1 : 0] ?? "").trim();
 }
 
+/** La cuadrícula enviada no se guarda: se compara con la solución. */
+function closedResult(
+  row: RunRow,
+  requestId: string,
+  grid: string,
+  now: Date,
+): SudokuResult | null {
+  const closed = closedAnswer(row, requestId, grid === row.solution);
+  return closed && { ...closed, run: runView(row, now) };
+}
+
+/** Guarda la partida resuelta y acredita si hoy no se ha acreditado: resolver siempre da premio. */
+async function saveSolvedRun(
+  ctx: CommandContext,
+  row: RunRow,
+  requestId: string,
+  now: Date,
+): Promise<RunRow> {
+  const { personId, termId, day, difficulty, assisted } = row;
+  const credited = await hasCreditedRun(ctx, sudokuRun, personId, day);
+  const points = credited ? 0 : sudokuReward(difficulty, assisted);
+  const saved = await writtenRow(
+    ctx.tx
+      .update(sudokuRun)
+      .set({
+        status: "SOLVED",
+        finishedAt: now,
+        finishRequestId: requestId,
+        ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
+      })
+      .where(eq(sudokuRun.id, row.id))
+      .returning(),
+  );
+  if (points > 0) {
+    await creditGame(ctx, {
+      game: "SUDOKU",
+      runId: row.id,
+      personId,
+      termId,
+      points,
+      reason: creditReason(row),
+    });
+    await ctx.emit(
+      eventOf(sudokuCompleted, {
+        personId,
+        termId,
+        runId: row.id,
+        day,
+        difficulty,
+        assisted,
+        points,
+      }),
+    );
+  }
+  await ctx.audit({
+    action: points > 0 ? "sudoku.credited" : "sudoku.solved",
+    entityType: "sudoku_run",
+    entityId: row.id,
+    // Ni la semilla ni la solución entran a la auditoría.
+    after: { personId, day, termId, difficulty, assisted, points },
+  });
+  return saved;
+}
+
 /**
- * Cierra la partida con la cuadrícula completa. El servidor la compara con la solución que guarda:
- * si no coincide, la partida sigue abierta y no se escribe nada. Acredita si la persona todavía no
- * acreditó hoy; resolver siempre alcanza el premio, así que el primer tablero resuelto es el del día.
+ * Si la cuadrícula no coincide con la solución guardada, la partida sigue abierta y no se escribe
+ * nada.
  */
-export async function finishSudokuAs(actor: MemberActor, input: unknown): Promise<SudokuResult> {
+export async function finishSudokuAs(actor: PersonActor, input: unknown): Promise<SudokuResult> {
   const parsed = finishSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
-  const { grid } = parsed.data;
-  const db = getDb();
-  const [stored] = await db
-    .select()
-    .from(sudokuRun)
-    .where(and(eq(sudokuRun.id, parsed.data.runId), eq(sudokuRun.personId, actor.personId)))
-    .limit(1);
+  const { runId, grid, requestId } = parsed.data;
+  const own = and(eq(sudokuRun.id, runId), eq(sudokuRun.personId, actor.personId));
+  const [stored] = await getDb().select().from(sudokuRun).where(own).limit(1);
   if (!stored) {
     return { ok: false, reason: "NOT_FOUND" };
   }
-  // La cuadrícula no se guarda porque es la solución: el mismo envío es el que la repite.
-  if (stored.finishRequestId === parsed.data.requestId) {
-    return grid === stored.solution
-      ? { ok: true, run: runView(stored, new Date()) }
-      : { ok: false, reason: "REQUEST_CONFLICT", run: runView(stored, new Date()) };
-  }
-  if (stored.status !== "IN_PROGRESS") {
-    return { ok: false, reason: "FINISHED", run: runView(stored, new Date()) };
+  const settled = closedResult(stored, requestId, grid, new Date());
+  if (settled) {
+    return settled;
   }
   // Fuera de la transacción: la solución no cambia. Sin auditoría, y la partida sigue abierta.
   if (grid !== stored.solution) {
@@ -301,27 +326,16 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
   }
 
   return runCommand(actor, async (ctx) => {
-    // El reloj se lee al llegar, antes de los candados (decisión abierta 50).
+    // El reloj se lee al llegar, antes de los candados.
     const now = new Date();
-    const day = dayKeyFor(now);
-    const open = await lockDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      termId: stored.termId,
-    });
-    const [row] = await ctx.tx
-      .select()
-      .from(sudokuRun)
-      .where(and(eq(sudokuRun.id, stored.id), eq(sudokuRun.personId, actor.personId)))
-      .limit(1)
-      .for("update");
+    const open = await lockDailyGame(ctx, DAILY_RULES, stored);
+    const [row] = await ctx.tx.select().from(sudokuRun).where(own).limit(1).for("update");
     if (!row) {
       return { ok: false, reason: "NOT_FOUND" };
     }
-    if (row.finishRequestId === parsed.data.requestId) {
-      return { ok: true, run: runView(row, now) };
-    }
-    if (row.status !== "IN_PROGRESS") {
-      return { ok: false, reason: "FINISHED", run: runView(row, now) };
+    const closed = closedResult(row, requestId, grid, now);
+    if (closed) {
+      return closed;
     }
     // El mismo `requestId` ya cerró otra partida: chocaría con su único parcial.
     const [reused] = await ctx.tx
@@ -330,7 +344,7 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
       .where(
         and(
           eq(sudokuRun.personId, actor.personId),
-          eq(sudokuRun.finishRequestId, parsed.data.requestId),
+          eq(sudokuRun.finishRequestId, requestId),
           ne(sudokuRun.id, row.id),
         ),
       )
@@ -338,87 +352,21 @@ export async function finishSudokuAs(actor: MemberActor, input: unknown): Promis
     if (reused) {
       return { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
     }
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) {
       const expired = await closeRun(ctx, row, "EXPIRED", now);
       return { ok: false, reason: refusal, run: runView(expired, now) };
     }
-    // Ya acreditada hoy: la partida se guarda resuelta igual, simplemente no acredita otra vez.
-    const [creditedToday] = await ctx.tx
-      .select({ id: sudokuRun.id })
-      .from(sudokuRun)
-      .where(
-        and(
-          eq(sudokuRun.personId, actor.personId),
-          eq(sudokuRun.day, day),
-          isNotNull(sudokuRun.creditedAt),
-        ),
-      )
-      .limit(1);
-    const points = creditedToday ? 0 : sudokuReward(row.difficulty, row.assisted);
-    const [saved] = await ctx.tx
-      .update(sudokuRun)
-      .set({
-        status: "SOLVED",
-        finishedAt: now,
-        finishRequestId: parsed.data.requestId,
-        ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
-      })
-      .where(eq(sudokuRun.id, row.id))
-      .returning();
-    if (!saved) {
-      throw new Error("No se pudo guardar la partida de Sudoku");
-    }
-    if (points > 0) {
-      await creditGame(ctx, {
-        game: "SUDOKU",
-        runId: row.id,
-        personId: actor.personId,
-        termId: row.termId,
-        points,
-        reason: creditReason(row),
-      });
-      await ctx.emit(
-        eventOf(sudokuCompleted, {
-          personId: actor.personId,
-          termId: row.termId,
-          runId: row.id,
-          day: row.day,
-          difficulty: row.difficulty,
-          assisted: row.assisted,
-          points,
-        }),
-      );
-    }
-    await ctx.audit({
-      action: points > 0 ? "sudoku.credited" : "sudoku.solved",
-      entityType: "sudoku_run",
-      entityId: row.id,
-      // Ni la semilla ni la solución entran a la auditoría.
-      after: {
-        personId: actor.personId,
-        day: row.day,
-        termId: row.termId,
-        difficulty: row.difficulty,
-        assisted: row.assisted,
-        points,
-      },
-    });
-    return { ok: true, run: runView(saved, now) };
+    return { ok: true, run: runView(await saveSolvedRun(ctx, row, requestId, now), now) };
   });
 }
 
 /**
- * Abandona la partida abierta. Hace falta un comando propio porque cerrar exige la solución: sin él,
- * con una sola abierta por persona, quien eligió Difícil quedaría atrapado hasta la medianoche. Es
- * idempotente por naturaleza, así que no lleva `requestId`.
+ * Abandona la partida abierta: cerrar exige la solución y solo hay una abierta por persona, así que
+ * sin esto quien eligió Difícil quedaría atrapado hasta la medianoche. Es idempotente, sin
+ * `requestId`.
  */
-export async function abandonSudokuAs(actor: MemberActor, input: unknown): Promise<SudokuResult> {
+export async function abandonSudokuAs(actor: PersonActor, input: unknown): Promise<SudokuResult> {
   const parsed = abandonSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, reason: "INVALID_INPUT" };
@@ -452,10 +400,6 @@ export async function abandonSudokuAs(actor: MemberActor, input: unknown): Promi
 /** Historial propio para Mis datos: sin semillas, dadas ni soluciones. */
 export async function listSudokuRunsFor(personId: string): Promise<SudokuRunView[]> {
   const now = new Date();
-  const rows = await getDb()
-    .select()
-    .from(sudokuRun)
-    .where(eq(sudokuRun.personId, personId))
-    .orderBy(desc(sudokuRun.day), desc(sudokuRun.createdAt));
+  const rows = await runsOf(getDb(), sudokuRun, personId);
   return rows.map((row) => runView(row, now));
 }

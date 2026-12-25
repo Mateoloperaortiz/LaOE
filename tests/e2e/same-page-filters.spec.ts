@@ -1,28 +1,14 @@
-import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
+import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import {
-  seedMembership,
-  seedOccasion,
-  seedPerson,
-  seedWorkGroup,
-  seedWorkGroupMembership,
-} from "../factories";
-import { E2E_TERM } from "./calendar";
+import { seedMember, seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
+import { expectSameDocument, markDocument } from "./same-document";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const occasionPrefix = "e2e-filtros-ocasion";
-
-async function currentTerm() {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
-  return current;
-}
 
 async function seedLongOccasions(): Promise<void> {
   const current = await currentTerm();
@@ -38,41 +24,27 @@ async function seedLongOccasions(): Promise<void> {
       checkInClosesAt: new Date(startsAt.getTime() + 3_600_000),
     });
   }
-  await closeDb();
 }
 
 async function seedLongGroup(): Promise<{ groupId: string; candidate: string; query: string }> {
   const current = await currentTerm();
   const groupId = await seedWorkGroup(current.id, "e2e-Grupo de filtros", { kind: "GAP" });
   for (let index = 0; index < 24; index += 1) {
-    const personId = await seedPerson(`e2e-filtros-grupo-${index}@example.invalid`, {
+    const personId = await seedMember(`e2e-filtros-grupo-${index}@example.invalid`, {
       firstName: "Integrante sintético",
       lastName: String(index).padStart(2, "0"),
       source: "E2E",
     });
-    await seedMembership(personId, current.id);
     await seedWorkGroupMembership(groupId, personId);
   }
   const query = "e2eBusqueda";
   const candidate = `Candidata sintética ${query}`;
-  const candidateId = await seedPerson("e2e-filtros-candidata@example.invalid", {
+  await seedMember("e2e-filtros-candidata@example.invalid", {
     firstName: "Candidata sintética",
     lastName: query,
     source: "E2E",
   });
-  await seedMembership(candidateId, current.id);
-  await closeDb();
   return { groupId, candidate, query };
-}
-
-async function markDocument(page: Page): Promise<string> {
-  const marker = crypto.randomUUID();
-  await page.evaluate((value) => Reflect.set(window, "__e2eFilterDocument", value), marker);
-  return marker;
-}
-
-async function expectSameDocument(page: Page, marker: string): Promise<void> {
-  expect(await page.evaluate(() => Reflect.get(window, "__e2eFilterDocument"))).toBe(marker);
 }
 
 for (const width of [390, 1440]) {
@@ -142,12 +114,12 @@ for (const width of [390, 1440]) {
     );
     await expectSameDocument(page, marker);
 
-    const filters = toolbar.locator("details");
-    if (
-      !(await filters.evaluate((element) => element instanceof HTMLDetailsElement && element.open))
-    )
+    const filters = toolbar.locator("details.admin-filter-disclosure");
+    if (!(await filters.evaluate((details: HTMLDetailsElement) => details.open))) {
       await filters.locator("summary").click();
-    const status = toolbar.getByLabel(tList("T-570")[2], { exact: true });
+    }
+    // La columna «Estado» del selector de columnas también se llama así: el filtro va en su panel.
+    const status = filters.getByLabel(tList("T-570")[2], { exact: true });
     await status.selectOption("CLOSED");
     await toolbar.getByRole("button", { name: t("T-1421"), exact: true }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get("status")).toBe("CLOSED");
@@ -160,15 +132,15 @@ for (const width of [390, 1440]) {
     await toolbar.getByRole("link", { name: t("T-1422"), exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/ocasiones$/);
     await expect(toolbar.getByRole("searchbox")).toHaveValue("");
-    await expect(toolbar.getByLabel(tList("T-570")[2], { exact: true })).toHaveValue("");
+    await expect(status).toHaveValue("");
     await expectSameDocument(page, marker);
 
     // El CSV conserva el transporte de descarga, sin convertirlo en una ruta del cliente.
-    const screen = page.url();
+    const listingUrl = page.url();
     const download = page.waitForEvent("download");
     await toolbar.getByRole("link", { name: t("T-255"), exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^ocasiones-\d{4}-\d{2}-\d{2}\.csv$/);
-    expect(page.url()).toBe(screen);
+    expect(page.url()).toBe(listingUrl);
     await expectSameDocument(page, marker);
   });
 

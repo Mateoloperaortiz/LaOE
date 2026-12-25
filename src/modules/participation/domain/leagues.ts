@@ -1,0 +1,185 @@
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
+import type { Executor } from "@/db/tx";
+import { getPeopleByIds, isOperative, personNameOf, socialVisibleIds } from "@/modules/people";
+import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { leagueStanding, pointEntry } from "../schema";
+import { weekKeyFor } from "./gamification-pure";
+import { type LeagueRow, type LeagueTier, leagueTable, nextTiers, promoted } from "./league-pure";
+import { ghPointCondition } from "./ledger-classification";
+
+// Las ligas semanales (ADR-178): la liga de cada persona vive en `league_standing` por semana; la
+// tabla se arma con los GH Points ganados en la semana, del mismo libro de puntos. Entra quien tiene la
+// actividad prendida (ADR-175) y puede participar.
+
+interface LeagueView {
+  weekStart: string;
+  tier: LeagueTier;
+  promoted: boolean;
+  myPoints: number;
+  table: Array<{ personId: string; name: string; points: number; me: boolean }>;
+}
+
+/**
+ * Una devolución de un pronóstico no es ganancia, y de un premio cuenta solo lo ganado de más: menos
+ * lo apostado (su PREDICTION_STAKE del mismo libro), nunca menos de cero.
+ */
+const earnedPoints = sql<number>`case
+  when ${pointEntry.kind} = 'PREDICTION_REFUND' then 0
+  when ${pointEntry.kind} = 'PREDICTION_PAYOUT' then greatest(
+    ${pointEntry.points} + coalesce((
+      select sum(stake.points) from point_entry stake
+      where stake.prediction_ticket_id = ${pointEntry.predictionTicketId}
+        and stake.kind = 'PREDICTION_STAKE'
+    ), 0),
+    0
+  )
+  else ${pointEntry.points}
+end`;
+
+async function weekPoints(
+  personIds: string[],
+  weekStart: string,
+  exec: Executor = getDb(),
+): Promise<Map<string, number>> {
+  if (personIds.length === 0) return new Map();
+  const from = atHourIn(APP_TIME_ZONE, weekStart, 0);
+  const to = atHourIn(APP_TIME_ZONE, addDays(weekStart, 7), 0);
+  const rows = await exec
+    .select({
+      personId: pointEntry.personId,
+      points: sql<number>`coalesce(sum(${earnedPoints}), 0)::int`,
+    })
+    .from(pointEntry)
+    .where(
+      and(
+        inArray(pointEntry.personId, personIds),
+        gte(pointEntry.createdAt, from),
+        lt(pointEntry.createdAt, to),
+        ghPointCondition,
+        sql`${pointEntry.points} > 0`,
+      ),
+    )
+    .groupBy(pointEntry.personId);
+  return new Map(rows.map((row) => [row.personId, row.points]));
+}
+
+async function standingTier(personId: string, weekStart: string): Promise<LeagueTier | null> {
+  const [row] = await getDb()
+    .select({ tier: leagueStanding.tier })
+    .from(leagueStanding)
+    .where(and(eq(leagueStanding.personId, personId), eq(leagueStanding.weekStart, weekStart)));
+  return row?.tier ?? null;
+}
+
+/**
+ * La liga de la persona esta semana. Si falta y estuvo la anterior, primero cierra esa semana: quien
+ * abre su liga el lunes antes del programado sube o baja igual. Si no estuvo, empieza en Bronce.
+ */
+async function ensureStanding(personId: string, weekStart: string): Promise<LeagueTier> {
+  const current = await standingTier(personId, weekStart);
+  if (current) return current;
+  const previous = await standingTier(personId, addDays(weekStart, -7));
+  if (previous) await closeWeek(weekStart);
+  await getDb()
+    .insert(leagueStanding)
+    .values({ personId, weekStart, tier: previous ?? "BRONCE" })
+    .onConflictDoNothing();
+  // Lo que quedó escrito, sea de este llamado o de un cierre que llegó a la vez.
+  return (await standingTier(personId, weekStart)) ?? previous ?? "BRONCE";
+}
+
+/**
+ * La liga de la persona esta semana, o `null` si no entra: no puede participar o tiene la actividad
+ * apagada. La tabla solo trae a quienes tienen la actividad prendida.
+ */
+export async function myLeague(personId: string, now = new Date()): Promise<LeagueView | null> {
+  const [visible, operative] = await Promise.all([
+    socialVisibleIds([personId]),
+    isOperative(personId),
+  ]);
+  if (!visible.has(personId) || !operative) return null;
+  const weekStart = weekKeyFor(now);
+  const tier = await ensureStanding(personId, weekStart);
+  const db = getDb();
+  const [peers, previousTier] = await Promise.all([
+    db
+      .select({ personId: leagueStanding.personId })
+      .from(leagueStanding)
+      .where(and(eq(leagueStanding.weekStart, weekStart), eq(leagueStanding.tier, tier))),
+    standingTier(personId, addDays(weekStart, -7)),
+  ]);
+  const peerIds = peers.map((row) => row.personId);
+  const shown = await socialVisibleIds(peerIds);
+  const ids = peerIds.filter((id) => shown.has(id));
+  const [points, people] = await Promise.all([weekPoints(ids, weekStart), getPeopleByIds(ids)]);
+  const table = leagueTable(
+    ids.map((id) => ({ personId: id, tier, points: points.get(id) ?? 0 })),
+  ).map((row) => ({
+    personId: row.personId,
+    name: personNameOf(people, row.personId),
+    points: row.points,
+    me: row.personId === personId,
+  }));
+  return {
+    weekStart,
+    tier,
+    promoted: promoted(previousTier, tier),
+    myPoints: points.get(personId) ?? 0,
+    table,
+  };
+}
+
+/**
+ * Cierra la semana anterior: con los puntos de esa semana, decide la liga de cada persona para la
+ * semana actual. Es idempotente: una liga ya puesta para esta semana no se toca.
+ */
+export async function closeLeagueWeek(now = new Date()): Promise<{ moved: number }> {
+  return closeWeek(weekKeyFor(now));
+}
+
+/**
+ * El cierre de la semana anterior a `weekStart`. Lo corren el programado del lunes y quien abre su
+ * liga antes que él, de a uno por semana: el segundo no escribe nada.
+ */
+async function closeWeek(weekStart: string): Promise<{ moved: number }> {
+  const previousWeek = addDays(weekStart, -7);
+  return getDb().transaction(async (tx) => {
+    await shortAdvisoryLock(tx, `league-close:${weekStart}`);
+    const rows = await tx
+      .select({ personId: leagueStanding.personId, tier: leagueStanding.tier })
+      .from(leagueStanding)
+      .where(eq(leagueStanding.weekStart, previousWeek));
+    if (rows.length === 0) return { moved: 0 };
+    const visible = await socialVisibleIds(rows.map((row) => row.personId));
+    const stillIn = rows.filter((row) => visible.has(row.personId));
+    const points = await weekPoints(
+      stillIn.map((row) => row.personId),
+      previousWeek,
+      tx,
+    );
+    const standings: LeagueRow[] = stillIn.map((row) => ({
+      personId: row.personId,
+      tier: row.tier,
+      points: points.get(row.personId) ?? 0,
+    }));
+    const next = nextTiers(standings);
+    if (next.size === 0) return { moved: 0 };
+    const inserted = await tx
+      .insert(leagueStanding)
+      .values([...next].map(([personId, tier]) => ({ personId, weekStart, tier })))
+      .onConflictDoNothing()
+      .returning({ personId: leagueStanding.personId });
+    return { moved: inserted.length };
+  });
+}
+
+/** Al anonimizar a la persona se van sus ligas. */
+export async function deleteLeagueStandingsFor(personId: string): Promise<number> {
+  const rows = await getDb()
+    .delete(leagueStanding)
+    .where(eq(leagueStanding.personId, personId))
+    .returning({ id: leagueStanding.id });
+  return rows.length;
+}

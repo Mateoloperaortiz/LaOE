@@ -1,22 +1,20 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { advisoryLock } from "@/db/locks";
 import type { Tx } from "@/db/tx";
 import type { PushOutcome } from "@/shared/adapters/pusher";
 import { message, pushDelivery, pushSubscription } from "../schema";
 import { type MessageInsert, recordMessage } from "./messages";
-import { isKnownPushEndpoint } from "./push-endpoint-pure";
-import type { SubscriptionRecord } from "./subscriptions";
+import { activeDeviceSession, canAddressDevice, type SubscriptionRecord } from "./subscriptions";
 
-// Checkpoint del bus (ADR-144). Cada reserva y dispositivo usan la conexión de unlessAnonymized:
-// nunca se pide otra del pool mientras se retiene a la persona. Cada dispositivo confirma aparte.
+// Checkpoint del bus (ADR-144). Cada reserva y cada dispositivo usan la conexión de
+// `unlessAnonymized`: nunca se pide otra del pool mientras se retiene a la persona.
 
 export async function lockPushNotification(
   tx: Tx,
   personId: string,
   dedupeKey: string,
 ): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["push", personId, dedupeKey])}, 0))`,
-  );
+  await advisoryLock(tx, JSON.stringify(["push", personId, dedupeKey]));
 }
 
 export async function reservePushDeliveries(
@@ -65,21 +63,32 @@ export async function reservePushDeliveries(
   return { messageId, deliveries };
 }
 
-function canRetry(outcome: Extract<PushOutcome, { ok: false }>): boolean {
-  return (
-    !outcome.gone &&
-    (outcome.statusCode === null ||
-      outcome.statusCode === 408 ||
-      outcome.statusCode === 429 ||
-      (outcome.statusCode >= 500 && outcome.statusCode <= 599))
-  );
+type PushFailure = Extract<PushOutcome, { ok: false }>;
+
+function canRetry({ gone, statusCode }: PushFailure): boolean {
+  if (gone) return false;
+  if (statusCode === null || statusCode === 408 || statusCode === 429) return true;
+  return statusCode >= 500 && statusCode <= 599;
 }
 
-/** El motivo que queda en el registro: el código del servicio adelante, si respondió. */
-function failureText(outcome: Extract<PushOutcome, { ok: false }>): string {
-  return outcome.statusCode === null
-    ? outcome.error
-    : `HTTP ${outcome.statusCode}: ${outcome.error}`;
+function failureText({ statusCode, error }: PushFailure): string {
+  return statusCode === null ? error : `HTTP ${statusCode}: ${error}`;
+}
+
+async function trySend(
+  send: (device: SubscriptionRecord) => Promise<PushOutcome>,
+  device: SubscriptionRecord,
+): Promise<PushOutcome> {
+  try {
+    return await send(device);
+  } catch {
+    return {
+      ok: false,
+      gone: false,
+      statusCode: null,
+      error: "Sin respuesta del servicio de push",
+    };
+  }
 }
 
 /** Relee el recibo y su dispositivo con el candado del aviso tomado; solo envía lo todavía pendiente. */
@@ -103,28 +112,24 @@ export async function sendPushDelivery(
     .select()
     .from(pushSubscription)
     .where(
-      and(eq(pushSubscription.id, receipt.subscriptionId), eq(pushSubscription.personId, personId)),
+      and(
+        eq(pushSubscription.id, receipt.subscriptionId),
+        eq(pushSubscription.personId, personId),
+        activeDeviceSession(tx, now),
+      ),
     )
     .for("update");
-  if (!device || !isKnownPushEndpoint(device.endpoint)) return null;
-  let outcome: PushOutcome;
-  try {
-    outcome = await send(device);
-  } catch {
-    outcome = {
-      ok: false,
-      gone: false,
-      statusCode: null,
-      error: "Sin respuesta del servicio de push",
-    };
-  }
-  const retryable = !outcome.ok && canRetry(outcome);
+  if (!device || !canAddressDevice(device)) return null;
+  const outcome = await trySend(send, device);
+  const failure = outcome.ok ? null : outcome;
+  const error = failure && failureText(failure);
+  const retryable = failure !== null && canRetry(failure);
   await tx
     .update(pushDelivery)
     .set({
       status: outcome.ok ? "SENT" : "FAILED",
       retryable,
-      error: outcome.ok ? null : failureText(outcome),
+      error,
       sentAt: outcome.ok ? now : null,
     })
     .where(eq(pushDelivery.id, deliveryId));
@@ -139,19 +144,16 @@ export async function sendPushDelivery(
     .update(message)
     .set({
       status: sentAt ? "SENT" : "FAILED",
-      error: sentAt || outcome.ok ? null : failureText(outcome),
+      error: sentAt ? null : error,
       sentAt: sentAt ?? null,
     })
     .where(eq(message.id, messageId));
   // Resultado y limpieza confirman juntos: un fallo posterior no deja un 410 definitivo sin retirar.
-  const removed =
-    !outcome.ok && outcome.gone
-      ? (
-          await tx
-            .delete(pushSubscription)
-            .where(eq(pushSubscription.id, device.id))
-            .returning({ id: pushSubscription.id })
-        ).length
-      : 0;
-  return { outcome, retryable, removed };
+  const removed = failure?.gone
+    ? await tx
+        .delete(pushSubscription)
+        .where(eq(pushSubscription.id, device.id))
+        .returning({ id: pushSubscription.id })
+    : [];
+  return { outcome, retryable, removed: removed.length };
 }

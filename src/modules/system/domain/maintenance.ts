@@ -1,13 +1,12 @@
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { appConfig, outbox } from "../schema";
-import { CONFIG, writeConfig } from "./config";
+import { DAY_MS } from "@/shared/lib/dates-pure";
+import { outbox } from "../schema";
+import { readConfigNow, setConfigAs } from "./config";
 
-// Depuración del outbox procesado y verificación de la copia externa (ADR-023).
-
-const OUTBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
-const BACKUP_MAX_AGE_MS = 35 * 24 * 60 * 60_000;
+const OUTBOX_RETENTION_MS = 30 * DAY_MS;
+const BACKUP_MAX_AGE_MS = 35 * DAY_MS;
 
 export async function pruneOutbox(now = new Date()): Promise<number> {
   const deleted = await getDb()
@@ -22,37 +21,36 @@ export async function pruneOutbox(now = new Date()): Promise<number> {
   return deleted.length;
 }
 
-export interface BackupStatus {
+interface BackupStatus {
   ok: boolean;
   checkedAt: string;
   lastRunAt: string | null;
   message: string;
 }
 
-/** Lee la marca del servicio backup sin esperar la caché ni el control diario persistido. */
+function backupMessage(lastRunAt: string | null, ok: boolean): string {
+  if (!lastRunAt) return "Todavía no hay ninguna copia externa registrada";
+  return ok
+    ? "La última copia externa tiene menos de 35 días"
+    : "La última copia externa tiene más de 35 días";
+}
+
+/** Sale de la marca del servicio backup y no del control diario guardado en `backup.status`. */
 export async function getBackupStatus(now = new Date()): Promise<BackupStatus> {
-  const [row] = await getDb()
-    .select({ value: appConfig.value })
-    .from(appConfig)
-    .where(eq(appConfig.key, "backup.lastRunAt"));
-  const lastRunAt = CONFIG["backup.lastRunAt"].parse(row?.value ?? null);
+  const lastRunAt = await readConfigNow("backup.lastRunAt");
   const age = lastRunAt ? now.getTime() - new Date(lastRunAt).getTime() : Number.POSITIVE_INFINITY;
   const ok = age <= BACKUP_MAX_AGE_MS;
   return {
     ok,
     checkedAt: now.toISOString(),
-    lastRunAt: lastRunAt ?? null,
-    message: lastRunAt
-      ? ok
-        ? "La última copia externa tiene menos de 35 días"
-        : "La última copia externa tiene más de 35 días"
-      : "Todavía no hay ninguna copia externa registrada",
+    lastRunAt,
+    message: backupMessage(lastRunAt, ok),
   };
 }
 
 /** Control diario auditado: conserva su snapshot sin condicionar la lectura del tablero. */
 export async function checkBackup(now = new Date()): Promise<BackupStatus> {
   const status = await getBackupStatus(now);
-  await writeConfig(SYSTEM_ACTOR, "backup.status", status);
+  await setConfigAs(SYSTEM_ACTOR, "backup.status", status);
   return status;
 }

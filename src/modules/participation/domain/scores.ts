@@ -1,21 +1,16 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
+import type { TermCommitteeMember } from "@/modules/people";
 import { checkIn, committeeParticipation, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { meanRate, rawRate, round4, smoothedRate } from "./ledger-pure";
+import type { OccasionStatus } from "./occasion-pure";
 
-// Score de comité por ocasión (ADR-009, ADR-024, ADR-035 regla 11). Corre por outbox con clave por
-// ocasión y advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
+// Score de comité por ocasión (ADR-009, ADR-024, ADR-035). Corre por outbox con clave por ocasión y
+// advisory lock, en su propia transacción; los elegibles llegan de `people` ya leídos.
 
-export interface TermCommitteeMember {
-  personId: string;
-  committeeId: string;
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-  joinedAt: Date | null;
-  leftAt: Date | null;
-}
-
-export type CommitteeParticipationRow = typeof committeeParticipation.$inferSelect;
+type CommitteeParticipationRow = typeof committeeParticipation.$inferSelect;
 
 /**
  * Elegibles por comité: activos con pertenencia viva al empezar la ocasión (ADR-005): quien entró
@@ -27,13 +22,11 @@ export function eligibleByCommittee(
 ): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>();
   for (const member of roster) {
-    if (member.status !== "ACTIVE") {
-      continue;
-    }
-    if (member.joinedAt && member.joinedAt > startsAt) {
-      continue;
-    }
-    if (member.leftAt && member.leftAt <= startsAt) {
+    if (
+      member.status !== "ACTIVE" ||
+      (member.joinedAt && member.joinedAt > startsAt) ||
+      (member.leftAt && member.leftAt <= startsAt)
+    ) {
       continue;
     }
     const set = map.get(member.committeeId) ?? new Set<string>();
@@ -51,10 +44,10 @@ export async function recomputeOccasionScore(
   occasionId: string,
   roster: ReadonlyArray<TermCommitteeMember>,
   shrinkK: number,
-  now = new Date(),
 ): Promise<number> {
+  const now = new Date();
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`score:${occasionId}`}))`);
+    await shortAdvisoryLock(tx, `score:${occasionId}`);
     const [row] = await tx.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);
     if (!row || row.points === 0) {
       return 0;
@@ -73,27 +66,20 @@ export async function recomputeOccasionScore(
     );
     const eligible = eligibleByCommittee(roster, row.startsAt);
     const committeeIds = new Set([...eligible.keys(), ...frozenById.keys()]);
-    const computed: Array<{
-      committeeId: string;
-      eligible: number;
-      present: number;
-      frozenAt: Date | null;
-    }> = [];
-    for (const committeeId of committeeIds) {
-      const members = eligible.get(committeeId) ?? new Set<string>();
+    const computed = [...committeeIds].flatMap((committeeId) => {
+      const members = [...(eligible.get(committeeId) ?? [])];
       const frozen = frozenById.get(committeeId);
-      const eligibleCount = frozen ? frozen.eligible : members.size;
-      if (eligibleCount === 0) {
-        continue;
+      const total = frozen ? frozen.eligible : members.length;
+      if (total === 0) {
+        return [];
       }
-      const presentCount = [...members].filter((personId) => present.has(personId)).length;
-      computed.push({
+      return {
         committeeId,
-        eligible: eligibleCount,
-        present: presentCount,
+        eligible: total,
+        present: members.filter((personId) => present.has(personId)).length,
         frozenAt: frozen?.frozenAt ?? (row.status === "CLOSED" ? now : null),
-      });
-    }
+      };
+    });
     const mu = meanRate(computed.map((item) => rawRate(item.present, item.eligible)));
     const keep = new Set(computed.map((item) => item.committeeId));
     const stale = existing.filter((item) => !keep.has(item.committeeId)).map((item) => item.id);
@@ -131,20 +117,19 @@ export async function listOccasionScores(occasionId: string): Promise<CommitteeP
     .where(eq(committeeParticipation.occasionId, occasionId));
 }
 
-export interface CommitteeOccasionScore extends CommitteeParticipationRow {
+interface CommitteeOccasionScore extends CommitteeParticipationRow {
   occasionTitle: string;
   occasionStartsAt: Date;
-  occasionStatus: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
+  occasionStatus: OccasionStatus;
 }
 
-/** Las ocasiones con puntos del término vistas desde un comité (vista de líder). */
 export async function listCommitteeScores(
   committeeId: string,
   termId: string,
 ): Promise<CommitteeOccasionScore[]> {
-  const rows = await getDb()
+  return getDb()
     .select({
-      row: committeeParticipation,
+      ...getTableColumns(committeeParticipation),
       occasionTitle: occasion.title,
       occasionStartsAt: occasion.startsAt,
       occasionStatus: occasion.status,
@@ -158,10 +143,4 @@ export async function listCommitteeScores(
       ),
     )
     .orderBy(occasion.startsAt);
-  return rows.map((item) => ({
-    ...item.row,
-    occasionTitle: item.occasionTitle,
-    occasionStartsAt: item.occasionStartsAt,
-    occasionStatus: item.occasionStatus,
-  }));
 }

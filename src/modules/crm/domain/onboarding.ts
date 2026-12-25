@@ -1,17 +1,17 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type CommandContext, runCommand } from "@/db/tx";
-import { canParticipate, getMembershipRef, getMyMembership } from "@/modules/people";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
+import { getCurrentCommittees, isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { onboardingProgress } from "../schema";
 
-// Onboarding de nuevos (02-crm.md): los pasos salen de `onboarding.steps`; cada uno se marca a mano
-// o con evidencia automática, por persona y término.
+// Los pasos salen de `onboarding.steps`; cada uno se marca a mano o con evidencia automática, por
+// persona y término.
 
-export interface OnboardingStep {
+interface OnboardingStep {
   key: string;
   label: string;
   auto: string | null;
@@ -34,7 +34,7 @@ export async function getOnboarding(personId: string, termId: string): Promise<O
   }));
 }
 
-/** Marca un paso como hecho; devuelve false si ya lo estaba. */
+/** Devuelve false si ya estaba hecho o si la persona no es operativa. */
 export async function markOnboardingStep(
   ctx: CommandContext,
   personId: string,
@@ -43,7 +43,7 @@ export async function markOnboardingStep(
   source: "MANUAL" | "AUTO" = "MANUAL",
   now = new Date(),
 ): Promise<boolean> {
-  if (!canParticipate((await getMembershipRef(personId, ctx.tx))?.status)) return false;
+  if (!(await isOperative(personId, ctx.tx))) return false;
   const steps = await requireConfig("onboarding.steps");
   if (!steps.some((step) => step.key === stepKey)) {
     throw new DomainError(t("T-032"));
@@ -79,16 +79,23 @@ export async function markOnboardingStep(
   return true;
 }
 
-export type OnboardingEvidence =
+export function markOnboardingStepAs(
+  actor: PersonActor,
+  termId: string,
+  stepKey: string,
+): Promise<boolean> {
+  return runCommand(actor, (ctx) => markOnboardingStep(ctx, actor.personId, termId, stepKey));
+}
+
+type OnboardingEvidence =
   | "NORMATIVA_READ"
   | "FIRST_INTEGRATION"
   | "PUSH_ENABLED"
   | "NEW_MEMBER_TASK";
 
 /**
- * Evidencia automática (leer la normativa, la primera integración, activar push): marca como hechos
- * los pasos con ese `auto` para quien entró este término. Devuelve cuántos pasos cambiaron. `ip` es la
- * del request que la originó, o nula si la marca un trabajo, que no tiene request (ADR-123 regla 3).
+ * Evidencia automática: marca los pasos con ese `auto` para quien entró este término y devuelve
+ * cuántos cambiaron. `ip` es la del request que la originó, o nula si la marca un trabajo (ADR-123).
  */
 export async function recordOnboardingEvidence(
   personId: string,
@@ -97,7 +104,7 @@ export async function recordOnboardingEvidence(
 ): Promise<number> {
   const [term, mine, steps] = await Promise.all([
     getCurrentTerm(),
-    getMyMembership(personId),
+    getCurrentCommittees(personId),
     requireConfig("onboarding.steps"),
   ]);
   const matching = steps.filter((step) => step.auto === auto);
@@ -105,8 +112,6 @@ export async function recordOnboardingEvidence(
     return 0;
   }
   let changed = 0;
-  // La marca el sistema a nombre de la persona, desde un trabajo o después de responder. La IP la trae
-  // quien llama: la puerta que la agenda leyó la de su request, y un trabajo escribe nulo.
   await runCommand({ personId, ip }, async (ctx) => {
     for (const step of matching) {
       if (await markOnboardingStep(ctx, personId, term.id, step.key, "AUTO")) {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { createRequestAs } from "@/modules/crm";
@@ -9,7 +9,7 @@ import { createSubmission, getFormView, getPublicForm, submitFormAs } from "@/mo
 import { editionRegistration, formSubmission } from "@/modules/forms/schema";
 import { requestOtp, resolveActor, verifyOtp } from "@/modules/identity";
 import { checkInSelfAs } from "@/modules/participation";
-import { admitPersonAs, endMembershipAs, recordConsent, revokeConsentAs } from "@/modules/people";
+import { admitPersonAs, endMembershipAs, recordConsentAs, revokeConsentAs } from "@/modules/people";
 import {
   committeeMembership,
   consent,
@@ -29,13 +29,10 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
+import { openForm } from "../helpers/forms";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
-
-async function setPolicy(version: string): Promise<void> {
-  await seedConfig("privacy.policyVersion", version);
-}
+const setPolicy = (version: string) => seedConfig("privacy.policyVersion", version);
 
 describe("política pendiente (ADR-039)", () => {
   beforeEach(truncateAll);
@@ -54,9 +51,7 @@ describe("política pendiente (ADR-039)", () => {
     const personId = await seedMember("politica@eafit.edu.co");
     await setPolicy("pendiente");
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "MEMBERSHIP", source }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "MEMBERSHIP", source),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
     expect(await db().select().from(consent)).toHaveLength(0);
     expect(await db().select().from(auditLog)).toHaveLength(0);
@@ -66,22 +61,16 @@ describe("política pendiente (ADR-039)", () => {
   it("lee el estado actual al escribir aunque la caché general tenga una versión anterior; permite revocar", async () => {
     const personId = await seedMember("cache.politica@eafit.edu.co");
     await requireConfig("privacy.policyVersion");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF");
     await setPolicy("pendiente");
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: "pendiente" });
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
     await revokeConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL");
     expect((await db().select().from(consent))[0]?.revokedAt).toBeInstanceOf(Date);
     await setPolicy("prueba-v2");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF");
     expect(
       (await db().select().from(consent)).some(
         (row) => row.policyVersion === "prueba-v2" && !row.revokedAt,
@@ -94,16 +83,12 @@ describe("política pendiente (ADR-039)", () => {
     await db().delete(appConfig).where(eq(appConfig.key, "privacy.policyVersion"));
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: null });
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-      ),
+      recordConsentAs(SYSTEM_ACTOR, personId, "MEMORIAL", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
   });
 
   it("revierte la persona y los efectos de un formulario público, también sin persona vinculada", async () => {
-    await seedForm("politica-publica");
-    const form = await getPublicForm("politica-publica");
-    if (!form) throw new Error("formulario de prueba");
+    const { view: form } = await openForm("politica-publica");
     await setPolicy("pendiente");
     expect(
       await submitFormAs(null, form, {

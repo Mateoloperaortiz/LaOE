@@ -1,23 +1,26 @@
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
+import { advisoryLock } from "@/db/locks";
+import { writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext, type Executor, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { accessGrantIssued } from "@/domain-events/identity";
 import {
   canParticipate,
   getMemberSummary,
   lockMembershipCycles,
-  SIGN_IN_STATUSES,
+  signInAccess,
   type WalletMemberState,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { logger } from "@/shared/log";
-import { accessGrant, credential, permission } from "../schema";
+import { accessGrant, accessGrantKind, permission } from "../schema";
+import { savePasswordHash } from "./password";
 import {
   ACCESS_GRANT_TTL_MS,
   checkPassword,
-  generateAccessToken,
+  generateToken,
   hashPassword,
   hashToken,
   type PasswordProblem,
@@ -28,26 +31,26 @@ import { createSession, destroySessionsFor } from "./session";
 // únicamente en la URL y en la pantalla de quien lo emite: en base va solo su SHA-256, y nunca
 // pasa por `message`, por los logs ni por un exporte.
 
-export type AccessGrantKind = "ACTIVATION" | "RECOVERY";
+export const ACCESS_GRANT_KINDS = accessGrantKind.enumValues;
+export type AccessGrantKind = (typeof ACCESS_GRANT_KINDS)[number];
 
-export interface IssueAccessGrantInput {
+interface IssueAccessGrantInput {
   personId: string;
   kind: AccessGrantKind;
 }
 
-export interface IssuedAccessGrant {
+interface IssuedAccessGrant {
   token: string;
   expiresAt: Date;
 }
 
+const alive = (now: Date) => [isNull(accessGrant.consumedAt), gt(accessGrant.expiresAt, now)];
+
 /**
- * Emite el enlace y consume los que la persona tuviera vivos: hay uno solo a la vez, así que ante
- * la duda de si el anterior llegó bien, se emite otro y el viejo deja de servir.
- *
- * Todo lo que decide se lee en la transacción y con su candado tomado, en este orden (ADR-122 regla
- * 5): `access-grant:<destinatario>`, que frena una concesión; después los consultivos del ciclo de
- * membresía (`wallet-member`) del destinatario y, si la regla de privilegio aplica, de quien emite,
- * de menor a mayor `id`; y recién ahí el estado de los dos y los permisos.
+ * Emite el enlace y consume los que la persona tuviera vivos: hay uno solo a la vez.
+ * Todo lo que decide se lee con su candado tomado, en este orden (ADR-122 regla 5):
+ * `access-grant:<destinatario>`; los `wallet-member` del destinatario y, si la regla de privilegio
+ * aplica, de quien emite, de menor a mayor `id`; y recién ahí el estado de los dos y los permisos.
  */
 export async function issueAccessGrant(
   ctx: CommandContext,
@@ -58,11 +61,11 @@ export async function issueAccessGrant(
     throw new DomainError(t("T-2126"));
   }
   // La concesión de un permiso toma el mismo candado: la comparación de abajo no lee los permisos
-  // de antes de una concesión que ya está escribiendo (ADR-119 regla 17).
+  // de antes de una concesión que ya está escribiendo (ADR-119).
   await lockAccessGrantsOf(ctx.tx, input.personId);
-  // Sin emisor es el arranque del sistema (ADR-051 regla 16): el camino de vuelta de un ADMIN. Y con
-  // ese candado nadie le concede nada al destinatario: si no tiene permisos, la regla de privilegio
-  // no aplica y a quien emite no se lo espera, como antes.
+  // Sin emisor es el arranque del sistema: el camino de vuelta de un ADMIN. Y con ese candado nadie
+  // le concede nada al destinatario: si no tiene permisos, la regla de privilegio no aplica y a
+  // quien emite no se lo espera.
   const issuerId = ctx.actor.personId;
   const privilegeRuleApplies = issuerId !== null && (await hasPermissions(ctx.tx, input.personId));
   // De menor a mayor `id` (`lockMembershipCycles`): dos emisiones cruzadas, cada uno para el otro, y la
@@ -74,7 +77,8 @@ export async function issueAccessGrant(
   // El destinatario se lee con el candado de su ciclo de membresía: una baja que va en vuelo termina
   // primero y esto responde T-2127; una que llega después espera, y lo que depura borra este enlace.
   const recipient = states.get(input.personId);
-  if (!recipient || !SIGN_IN_STATUSES.includes(recipient.status)) {
+  // Un egresado también recibe su enlace (ADR-184): es como vuelve a entrar después de la baja.
+  if (!recipient || !signInAccess(recipient)) {
     throw new DomainError(t("T-2127"));
   }
   if (privilegeRuleApplies) {
@@ -83,28 +87,21 @@ export async function issueAccessGrant(
   await ctx.tx
     .update(accessGrant)
     .set({ consumedAt: now })
-    .where(
-      and(
-        eq(accessGrant.personId, input.personId),
-        isNull(accessGrant.consumedAt),
-        gt(accessGrant.expiresAt, now),
-      ),
-    );
-  const token = generateAccessToken();
+    .where(and(eq(accessGrant.personId, input.personId), ...alive(now)));
+  const token = generateToken();
   const expiresAt = new Date(now.getTime() + ACCESS_GRANT_TTL_MS);
-  const [row] = await ctx.tx
-    .insert(accessGrant)
-    .values({
-      personId: input.personId,
-      kind: input.kind,
-      tokenHash: hashToken(token),
-      issuedById: ctx.actor.personId,
-      expiresAt,
-    })
-    .returning({ id: accessGrant.id });
-  if (!row) {
-    throw new Error("No se pudo emitir el enlace de acceso");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(accessGrant)
+      .values({
+        personId: input.personId,
+        kind: input.kind,
+        tokenHash: hashToken(token),
+        issuedById: issuerId,
+        expiresAt,
+      })
+      .returning({ id: accessGrant.id }),
+  );
   await ctx.audit({
     action: "access-grant.issued",
     entityType: "access_grant",
@@ -115,31 +112,20 @@ export async function issueAccessGrant(
     eventOf(accessGrantIssued, {
       personId: input.personId,
       kind: input.kind,
-      issuedById: ctx.actor.personId,
+      issuedById: issuerId,
     }),
   );
   return { token, expiresAt };
 }
 
-export function issueAccessGrantAs(
-  actor: Actor,
-  input: IssueAccessGrantInput,
-): Promise<IssuedAccessGrant> {
-  return runCommand(actor, (ctx) => issueAccessGrant(ctx, input));
-}
+export const issueAccessGrantAs = asCommand(issueAccessGrant);
 
 /**
- * Quien emite ve el enlace y puede entrar como su destinatario (amenaza aceptada de ADR-051), así
- * que el enlace no le puede dar permisos que no tiene: si el destinatario tiene alguno de más, solo
- * ADMIN emite (ADR-113 regla 1). Los permisos se leen acá, en la transacción, y no de la sesión de
- * quien llama. De quien emite cuentan los que hoy operan (en licencia, ninguno, como en
- * `resolveActor`); del destinatario, todos los guardados, porque vuelven a operar con él.
- *
- * El estado de quien emite llega leído con el candado de su ciclo de membresía tomado (ADR-120 regla
- * 5): la emisión que llega mientras sale a licencia o lo dan de baja espera y decide con lo que quedó
- * confirmado. Sus permisos se leen acá, después de ese candado, que es el que toma revocarle uno
- * (ADR-122 regla 5): una revocación que va en vuelo termina primero. Va después del candado del
- * destinatario (`lockAccessGrantsOf`), y ningún camino toma los dos en el otro orden.
+ * Quien emite ve el enlace y puede entrar como su destinatario: si este tiene algún permiso que
+ * quien emite no, solo ADMIN emite (ADR-113). De quien emite cuentan los que hoy operan; del
+ * destinatario, todos los guardados, porque vuelven a operar con él. Se leen después del
+ * `wallet-member` de quien emite, para que una revocación en vuelo termine primero; ese candado va
+ * siempre después de `lockAccessGrantsOf`.
  */
 async function assertNoPrivilegeGain(
   ctx: CommandContext,
@@ -184,27 +170,34 @@ async function hasPermissions(tx: Tx, personId: string): Promise<boolean> {
 
 /**
  * Candado de los enlaces de una persona: emitirle uno y concederle un permiso van de a uno, así que
- * ningún enlace nace con los permisos de antes de una concesión simultánea (ADR-119 regla 17).
+ * ningún enlace nace con los permisos de antes de una concesión simultánea.
  */
 export async function lockAccessGrantsOf(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`access-grant:${personId}`}, 0))`,
-  );
+  await advisoryLock(tx, `access-grant:${personId}`);
 }
 
 /**
- * Borra los enlaces de una persona: los llaman el retiro y la anonimización, como a la credencial, y
- * la concesión de un permiso (ADR-119 regla 17).
+ * Borra los enlaces de una persona: los llaman el retiro, la anonimización y la concesión de un
+ * permiso. Con `upTo`, solo los emitidos hasta ese instante (la baja de un egresado; ADR-184).
  */
-export async function deleteAccessGrantsFor(exec: Executor, personId: string): Promise<number> {
+export async function deleteAccessGrantsFor(
+  exec: Executor,
+  personId: string,
+  upTo?: Date,
+): Promise<number> {
   const rows = await exec
     .delete(accessGrant)
-    .where(eq(accessGrant.personId, personId))
+    .where(
+      and(
+        eq(accessGrant.personId, personId),
+        upTo === undefined ? undefined : lte(accessGrant.createdAt, upTo),
+      ),
+    )
     .returning({ id: accessGrant.id });
   return rows.length;
 }
 
-export interface AccessGrantReading {
+interface AccessGrantReading {
   personId: string;
   kind: AccessGrantKind;
   /** Para que quien recibe el enlace confirme que es suyo antes de escribir nada. */
@@ -220,18 +213,12 @@ export async function resolveAccessGrant(
   const [row] = await getDb()
     .select({ personId: accessGrant.personId, kind: accessGrant.kind })
     .from(accessGrant)
-    .where(
-      and(
-        eq(accessGrant.tokenHash, hashToken(token)),
-        isNull(accessGrant.consumedAt),
-        gt(accessGrant.expiresAt, now),
-      ),
-    );
+    .where(and(eq(accessGrant.tokenHash, hashToken(token)), ...alive(now)));
   if (!row) {
     return null;
   }
   const member = await getMemberSummary(row.personId);
-  if (!member?.canSignIn) {
+  if (!member?.access) {
     return null;
   }
   return {
@@ -242,12 +229,12 @@ export async function resolveAccessGrant(
   };
 }
 
-export type ConsumeAccessGrantResult =
+type ConsumeAccessGrantResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | { ok: false; reason: "INVALID" }
   | { ok: false; reason: "PASSWORD"; problem: PasswordProblem };
 
-export interface ConsumeAccessGrantInput {
+interface ConsumeAccessGrantInput {
   token: string;
   password: string;
   ip: string | null;
@@ -257,9 +244,8 @@ export interface ConsumeAccessGrantInput {
 
 /**
  * Fija la contraseña, consume el enlace, cierra las sesiones anteriores y abre la nueva, todo en
- * una transacción. Las sesiones se borran en vez de invalidarse con `person.sessionsRevokedAt`:
- * esa marca y el `createdAt` de la sesión nueva caerían en el mismo instante dentro de la
- * transacción, y `resolveActor` rechaza lo creado en ese instante o antes (corrección de ADR-051).
+ * una transacción. Las sesiones se borran en vez de usar `person.sessionsRevokedAt`: esa marca
+ * caería en el mismo instante que la sesión nueva, y `resolveActor` la rechazaría.
  */
 export async function consumeAccessGrant(
   input: ConsumeAccessGrantInput,
@@ -285,24 +271,12 @@ export async function consumeAccessGrant(
     const consumed = await tx
       .update(accessGrant)
       .set({ consumedAt: now, consumedIp: input.ip })
-      .where(
-        and(
-          eq(accessGrant.tokenHash, tokenHash),
-          isNull(accessGrant.consumedAt),
-          gt(accessGrant.expiresAt, now),
-        ),
-      )
+      .where(and(eq(accessGrant.tokenHash, tokenHash), ...alive(now)))
       .returning({ id: accessGrant.id });
     if (consumed.length === 0) {
       return { ok: false, reason: "INVALID" };
     }
-    await tx
-      .insert(credential)
-      .values({ personId: reading.personId, passwordHash })
-      .onConflictDoUpdate({
-        target: credential.personId,
-        set: { passwordHash, updatedAt: now },
-      });
+    await savePasswordHash(tx, reading.personId, passwordHash, now);
     const closed = await destroySessionsFor(tx, reading.personId);
     const created = await createSession(tx, {
       personId: reading.personId,

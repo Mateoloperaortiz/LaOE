@@ -1,22 +1,16 @@
 import { actorContext } from "@/app/_lib/actor";
-import { getActor } from "@/modules/identity";
+import { adminActor, answerCommand } from "@/app/api/_lib/json-route";
 import { createRosterPreviewAs, ROSTER_MAX_BYTES } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
-// Paso 1 del asistente del roster (ADR-034): el archivo (menos de 5 MB) llega al servidor, que lo guarda
-// en el bucket privado, lo lee y deja la vista previa en un ImportJob.
+// Paso 1 del asistente del roster (ADR-034): el archivo, de menos de 5 MB, se guarda en el bucket
+// privado y deja la vista previa en un `ImportJob`.
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
-  if (!actor.isAdmin) {
-    return Response.json({ error: "Solo ADMIN" }, { status: 403 });
-  }
+  const actor = await adminActor();
+  if (actor instanceof Response) return actor;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   const termId = form?.get("termId");
@@ -26,18 +20,14 @@ export async function POST(request: Request) {
   if (file.size === 0 || file.size > ROSTER_MAX_BYTES) {
     return Response.json({ error: t("T-488") }, { status: 400 });
   }
-  try {
-    const result = await createRosterPreviewAs(await actorContext(actor), {
-      filename: file.name,
-      contentType: file.type,
-      bytes: new Uint8Array(await file.arrayBuffer()),
-      termId,
-    });
-    return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
-  } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
-  }
+  return answerCommand(
+    async () =>
+      createRosterPreviewAs(await actorContext(actor), {
+        filename: file.name,
+        contentType: file.type,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        termId,
+      }),
+    201,
+  );
 }

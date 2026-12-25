@@ -145,10 +145,7 @@ describe("resolvedor de poderes", () => {
           if (uses.length === 0) expect(result.points).toEqual(pointsFor("NORMAL", outcome));
           const flipped = resolve(
             mirror[outcome],
-            ...uses.map((item) => ({
-              ...item,
-              side: item.side === "A" ? ("B" as const) : ("A" as const),
-            })),
+            ...uses.map((item) => use(item.side === "A" ? "B" : "A", item.power, item.id)),
           );
           expect(flipped.points).toEqual({ a: result.points.b, b: result.points.a });
           expect(flipped.official).toBe(mirror[result.official]);
@@ -167,8 +164,8 @@ describe("resolvedor de poderes", () => {
 
 describe("reparto de poderes", () => {
   const five = (day1: number) => [
-    ...Array.from({ length: day1 }, () => ({ teamId: "t1", day: 1 })),
-    ...Array.from({ length: 5 - day1 }, () => ({ teamId: "t1", day: 2 })),
+    ...Array.from({ length: day1 }, () => ({ teamId: "t1", day: 1 as const })),
+    ...Array.from({ length: 5 - day1 }, () => ({ teamId: "t1", day: 2 as const })),
   ];
 
   it("2/3 y 3/2 son válidos y completos", () => {
@@ -200,9 +197,9 @@ describe("reparto de poderes", () => {
 
   it("una jornada termina por sus rotaciones, no por el reloj", () => {
     const pending = [
-      { day: 1, status: "CLOSED" as const },
-      { day: 1, status: "ACTIVE" as const },
-      { day: 2, status: "PENDING" as const },
+      { day: 1 as const, status: "CLOSED" as const },
+      { day: 1 as const, status: "ACTIVE" as const },
+      { day: 2 as const, status: "PENDING" as const },
     ];
     expect([...finishedDays("LIVE", pending)]).toEqual([]);
     expect([
@@ -273,9 +270,9 @@ describe("hoja de reparto", () => {
 
   it("cuenta las tarjetas que ya tiene cada equipo", () => {
     const existing = [
-      { teamId: "t1", day: 1 },
-      { teamId: "t1", day: 1 },
-      { teamId: "t1", day: 1 },
+      { teamId: "t1", day: 1 as const },
+      { teamId: "t1", day: 1 as const },
+      { teamId: "t1", day: 1 as const },
     ];
     expect(parsePowerSheet("1\tx2\tjueves", teams, existing).problems).toEqual([
       { kind: "TEAM_DAY", team: "1 Herederos del Rayo", day: 1 },

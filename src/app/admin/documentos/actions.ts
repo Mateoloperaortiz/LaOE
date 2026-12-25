@@ -4,29 +4,30 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt, reject } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
+import { withQuery } from "@/app/_lib/search";
 import {
   parseArticlesJson,
   publishDocumentAs,
   replaceArticlesAs,
   unpublishDocumentAs,
 } from "@/modules/content";
-import { requireAdminActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 
-// Acciones de /admin/documentos: publicar, despublicar y cargar los artículos desde el JSON del extractor.
+const LIST = "/admin/documentos";
 
-const idSchema = z.string().regex(/^[a-z0-9]{10,40}$/);
-
-function back(id?: string, extra: Record<string, string> = {}): never {
-  const qs = new URLSearchParams(extra).toString();
-  redirect(`/admin/documentos${id ? `/${id}` : ""}${qs ? `?${qs}` : ""}`);
+function revalidateDocument(id: string): void {
+  revalidatePath(LIST);
+  revalidatePath(`${LIST}/${id}`);
+  revalidatePath("/app/normativa");
+  revalidatePath(`/app/normativa/${id}`);
 }
 
 export async function publicationAction(formData: FormData): Promise<void> {
-  const actor = await requireAdminActor("/admin/documentos");
-  const id = idSchema.safeParse(formData.get("id"));
+  const actor = await requireAdminContext(LIST);
+  const id = generatedIdSchema.safeParse(formData.get("id"));
   const intent = formData.get("intent");
   const checksum = z
     .string()
@@ -34,49 +35,29 @@ export async function publicationAction(formData: FormData): Promise<void> {
     .nullable()
     .safeParse(formData.get("contentSha256") || null);
   if (!id.success || !checksum.success || (intent !== "publish" && intent !== "unpublish")) {
-    back();
+    redirect(LIST);
   }
-  try {
-    if (intent === "publish") {
-      await publishDocumentAs(await actorContext(actor), id.data, checksum.data);
-    } else {
-      await unpublishDocumentAs(await actorContext(actor), id.data);
-    }
-  } catch (error) {
-    if (error instanceof DomainError) {
-      back(id.data, { error: error.message });
-    }
-    throw error;
-  }
-  revalidatePath("/admin/documentos");
-  revalidatePath(`/admin/documentos/${id.data}`);
-  revalidatePath("/app/normativa");
-  revalidatePath(`/app/normativa/${id.data}`);
-  back(id.data, { estado: intent === "publish" ? "publicado" : "borrador" });
+  const back = `${LIST}/${id.data}`;
+  await attempt(back, () =>
+    intent === "publish"
+      ? publishDocumentAs(actor, id.data, checksum.data)
+      : unpublishDocumentAs(actor, id.data),
+  );
+  revalidateDocument(id.data);
+  redirect(withQuery(back, { estado: intent === "publish" ? "publicado" : "borrador" }));
 }
 
 export async function loadArticlesAction(formData: FormData): Promise<void> {
-  const actor = await requireAdminActor("/admin/documentos");
-  const id = idSchema.safeParse(formData.get("id"));
+  const actor = await requireAdminContext(LIST);
+  const id = generatedIdSchema.safeParse(formData.get("id"));
   const file = formData.get("json");
   if (!id.success || !(file instanceof File)) {
-    back();
+    redirect(LIST);
   }
+  const back = `${LIST}/${id.data}`;
   const parsed = parseArticlesJson(await file.text());
-  if (!parsed.ok) {
-    back(id.data, { error: t("T-499", { detalle: parsed.detail }) });
-  }
-  try {
-    const loaded = await replaceArticlesAs(await actorContext(actor), id.data, parsed.data);
-    revalidatePath("/admin/documentos");
-    revalidatePath(`/admin/documentos/${id.data}`);
-    revalidatePath("/app/normativa");
-    revalidatePath(`/app/normativa/${id.data}`);
-    back(id.data, { cargado: String(loaded) });
-  } catch (error) {
-    if (error instanceof DomainError) {
-      back(id.data, { error: error.message });
-    }
-    throw error;
-  }
+  if (!parsed.ok) reject(back, t("T-499", { detalle: parsed.detail }));
+  const loaded = await attempt(back, () => replaceArticlesAs(actor, id.data, parsed.data));
+  revalidateDocument(id.data);
+  redirect(withQuery(back, { cargado: String(loaded) }));
 }

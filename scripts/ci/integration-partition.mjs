@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { durationFiles, medianByFile } from "./durations.mjs";
 import { listSpecFiles, partitionFiles } from "./e2e-partition.mjs";
 import durations from "./integration-durations.json" with { type: "json" };
 
@@ -37,18 +38,8 @@ export function durationsFromVitestReport(report, sourceRunId = "manual", source
   return {
     sourceRunId: String(sourceRunId),
     sourceSha: String(sourceSha),
-    files: Object.fromEntries(
-      [...files]
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([file, seconds]) => [file, Math.round(seconds * 10) / 10]),
-    ),
+    files: durationFiles(files),
   };
-}
-
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 /**
@@ -61,25 +52,13 @@ export function durationsFromVitestReports(
   sourceSha = "manual",
 ) {
   assert(Array.isArray(reports) && reports.length > 0, "Sin informes para aportar duraciones");
-  const ids = (Array.isArray(sourceRunIds) ? sourceRunIds : [sourceRunIds]).map(String);
+  const ids = sourceRunIds.map(String);
   assert(ids.length > 0, "Sin ejecuciones para aportar duraciones");
-  const samples = new Map();
-  for (const report of reports) {
-    const generated = durationsFromVitestReport(report, "manual", "manual");
-    for (const [file, seconds] of Object.entries(generated.files)) {
-      if (!samples.has(file)) samples.set(file, []);
-      samples.get(file).push(seconds);
-    }
-  }
   return {
     sourceRunId: ids[0],
     sourceRunIds: ids,
     sourceSha: String(sourceSha),
-    files: Object.fromEntries(
-      [...samples]
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([file, values]) => [file, Math.round(median(values) * 10) / 10]),
-    ),
+    files: medianByFile(reports.map((report) => durationsFromVitestReport(report).files)),
   };
 }
 

@@ -1,9 +1,10 @@
 .root {
   container-type: inline-size;
   min-width: 0;
-  border: 1px solid var(--borde);
-  border-radius: var(--radius-cartel);
-  background: var(--fondo);
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+  box-shadow: var(--sombra-control);
   color: var(--tinta);
 }
 
@@ -11,8 +12,6 @@
   padding: 1.5rem;
 }
 .header h3 {
-  font-size: 1.5rem;
-  font-weight: 800;
   letter-spacing: -0.025em;
 }
 .stage {
@@ -83,7 +82,7 @@
   cursor: pointer;
   text-align: center;
 }
-.winner:focus-visible {
+.stage .winner:focus-visible {
   outline-color: var(--color-oe-yellow);
 }
 .winnerName {
@@ -278,9 +277,6 @@
   .header {
     padding: 1.25rem 1rem;
   }
-  .header h3 {
-    font-size: 1.25rem;
-  }
   .stage {
     padding: 1rem 0.625rem 0;
   }
@@ -299,9 +295,6 @@
   }
   .winnerScore {
     font-size: 0.875rem;
-  }
-  .winnerHint {
-    font-size: 0.75rem;
   }
   .step {
     font-size: 2.75rem;

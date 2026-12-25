@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { complianceResource, workGroupsResource } from "@/modules/permanence/admin";
 import { tList } from "@/shared/copy";
+import { STRANGERS } from "../helpers/strangers";
 
-// Tres etiquetas de `permanence` que salen de la casa en un CSV del admin: la condición y el estado
-// de cumplimiento de una persona (exporte de cumplimiento, T-792 y T-791) y el tipo de un grupo de
-// trabajo (exporte de grupos, T-725). Ninguna prueba leía esas columnas. Se fijan antes de pasar a
-// leerlas por valor (DT-011, spec #242): cada valor lleva la pieza de su posición en la lista, y un
-// valor que el orden no trae conserva el respaldo de hoy, que espera la decisión abierta 75. Como la
-// tabla de enum-label-pairs, compara con posiciones literales de la lista.
-
-/** Valores que ningún orden trae; los cuatro últimos son propiedades de `Object.prototype`. */
-const STRANGERS = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
+// Etiquetas que salen de la casa en un CSV del admin, comparadas con posiciones literales de la
+// lista. Un valor que el orden no trae sale tal cual (decisión abierta 75).
 
 type ComplianceRow = Parameters<NonNullable<typeof complianceResource.exportRow>>[0];
 type GroupRow = Parameters<NonNullable<typeof workGroupsResource.exportRow>>[0];

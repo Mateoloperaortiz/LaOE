@@ -1,63 +1,59 @@
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { pointEntry, wordleGame } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
-import { downloadOwnData } from "./own-data";
+import { waitForHydration } from "./hydration";
+import { memberPerson } from "./identities";
+import { expectNoOverflow } from "./overflow";
+import { exportedOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-
-async function memberId() {
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta el miembro sintético del Wordle");
-  return member.id;
-}
 
 async function savedGame() {
   const [game] = await getDb()
     .select()
     .from(wordleGame)
-    .where(eq(wordleGame.personId, await memberId()));
+    .where(eq(wordleGame.personId, (await memberPerson()).id));
   if (!game) throw new Error("Falta la partida sintética del Wordle");
   return game;
 }
-
-test.beforeEach(async () => {
-  const id = await memberId();
-  // Solo la identidad sintética: la FK conserva los premios de cualquier otra persona.
-  await getDb()
-    .delete(pointEntry)
-    .where(and(eq(pointEntry.personId, id), eq(pointEntry.kind, "WORDLE")));
-  await getDb().delete(wordleGame).where(eq(wordleGame.personId, id));
-});
-test.afterEach(async () => {
-  await drenarOutbox();
-  await closeDb();
-});
 
 test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una sola victoria", async ({
   page,
 }) => {
   await page.goto("/app/juegos/wordle");
   const game = page.locator("#wordle");
+  let started = "";
+  await page.route(
+    "**/app/juegos/wordle",
+    async (route) => {
+      const response = await route.fetch();
+      started = await response.text();
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await game.getByRole("button", { name: t("T-1232") }).click();
   const word = game.getByRole("textbox", { name: t("T-1236") });
   await expect(word).toBeVisible();
   const saved = await savedGame();
-  expect(await page.content()).not.toContain(`"answer":"${saved.answer}"`);
-  const exported = await (await downloadOwnData(page)).json();
+  // La partida llega al navegador por la acción que la empieza y, al recargar, con la página.
+  const reloaded = (await (await page.reload())?.text()) ?? "";
+  // Como palabra suelta: «TURBO» es una respuesta posible y el HTML de Next trae «TURBOPACK».
+  const answer = new RegExp(`(?<!\\p{L})${saved.answer}(?!\\p{L})`, "u");
+  for (const received of [started, reloaded]) {
+    expect(received).toContain(saved.id);
+    expect(received).not.toMatch(answer);
+  }
+  const exported = await exportedOwnData(page);
   expect(
     exported.wordleGames.find((item: { id: string }) => item.id === saved.id),
   ).not.toHaveProperty("answer");
+  await waitForHydration(page, "#wordle input");
   await word.fill("ZZZZZ");
   await game.getByRole("button", { name: t("T-1237") }).click();
   await expect(game.getByRole("status")).toContainText(t("T-1244"));
@@ -85,7 +81,7 @@ test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una 
     .where(eq(pointEntry.wordleGameId, saved.id));
   expect(credits).toHaveLength(1);
   expect(credits[0]?.points).toBe(6);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/wordle-desktop.png", fullPage: true });
 });
 
@@ -120,11 +116,9 @@ test("retoma los intentos en otra pestaña y funciona en móvil con teclado tác
   );
   await expect(second.locator("#wordle").getByRole("listitem").first()).toContainText("Ñ");
   await second.close();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/wordle-mobile.png", fullPage: true });
 });
 
@@ -161,7 +155,7 @@ test("recupera una victoria cuya respuesta de red se perdió sin duplicar el pre
 });
 
 test("el resumen de GH Points lleva a la biblioteca y al Wordle del día", async ({ page }) => {
-  // El tablero ya no vive en el resumen (ADR-075 regla 1): quedan los dos caminos de ida.
+  // El tablero vive en la biblioteca (ADR-075): el resumen solo lleva los dos caminos de ida.
   await page.goto("/app/gh-points");
   await expect(page.locator("#wordle")).toHaveCount(0);
   await expect(page.getByRole("link", { name: t("T-2625") })).toBeVisible();

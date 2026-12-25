@@ -1,6 +1,6 @@
-// Entradas del ICS personal sin I/O (ADR-038 regla 12): cada ocasión y cada edición con un UID propio.
+// Entradas del ICS personal sin I/O (ADR-038): cada ocasión y cada edición con un UID propio.
 
-export interface AgendaOccasion {
+interface AgendaOccasion {
   id: string;
   publicId: string;
   title: string;
@@ -11,7 +11,7 @@ export interface AgendaOccasion {
   updatedAt: Date;
 }
 
-export interface AgendaEdition {
+interface AgendaEdition {
   id: string;
   name: string;
   eventName: string;
@@ -24,7 +24,7 @@ export interface AgendaEdition {
   updatedAt: Date;
 }
 
-export interface AgendaEntry {
+interface AgendaEntry {
   uid: string;
   summary: string;
   description?: string;
@@ -35,14 +35,15 @@ export interface AgendaEntry {
   stamp: Date;
 }
 
-/** Corta un Markdown a `max` caracteres de texto plano para la descripción del evento. */
-function plain(markdown: string, max = 500): string {
+const DESCRIPTION_MAX = 500;
+
+function plain(markdown: string): string {
   const text = markdown
     .replace(/[#*_>`]/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text;
 }
 
 export function agendaEntries(

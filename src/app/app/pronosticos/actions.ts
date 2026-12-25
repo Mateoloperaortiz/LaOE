@@ -1,0 +1,47 @@
+"use server";
+
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { attempt } from "@/app/_lib/action";
+import { requireMemberContext } from "@/app/_lib/actor";
+import { formText } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
+import { placePredictionAs } from "@/modules/predictions";
+import { t } from "@/shared/copy";
+
+// Un pronóstico sencillo llega como «pronóstico:opción»; un parley, como una elección por
+// pronóstico. El dominio comprueba asistencia, hora, tope y saldo (ADR-197).
+
+const PAGE = "/app/pronosticos";
+
+function pickOf(value: string) {
+  const [marketId = "", optionId = ""] = value.split(":");
+  return { marketId, optionId };
+}
+
+async function place(formData: FormData, picks: Array<{ marketId: string; optionId: string }>) {
+  const actor = await requireMemberContext(PAGE);
+  const occasionId = formText(formData, "occasionId");
+  await attempt(
+    PAGE,
+    () =>
+      placePredictionAs(actor, {
+        occasionId,
+        stake: Number.parseInt(formText(formData, "stake"), 10),
+        picks,
+      }),
+    t("T-260"),
+  );
+  revalidatePath(PAGE);
+  redirect(withQuery(PAGE, { listo: "1" }));
+}
+
+export async function placeSingleAction(formData: FormData): Promise<void> {
+  await place(formData, [pickOf(formText(formData, "pick"))]);
+}
+
+export async function placeParlayAction(formData: FormData): Promise<void> {
+  const picks = formData.getAll("picks").map(String).filter(Boolean).map(pickOf);
+  await place(formData, picks);
+}

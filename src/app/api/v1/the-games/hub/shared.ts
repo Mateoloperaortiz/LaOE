@@ -8,10 +8,17 @@ import {
   hubSessionFromCookie,
 } from "@/modules/competition";
 import { credentialedCorsHeaders } from "@/shared/lib/cors";
-import { ipFromHeaders } from "@/shared/lib/request";
 
-// Piezas comunes de la API del hub de capitanes (ADR-096): CORS con credenciales solo para DÍAS,
-// respuestas sin caché y la cookie firmada de la sesión del equipo, que DÍAS nunca lee.
+// CORS con credenciales solo para DÍAS, y la cookie firmada de la sesión del equipo, que DÍAS nunca
+// lee (ADR-096).
+
+function corsHeaders(request: NextRequest, methods: string) {
+  return credentialedCorsHeaders(
+    getEnv().PUBLIC_API_ORIGINS,
+    request.headers.get("origin"),
+    methods,
+  );
+}
 
 export function hubJson(
   request: NextRequest,
@@ -22,11 +29,7 @@ export function hubJson(
   return NextResponse.json(body, {
     status,
     headers: {
-      ...credentialedCorsHeaders(
-        getEnv().PUBLIC_API_ORIGINS,
-        request.headers.get("origin"),
-        methods,
-      ),
+      ...corsHeaders(request, methods),
       "cache-control": "no-store",
     },
   });
@@ -35,23 +38,21 @@ export function hubJson(
 export function hubPreflight(request: NextRequest, methods: string): Response {
   return new Response(null, {
     status: 204,
-    headers: credentialedCorsHeaders(
-      getEnv().PUBLIC_API_ORIGINS,
-      request.headers.get("origin"),
-      methods,
-    ),
+    headers: corsHeaders(request, methods),
   });
 }
 
-/** Las escrituras solo llegan desde DÍAS, en JSON: así la verificación previa de CORS es obligatoria
- *  y un formulario de otro sitio no puede apostar (ADR-096 regla 3). */
+/**
+ * Las escrituras solo llegan desde DÍAS, en JSON: así la verificación previa de CORS es obligatoria
+ * y un formulario de otro sitio no puede apostar.
+ */
 export function writeAllowed(request: NextRequest): boolean {
   const origin = request.headers.get("origin")?.toLowerCase();
-  const json = (request.headers.get("content-type") ?? "").toLowerCase();
+  const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
   return Boolean(
     origin &&
       getEnv().PUBLIC_API_ORIGINS.includes(origin) &&
-      (request.method === "DELETE" || json.startsWith("application/json")),
+      (request.method === "DELETE" || contentType.startsWith("application/json")),
   );
 }
 
@@ -61,10 +62,6 @@ export function sessionOf(request: NextRequest): {
 } {
   const value = request.cookies.get(HUB_COOKIE)?.value;
   return { session: hubSessionFromCookie(value), hadCookie: Boolean(value) };
-}
-
-export function requestIp(request: NextRequest): string | null {
-  return ipFromHeaders(request.headers);
 }
 
 function cookieBase() {

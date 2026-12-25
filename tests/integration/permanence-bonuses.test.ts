@@ -39,12 +39,12 @@ async function roster() {
   const actor = { personId: await seedVeteran("gh-bono@eafit.edu.co"), ip: null };
   const committeeId = await seedCommittee("a3");
   await seedCommitteeMembership(personId, committeeId, termId, "MIEMBRO", { joinedAt: null });
-  const barra = await seedRule(termId, "barra-brava", {
+  const barraBravaRuleId = await seedRule(termId, "barra-brava", {
     weight: 7,
     computation: "CHECKIN_THRESHOLD",
     params: { category: "ATHLETIC_MATCH", minCount: 3 },
   });
-  const macro = await seedRule(termId, "gt-macroeventos", {
+  const macroeventRuleId = await seedRule(termId, "gt-macroeventos", {
     weight: 3,
     computation: "GROUP_EVALUATED",
     params: { groupKind: "GT_MACROEVENT", mode: "FIXED" },
@@ -52,23 +52,23 @@ async function roster() {
   const input = {
     termId,
     personId,
-    ruleIds: [barra, macro],
+    ruleIds: [barraBravaRuleId, macroeventRuleId],
     total: 10,
     reason: "Ayudó a decorar la oficina",
     requestId: crypto.randomUUID(),
   };
-  return { termId, personId, actor, barra, macro, committeeId, input };
+  return { termId, personId, actor, barraBravaRuleId, macroeventRuleId, committeeId, input };
 }
 
 it("reparte un bono de diez puntos entre dos criterios y muestra el motivo en cada uno", async () => {
-  const { termId, personId, actor, barra, macro, input } = await roster();
+  const { termId, personId, actor, barraBravaRuleId, macroeventRuleId, input } = await roster();
   const { reason } = input;
   expect(await previewPermanenceBonus(termId, personId)).toEqual([
     {
       committeeId: null,
       criteria: expect.arrayContaining([
-        { ruleId: barra, label: "barra-brava", missing: 700 },
-        { ruleId: macro, label: "gt-macroeventos", missing: 300 },
+        { ruleId: barraBravaRuleId, label: "barra-brava", missing: 700 },
+        { ruleId: macroeventRuleId, label: "gt-macroeventos", missing: 300 },
       ]),
     },
   ]);
@@ -79,7 +79,7 @@ it("reparte un bono de diez puntos entre dos criterios y muestra el motivo en ca
   expect(view?.result.general).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        ruleId: barra,
+        ruleId: barraBravaRuleId,
         achieved: 7,
         detail: expect.objectContaining({ attended: 0 }),
         bonusBreakdown: {
@@ -88,7 +88,7 @@ it("reparte un bono de diez puntos entre dos criterios y muestra el motivo en ca
         },
       }),
       expect.objectContaining({
-        ruleId: macro,
+        ruleId: macroeventRuleId,
         achieved: 3,
         detail: expect.objectContaining({ goodCount: 0 }),
         bonusBreakdown: {
@@ -127,7 +127,7 @@ it("acepta un reintento idéntico y rechaza otro bono para los mismos faltantes"
 });
 
 it("recalcula el faltante del criterio cuando la persona gana puntos por asistencia", async () => {
-  const { termId, personId, actor, input, committeeId, macro } = await roster();
+  const { termId, personId, actor, input, committeeId, macroeventRuleId } = await roster();
   const ruleId = await seedRule(termId, "reuniones", {
     committeeId,
     weight: 4.05,
@@ -142,7 +142,7 @@ it("recalcula el faltante del criterio cuando la persona gana puntos por asisten
       startsAt: new Date(Date.now() - 86_400_000),
     });
   await seedCheckIn((await meeting()).id, personId);
-  const grant = { ...input, ruleIds: [ruleId, macro], total: 7.05 };
+  const grant = { ...input, ruleIds: [ruleId, macroeventRuleId], total: 7.05 };
   await expect(grantPermanenceBonusAs(actor, grant)).rejects.toThrow(t("T-4865", { n: "5,8" }));
   await grantPermanenceBonusAs(actor, { ...grant, total: 5.8 });
   await seedCheckIn((await meeting()).id, personId);

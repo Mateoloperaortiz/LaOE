@@ -1,30 +1,26 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
-import { occasion } from "@/modules/participation/schema";
-import { term } from "@/modules/terms/schema";
+import { getDb } from "@/db/client";
+import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedEvent, seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
+import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
+import { expectNoOverflow } from "./overflow";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const title = `e2e-agenda-ux-${randomBytes(4).toString("hex")}`;
-let eventId: string;
 let activityId: string;
 let editionId: string;
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el término sintético");
-  eventId = await seedEvent(title, title, {
+  const current = await currentTerm();
+  const eventId = await seedEvent(title, title, {
     audience: "MEMBERS",
     publicationStatus: "PUBLISHED",
   });
@@ -45,15 +41,10 @@ test.beforeEach(async () => {
   });
   activityId = activity.id;
 });
-test.afterEach(async () => {
-  await drenarOutbox();
-  if (activityId) await getDb().delete(occasion).where(eq(occasion.id, activityId));
-  if (eventId) await getDb().delete(event).where(eq(event.id, eventId));
-  await closeDb();
-});
 
 test("la agenda da detalles de miembros y de una actividad antes de abrir el registro", async ({
   page,
+  browser,
 }) => {
   await page.goto(`/app/agenda?actividad=edicion-${editionId}`);
   await expect(page.getByText("Detalle reservado para miembros de prueba.")).toBeVisible();
@@ -64,37 +55,21 @@ test("la agenda da detalles de miembros y de una actividad antes de abrir el reg
   ).toBeVisible();
   await expect(details.getByText(copyPattern("T-1671"))).toBeVisible();
   await expect(details.getByRole("link", { name: t("T-1670") })).toHaveCount(0);
-  await sinViolaciones(page);
-  // El runner hereda test.use en contextos manuales; sobrescribirlo garantiza una visita anónima.
-  const anonymous = await page
-    .context()
-    .browser()
-    ?.newContext({
-      storageState: { cookies: [], origins: [] },
-    });
-  if (!anonymous) throw new Error("Falta el navegador");
-  try {
-    expect(await anonymous.cookies()).toEqual([]);
-    const stranger = await anonymous.newPage();
-    await stranger.goto(`${new URL(page.url()).origin}/app/agenda?actividad=edicion-${editionId}`);
-    await expect(stranger).toHaveURL(/\/ingresar/);
-    await expect(stranger.getByText("Detalle reservado para miembros de prueba.")).toHaveCount(0);
-  } finally {
-    await anonymous.close();
-  }
+  await expectNoViolations(page);
+  const stranger = await openAs(browser, "visitor");
+  expect(await stranger.context().cookies()).toEqual([]);
+  await stranger.goto(`${new URL(page.url()).origin}/app/agenda?actividad=edicion-${editionId}`);
+  await expect(stranger).toHaveURL(/\/ingresar/);
+  await expect(stranger.getByText("Detalle reservado para miembros de prueba.")).toHaveCount(0);
 });
 
 test("el directorio corrige páginas inexistentes y conserva filtros", async ({ page }) => {
-  for (const value of ["Infinity", "900719925474099100", "-1", "1.5"]) {
+  for (const value of ["Infinity", "900719925474099100", "-1", "1.5", "999"]) {
     await page.goto(`/app/personas?q=Miembro&pagina=${value}`);
     await expect(page).toHaveURL(
       (url) => url.searchParams.get("q") === "Miembro" && !url.searchParams.has("pagina"),
     );
   }
-  await page.goto("/app/personas?q=Miembro&pagina=999");
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("q") === "Miembro" && !url.searchParams.has("pagina"),
-  );
   await expect(page.getByRole("heading", { name: "Miembro E2E", exact: true })).toBeVisible();
   await page.getByRole("link", { name: t("T-1680"), exact: true }).click();
   await expect(page).toHaveURL(/\/app\/personas$/);
@@ -108,33 +83,36 @@ for (const width of [360, 390, 768, 1440])
   for (const theme of ["light", "dark"] as const) {
     test(`Mi OE accesible ${width}px ${theme}`, async ({ page }, testInfo) => {
       test.setTimeout(90_000);
+      // La experiencia general mide un perfil completo; el aviso para cuentas anteriores se cubre aparte.
+      const updated = await getDb()
+        .update(person)
+        .set({ cardUid: "A0 B1 C2 D3" })
+        .where(eq(person.email, E2E_MEMBER_EMAIL))
+        .returning({ id: person.id });
+      expect(updated).toHaveLength(1);
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/app");
       expect(
         await page.locator(".member-topbar").evaluate((el) => el.getBoundingClientRect().height),
       ).toBeLessThanOrEqual(80);
-      const week = page.getByRole("heading", { name: t("T-062"), exact: true });
-      expect((await week.boundingBox())?.y).toBeLessThan(300);
+      const yourTurn = page.getByRole("heading", { name: tList("T-4890")[1], exact: true });
+      expect((await yourTurn.boundingBox())?.y).toBeLessThan(300);
       await page.screenshot({ path: testInfo.outputPath(`inicio-${width}-${theme}.png`) });
-      const more = page.getByRole("button", { name: t("T-1662"), exact: true });
-      await more.click();
-      const menu = page.getByRole("dialog", { name: t("T-1660"), exact: true });
-      await expect(menu).toBeVisible();
-      await sinViolaciones(page);
-      await page.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
-      await expect(more).toBeFocused();
-      await more.click();
-      await menu.getByRole("link", { name: tList("T-061")[3], exact: true }).click();
-      await expect(menu).toBeHidden();
-      // La navegación es de cliente: sin esperar el destino, el menú se reabre sobre la página vieja.
+      // El directorio cuelga de «Yo» (ADR-160), que queda activa en sus destinos.
+      const nav = page.getByRole("navigation", { name: t("T-1663"), exact: true });
+      await expect(nav.getByRole("link")).toHaveCount(5);
+      await nav.getByRole("link", { name: tList("T-5052")[4], exact: true }).click();
+      await expect(page).toHaveURL(/\/app\/yo$/);
+      await expectNoViolations(page);
+      await page
+        .getByRole("main")
+        .getByRole("link", { name: tList("T-061")[3], exact: true })
+        .click();
       await expect(page).toHaveURL(/\/app\/personas$/);
-      await more.click();
       await expect(
-        menu.getByRole("link", { name: tList("T-061")[3], exact: true }),
+        nav.getByRole("link", { name: tList("T-5052")[4], exact: true }),
       ).toHaveAttribute("aria-current", "page");
-      await page.keyboard.press("Escape");
       for (const path of [
         "/app",
         "/app/agenda",
@@ -144,31 +122,30 @@ for (const width of [360, 390, 768, 1440])
         "/app/personas",
         "/app/comites",
         "/app/solicitudes",
+        "/app/yo",
+        "/app/asistencia",
       ]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-          path,
-        ).toBe(true);
-        await sinViolaciones(page);
+        await expectNoOverflow(page, path);
+        await expectNoViolations(page);
       }
     });
   }
 
-test("Mi OE mantiene acceso con texto al 200 % y foco dentro del menú", async ({ page }) => {
+test("Mi OE mantiene acceso con texto al 200 %: las cinco pestañas y «Yo»", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });
-  await page.goto("/app");
+  await page.goto("/app/yo");
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  await page.getByRole("button", { name: t("T-1662"), exact: true }).click();
-  const menu = page.getByRole("dialog", { name: t("T-1660"), exact: true });
-  for (let i = 0; i < 14; i++) {
-    await page.keyboard.press("Tab");
-    expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  const nav = page.getByRole("navigation", { name: t("T-1663"), exact: true });
+  for (const label of tList("T-5052")) {
+    await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
-  await expect(menu.getByRole("button", { name: t("T-291"), exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await sinViolaciones(page);
+  await expect(
+    page.getByRole("main").getByRole("button", { name: t("T-231"), exact: true }),
+  ).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
 });

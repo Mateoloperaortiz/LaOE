@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, type Tx } from "@/db/tx";
 import {
   abandonSudokuAs,
@@ -18,7 +18,6 @@ import {
   type DailyGameRules,
   startDailyGame,
 } from "@/modules/participation/domain/daily-game-guard";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { panalPuzzleForDay } from "@/modules/participation/domain/panal-dictionary";
 import { WORDLE_ANSWERS } from "@/modules/participation/domain/wordle-dictionary";
 import { applyGame2048Move, newGame2048 } from "@/modules/participation/game2048-engine";
@@ -32,16 +31,14 @@ import {
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
-import { holdTransaction, waitingOn } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { holdTransaction, queuedWhile } from "../helpers/locks";
+import { db, truncateAll } from "./db";
 
-// La guardia de la partida diaria (DT-009): lo que cada juego responde al empezar y al seguir según
-// el día, el término, su cierre y la elegibilidad. La matriz fija la conducta de los cuatro juegos
-// por sus comandos públicos; lo que no es igual entre ellos lleva su valor por juego y nombra la
-// decisión abierta que lo espera.
+// La matriz fija la conducta de los cuatro juegos al empezar y al seguir la partida diaria. Lo que
+// no es igual entre ellos lleva su valor por juego y nombra la decisión abierta que lo espera.
 
-const db = () => getDb();
 const TODAY = new Date("2026-09-24T15:00:00Z");
 const TOMORROW = new Date("2026-09-25T15:00:00Z");
 const YESTERDAY_KEY = "2026-09-23";
@@ -72,29 +69,26 @@ interface Game {
   expected: {
     /** El estado con que queda una jugada aceptada. */
     accepted: string | null;
-    /** Empezar con el semestre cerrado y una partida de hoy guardada (decisión abierta 49). */
     startClosedWithSaved: Partial<Answer>;
     /** Empezar con el semestre cerrado y una partida abierta de ayer: cómo queda esa partida. */
     startClosedLeavesYesterday: string | null;
     /** Cómo queda la partida guardada después de cada rechazo al seguir. */
     refusalLeaves: Record<Exclude<Reason, "NO_TERM">, string | null>;
-    /** Día vencido y semestre cerrado a la vez (decisión abierta 50). */
     expiredAndClosed: Exclude<Reason, "NO_TERM">;
-    /** Hoy cae en otro término, o en ninguno, con los puntos abiertos (decisión abierta 50). */
+    /** Hoy cae en otro término, o en ninguno, con los puntos abiertos. */
     movedTerm: Exclude<Reason, "NO_TERM">;
-    /** El día cambia mientras la jugada espera el término (decisión abierta 50). */
+    /** El día cambia mientras la jugada espera el término. */
     acrossMidnight: Partial<Answer>;
     creditsAcrossMidnight: number;
   };
 }
 
-function answer(raw: unknown): Answer {
-  const result = raw as {
-    ok: boolean;
-    reason?: string;
-    game?: { id: string; status?: string };
-    run?: { id: string; status?: string };
-  };
+function answer(result: {
+  ok: boolean;
+  reason?: string;
+  game?: { id: string; status?: string } | null;
+  run?: { id: string; status?: string } | null;
+}): Answer {
   const view = result.game ?? result.run ?? null;
   return {
     ok: result.ok,
@@ -285,20 +279,10 @@ async function started(game: Game, personId: string): Promise<string> {
  * del candado y el que lea después caen en días distintos, sin esperar a ninguna medianoche.
  */
 async function acrossMidnight(command: () => Promise<Answer>): Promise<Answer> {
-  const held = await holdTransaction((tx) => tx.select().from(term).for("update"));
-  const pending = command();
-  void pending.catch(() => undefined);
-  try {
-    for (let tries = 0; (await waitingOn(held.pid)) < 1; tries += 1) {
-      if (tries > 1000) throw new Error("El comando nunca llegó a esperar el término");
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    vi.setSystemTime(TOMORROW);
-  } finally {
-    held.release();
-    await held.done;
-  }
-  return pending;
+  const held = await holdTransaction(termRow);
+  const outcome = await queuedWhile(held, command, () => vi.setSystemTime(TOMORROW));
+  if (outcome.status === "rejected") throw outcome.reason;
+  return outcome.value;
 }
 
 beforeEach(async () => {
@@ -482,43 +466,34 @@ describe("lo propio de un juego en la guardia", () => {
 });
 
 /** Retiene lo que `take` tome, lanza el comando y, cuando ya hace cola, mira `during` antes de soltar. */
-async function whileHeld(
+async function checkWhileQueued(
   take: (tx: Tx) => Promise<unknown>,
   command: () => Promise<Answer>,
   during: () => Promise<boolean>,
 ): Promise<{ seen: boolean; result: Answer }> {
   const held = await holdTransaction(take);
-  const pending = command();
-  void pending.catch(() => undefined);
-  try {
-    for (let tries = 0; (await waitingOn(held.pid)) < 1; tries += 1) {
-      if (tries > 1000) throw new Error("El comando nunca llegó a hacer cola");
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    const seen = await during();
-    held.release();
-    return { seen, result: await pending };
-  } finally {
-    held.release();
-    await held.done;
-  }
+  let seen = false;
+  const outcome = await queuedWhile(held, command, async () => {
+    seen = await during();
+  });
+  if (outcome.status === "rejected") throw outcome.reason;
+  return { seen, result: outcome.value };
 }
 
 const termRow = (tx: Tx) => tx.select().from(term).for("update");
 const advisory = (key: string) => sql`hashtextextended(${key}, 0)`;
 
-/** ¿Alguien tiene tomado el término? Un `for update nowait` falla si otro lo comparte. */
+/** Un `for update nowait` falla aunque el otro solo tenga el término con `for share`. */
 const termIsTaken = () =>
-  getDb()
+  db()
     .transaction((tx) => tx.select({ id: term.id }).from(term).for("update", { noWait: true }))
     .then(
       () => false,
       () => true,
     );
 
-/** ¿Está libre el candado propio? Lo toma y lo suelta en su propia transacción. */
 const ownLockIsFree = (key: string) =>
-  getDb().transaction(async (tx) => {
+  db().transaction(async (tx) => {
     const result = await tx.execute<{ free: boolean }>(
       sql`select pg_try_advisory_xact_lock(${advisory(key)}) as free`,
     );
@@ -536,17 +511,15 @@ describe.each([
 
   it("al empezar toma el término y después su candado propio", async () => {
     const personId = await seedMember("guardia.orden@eafit.edu.co");
-    // Mientras espera el término todavía no tiene el propio…
     expect(
-      await whileHeld(
+      await checkWhileQueued(
         termRow,
         () => game.start(personId),
         () => ownLockIsFree(key(personId)),
       ),
     ).toMatchObject({ seen: true, result: { ok: true } });
-    // …y mientras espera el propio ya tiene el término.
     expect(
-      await whileHeld(ownLock(personId), () => game.start(personId), termIsTaken),
+      await checkWhileQueued(ownLock(personId), () => game.start(personId), termIsTaken),
     ).toMatchObject({ seen: true, result: { ok: true } });
   });
 
@@ -556,7 +529,7 @@ describe.each([
       const first = await seedMember("guardia.orden-sigue@eafit.edu.co");
       const firstId = await started(game, first);
       expect(
-        await whileHeld(
+        await checkWhileQueued(
           termRow,
           () => game.move(first, firstId),
           () => ownLockIsFree(key(first)),
@@ -565,7 +538,7 @@ describe.each([
       const second = await seedMember("guardia.orden-sigue-2@eafit.edu.co");
       const secondId = await started(game, second);
       expect(
-        await whileHeld(ownLock(second), () => game.move(second, secondId), termIsTaken),
+        await checkWhileQueued(ownLock(second), () => game.move(second, secondId), termIsTaken),
       ).toMatchObject({ seen: true, result: { ok: true } });
     });
   } else {
@@ -573,12 +546,12 @@ describe.each([
       const personId = await seedMember("guardia.orden-wordle@eafit.edu.co");
       const id = await started(game, personId);
       // Con el candado del día retenido por otro, la jugada no hace cola: si lo tomara, no volvería.
-      const day = await holdTransaction(ownLock(personId));
+      const held = await holdTransaction(ownLock(personId));
       try {
         expect(await game.move(personId, id)).toMatchObject({ ok: true, id });
       } finally {
-        day.release();
-        await day.done;
+        held.release();
+        await held.done;
       }
     });
   }

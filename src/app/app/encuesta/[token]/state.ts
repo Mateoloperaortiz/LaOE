@@ -1,11 +1,11 @@
-// Estado del formulario de la encuesta (un archivo "use server" solo exporta funciones).
+// Va aparte porque un archivo "use server" solo exporta funciones.
 
 export interface SurveyFormState {
   done: boolean;
   state: "OPEN" | "ANSWERED" | "EXPIRED" | "NOT_FOUND";
   errors: Record<string, string>;
   values: Record<string, unknown>;
-  /** La acción no respondió (ADR-118 regla 20): lo arma el navegador, no la action. */
+  /** La acción no respondió (ADR-118): lo arma el navegador, no la action. */
   message?: string;
 }
 

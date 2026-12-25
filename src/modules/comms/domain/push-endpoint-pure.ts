@@ -1,4 +1,4 @@
-// Servicios de push conocidos (ADR-113 regla 6). Es la única lista de a qué hosts se les guarda una
+// Servicios de push conocidos (ADR-113). Es la única lista de a qué hosts se les guarda una
 // suscripción: la casa le hace un POST al endpoint guardado en cada envío, así que no puede ser un
 // destino cualquiera. Para sumar un servicio se agrega su fila.
 
@@ -10,7 +10,7 @@ export const PUSH_SERVICES = [
   { name: "WNS (Edge en Windows)", host: "*.notify.windows.com" },
 ] as const;
 
-/** Dispositivos con notificaciones que puede tener una persona; el texto del tope es T-3209. */
+/** T-3209 repite este número en su texto: si cambia uno, cambia el otro. */
 export const MAX_DEVICES_PER_PERSON = 10;
 
 const SUBDOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
@@ -24,21 +24,14 @@ function matchesHost(hostname: string, pattern: string): boolean {
 }
 
 /**
- * Si el endpoint es `https`, sin credenciales ni puerto, de un servicio de la lista y está escrito en su
- * forma canónica. Lo último evita que el envío lea otro host que el que se comprobó: `web-push` arma la
- * conexión con `url.parse`, un analizador distinto del de `URL`, y los dos solo coinciden seguro sobre
- * una dirección que no hubo que normalizar. Lo que no se reconoce no es conocido.
+ * Exige también la forma canónica: `web-push` lee la dirección con `url.parse` y no con `URL`, y los dos
+ * solo coinciden seguro en el host sobre una dirección que no hubo que normalizar.
  */
 export function isKnownPushEndpoint(endpoint: string): boolean {
-  if (typeof endpoint !== "string") {
+  if (!URL.canParse(endpoint)) {
     return false;
   }
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return false;
-  }
+  const url = new URL(endpoint);
   if (url.href !== endpoint || url.protocol !== "https:") {
     return false;
   }

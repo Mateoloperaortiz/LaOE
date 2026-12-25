@@ -1,50 +1,49 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { providerDayEnd } from "@/modules/comms/domain/pure";
+import { providerDayEnd } from "@/modules/comms/domain/quota-pure";
 import { nextDayAt, weekKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { leaveWindow } from "@/modules/people/domain/leave-pure";
 import { deriveDates, SUSPENSION_DAYS } from "@/modules/people/domain/sanction-pure";
 import { evaluationWindow, noticesFor } from "@/modules/permanence/domain/permanence-pure";
+import type {
+  PermanenceConfig,
+  PersonPermanence,
+  TermLike,
+} from "@/modules/permanence/domain/permanence-types";
 import {
   APP_TIME_ZONE,
   addDays,
   atHourIn,
   dateKeyIn,
   midpointDay,
+  mondayOf,
   startOfNextDayIn,
   startOfTodayIn,
 } from "@/shared/lib/dates-pure";
+import { sourceFiles } from "../helpers/ratchet";
 
-// DT-270 (ADR-121 regla 6): «un día más n días» estaba escrito cuatro veces (permanencia, sanciones y
-// dos veces en los juegos) y «empieza el día siguiente» dos (los juegos, por día; comunicaciones, por
-// horas sumadas). Acá quedan esas fórmulas copiadas como estaban, y cada una se compara con la suma
-// única (`addDays`, `startOfNextDayIn`), con un calendario contado a mano y con lo que responde hoy la
-// función de cada módulo, en todos los días de dos años seguidos, uno de ellos bisiesto.
+// La suma de días tiene una sola escritura en la casa (ADR-121). Las fórmulas de acá son copias de
+// las que reemplazó, aparte a propósito: se comparan con la suma única, con un calendario contado a
+// mano y con lo que responde cada módulo, en todos los días de dos años, uno de ellos bisiesto.
 
-// Las fórmulas de antes, tal como estaban escritas.
-
-/** `addDays` de `permanence-pure.ts`. */
 const permanenceSum = (dayKeyValue: string, days: number): string => {
   const base = new Date(`${dayKeyValue}T00:00:00Z`);
   base.setUTCDate(base.getUTCDate() + days);
   return base.toISOString().slice(0, 10);
 };
 
-/** `addDays` de `sanction-pure.ts`, con su `fromKey` y su `dayKeyOf`. */
 const sanctionSum = (key: string, days: number): string => {
   const date = new Date(`${key}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
 
-/** `nextDayAt` de `gamification-pure.ts`. */
 const gameNextDay = (day: string, timeZone: string): string => {
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return atHourIn(timeZone, next.toISOString().slice(0, 10), 0).toISOString();
 };
 
-/** `weekKeyFor` de `gamification-pure.ts`. */
+/** El lunes de la semana de los juegos. */
 const gameWeek = (at: Date, timeZone: string): string => {
   const day = new Date(`${dateKeyIn(timeZone, at)}T00:00:00Z`);
   const back = (day.getUTCDay() + 6) % 7;
@@ -52,7 +51,6 @@ const gameWeek = (at: Date, timeZone: string): string => {
   return day.toISOString().slice(0, 10);
 };
 
-/** `startOfNextDayIn` de `comms/domain/pure.ts`: 36 horas desde la medianoche de hoy, y su medianoche. */
 const commsNextDay = (timeZone: string, at: Date): Date => {
   const noonTomorrow = new Date(startOfTodayIn(timeZone, at).getTime() + 36 * 3_600_000);
   return startOfTodayIn(timeZone, noonTomorrow);
@@ -63,7 +61,7 @@ const commsNextDay = (timeZone: string, at: Date): Date => {
 const isLeap = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 const monthLength = (year: number, month: number): number =>
   [31, isLeap(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
-const two = (value: number): string => String(value).padStart(2, "0");
+const twoDigits = (value: number): string => String(value).padStart(2, "0");
 
 function walk(key: string, days: number): string {
   let [year = 0, month = 1, day = 1] = key.split("-").map(Number);
@@ -90,7 +88,7 @@ function walk(key: string, days: number): string {
       }
     }
   }
-  return `${year}-${two(month)}-${two(day)}`;
+  return `${year}-${twoDigits(month)}-${twoDigits(day)}`;
 }
 
 // Todos los días de 2027 y de 2028, que es bisiesto: 731.
@@ -139,15 +137,10 @@ describe("un día más n días", () => {
   });
 
   it("la suma de días tiene una sola puerta: nadie más la define, la reexporta ni le pone otro nombre", () => {
-    // DT-322: `sanction-pure.ts` la reexportaba y `people` la publicaba como `addDaysToKey`.
-    const again =
+    const doorPattern =
       /\bfunction\s+addDays\b|\bconst\s+addDays\b|\bexport\s*\{[^}]*\baddDays\b|\baddDays\s+as\s+\w+/;
-    const doors = (readdirSync("src", { recursive: true }) as string[])
-      .filter((file) => /\.tsx?$/.test(file))
-      .map((file) => `src/${file}`)
-      .filter((file) => again.test(readFileSync(file, "utf8")))
-      .sort();
-    expect(doors).toEqual(["src/shared/lib/dates-pure.ts"]);
+    const doors = sourceFiles("src").filter(({ text }) => doorPattern.test(text));
+    expect(doors.map(({ path }) => path)).toEqual(["src/shared/lib/dates-pure.ts"]);
   });
 
   it("la ventana de evaluación de permanencia abre los mismos días antes del fin del término", () => {
@@ -196,7 +189,7 @@ describe("la semana y el día siguiente", () => {
       DAYS.forEach((day, index) => {
         const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
         for (const at of instantsOf(day, timeZone)) {
-          const got = [weekKeyFor(at, timeZone), gameWeek(at, timeZone)];
+          const got = [mondayOf(dateKeyIn(timeZone, at)), gameWeek(at, timeZone)];
           if (got.some((value) => value !== monday)) {
             different.push(`${timeZone} ${at.toISOString()}: ${got.join(" ")} y a mano ${monday}`);
           }
@@ -212,7 +205,6 @@ describe("la semana y el día siguiente", () => {
       for (const day of DAYS) {
         const expected = atHourIn(timeZone, walk(day, 1), 0).toISOString();
         const got = [
-          nextDayAt(day, timeZone),
           gameNextDay(day, timeZone),
           atHourIn(timeZone, addDays(day, 1), 0).toISOString(),
         ];
@@ -224,7 +216,20 @@ describe("la semana y el día siguiente", () => {
     expect(different).toEqual([]);
   });
 
-  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones, por el día de los juegos y por la función única", () => {
+  it("los juegos cuentan la semana y el día siguiente en la hora de Colombia, a cualquier hora del día", () => {
+    const different: string[] = [];
+    DAYS.forEach((day, index) => {
+      const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
+      const nextDay = atHourIn(APP_TIME_ZONE, walk(day, 1), 0).toISOString();
+      if (nextDayAt(day) !== nextDay) different.push(`${day}: ${nextDayAt(day)}`);
+      for (const at of instantsOf(day, APP_TIME_ZONE)) {
+        if (weekKeyFor(at) !== monday) different.push(`${at.toISOString()}: ${weekKeyFor(at)}`);
+      }
+    });
+    expect(different).toEqual([]);
+  });
+
+  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones y por la función única", () => {
     const different: string[] = [];
     for (const timeZone of ZONES) {
       for (const day of DAYS) {
@@ -233,7 +238,6 @@ describe("la semana y el día siguiente", () => {
           const got = [
             startOfNextDayIn(timeZone, at).toISOString(),
             commsNextDay(timeZone, at).toISOString(),
-            nextDayAt(dateKeyIn(timeZone, at), timeZone),
           ];
           if (got.some((value) => value !== expected)) {
             different.push(
@@ -260,12 +264,10 @@ describe("la semana y el día siguiente", () => {
   });
 });
 
-// DT-321: «la mitad del término» estaba escrita dos veces. La de la viabilidad de un comité sumaba
-// los días con su propio `setUTCDate`; la de los avisos de permanencia, ya con `addDays` y su propia
-// resta. Acá quedan las dos como estaban, y se comparan entre sí, con el calendario contado a mano y
-// con lo que responde cada módulo, en términos de cada largo.
+// La mitad del término tiene una sola escritura, `midpointDay`. Las dos fórmulas de acá son copias
+// de las que reemplazó, aparte a propósito: se comparan con ella, con el calendario contado a mano
+// y con lo que responde permanencia, en términos de cada largo.
 
-/** `termMidpointKey` de `committee-viability-pure.ts`, con su `daysBetween`. */
 const viabilityMidpoint = (startsOn: string, endsOn: string): string => {
   const days = Math.round(
     (new Date(`${endsOn}T00:00:00Z`).getTime() - new Date(`${startsOn}T00:00:00Z`).getTime()) /
@@ -276,7 +278,6 @@ const viabilityMidpoint = (startsOn: string, endsOn: string): string => {
   return midpoint.toISOString().slice(0, 10);
 };
 
-/** La mitad de `noticesFor` de `permanence-pure.ts`. */
 const noticesMidpoint = (startsOn: string, endsOn: string): string =>
   addDays(
     startsOn,
@@ -288,9 +289,9 @@ const noticesMidpoint = (startsOn: string, endsOn: string): string =>
   );
 
 /**
- * Días del primero al último de un término: un día, semanas, meses de cada largo, semestres de 180 a
- * 184 días y años, con largos pares e impares. Los negativos son un fin anterior al inicio: ningún
- * término los tiene, pero las dos fórmulas respondían lo mismo y eso también se conserva.
+ * Días del primero al último de un término, con largos pares e impares; de 180 a 184 es un
+ * semestre. Los negativos son un fin anterior al inicio: ningún término los tiene, pero las dos
+ * fórmulas también coinciden ahí.
  */
 const TERM_LENGTHS = [
   -31, -3, -1, 0, 1, 2, 3, 28, 29, 30, 31, 59, 89, 90, 119, 120, 150, 179, 180, 181, 182, 183, 184,
@@ -323,15 +324,11 @@ describe("la mitad del término", () => {
       evaluated: false,
       results: [{ state: "EN_CAMINO", total: 100, threshold: 60, remaining: 0, committeeId: "c" }],
       mandatory: { upcoming: [] },
-    } as unknown as Parameters<typeof noticesFor>[1];
-    const config = { warningDays: 21, evaluationWindowDays: 14 } as unknown as Parameters<
-      typeof noticesFor
-    >[2];
+    } as unknown as PersonPermanence;
+    const config = { warningDays: 21, evaluationWindowDays: 14 } as PermanenceConfig;
     const midTermOn = (startsOn: string, endsOn: string, day: string): boolean =>
       noticesFor(
-        { code: "2027-1", startsOn, endsOn, permanenceClosedAt: null } as unknown as Parameters<
-          typeof noticesFor
-        >[0],
+        { code: "2027-1", startsOn, endsOn, permanenceClosedAt: null } as TermLike,
         result,
         config,
         atHourIn(APP_TIME_ZONE, day, 12),

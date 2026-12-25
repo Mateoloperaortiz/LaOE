@@ -5,10 +5,8 @@ import {
   viabilityAlerts,
 } from "@/modules/participation/domain/committee-viability-pure";
 
-// DT-337, inciso b: los días que le quedan a la prueba de un comité (Regl. art. 25) los contaba una
-// resta propia de `committee-viability-pure.ts` que ninguna unitaria fijaba: con un día de más, la
-// suite pasaba entera. Acá queda el borde del aviso, día por día, antes de juntar esa resta con las
-// otras dos de la casa.
+// El borde del aviso de que se acaba la prueba de un comité (Regl. art. 25): un día de más o de menos
+// en la cuenta tiene que fallar acá.
 
 /** Un comité en prueba al que no le falta nada: lo único que puede avisar es que la prueba se acaba. */
 const onTrial: ViabilityInput = {

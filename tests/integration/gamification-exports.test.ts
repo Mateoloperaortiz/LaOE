@@ -1,11 +1,9 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   achievementsResource,
   challengeParticipationsResource,
 } from "@/modules/participation/admin";
-import { badgeDefinition } from "@/modules/participation/schema";
 import {
   seedAchievement,
   seedChallenge,
@@ -13,12 +11,10 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
+import { badgeIdOf } from "../helpers/challenge-reads";
 import { truncateAll } from "./db";
 
-// Exportes personales de la gamificación (ADR-067 regla 16): "retos" lista entregas con premio e
-// "insignias" los logros de la colección; ambos piden step-up (personalData) en la interfaz.
-
-const db = () => getDb();
+// Los dos exportes llevan `personalData`, así que `/api/export/[tipo]` exige step-up (ADR-067).
 
 describe("exportes de gamificación", () => {
   beforeEach(truncateAll);
@@ -37,45 +33,42 @@ describe("exportes de gamificación", () => {
     });
     await seedParticipation(challengeId, personId, { status: "COMPLETED" });
 
-    const retos = await challengeParticipationsResource.list({
+    const challenges = await challengeParticipationsResource.list({
       q: "",
       filters: {},
       page: 1,
       pageSize: 10,
     });
-    expect(retos.total).toBe(1);
-    expect(retos.rows[0]).toMatchObject({
+    expect(challenges.total).toBe(1);
+    expect(challenges.rows[0]).toMatchObject({
       challengeTitle: "Misión de prueba",
       personName: "Ada Sintética",
       email: "exportes@test.dev",
       status: "COMPLETED",
     });
-    const exportada = retos.rows[0] && challengeParticipationsResource.exportRow(retos.rows[0]);
-    expect(exportada).toMatchObject({
+    const exported =
+      challenges.rows[0] && challengeParticipationsResource.exportRow(challenges.rows[0]);
+    expect(exported).toMatchObject({
       reto: "Misión de prueba",
       persona: "Ada Sintética",
       correo: "exportes@test.dev",
     });
 
-    const [badge] = await db()
-      .select()
-      .from(badgeDefinition)
-      .where(eq(badgeDefinition.code, "EN_PARCHE_1"));
-    await seedAchievement(personId, badge?.id ?? "", termId, {
+    await seedAchievement(personId, await badgeIdOf("EN_PARCHE_1"), termId, {
       sourceKind: "CHECKIN",
       sourceRef: "ref-test",
       historical: true,
       unlockedAt: new Date("2023-03-10T15:00:00Z"),
     });
 
-    const insignias = await achievementsResource.list({
+    const badges = await achievementsResource.list({
       q: "",
       filters: {},
       page: 1,
       pageSize: 10,
     });
-    expect(insignias.total).toBe(1);
-    expect(insignias.rows[0]).toMatchObject({
+    expect(badges.total).toBe(1);
+    expect(badges.rows[0]).toMatchObject({
       personName: "Ada Sintética",
       email: "exportes@test.dev",
       badgeCode: "EN_PARCHE_1",
@@ -84,8 +77,8 @@ describe("exportes de gamificación", () => {
       historical: true,
       revokedAt: null,
     });
-    const fila = insignias.rows[0] && achievementsResource.exportRow(insignias.rows[0]);
-    expect(fila).toMatchObject({
+    const row = badges.rows[0] && achievementsResource.exportRow(badges.rows[0]);
+    expect(row).toMatchObject({
       persona: "Ada Sintética",
       correo: "exportes@test.dev",
       insignia: "En parche",
@@ -94,7 +87,6 @@ describe("exportes de gamificación", () => {
       revocada: null,
     });
 
-    // Ambos exportes llevan datos personales: la interfaz los protege con step-up.
     expect(challengeParticipationsResource.personalData).toBe(true);
     expect(achievementsResource.personalData).toBe(true);
   });

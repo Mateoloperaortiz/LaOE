@@ -1,22 +1,18 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
-import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
+import { formRaw } from "@/shared/lib/form-data";
+import { guardAction } from "@/shared/ui/use-guarded-action-state";
+import { formData } from "../helpers/next";
+import { sourceFiles } from "../helpers/ratchet";
 
-// Los formularios aguantan el rechazo de su acción (ADR-118 regla 20).
+// La redirección es la de Next de verdad.
+vi.unmock("next/navigation");
 
 type State = { message: string | null; text: string };
 
 const MESSAGE = t("T-3252");
 const HELPER = "src/shared/ui/use-guarded-action-state.ts";
-// Los dos que ya atrapaban el rechazo a mano antes de que existiera el ayudante. La lista no crece: lo
-// nuevo pasa por `useGuardedActionState`.
-const HANDLED_BY_HAND = [
-  "src/app/app/ajustes/SettingsForms.tsx",
-  "src/app/app/solicitudes/RequestForm.tsx",
-];
 
 const keepText = ({
   previous,
@@ -26,37 +22,16 @@ const keepText = ({
   previous: State;
   payload: FormData;
   message: string;
-}): State => ({ ...previous, message, text: submittedText(payload, "text") });
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
-
-function count(source: string, needle: string): number {
-  return source.split(needle).length - 1;
-}
+}): State => ({ ...previous, message, text: formRaw(payload, "text") });
 
 /**
- * ¿Este archivo usa `useActionState` sin manejar el rechazo de su acción? Mira el nombre del hook en el
- * código, no la forma de llamarlo: un alias del import o `React.useActionState` también cuentan.
+ * ¿Este archivo usa `useActionState` sin pasar por el ayudante, que maneja el rechazo? Mira el nombre
+ * del hook en el código, no la forma de llamarlo: un alias del import o `React.useActionState` también
+ * cuentan.
  */
 function leavesRejectionUnhandled(path: string, source: string): boolean {
   const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-  if (path === HELPER || !/\buseActionState\b/.test(code)) {
-    return false;
-  }
-  if (!HANDLED_BY_HAND.includes(path)) {
-    return true;
-  }
-  // Quien no pasa por el ayudante tiene que atrapar el rechazo en cada llamada.
-  const calls = count(code, "useActionState(") + count(code, "useActionState<");
-  return calls > count(code, "unstable_rethrow(");
+  return path !== HELPER && /\buseActionState\b/.test(code);
 }
 
 describe("el estado de una acción con el rechazo manejado", () => {
@@ -64,8 +39,7 @@ describe("el estado de una acción con el rechazo manejado", () => {
     const offline = vi.fn(async (): Promise<State> => {
       throw new TypeError("Failed to fetch");
     });
-    const sent = new FormData();
-    sent.set("text", "Lo que la persona alcanzó a escribir");
+    const sent = formData({ text: "Lo que la persona alcanzó a escribir" });
 
     const next = await guardAction(offline, keepText, MESSAGE)({ message: null, text: "" }, sent);
 
@@ -106,27 +80,23 @@ describe("el estado de una acción con el rechazo manejado", () => {
     const sent = new FormData();
     sent.set("archivo", new Blob(["a,b"]), "roster.csv");
 
-    expect(submittedText(sent, "archivo")).toBe("");
-    expect(submittedText(sent, "no-existe")).toBe("");
+    expect(formRaw(sent, "archivo")).toBe("");
+    expect(formRaw(sent, "no-existe")).toBe("");
   });
 });
 
 describe("la guarda de los formularios que usan el estado de una acción", () => {
   it("ningún componente usa useActionState sin manejar el rechazo de su acción", () => {
-    const sources = sourceFiles("src").map((path) => ({
-      path,
-      source: readFileSync(path, "utf8"),
-    }));
-
+    const sources = sourceFiles("src");
     const unguarded = sources
-      .filter(({ path, source }) => leavesRejectionUnhandled(path, source))
+      .filter(({ path, text }) => leavesRejectionUnhandled(path, text))
       .map(({ path }) => path);
 
     expect(unguarded).toEqual([]);
     const guarded = sources
-      .filter(({ source }) => source.includes("useGuardedActionState"))
+      .filter(({ text }) => text.includes("useGuardedActionState"))
       .map(({ path }) => path);
-    expect(guarded).toContain("src/app/(public)/f/[slug]/FormularioPublico.tsx");
+    expect(guarded).toContain("src/app/(public)/f/[slug]/SubmissionForm.tsx");
     expect(guarded).toContain("src/shared/admin-kit/ResourceForm.tsx");
   });
 
@@ -153,18 +123,6 @@ describe("la guarda de los formularios que usan el estado de una acción", () =>
 
     expect(leavesRejectionUnhandled("src/app/app/Otro.tsx", alias)).toBe(true);
     expect(leavesRejectionUnhandled("src/app/app/Otro.tsx", namespace)).toBe(true);
-  });
-
-  it("quien lo atrapa a mano tiene que hacerlo en cada llamada", () => {
-    const [byHand] = HANDLED_BY_HAND;
-    const once = [
-      'import { unstable_rethrow } from "next/navigation";',
-      'import { useActionState } from "react";',
-      "const [a, saveA] = useActionState(async (p, f) => { try { return await x(p, f); } catch (e) { unstable_rethrow(e); return p; } }, null);",
-      "const [b, saveB] = useActionState(saveAction, null);",
-    ].join("\n");
-
-    expect(leavesRejectionUnhandled(byHand ?? "", once)).toBe(true);
   });
 
   it("nombrarlo en un comentario o pasar por el ayudante no cuenta como usarlo", () => {

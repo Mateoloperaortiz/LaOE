@@ -2,12 +2,9 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { listTermRoster } from "@/modules/people";
 import { occasion } from "../schema";
-import type { OccasionRow } from "./occasions";
+import type { OccasionRow } from "./occasion-reads";
 
-// La agenda de una persona (ADR-038 regla 12): las ocasiones del término que le tocan, para el ICS
-// personal. No incluye borradores ni canceladas.
-
-export interface PersonAgendaContext {
+interface PersonAgendaContext {
   personId: string;
   termId: string;
   /** Entró en este término: ve también las ocasiones solo para nuevos. */
@@ -15,8 +12,8 @@ export interface PersonAgendaContext {
 }
 
 /**
- * Ocasiones abiertas o cerradas del término que son generales (sin comité), asambleas, o de los
- * comités vivos de la persona; las de solo nuevos únicamente si la persona es nueva.
+ * La agenda del ICS personal (ADR-038): ocasiones abiertas o cerradas del término que son generales
+ * (sin comité) o de los comités vivos de la persona; las de solo nuevos, únicamente si es nueva.
  */
 export async function listAgendaForPerson(context: PersonAgendaContext): Promise<OccasionRow[]> {
   const roster = await listTermRoster(context.termId, [context.personId]);
@@ -28,13 +25,9 @@ export async function listAgendaForPerson(context: PersonAgendaContext): Promise
     .from(occasion)
     .where(and(eq(occasion.termId, context.termId), inArray(occasion.status, ["OPEN", "CLOSED"])))
     .orderBy(asc(occasion.startsAt));
-  return rows.filter((row) => {
-    if (row.committeeId && !committees.has(row.committeeId)) {
-      return false;
-    }
-    if (row.newMembersOnly && !context.isNew) {
-      return false;
-    }
-    return true;
-  });
+  return rows.filter(
+    (row) =>
+      (!row.committeeId || committees.has(row.committeeId)) &&
+      (!row.newMembersOnly || context.isNew),
+  );
 }

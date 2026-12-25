@@ -1,0 +1,61 @@
+"use server";
+
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { attempt } from "@/app/_lib/action";
+import { type CommandActor, requireMemberContext } from "@/app/_lib/actor";
+import { formRaw } from "@/app/_lib/form";
+import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
+import { saveEditionHandoverAs } from "@/modules/permanence";
+
+// El dominio comprueba que la persona tenga el cargo en el semestre actual (ADR-172).
+
+const BACK = "/app/yo/empalme";
+const handoverRefSchema = z.object({ committeeId: z.string().min(1), roleCode: z.string().min(1) });
+
+async function run(
+  command: (actor: CommandActor) => Promise<unknown>,
+  { errorAnchor, done }: { errorAnchor: string; done: string },
+): Promise<never> {
+  const actor = await requireMemberContext(BACK);
+  await attempt(`${BACK}#${errorAnchor}`, () => command(actor));
+  revalidatePath(BACK);
+  redirect(`${BACK}?${done}`);
+}
+
+function handoverRef(formData: FormData) {
+  return handoverRefSchema.parse({
+    committeeId: formData.get("committeeId"),
+    roleCode: formData.get("roleCode"),
+  });
+}
+
+export async function saveHandoverAction(formData: FormData): Promise<void> {
+  const input = { ...handoverRef(formData), body: formRaw(formData, "body") };
+  await run((actor) => saveHandoverAs(actor, input), {
+    errorAnchor: input.committeeId,
+    done: "guardado=1",
+  });
+}
+
+export async function verifyHandoverAction(formData: FormData): Promise<void> {
+  const input = handoverRef(formData);
+  await run((actor) => verifyHandoverAs(actor, input), {
+    errorAnchor: input.committeeId,
+    done: "guardado=1",
+  });
+}
+
+export async function saveEditionHandoverAction(formData: FormData): Promise<void> {
+  await run(
+    (actor) =>
+      saveEditionHandoverAs(actor, {
+        editionId: formRaw(formData, "editionId"),
+        roleCode: formRaw(formData, "roleCode"),
+        answers: formData.getAll("answers").map(String),
+      }),
+    { errorAnchor: "empalme-macro", done: "entregado=1#empalme-macro" },
+  );
+}

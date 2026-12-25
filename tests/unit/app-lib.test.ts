@@ -1,31 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { formOptional, formRaw, formText } from "@/app/_lib/form";
 import { safeBack, single, withQuery } from "@/app/_lib/search";
-
-function form(entries: Record<string, string | Blob>): FormData {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(entries)) {
-    data.set(name, value);
-  }
-  return data;
-}
+import { formData } from "../helpers/next";
 
 describe("lectura de FormData", () => {
   it("formText recorta y trata como vacío lo ausente o lo que no es texto", () => {
-    const data = form({ nombre: "  Ana  ", archivo: new Blob(["x"]) });
+    const data = formData({ nombre: "  Ana  ", archivo: new Blob(["x"]) });
     expect(formText(data, "nombre")).toBe("Ana");
     expect(formText(data, "falta")).toBe("");
     expect(formText(data, "archivo")).toBe("");
   });
 
   it("formRaw no recorta: un espacio puede ser parte de una contraseña", () => {
-    expect(formRaw(form({ clave: " con espacios " }), "clave")).toBe(" con espacios ");
-    expect(formRaw(form({}), "clave")).toBe("");
+    expect(formRaw(formData({ clave: " con espacios " }), "clave")).toBe(" con espacios ");
+    expect(formRaw(formData({}), "clave")).toBe("");
   });
 
   it("formOptional devuelve undefined cuando el campo queda vacío", () => {
-    expect(formOptional(form({ nota: "   " }), "nota")).toBeUndefined();
-    expect(formOptional(form({ nota: " algo " }), "nota")).toBe("algo");
+    expect(formOptional(formData({ nota: "   " }), "nota")).toBeUndefined();
+    expect(formOptional(formData({ nota: " algo " }), "nota")).toBe("algo");
   });
 });
 

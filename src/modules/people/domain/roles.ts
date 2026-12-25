@@ -1,17 +1,29 @@
-import { asc, count, eq, ilike, or } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { containsText } from "@/db/filters";
+import { type Page, type PageRequest, readPage, requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { committeeRole } from "../schema";
 import { capabilitySchema, parseCapabilities } from "./capabilities";
-import type { CommitteeRoleRow } from "./committee-memberships";
 
-// Catálogo editable de cargos dentro del comité (ADR-029): sembrado por la migración 0001 y, desde
-// ADR-058 (migración 0015), con cargos obligatorios y capacidades por cargo.
+export interface CommitteeRoleRow {
+  id: string;
+  code: string;
+  label: string;
+  isLeadership: boolean;
+  /** No puede faltar en ningún comité: General y Financiero. */
+  required: boolean;
+  /** Capacidades que el cargo habilita sobre su comité (domain/capabilities.ts). */
+  capabilities: string[];
+  sortOrder: number;
+  retired: boolean;
+  replacedByCode: string | null;
+}
 
 export const committeeRoleInputSchema = z.object({
   code: z
@@ -28,9 +40,9 @@ export const committeeRoleInputSchema = z.object({
     .array(capabilitySchema)
     .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
     .default([])
-    .transform((values) => parseCapabilities(values)),
+    .transform(parseCapabilities),
   sortOrder: z.coerce.number().int().min(0).max(999).default(50),
-  /** Retirado del catálogo de comités (ADR-060 regla 4): no se ofrece al nombrar y el roster lo traduce. */
+  /** Retirado del catálogo de comités (ADR-060): no se ofrece al nombrar y el roster lo traduce. */
   retired: z.boolean().default(false),
   replacedByCode: z
     .string()
@@ -65,26 +77,29 @@ async function assertReplacement(
   }
 }
 
-export async function listRoles(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: CommitteeRoleRow[]; total: number }> {
-  const where = params.q
-    ? or(ilike(committeeRole.code, `%${params.q}%`), ilike(committeeRole.label, `%${params.q}%`))
-    : undefined;
+export async function listCommitteeRoles(): Promise<CommitteeRoleRow[]> {
+  const rows = await getDb()
+    .select()
+    .from(committeeRole)
+    .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label));
+  return rows.map((row) => ({ ...row, id: row.code }));
+}
+
+export async function listRoles(
+  params: PageRequest & { q: string },
+): Promise<Page<CommitteeRoleRow>> {
+  const where = containsText(params.q, committeeRole.code, committeeRole.label);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select()
       .from(committeeRole)
       .where(where)
-      .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(committeeRole).where(where),
-  ]);
-  return { rows: rows.map((row) => ({ ...row, id: row.code })), total: total?.n ?? 0 };
+      .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label)),
+    db.$count(committeeRole, where),
+  );
+  return { rows: rows.map((row) => ({ ...row, id: row.code })), total };
 }
 
 export async function getRole(code: string): Promise<CommitteeRoleRow | null> {
@@ -124,10 +139,9 @@ export async function updateCommitteeRole(
   code: string,
   input: CommitteeRoleInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(committeeRole).where(eq(committeeRole.code, code));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(committeeRole).where(eq(committeeRole.code, code)),
+  );
   await assertReplacement(ctx, code, input.replacedByCode);
   const values = {
     label: input.label,

@@ -1,25 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
 import {
-  APPOINTMENT_KINDS,
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
+} from "@/modules/people/domain/appointments";
+import {
   MACROEVENT_ROLE_CODES,
   macroeventDirectorInputSchema,
-} from "@/modules/people/domain/appointments";
+} from "@/modules/people/domain/macroevent-seats";
 import { t, tLabels, tList } from "@/shared/copy";
 
-// Cargos de junta y de GH (ADR-034 regla 13, ADR-057) y de macroevento (ADR-060 regla 9): las
-// etiquetas de T-444 se leen por valor (ADR-126 regla 3).
+// Las etiquetas de T-444 se leen por valor (ADR-126).
 
 describe("cargos de junta y de GH", () => {
   it("tiene una etiqueta de T-444 por cada tipo, en el mismo orden", () => {
     const labels = tList("T-444");
     expect(labels).toHaveLength(APPOINTMENT_KINDS.length);
     const byKind = tLabels("T-444", APPOINTMENT_KINDS);
-    expect(byKind.VP_COMMUNICATIONS).toBe(tList("T-444")[5]);
-    expect(byKind.MACROEVENT_DIRECTOR).toBe(tList("T-444")[8]);
-    expect(byKind.OTHER).toBe(tList("T-444")[9]);
+    expect(byKind.VP_FINANCE).toBe("Vicepresidencia Financiera");
+    expect(byKind.VP_COMMUNICATIONS).toBe(labels[5]);
+    expect(byKind.MACROEVENT_DIRECTOR).toBe(labels[8]);
+    expect(byKind.OTHER).toBe(labels[9]);
   });
 
   it("acepta la vicepresidencia nueva sin título y sigue exigiéndolo para Otro", () => {
@@ -39,7 +41,7 @@ describe("cargos de junta y de GH", () => {
 });
 
 describe("mesa directiva de macroevento", () => {
-  it("solo acepta cargos del catálogo del Reglamento (art. 41 a 43)", () => {
+  it("solo acepta cargos del catálogo del Reglamento (art. 42 a 44)", () => {
     expect(MACROEVENT_ROLE_CODES).toHaveLength(10);
     const base = { editionId: "e1", termId: "t1", personId: "p1" };
     expect(
@@ -54,16 +56,16 @@ describe("mesa directiva de macroevento", () => {
   });
 
   it("etiqueta el cargo con la edición y marca la codirección (T-2268, T-2269)", () => {
-    const titular = {
+    const holder = {
       kind: "MACROEVENT_DIRECTOR" as const,
       title: null,
       roleLabel: "Dirección de Logística",
       editionLabel: "Inventiva · 2026",
     };
-    expect(appointmentLabel(titular)).toBe(
+    expect(appointmentLabel(holder)).toBe(
       t("T-2268", { cargo: "Dirección de Logística", edición: "Inventiva · 2026" }),
     );
-    expect(appointmentLabel({ ...titular, coDirector: true })).toBe(
+    expect(appointmentLabel({ ...holder, coDirector: true })).toBe(
       t("T-2269", { cargo: "Dirección de Logística", edición: "Inventiva · 2026" }),
     );
     expect(appointmentLabel({ kind: "OTHER", title: "Tesorería" })).toBe("Tesorería");

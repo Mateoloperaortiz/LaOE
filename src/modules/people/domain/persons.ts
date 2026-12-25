@@ -1,56 +1,58 @@
-import { and, asc, count, eq, exists, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, inArray, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { containsText, filterBy, resembles } from "@/db/filters";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personEmailChanged, personUpdated } from "@/domain-events/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import { getCurrentTerm, termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
-import { committee, committeeMembership, committeeRole, membership, person } from "../schema";
+import { groupBy } from "@/shared/lib/group-by";
+import { committeeMembership, membership, person, personKind, personStage } from "../schema";
+import type { MembershipStatus } from "./access-pure";
 import { committeeRolesLabel } from "./committee-direction-pure";
-import { rolesOf } from "./committee-memberships";
-import { listLiveRolesByMembership } from "./committee-role-assignments";
-import { birthDateSchema, documentTypeSchema, normalizePhone } from "./person-pure";
-
-// La persona como eje del CRM (ADR-002): alta manual, edición por ADMIN y listado del admin.
+import { listLiveCommitteesOf } from "./committee-memberships";
+import { liveCommitteeMembershipIn } from "./committees";
+import { birthDateSchema, cardUidSchema, documentTypeSchema, normalizePhone } from "./person-pure";
 
 export type PersonRecord = typeof person.$inferSelect;
 
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+export const PERSON_STAGES = personStage.enumValues;
+export type PersonStage = (typeof PERSON_STAGES)[number];
+
+/** Un dato que el formulario puede no traer y que se borra dejándolo vacío. */
+const clearable = <Schema extends z.ZodType>(schema: Schema) =>
+  schema
+    .or(z.literal("").transform(() => null))
+    .nullable()
+    .optional();
+
+const clearableText = z
+  .string()
+  .trim()
+  .max(80)
+  .transform((value) => value || null)
+  .nullable()
+  .optional();
 
 export const personInputSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: emailSchema,
-  kind: z.enum(["STUDENT", "EXTERNAL"]).default("STUDENT"),
+  kind: z.enum(personKind.enumValues).default("STUDENT"),
   preferredName: z.string().trim().max(80).optional(),
   phone: z.string().trim().max(30).optional(),
   personalEmail: emailSchema.optional(),
   program: z.string().trim().max(120).optional(),
-  documentType: documentTypeSchema
-    .or(z.literal("").transform(() => null))
-    .nullable()
-    .optional(),
-  documentNumber: z
-    .string()
-    .trim()
-    .max(80)
-    .transform((value) => value || null)
-    .nullable()
-    .optional(),
-  epikId: z
-    .string()
-    .trim()
-    .max(80)
-    .transform((value) => value || null)
-    .nullable()
-    .optional(),
-  birthDate: birthDateSchema
-    .or(z.literal("").transform(() => null))
-    .nullable()
-    .optional(),
+  documentType: clearable(documentTypeSchema),
+  documentNumber: clearableText,
+  epikId: clearableText,
+  cardUid: clearable(cardUidSchema),
+  birthDate: clearable(birthDateSchema),
 });
 
 export type PersonInput = z.infer<typeof personInputSchema>;
@@ -65,11 +67,42 @@ function toValues(input: PersonInput) {
     phone: input.phone ? normalizePhone(input.phone).value : null,
     personalEmail: input.personalEmail ?? null,
     program: input.program ?? null,
-    ...(input.documentType !== undefined ? { documentType: input.documentType } : {}),
-    ...(input.documentNumber !== undefined ? { documentNumber: input.documentNumber } : {}),
-    ...(input.epikId !== undefined ? { epikId: input.epikId } : {}),
-    ...(input.birthDate !== undefined ? { birthDate: input.birthDate } : {}),
+    // Sin definir es que el formulario no lo trae, y no se escribe.
+    documentType: input.documentType,
+    documentNumber: input.documentNumber,
+    epikId: input.epikId,
+    cardUid: input.cardUid,
+    birthDate: input.birthDate,
   };
+}
+
+export function personConflict(error: unknown): unknown {
+  if (isUniqueViolation(error, "person_card_uid_unique")) {
+    return new DomainError(t("T-4103"), "cardUid");
+  }
+  if (isUniqueViolation(error, "person_email_unique")) {
+    return new DomainError(t("T-430"), "email");
+  }
+  return error;
+}
+
+export async function recordPersonUpdate<Field extends string>(
+  ctx: CommandContext,
+  personId: string,
+  changed: Field[],
+  before: Record<Field, unknown>,
+  after: Record<Field, unknown>,
+): Promise<void> {
+  await ctx.audit({
+    action: "person.updated",
+    entityType: "person",
+    entityId: personId,
+    before: Object.fromEntries(changed.map((field) => [field, before[field]])),
+    after: Object.fromEntries(changed.map((field) => [field, after[field]])),
+  });
+  await ctx.emit(
+    eventOf(personUpdated, { actorId: ctx.actor.personId, personId, fields: changed }),
+  );
 }
 
 /** Alta manual de un prospecto o contacto externo; los miembros entran por el roster o por "dar de alta". */
@@ -79,13 +112,12 @@ export async function createPerson(
 ): Promise<{ id: string }> {
   const values = toValues(input);
   try {
-    const [row] = await ctx.tx
-      .insert(person)
-      .values({ ...values, stage: "PROSPECT", source: "ADMIN" })
-      .returning({ id: person.id });
-    if (!row) {
-      throw new Error("No se pudo crear la persona");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(person)
+        .values({ ...values, stage: "PROSPECT", source: "ADMIN" })
+        .returning({ id: person.id }),
+    );
     await ctx.audit({
       action: "person.created",
       entityType: "person",
@@ -94,22 +126,11 @@ export async function createPerson(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "person_email_unique")) {
-      throw new DomainError(t("T-430"), "email");
-    }
-    throw error;
+    throw personConflict(error);
   }
 }
 
-export const formPersonSchema = z.object({
-  email: emailSchema,
-  firstName: z.string().trim().min(1).max(80),
-  lastName: z.string().trim().min(1).max(80),
-  phone: z.string().trim().max(30).optional(),
-  program: z.string().trim().max(120).optional(),
-});
-
-export type FormPersonInput = z.infer<typeof formPersonSchema>;
+type FormPersonInput = Pick<PersonInput, "email" | "firstName" | "lastName" | "phone" | "program">;
 
 /**
  * Vincula o crea la persona de una respuesta de formulario por correo normalizado (ADR-013, ADR-037):
@@ -121,7 +142,7 @@ export async function findOrCreatePersonFromForm(
 ): Promise<{
   id: string;
   created: boolean;
-  stage: PersonRecord["stage"];
+  stage: PersonStage;
   kind: PersonRecord["kind"];
 }> {
   const [existing] = await ctx.tx
@@ -139,13 +160,12 @@ export async function findOrCreatePersonFromForm(
     phone: input.phone ? normalizePhone(input.phone).value : null,
     program: input.program ?? null,
   };
-  const [row] = await ctx.tx
-    .insert(person)
-    .values({ ...values, kind: "STUDENT", stage: "PROSPECT", source: "FORM" })
-    .returning({ id: person.id });
-  if (!row) {
-    throw new Error("No se pudo crear la persona");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(person)
+      .values({ ...values, kind: "STUDENT", stage: "PROSPECT", source: "FORM" })
+      .returning({ id: person.id }),
+  );
   await ctx.audit({
     action: "person.created",
     entityType: "person",
@@ -155,7 +175,7 @@ export async function findOrCreatePersonFromForm(
   return { id: row.id, created: true, stage: "PROSPECT", kind: "STUDENT" };
 }
 
-const EDITABLE = [
+const EDITABLE_FIELDS = [
   "firstName",
   "lastName",
   "email",
@@ -167,6 +187,7 @@ const EDITABLE = [
   "documentType",
   "documentNumber",
   "epikId",
+  "cardUid",
   "birthDate",
 ] as const;
 
@@ -176,12 +197,9 @@ export async function updatePerson(
   id: string,
   input: PersonInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(person).where(eq(person.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(person).where(eq(person.id, id)));
   const values = toValues(input);
-  const changed = EDITABLE.filter(
+  const changed = EDITABLE_FIELDS.filter(
     (field) => values[field] !== undefined && before[field] !== values[field],
   );
   if (changed.length === 0) {
@@ -194,21 +212,9 @@ export async function updatePerson(
       .set({ ...values, ...(emailChanged ? { sessionsRevokedAt: sql`now()` } : {}) })
       .where(eq(person.id, id));
   } catch (error) {
-    if (isUniqueViolation(error, "person_email_unique")) {
-      throw new DomainError(t("T-430"), "email");
-    }
-    throw error;
+    throw personConflict(error);
   }
-  await ctx.audit({
-    action: "person.updated",
-    entityType: "person",
-    entityId: id,
-    before: Object.fromEntries(changed.map((field) => [field, before[field]])),
-    after: Object.fromEntries(changed.map((field) => [field, values[field]])),
-  });
-  await ctx.emit(
-    eventOf(personUpdated, { actorId: ctx.actor.personId, personId: id, fields: changed }),
-  );
+  await recordPersonUpdate(ctx, id, changed, before, values);
   if (emailChanged) {
     await ctx.emit(eventOf(personEmailChanged, { actorId: ctx.actor.personId, personId: id }));
   }
@@ -225,179 +231,123 @@ export interface PersonRow {
   epikId: string | null;
   birthDate: string | null;
   kind: PersonRecord["kind"];
-  stage: PersonRecord["stage"];
-  membershipStatus: (typeof membership.$inferSelect)["status"] | null;
+  stage: PersonStage;
+  membershipStatus: MembershipStatus | null;
   firstTermCode: string | null;
   /** "A3 · General", en el término actual. */
   committees: string[];
   anonymized: boolean;
 }
 
-export interface PersonListParams {
+interface PersonListParams extends PageRequest {
   q: string;
   stage?: string | undefined;
   status?: string | undefined;
   committeeId?: string | undefined;
   /** Ids de personas a las que se acota el listado (un segmento); vacío devuelve nada. */
   personIds?: string[] | undefined;
-  page: number;
-  pageSize: number;
 }
 
-const STAGES = ["PROSPECT", "APPLICANT", "MEMBER", "ALUMNI"] as const;
-const STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
-
-function isOneOf<T extends string>(value: string | undefined, options: readonly T[]): value is T {
-  return value !== undefined && (options as readonly string[]).includes(value);
+/** La persona de la consulta tiene una pertenencia viva a ese comité en el término. */
+export function inCommittee(committeeId: string, termId: string): SQL {
+  return exists(
+    getDb()
+      .select({ one: sql`1` })
+      .from(committeeMembership)
+      .where(
+        and(
+          eq(committeeMembership.personId, person.id),
+          eq(committeeMembership.committeeId, committeeId),
+          liveCommitteeMembershipIn(termId),
+        ),
+      ),
+  );
 }
 
-/** Códigos de término por id: los términos son pocos y viven en otro módulo (sin join entre esquemas). */
-export async function termCodesById(): Promise<Map<string, string>> {
-  return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
+function peopleWhere(params: PersonListParams, termId: string | undefined): SQL | undefined {
+  const { q, committeeId, personIds } = params;
+  return and(
+    q ? or(resembles(person.fullName, q), containsText(q, person.email)) : undefined,
+    filterBy(person.stage, params.stage),
+    filterBy(membership.status, params.status),
+    committeeId && termId ? inCommittee(committeeId, termId) : undefined,
+    personIds ? inArray(person.id, personIds) : undefined,
+  );
 }
 
-export async function listPeople(
-  params: PersonListParams,
-): Promise<{ rows: PersonRow[]; total: number }> {
+/** Cuántas personas cumplen `where`, que también puede mirar su membresía. */
+export async function countPeople(where: SQL | undefined): Promise<number> {
+  const [row] = await getDb()
+    .select({ n: count() })
+    .from(person)
+    .leftJoin(membership, eq(membership.personId, person.id))
+    .where(where);
+  return row?.n ?? 0;
+}
+
+export async function listPeople(params: PersonListParams): Promise<Page<PersonRow>> {
   const db = getDb();
   const current = await getCurrentTerm();
-  const conditions = [];
-  if (params.q) {
-    const pattern = `%${params.q}%`;
-    conditions.push(
-      or(
-        sql`similarity(${person.fullName}, ${params.q}) > 0.2`,
-        ilike(person.fullName, pattern),
-        ilike(person.email, pattern),
-      ),
-    );
+  if (params.personIds?.length === 0) {
+    return { rows: [], total: 0 };
   }
-  if (isOneOf(params.stage, STAGES)) {
-    conditions.push(eq(person.stage, params.stage));
-  }
-  if (isOneOf(params.status, STATUSES)) {
-    conditions.push(eq(membership.status, params.status));
-  }
-  if (params.committeeId && current) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(committeeMembership)
-          .where(
-            and(
-              eq(committeeMembership.personId, person.id),
-              eq(committeeMembership.committeeId, params.committeeId),
-              eq(committeeMembership.termId, current.id),
-              isNull(committeeMembership.leftAt),
-            ),
-          ),
-      ),
-    );
-  }
-  if (params.personIds !== undefined) {
-    if (params.personIds.length === 0) {
-      return { rows: [], total: 0 };
-    }
-    conditions.push(inArray(person.id, params.personIds));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
-  const [rows, [total], termCodes] = await Promise.all([
-    db
-      .select({
-        id: person.id,
-        fullName: person.fullName,
-        firstName: person.firstName,
-        lastName: person.lastName,
-        email: person.email,
-        documentType: person.documentType,
-        documentNumber: person.documentNumber,
-        epikId: person.epikId,
-        birthDate: person.birthDate,
-        kind: person.kind,
-        stage: person.stage,
-        anonymizedAt: person.anonymizedAt,
-        membershipStatus: membership.status,
-        firstTermId: membership.firstTermId,
-      })
-      .from(person)
-      .leftJoin(membership, eq(membership.personId, person.id))
-      .where(where)
-      .orderBy(asc(person.fullName))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db
-      .select({ n: count() })
-      .from(person)
-      .leftJoin(membership, eq(membership.personId, person.id))
-      .where(where),
+  const where = peopleWhere(params, current?.id);
+  const [{ rows, total }, termCodes] = await Promise.all([
+    readPage(
+      params,
+      db
+        .select({
+          id: person.id,
+          fullName: person.fullName,
+          firstName: person.firstName,
+          lastName: person.lastName,
+          email: person.email,
+          documentType: person.documentType,
+          documentNumber: person.documentNumber,
+          epikId: person.epikId,
+          birthDate: person.birthDate,
+          kind: person.kind,
+          stage: person.stage,
+          anonymizedAt: person.anonymizedAt,
+          membershipStatus: membership.status,
+          firstTermId: membership.firstTermId,
+        })
+        .from(person)
+        .leftJoin(membership, eq(membership.personId, person.id))
+        .where(where)
+        .orderBy(asc(person.fullName)),
+      countPeople(where),
+    ),
     termCodesById(),
   ]);
   const committeesByPerson = current
-    ? await currentCommitteesFor(
+    ? await committeeLabelsFor(
         rows.map((row) => row.id),
         current.id,
       )
     : new Map<string, string[]>();
   return {
-    total: total?.n ?? 0,
-    rows: rows.map((row) => ({
-      id: row.id,
+    total,
+    rows: rows.map(({ anonymizedAt, firstTermId, ...row }) => ({
+      ...row,
       fullName: row.fullName ?? "",
-      firstName: row.firstName,
-      lastName: row.lastName,
-      email: row.email,
-      documentType: row.documentType,
-      documentNumber: row.documentNumber,
-      epikId: row.epikId,
-      birthDate: row.birthDate,
-      kind: row.kind,
-      stage: row.stage,
-      membershipStatus: row.membershipStatus,
-      firstTermCode: row.firstTermId ? (termCodes.get(row.firstTermId) ?? null) : null,
+      firstTermCode: firstTermId ? (termCodes.get(firstTermId) ?? null) : null,
       committees: committeesByPerson.get(row.id) ?? [],
-      anonymized: row.anonymizedAt !== null,
+      anonymized: anonymizedAt !== null,
     })),
   };
 }
 
 /** "A3 · General" por persona en un término (pertenencias vivas). */
-export async function currentCommitteesFor(
+async function committeeLabelsFor(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
-  if (personIds.length === 0) {
-    return map;
-  }
-  const rows = await getDb()
-    .select({
-      id: committeeMembership.id,
-      personId: committeeMembership.personId,
-      name: committee.name,
-      role: committeeRole.label,
-    })
-    .from(committeeMembership)
-    .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-    .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-    .where(
-      and(
-        inArray(committeeMembership.personId, personIds),
-        eq(committeeMembership.termId, termId),
-        isNull(committeeMembership.leftAt),
-      ),
-    )
-    .orderBy(asc(committee.name));
-  const roles = await listLiveRolesByMembership(
-    getDb(),
-    rows.map((row) => row.id),
+  return groupBy(
+    await listLiveCommitteesOf(personIds, termId),
+    (row) => row.personId,
+    (row) => `${row.name} · ${committeeRolesLabel(row.roles, row.roleLabel)}`,
   );
-  for (const row of rows) {
-    const list = map.get(row.personId) ?? [];
-    list.push(`${row.name} · ${committeeRolesLabel(rolesOf(roles, row.id), row.role)}`);
-    map.set(row.personId, list);
-  }
-  return map;
 }
 
 export async function getPersonRecord(
@@ -409,11 +359,9 @@ export async function getPersonRecord(
 }
 
 /**
- * Para quien va a escribir texto que la persona aportó (ADR-114 regla 4): dice si ya fue anonimizada
- * y la toma con candado compartido de fila hasta el fin de la transacción. `anonymizePerson` la toma
- * `for update`, así que se serializan: o la anonimización ya pasó y se ve aquí, o espera a que esta
- * transacción termine y su aviso encuentra el texto ya escrito. Compartido y no `for update`: no hace
- * cola con quien solo referencia a la persona por clave foránea. `null` si la persona no existe.
+ * Para quien va a escribir texto que la persona aportó (ADR-114): dice si ya fue anonimizada, y la
+ * toma compartida hasta el fin de la transacción para serializarse con el `for update` de
+ * `anonymizePerson` sin hacer cola con quien solo la referencia por clave foránea.
  */
 export async function lockPersonAnonymization(
   tx: Tx,

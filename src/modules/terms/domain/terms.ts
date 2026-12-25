@@ -1,8 +1,11 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, ne } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { onDuplicate } from "@/db/errors";
+import { containsText } from "@/db/filters";
+import { advisoryLock } from "@/db/locks";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -32,28 +35,18 @@ export const termInputSchema = z
 
 export type TermInput = z.infer<typeof termInputSchema>;
 
-export interface TermListParams {
+interface TermListParams extends PageRequest {
   q: string;
-  page: number;
-  pageSize: number;
 }
 
-export async function listTerms(
-  params: TermListParams,
-): Promise<{ rows: TermRow[]; total: number }> {
-  const where = params.q ? ilike(term.code, `%${params.q}%`) : undefined;
+export async function listTerms(params: TermListParams): Promise<Page<TermRow>> {
+  const where = containsText(params.q, term.code);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(term)
-      .where(where)
-      .orderBy(desc(term.startsOn))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(term).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(term).where(where).orderBy(desc(term.startsOn)),
+    db.$count(term, where),
+  );
 }
 
 export async function getTerm(id: string, exec: Executor = getDb()): Promise<TermRow | null> {
@@ -76,15 +69,13 @@ export async function findTermContaining(
 }
 
 /**
- * El término que contiene un día, leído por el pool y compartido dentro de un render de servidor
- * (ADR-121 regla 11): el layout, la página y el título de un mismo request preguntan por el término
- * de hoy cada uno por su lado. La clave es el día, un texto, así que dos llamadas del mismo render
- * coinciden aunque cada una arme su propia fecha. Fuera de un render (un trabajo, un script, una
- * action antes de volver a pintar, una prueba) `cache` no guarda nada y cada llamada consulta.
+ * El término que contiene un día, compartido dentro de un render de servidor (ADR-121). La clave es
+ * un texto para que dos llamadas coincidan aunque cada una arme su fecha. Fuera de un render
+ * `cache` no guarda nada.
  */
 const termContainingForRender = cache((date: string) => findTermContaining(date));
 
-/** El término de hoy en Bogotá (ADR-004), o null si ninguno lo contiene. */
+/** El término de hoy en Bogotá, o null si ninguno lo contiene. */
 export async function getCurrentTerm(now = new Date(), exec?: Executor): Promise<TermRow | null> {
   const date = todayKey(now);
   // Una transacción lee por su conexión y ve lo que ella misma escribió: eso no se comparte.
@@ -103,6 +94,10 @@ export async function listAllTerms(exec: Executor = getDb()): Promise<TermRow[]>
   return exec.select().from(term).orderBy(desc(term.startsOn));
 }
 
+export async function termCodesById(): Promise<Map<string, string>> {
+  return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
+}
+
 /** Fechas convencionales de un término que no existe: semestre 1 de enero a junio, 2 de julio a diciembre (ADR-034). */
 export function conventionalTermDates(code: string): { startsOn: string; endsOn: string } {
   const year = code.slice(0, 4);
@@ -112,30 +107,21 @@ export function conventionalTermDates(code: string): { startsOn: string; endsOn:
 }
 
 function toValues(input: TermInput) {
-  return {
-    code: input.code,
-    semester: semesterFromCode(input.code),
-    startsOn: input.startsOn,
-    endsOn: input.endsOn,
-    requiredOrdinaryAssemblies: input.requiredOrdinaryAssemblies,
-    permanenceGeneralNominal: input.permanenceGeneralNominal,
-    permanenceCommitteeNominal: input.permanenceCommitteeNominal,
-  };
+  return { ...input, semester: semesterFromCode(input.code) };
 }
 
 /**
- * El candado del calendario de términos (ADR-118 regla 26): crear y editar comprueban el solape y
- * escriben con él tomado, así que dos altas a la vez no dejan un mismo día en dos términos. Va antes
- * que la fila de cualquier término y dura hasta que termina la transacción.
+ * El candado del calendario de términos (ADR-118): crear y editar comprueban el solape y escriben
+ * con él tomado. Va antes que la fila de cualquier término.
  */
 async function lockTermCalendar(tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('term-calendar', 0))`);
+  await advisoryLock(tx, "term-calendar");
 }
 
 /**
- * Rechaza las fechas que comparten algún día con otro término; los dos extremos cuentan. Se llama con
- * el candado del calendario tomado. El término con el mismo código no entra: ese choque lo dice el
- * índice único con su propio texto (T-293).
+ * Rechaza las fechas que comparten algún día con otro término, extremos incluidos. Se llama con el
+ * candado del calendario tomado. El término con el mismo código no entra: ese choque lo dice el
+ * índice único (T-293).
  */
 async function assertNoOverlap(tx: Tx, input: TermInput, ownId: string | null): Promise<void> {
   const [other] = await tx
@@ -156,6 +142,8 @@ async function assertNoOverlap(tx: Tx, input: TermInput, ownId: string | null): 
   }
 }
 
+const rejectTakenCode = onDuplicate("term_code_unique", t("T-293"), "code");
+
 export async function createTerm(ctx: CommandContext, input: TermInput): Promise<{ id: string }> {
   await lockTermCalendar(ctx.tx);
   await assertNoOverlap(ctx.tx, input, null);
@@ -164,45 +152,29 @@ export async function createTerm(ctx: CommandContext, input: TermInput): Promise
     .from(pointSeparationPolicy)
     .where(eq(pointSeparationPolicy.id, "GH_GAMER"));
   if (!policy) throw new Error("Falta la frontera de separación de GH Points y Juegos");
-  try {
-    const [row] = await ctx.tx
+  const values = toValues(input);
+  const row = await writtenRow(
+    ctx.tx
       .insert(term)
-      .values({ ...toValues(input), gamePointsSeparated: input.code >= policy.firstTermCode })
-      .returning({ id: term.id });
-    if (!row) {
-      throw new Error("No se pudo crear el término");
-    }
-    await ctx.audit({
-      action: "term.created",
-      entityType: "term",
-      entityId: row.id,
-      after: toValues(input),
-    });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "term_code_unique")) {
-      throw new DomainError(t("T-293"), "code");
-    }
-    throw error;
-  }
+      .values({ ...values, gamePointsSeparated: input.code >= policy.firstTermCode })
+      .returning({ id: term.id })
+      .catch(rejectTakenCode),
+  );
+  await ctx.audit({
+    action: "term.created",
+    entityType: "term",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
 }
 
 export async function updateTerm(ctx: CommandContext, id: string, input: TermInput): Promise<void> {
   await lockTermCalendar(ctx.tx);
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(term).where(eq(term.id, id)));
   await assertNoOverlap(ctx.tx, input, id);
   const values = toValues(input);
-  try {
-    await ctx.tx.update(term).set(values).where(eq(term.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "term_code_unique")) {
-      throw new DomainError(t("T-293"), "code");
-    }
-    throw error;
-  }
+  await ctx.tx.update(term).set(values).where(eq(term.id, id)).catch(rejectTakenCode);
   await ctx.audit({
     action: "term.updated",
     entityType: "term",
@@ -212,10 +184,14 @@ export async function updateTerm(ctx: CommandContext, id: string, input: TermInp
   });
 }
 
-/** El código del término siguiente: 2026-1 → 2026-2, 2026-2 → 2027-1. */
 export function nextTermCode(code: string): string {
   const year = Number.parseInt(code.slice(0, 4), 10);
   return semesterFromCode(code) === 1 ? `${year}-2` : `${year + 1}-1`;
+}
+
+export function previousTermCode(code: string): string {
+  const year = Number.parseInt(code.slice(0, 4), 10);
+  return semesterFromCode(code) === 2 ? `${year}-1` : `${year - 1}-2`;
 }
 
 /**
@@ -254,15 +230,20 @@ export async function lockTermPoints(
   termId: string,
   mode: "shared" | "exclusive" = "shared",
 ): Promise<TermRow> {
-  const [row] = await tx
-    .select()
-    .from(term)
-    .where(eq(term.id, termId))
-    .for(mode === "shared" ? "share" : "update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
+  return requireRow(
+    tx
+      .select()
+      .from(term)
+      .where(eq(term.id, termId))
+      .for(mode === "shared" ? "share" : "update"),
+  );
+}
+
+/** Los puntos del término ya se cerraron. Se reconoce por el tipo, nunca por el texto. */
+export class TermPointsClosedError extends DomainError {
+  constructor() {
+    super(t("T-629"));
   }
-  return row;
 }
 
 /**
@@ -276,29 +257,18 @@ export async function lockOpenTermPoints(
 ): Promise<TermRow> {
   const row = await lockTermPoints(tx, termId, mode);
   if (row.pointsClosedAt) {
-    throw new DomainError(t("T-629"));
+    throw new TermPointsClosedError();
   }
   return row;
 }
 
-/** Reserva el cierre antes de liquidar sus premios pendientes, sin estampar todavía el término. */
-export async function lockOpenTermForClosing(tx: Tx, termId: string): Promise<TermRow> {
-  return lockOpenTermPoints(tx, termId, "exclusive");
-}
-
-/** Estampa el cierre de puntos (ADR-004): desde ahí el ledger del término no acepta entradas. Sin reapertura. */
+/** Estampa el cierre de puntos: desde ahí el ledger del término no acepta entradas. Sin reapertura. */
 export async function closeTermPoints(
   ctx: CommandContext,
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  if (before.pointsClosedAt) {
-    throw new DomainError(t("T-629"));
-  }
+  const before = await lockOpenTermPoints(ctx.tx, id, "exclusive");
   await ctx.tx.update(term).set({ pointsClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.points-closed",
@@ -310,28 +280,29 @@ export async function closeTermPoints(
   return { ...before, pointsClosedAt: at };
 }
 
+/** La permanencia se cierra una sola vez y con los puntos ya cerrados. */
+export function assertPermanenceClosable(row: TermRow): void {
+  if (!row.pointsClosedAt) {
+    throw new DomainError(t("T-799", { término: row.code }));
+  }
+  if (row.permanenceClosedAt) {
+    throw new DomainError(
+      t("T-808", { término: row.code, fecha: row.permanenceClosedAt.toISOString() }),
+    );
+  }
+}
+
 /**
- * Estampa el cierre de permanencia (ADR-036 regla 9): exige los puntos cerrados; sin reapertura. Toma
- * la fila del término antes de leerla, como el cierre de puntos: un segundo cierre espera y recibe
- * T-808 (ADR-118 regla 27).
+ * Estampa el cierre de permanencia, que no se reabre. Toma la fila del término antes de leerla: un
+ * segundo cierre espera y recibe T-808.
  */
 export async function closeTermPermanence(
   ctx: CommandContext,
   id: string,
   at = new Date(),
 ): Promise<TermRow> {
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  if (!before.pointsClosedAt) {
-    throw new DomainError(t("T-799", { término: before.code }));
-  }
-  if (before.permanenceClosedAt) {
-    throw new DomainError(
-      t("T-808", { término: before.code, fecha: before.permanenceClosedAt.toISOString() }),
-    );
-  }
+  const before = await lockTermPoints(ctx.tx, id, "exclusive");
+  assertPermanenceClosable(before);
   await ctx.tx.update(term).set({ permanenceClosedAt: at }).where(eq(term.id, id));
   await ctx.audit({
     action: "term.permanence-closed",

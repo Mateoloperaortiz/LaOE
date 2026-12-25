@@ -1,0 +1,170 @@
+import {
+  type CommitteeRoleRow,
+  type EligibleMember,
+  listCommitteeRoles,
+  type RosterMember,
+  searchEligibleMembers,
+} from "@/modules/people";
+import { requireConfig } from "@/modules/system";
+import { ResourcePanel } from "@/shared/admin-kit";
+import { t } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { LabeledField } from "@/shared/ui/LabeledField";
+import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { RoleCheckboxes } from "../../../_kit/role-checkboxes";
+import { addMemberAction, requestRemovalAction, setRolesAction } from "../actions";
+import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
+import { areaHref } from "./href";
+
+export async function RolesPanel({
+  frame,
+  member,
+  committeeName,
+  canDirect,
+}: {
+  frame: PanelFrame;
+  member: RosterMember;
+  committeeName: string;
+  canDirect: boolean;
+}) {
+  return (
+    <CommitteePanel
+      frame={frame}
+      title={t("T-2181", { nombre: member.fullName, comité: committeeName })}
+      action={setRolesAction}
+      personId={member.personId}
+    >
+      <RoleCheckboxes
+        idPrefix={`cargos-${member.personId}`}
+        roles={await listCommitteeRoles()}
+        held={member.roles}
+        canDirect={canDirect}
+      />
+      {canDirect ? null : <p className="text-sm text-tinta-suave">{t("T-2167")}</p>}
+    </CommitteePanel>
+  );
+}
+
+export function RemovalPanel({ frame, member }: { frame: PanelFrame; member: RosterMember }) {
+  return (
+    <CommitteePanel
+      frame={frame}
+      title={t("T-2156", { nombre: member.fullName })}
+      action={requestRemovalAction}
+      submit={t("T-2159")}
+      personId={member.personId}
+    >
+      <p className="max-w-prose text-sm text-tinta-suave">{t("T-2157")}</p>
+      <LabeledField label={t("T-2158")}>
+        <textarea
+          name="reason"
+          rows={4}
+          required
+          minLength={2}
+          maxLength={500}
+          className={inputClass}
+        />
+      </LabeledField>
+    </CommitteePanel>
+  );
+}
+
+const MIN_QUERY = 2;
+
+export async function AddPanel({
+  frame: { slug, area, error },
+  committeeId,
+  termId,
+  q,
+  canDirect,
+}: {
+  frame: PanelFrame;
+  committeeId: string;
+  termId: string | undefined;
+  q: string;
+  canDirect: boolean;
+}) {
+  const searched = q.length >= MIN_QUERY;
+  const [candidates, roles, max] = await Promise.all([
+    searched && termId ? searchEligibleMembers(committeeId, termId, q) : [],
+    canDirect ? listCommitteeRoles() : null,
+    requireConfig("committees.max"),
+  ]);
+  return (
+    <ResourcePanel title={t("T-2147")} closeHref={areaHref(slug, area)}>
+      <div className="flex flex-col gap-4">
+        <ActionForm
+          key={q}
+          method="get"
+          action={`/admin/comites/${slug}`}
+          className="flex flex-col gap-3"
+        >
+          <HiddenFields values={{ area, accion: "agregar" }} />
+          <LabeledField label={t("T-2148")}>
+            <input
+              name="q"
+              defaultValue={q}
+              minLength={MIN_QUERY}
+              required
+              className={inputClass}
+            />
+          </LabeledField>
+          <div>
+            <button type="submit" className="boton-secundario">
+              {t("T-2149")}
+            </button>
+          </div>
+        </ActionForm>
+        <ErrorNotice>{error}</ErrorNotice>
+        {searched && candidates.length === 0 ? (
+          <p className="text-tinta-suave">{t("T-2150")}</p>
+        ) : null}
+        {candidates.length > 0 ? (
+          <ul className="flex list-none flex-col gap-3 p-0">
+            {candidates.map((candidate) => (
+              <li
+                key={candidate.id}
+                className="flex flex-col gap-3 rounded-xl border border-borde p-3"
+              >
+                <span className="font-semibold">{candidate.fullName}</span>
+                {candidate.committeeCount >= max ? (
+                  <span className="text-sm text-tinta-suave">{t("T-2151", { max })}</span>
+                ) : (
+                  <AddForm slug={slug} q={q} candidate={candidate} roles={roles} />
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </ResourcePanel>
+  );
+}
+
+/** Sin `roles`, la persona entra como miembro. */
+function AddForm({
+  slug,
+  q,
+  candidate,
+  roles,
+}: {
+  slug: string;
+  q: string;
+  candidate: EligibleMember;
+  roles: CommitteeRoleRow[] | null;
+}) {
+  return (
+    <ActionForm action={addMemberAction} className="flex flex-col gap-3">
+      <HiddenFields values={{ slug, personId: candidate.id, q }} />
+      {roles ? (
+        <RoleCheckboxes idPrefix={`agregar-${candidate.id}`} roles={roles} held={[]} />
+      ) : null}
+      <div>
+        <SubmitButton className="boton-primario">{t("T-2147")}</SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}

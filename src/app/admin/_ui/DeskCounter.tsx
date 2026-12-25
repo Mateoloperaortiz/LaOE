@@ -1,0 +1,33 @@
+import { loadDesk } from "@/app/admin/_kit/desk";
+import { t, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { InboxIcon } from "@/shared/ui/icons/InboxIcon";
+
+// Llega en streaming: el layout lo envuelve en `Suspense` para que leer la Mesa no demore ninguna
+// página (ADR-159); mientras tanto se ve el enlace sin número. Solo se recalcula cuando el layout
+// vuelve a pintarse, como después de una acción.
+
+export function DeskLink({ total }: { total: number | null }) {
+  const [one, other] = tList("T-5047");
+  return (
+    <Link
+      href="/admin/mesa"
+      className="admin-desk"
+      aria-label={total === null ? t("T-5044") : formatCount(total, { one, other })}
+    >
+      <InboxIcon size={18} />
+      <span className="admin-desk-label">{t("T-5044")}</span>
+      {total ? (
+        <span className="admin-desk-count" aria-hidden="true">
+          {total > 99 ? "99+" : total}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+export async function DeskCounter() {
+  const desk = await loadDesk();
+  return <DeskLink total={desk.total} />;
+}

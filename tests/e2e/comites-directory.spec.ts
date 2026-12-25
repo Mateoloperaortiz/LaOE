@@ -1,12 +1,18 @@
 import { mkdir } from "node:fs/promises";
 import { expect } from "@playwright/test";
-import { t } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
+import { buttonClass } from "@/shared/ui/Button";
+import { chipClass } from "@/shared/ui/Chip";
 import { seedCommittee } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
+
+type ProbedWindow = typeof window & { __themeTransitionEvents: string[] };
 
 test("busca sin tildes, conserva los comités propios y permite recuperar la lista", async ({
   page,
@@ -45,6 +51,7 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/app/comites");
   await page.evaluate(() => document.fonts.ready);
+  const requestButton = page.getByRole("button", { name: tList("T-5154")[4], exact: true });
   const screenshotDir = process.env.COMMITTEES_REVIEW_DIR;
   if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
   for (const [width, theme, name] of [
@@ -55,15 +62,29 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
     [1979, "light", "user-1979"],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.evaluate((value) => {
-      document.documentElement.dataset.theme = value;
-      window.scrollTo(0, 0);
-    }, theme);
+    await switchTheme(page, theme);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const transitionState = await requestButton.evaluate((button) => {
+      const style = getComputedStyle(button);
+      const running = button
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            ["color", "background-color"].includes(animation.transitionProperty),
+        );
+      return {
+        running,
+        property: style.transitionProperty,
+        durationMs: Number.parseFloat(style.transitionDuration) * 1000,
+      };
+    });
+    expect(transitionState.running).toBe(false);
+    expect(transitionState.property).toContain("background-color");
+    expect(transitionState.durationMs).toBeGreaterThan(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-309"));
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    );
-    await sinViolaciones(page);
+    await expectNoOverflow(page);
+    await expectNoViolations(page);
     if (screenshotDir) {
       await page.screenshot({
         path: `${screenshotDir}/${name}.png`,
@@ -78,9 +99,112 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expectNoOverflow(page);
   await expect(page.getByRole("searchbox")).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
+});
+
+test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devuelve después", async ({
+  page,
+}) => {
+  await page.goto("/app/comites");
+  await page.evaluate(() => document.fonts.ready);
+  // Los controles se arman con las clases de los componentes. El lanzador corre con la condición
+  // `react-server`, donde `react-dom/server` no se puede importar para pintarlos desde el spec. La
+  // pista del interruptor lleva las clases de color y transición de `Switch` (Choice.tsx).
+  const sampleHtml = `
+    <div id="e2e-theme-controls" class="mt-6 flex flex-wrap items-center gap-3">
+      <button type="button" id="e2e-theme-button" class="${buttonClass()}">Acción principal</button>
+      <button type="button" aria-pressed="true" id="e2e-theme-chip-selected" class="${chipClass({ selected: true })}">Todo</button>
+      <button type="button" aria-pressed="false" id="e2e-theme-chip-idle" class="${chipClass()}">Comités</button>
+      <span aria-hidden="true" id="e2e-theme-switch-track" class="inline-flex h-6 w-11 rounded-full bg-tinta-secundaria transition-colors"></span>
+    </div>`;
+  await page.evaluate((html) => {
+    const main = document.querySelector("#member-content");
+    if (!main) throw new Error("falta #member-content");
+    main.insertAdjacentHTML("beforeend", html);
+    const probes: [string, Element | null][] = [
+      ["button", main.querySelector("#e2e-theme-button")],
+      ["chip-selected", main.querySelector("#e2e-theme-chip-selected")],
+      ["chip-idle", main.querySelector("#e2e-theme-chip-idle")],
+      ["choice", main.querySelector("#e2e-theme-switch-track")],
+    ];
+    for (const [name, el] of probes) {
+      if (!el) throw new Error(`falta el elemento ${name}`);
+      el.setAttribute("data-theme-probe", name);
+    }
+  }, sampleHtml);
+
+  const readProbes = () =>
+    page.evaluate(() => {
+      const names = ["button", "chip-selected", "chip-idle", "choice"] as const;
+      return Object.fromEntries(
+        names.map((name) => {
+          const el = document.querySelector(`[data-theme-probe="${name}"]`);
+          if (!el) throw new Error(`falta sonda ${name}`);
+          const style = getComputedStyle(el);
+          const running = el
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation instanceof CSSTransition &&
+                ["color", "background-color"].includes(animation.transitionProperty),
+            ).length;
+          return [
+            name,
+            {
+              backgroundColor: style.backgroundColor,
+              property: style.transitionProperty,
+              durationMs: Number.parseFloat(style.transitionDuration) * 1000,
+              running,
+            },
+          ];
+        }),
+      );
+    });
+
+  const readTransitionEvents = () =>
+    page.evaluate(() => (window as ProbedWindow).__themeTransitionEvents);
+
+  await switchTheme(page, "light");
+  const light = await readProbes();
+  for (const probe of Object.values(light)) {
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.running).toBe(0);
+  }
+
+  await page.evaluate(() => {
+    const events: string[] = [];
+    (window as ProbedWindow).__themeTransitionEvents = events;
+    for (const el of document.querySelectorAll<HTMLElement>("[data-theme-probe]")) {
+      el.addEventListener("transitionrun", (event) => {
+        events.push(`${el.getAttribute("data-theme-probe")}:${event.propertyName}`);
+      });
+    }
+  });
+
+  await switchTheme(page, "dark");
+  const dark = await readProbes();
+  expect(await readTransitionEvents()).toEqual([]);
+  for (const [name, probe] of Object.entries(dark)) {
+    expect(probe.running).toBe(0);
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.backgroundColor).not.toBe(light[name]?.backgroundColor);
+  }
+  await expectNoViolations(page);
+
+  await switchTheme(page, "light");
+  const restored = await readProbes();
+  expect(await readTransitionEvents()).toEqual([]);
+  for (const [name, probe] of Object.entries(restored)) {
+    expect(probe.running).toBe(0);
+    expect(probe.property).toContain("background-color");
+    expect(probe.durationMs).toBeGreaterThan(0);
+    expect(probe.backgroundColor).toBe(light[name]?.backgroundColor);
+  }
+  await expectNoViolations(page);
 });
 
 test("nombres extensos y presentaciones largas conservan la acción y el contenido accesible", async ({
@@ -105,7 +229,7 @@ test("nombres extensos y presentaciones largas conservan la acción y el conteni
     const bounds = await card.boundingBox();
     expect(bounds).not.toBeNull();
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (process.env.COMMITTEES_REVIEW_DIR)
       await page.screenshot({
         path: `${process.env.COMMITTEES_REVIEW_DIR}/long-content-${width}.png`,

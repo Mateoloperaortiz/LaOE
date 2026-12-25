@@ -2,9 +2,9 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
-  confirmUpload,
+  confirmUploadAs,
   getPublicMediaRef,
   listReadyPublicMedia,
   prepareUpload,
@@ -12,13 +12,12 @@ import {
 } from "@/modules/content/domain/media";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
-import { lockPersonAnonymization } from "@/modules/people";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
-import { tList } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { t, tList } from "@/shared/copy";
 import { IMAGE_MAX_OUTPUT_PIXELS } from "@/shared/lib/image-decoder";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -26,20 +25,28 @@ import { truncateAll } from "./db";
 
 const keys: string[] = [];
 
-async function uploadDirect(
-  bytes: Buffer | string,
-  contentType: string,
-  filename: string,
-  byteSize: number,
-) {
-  const prepared = await prepareUpload({ filename, contentType, byteSize, visibility: "PUBLIC" });
+/** Sube el archivo como PNG, sin confirmarlo, y devuelve su clave. */
+async function uploadDirect(bytes: Buffer | string, filename: string) {
+  const contentType = "image/png";
+  const prepared = await prepareUpload({
+    filename,
+    contentType,
+    byteSize: Buffer.byteLength(bytes),
+    visibility: "PUBLIC",
+  });
   keys.push(prepared.key);
   await uploadAsBrowser(prepared, { bytes, contentType, filename });
   return prepared.key;
 }
 
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
+function confirmMedia(key: string, filename: string, visibility: "PUBLIC" | "PRIVATE") {
+  return confirmUploadAs(
+    SYSTEM_ACTOR,
+    { key, filename, visibility, purpose: "media" },
+    { by: "ADMIN" },
+    ownerCheck,
+  );
+}
 
 describe("medios", () => {
   beforeEach(truncateAll);
@@ -72,7 +79,7 @@ describe("medios", () => {
         byteSize: 10_000,
         visibility: "PUBLIC",
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-361"));
     await expect(
       prepareUpload({
         filename: "a.png",
@@ -80,23 +87,16 @@ describe("medios", () => {
         byteSize: 100,
         visibility: "PUBLIC",
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-362"));
   });
 
   it("confirma una subida, genera las variantes por outbox y resuelve el 302 por ancho", async () => {
     const png = await noisePng(1200, 800);
-    const key = await uploadDirect(png, "image/png", "portada.png", png.byteLength);
+    const key = await uploadDirect(png, "portada.png");
 
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      confirmUpload(
-        ctx,
-        { key, filename: "portada.png", visibility: "PUBLIC", purpose: "media" },
-        { by: "ADMIN" },
-        ownerCheck,
-      ),
-    );
-    let [asset] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
-    expect(asset).toMatchObject({
+    const { id } = await confirmMedia(key, "portada.png", "PUBLIC");
+    const [pending] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
+    expect(pending).toMatchObject({
       status: "PENDING",
       contentType: "image/png",
       byteSize: png.byteLength,
@@ -108,25 +108,18 @@ describe("medios", () => {
         and(eq(outbox.eventType, "media.process"), eq(outbox.dedupeKey, `media.process:${id}`)),
       );
     expect(job?.payload).toEqual({ assetId: id });
-    // Confirmar dos veces la misma clave falla con el texto del inventario.
-    await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        confirmUpload(
-          ctx,
-          { key, filename: "portada.png", visibility: "PUBLIC", purpose: "media" },
-          { by: "ADMIN" },
-          ownerCheck,
-        ),
-      ),
-    ).rejects.toBeInstanceOf(DomainError);
+    // Confirmar dos veces la misma clave falla por repetida: si faltara el objeto, el texto sería el mismo.
+    await expect(confirmMedia(key, "portada.png", "PUBLIC")).rejects.toThrow(t("T-363"));
+    expect(await headObject(key)).not.toBeNull();
+    expect(await getDb().select().from(mediaAsset)).toHaveLength(1);
 
     // Todavía no está lista: la entrega responde 404.
     expect(await resolveMediaRedirect(id, 960, { authenticated: false })).toEqual({ status: 404 });
 
     expect(await processMedia(id)).toBe("ready");
-    [asset] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
+    const [asset] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
     expect(asset).toMatchObject({ status: "READY", width: 1200, height: 800, error: null });
-    // 1600 agrandaría; `full` es la completa, que se entrega en lugar del original (ADR-114 regla 8).
+    // 1600 agrandaría; `full` es la completa, que se entrega en lugar del original (ADR-114).
     expect(Object.keys(asset?.variants ?? {}).sort()).toEqual(["full", "w480", "w960"]);
     for (const variant of Object.values(asset?.variants ?? {})) {
       keys.push(variant.key);
@@ -134,7 +127,6 @@ describe("medios", () => {
       expect(variant.byteSize).toBeGreaterThan(0);
     }
     expect(asset?.variants.w480?.height).toBe(320);
-    // Procesar de nuevo no repite el trabajo.
     expect(await processMedia(id)).toBe("skipped");
 
     const exact = await resolveMediaRedirect(id, 960, { authenticated: false });
@@ -156,15 +148,8 @@ describe("medios", () => {
 
   it("marca FAILED sin reintento un objeto que no es una imagen y exige sesión para lo privado", async () => {
     const text = "esto no es una imagen ".repeat(400); // > 5 KB
-    const key = await uploadDirect(text, "image/png", "falso.png", Buffer.byteLength(text));
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      confirmUpload(
-        ctx,
-        { key, filename: "falso.png", visibility: "PRIVATE", purpose: "media" },
-        { by: "ADMIN" },
-        ownerCheck,
-      ),
-    );
+    const key = await uploadDirect(text, "falso.png");
+    const { id } = await confirmMedia(key, "falso.png", "PRIVATE");
     expect(await processMedia(id)).toBe("failed");
     const [asset] = await getDb().select().from(mediaAsset).where(eq(mediaAsset.id, id));
     expect(asset?.status).toBe("FAILED");
@@ -172,15 +157,8 @@ describe("medios", () => {
     expect(await resolveMediaRedirect(id, null, { authenticated: true })).toEqual({ status: 404 });
 
     const png = await noisePng(300, 200);
-    const privateKey = await uploadDirect(png, "image/png", "privada.png", png.byteLength);
-    const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      confirmUpload(
-        ctx,
-        { key: privateKey, filename: "privada.png", visibility: "PRIVATE", purpose: "media" },
-        { by: "ADMIN" },
-        ownerCheck,
-      ),
-    );
+    const privateKey = await uploadDirect(png, "privada.png");
+    const created = await confirmMedia(privateKey, "privada.png", "PRIVATE");
     expect(await processMedia(created.id)).toBe("ready");
     expect(await resolveMediaRedirect(created.id, null, { authenticated: false })).toEqual({
       status: 403,
@@ -201,15 +179,8 @@ describe("medios", () => {
     })
       .png()
       .toBuffer();
-    const key = await uploadDirect(png, "image/png", "enorme.png", png.byteLength);
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      confirmUpload(
-        ctx,
-        { key, filename: "enorme.png", visibility: "PUBLIC", purpose: "media" },
-        { by: "ADMIN" },
-        ownerCheck,
-      ),
-    );
+    const key = await uploadDirect(png, "enorme.png");
+    const { id } = await confirmMedia(key, "enorme.png", "PUBLIC");
 
     // El job corre por el outbox y termina: un fallo del handler rompería el drenado.
     await drainOutbox();
@@ -223,8 +194,8 @@ describe("medios", () => {
   });
 
   it("un medio alto y angosto queda listo con cada variante dentro del tope de píxeles de salida", async () => {
-    // 1600 × 16.000 con transparencia: 25,6 megapíxeles que pasan el tope de entrada y el presupuesto
-    // de memoria. Reducir a un ancho no le acotaba el alto (DT-107, ADR-119 regla 10).
+    // 1600 × 16.000 con transparencia: 25,6 megapíxeles que pasan el tope de entrada y el
+    // presupuesto de memoria. Reducir a un ancho no le acota el alto (ADR-119).
     const png = await sharp({
       create: {
         width: 1600,
@@ -235,15 +206,8 @@ describe("medios", () => {
     })
       .png()
       .toBuffer();
-    const key = await uploadDirect(png, "image/png", "alta.png", png.byteLength);
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      confirmUpload(
-        ctx,
-        { key, filename: "alta.png", visibility: "PUBLIC", purpose: "media" },
-        { by: "ADMIN" },
-        ownerCheck,
-      ),
-    );
+    const key = await uploadDirect(png, "alta.png");
+    const { id } = await confirmMedia(key, "alta.png", "PUBLIC");
 
     await drainOutbox();
 

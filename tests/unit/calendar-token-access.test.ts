@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext } from "@/db/tx";
 import {
   getOrCreateCalendarToken,
   rotateCalendarTokenAs,
@@ -16,14 +15,22 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/people", async () => {
-  const { canParticipate } = await import("@/modules/people/domain/access-pure");
-  return { canParticipate, getMembershipRef: state.membership, lockMembershipCycle: state.lock };
+  const { belongsToday, canParticipate, participatesToday } = await import(
+    "@/modules/people/domain/access-pure"
+  );
+  return {
+    belongsToday,
+    canParticipate,
+    participatesToday,
+    getMembershipRef: state.membership,
+    lockMembershipCycle: state.lock,
+  };
 });
 vi.mock("@/db/client", () => ({ getDb: () => state.db }));
 vi.mock("@/db/tx", () => ({
   SYSTEM_ACTOR: { personId: null },
-  runCommand: async (_actor: unknown, command: (ctx: CommandContext) => Promise<unknown>) =>
-    command({ tx: state.db, audit: state.audit } as unknown as CommandContext),
+  runCommand: (_actor: unknown, command: (ctx: unknown) => Promise<unknown>) =>
+    command({ tx: state.db, audit: state.audit }),
 }));
 
 beforeEach(() => {
@@ -87,8 +94,8 @@ describe("elegibilidad del token del calendario", () => {
     expect(state.audit).not.toHaveBeenCalled();
   });
 
-  // La segunda mitad de ADR-116 regla 15: un token «o se escribe antes de que la baja confirme, o se
-  // rechaza». La comprobación previa lee sin candado; la que decide es la que se hace con él tomado.
+  // Un token se escribe antes de que la baja confirme o se rechaza (ADR-116): decide la
+  // comprobación hecha con el candado tomado, no la previa.
   it.each([
     ["ya salió", { status: "INACTIVE", anonymizedAt: null }],
     ["entró en licencia", { status: "ON_LEAVE", anonymizedAt: null }],

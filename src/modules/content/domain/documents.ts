@@ -1,18 +1,14 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import {
-  deleteObject,
-  getObject,
-  headObject,
-  presignRead,
-  presignUpload,
-} from "@/shared/adapters/storage";
+import { containsText } from "@/db/filters";
+import { countOf, type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext } from "@/db/tx";
+import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { document, documentArticle, mediaAsset } from "../schema";
 import {
   ARTICLES_FORMAT,
@@ -23,31 +19,31 @@ import {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_MIN_BYTES,
   documentKey,
+  imageAssetIds,
   isPdfHeader,
   parseArticlesJson,
 } from "./documents-pure";
-import { DELIVERY, UPLOAD_EXPIRY_SECONDS } from "./media-pure";
+import { type PreparedUpload, type SignedRedirect, signUpload } from "./media";
+import { DELIVERY } from "./media-pure";
 
-// Normativa (ADR-034 regla 9): el PDF firmado sube directo al bucket privado con un POST prefirmado
-// propio, se confirma con HEAD + cabecera %PDF- + sha256, y sus artículos se cargan desde el JSON del
-// extractor. El lector abre el PDF por una URL prefirmada de 10 minutos.
+// Normativa (ADR-034): el PDF firmado sube directo al bucket privado y sus artículos se cargan desde el
+// JSON del extractor.
 
 export type DocumentRow = typeof document.$inferSelect;
 export type ArticleRow = typeof documentArticle.$inferSelect;
+
+export function unitTitle(unit: Pick<ArticleRow, "unitType" | "number" | "title">): string {
+  if (unit.unitType === "SECTION") return unit.title;
+  const article = t("T-397", { n: unit.number ?? "" });
+  return unit.title ? `${article} · ${unit.title}` : article;
+}
 
 export const prepareDocumentSchema = z.object({
   filename: z.string().trim().min(1).max(200),
   byteSize: z.number().int().positive(),
 });
 
-export type PrepareDocumentInput = z.infer<typeof prepareDocumentSchema>;
-
-export interface PreparedDocumentUpload {
-  key: string;
-  url: string;
-  fields: Record<string, string>;
-  expiresAt: string;
-}
+type PrepareDocumentInput = z.infer<typeof prepareDocumentSchema>;
 
 function sizeAllowed(byteSize: number): boolean {
   return (
@@ -55,25 +51,20 @@ function sizeAllowed(byteSize: number): boolean {
   );
 }
 
-/** ADMIN pide un POST prefirmado de 10 minutos para un PDF de 1 KB a 20 MB. */
-export async function prepareDocumentUpload(
-  input: PrepareDocumentInput,
-): Promise<PreparedDocumentUpload> {
+/** ADMIN pide un POST prefirmado de 10 minutos. */
+export async function prepareDocumentUpload(input: PrepareDocumentInput): Promise<PreparedUpload> {
   if (!input.filename.toLowerCase().endsWith(".pdf")) {
     throw new DomainError(t("T-501"), "file");
   }
   if (!sizeAllowed(input.byteSize)) {
     throw new DomainError(t("T-519"), "file");
   }
-  const key = documentKey(createId());
-  const upload = await presignUpload({
-    key,
+  return signUpload({
+    key: documentKey(createId()),
     contentType: DOCUMENT_CONTENT_TYPE,
     minBytes: DOCUMENT_MIN_BYTES,
     maxBytes: DOCUMENT_MAX_BYTES,
-    expiresInSeconds: UPLOAD_EXPIRY_SECONDS,
   });
-  return { key, url: upload.url, fields: upload.fields, expiresAt: upload.expiresAt.toISOString() };
 }
 
 export const confirmDocumentSchema = z.object({
@@ -85,9 +76,8 @@ export const confirmDocumentSchema = z.object({
   audience: z.enum(["PUBLIC", "MEMBERS"]).default("MEMBERS"),
 });
 
-export type ConfirmDocumentInput = z.infer<typeof confirmDocumentSchema>;
+type ConfirmDocumentInput = z.infer<typeof confirmDocumentSchema>;
 
-/** Comprueba el objeto (HEAD, cabecera %PDF-, tamaño), calcula el sha256 y registra el documento en borrador. */
 export async function confirmDocument(
   ctx: CommandContext,
   input: ConfirmDocumentInput,
@@ -96,36 +86,33 @@ export async function confirmDocument(
   if (!info || info.byteSize === null) {
     throw new DomainError(t("T-518"), "file");
   }
-  if ((info.contentType ?? "") !== DOCUMENT_CONTENT_TYPE || !sizeAllowed(info.byteSize)) {
+  const isPdf = info.contentType === DOCUMENT_CONTENT_TYPE;
+  if (!isPdf || !sizeAllowed(info.byteSize)) {
     await deleteObject(input.key);
-    throw new DomainError(
-      t(info.contentType === DOCUMENT_CONTENT_TYPE ? "T-519" : "T-501"),
-      "file",
-    );
+    throw new DomainError(t(isPdf ? "T-519" : "T-501"), "file");
   }
   const bytes = await getObject(input.key);
   if (!isPdfHeader(bytes)) {
     await deleteObject(input.key);
     throw new DomainError(t("T-501"), "file");
   }
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const [row] = await ctx.tx
-    .insert(document)
-    .values({
-      title: input.title,
-      kind: input.kind,
-      fileKey: input.key,
-      originalFilename: input.filename,
-      byteSize: info.byteSize,
-      sha256,
-      version: input.version,
-      audience: input.audience,
-      uploadedById: ctx.actor.personId,
-    })
-    .returning({ id: document.id });
-  if (!row) {
-    throw new Error("No se pudo registrar el documento");
-  }
+  const sha256 = sha256Hex(bytes);
+  const row = await writtenRow(
+    ctx.tx
+      .insert(document)
+      .values({
+        title: input.title,
+        kind: input.kind,
+        fileKey: input.key,
+        originalFilename: input.filename,
+        byteSize: info.byteSize,
+        sha256,
+        version: input.version,
+        audience: input.audience,
+        uploadedById: ctx.actor.personId,
+      })
+      .returning({ id: document.id }),
+  );
   await ctx.audit({
     action: "document.uploaded",
     entityType: "document",
@@ -135,56 +122,40 @@ export async function confirmDocument(
   return row;
 }
 
-export function confirmDocumentAs(
-  actor: Actor,
-  input: ConfirmDocumentInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => confirmDocument(ctx, input));
-}
+export const confirmDocumentAs = asCommand(confirmDocument);
 
 export interface DocumentListRow extends DocumentRow {
   articleCount: number;
   unitCount: number;
 }
 
-// Con alias explícitos: dentro de un `sql` Drizzle no califica las columnas y `"id"` sería el del artículo.
-const articleCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id and da.unit_type = 'ARTICLE'
-)`;
-const unitCount = sql<number>`(
-  select count(*)::int from document_article da where da.document_id = document.id
-)`;
+const unitsOfDocument = eq(documentArticle.documentId, document.id);
+const articleCount = countOf(
+  documentArticle,
+  and(unitsOfDocument, eq(documentArticle.unitType, "ARTICLE")),
+);
+const unitCount = countOf(documentArticle, unitsOfDocument);
+const listColumns = { ...getTableColumns(document), articleCount, unitCount };
 
-export async function listDocuments(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: DocumentListRow[]; total: number }> {
+export async function listDocuments(
+  params: PageRequest & { q: string },
+): Promise<Page<DocumentListRow>> {
   const db = getDb();
-  const where = params.q ? ilike(document.title, `%${params.q}%`) : undefined;
-  const [rows, totals] = await Promise.all([
-    db
-      .select({ row: document, articleCount, unitCount })
-      .from(document)
-      .where(where)
-      .orderBy(desc(document.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(document).where(where),
-  ]);
-  return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      articleCount: item.articleCount,
-      unitCount: item.unitCount,
-    })),
-    total: totals[0]?.n ?? 0,
-  };
+  const where = containsText(params.q, document.title);
+  return readPage(
+    params,
+    db.select(listColumns).from(document).where(where).orderBy(desc(document.createdAt)),
+    db.$count(document, where),
+  );
 }
 
-export async function getDocument(id: string): Promise<DocumentRow | null> {
+async function getDocument(id: string): Promise<DocumentRow | null> {
   const [row] = await getDb().select().from(document).where(eq(document.id, id)).limit(1);
   return row ?? null;
+}
+
+async function lockDocument(ctx: CommandContext, id: string): Promise<DocumentRow> {
+  return requireRow(ctx.tx.select().from(document).where(eq(document.id, id)).for("update"));
 }
 
 async function setStatus(
@@ -193,10 +164,7 @@ async function setStatus(
   status: "DRAFT" | "PUBLISHED",
   expectedContentSha256?: string | null,
 ): Promise<void> {
-  const [row] = await ctx.tx.select().from(document).where(eq(document.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockDocument(ctx, id);
   if (expectedContentSha256 !== undefined && expectedContentSha256 !== row.contentSha256) {
     throw new DomainError(t("T-1304"));
   }
@@ -238,33 +206,25 @@ export function unpublishDocument(ctx: CommandContext, id: string): Promise<void
 
 /** Huella independiente del nombre del archivo y de los IDs internos de las filas. */
 export function documentContentChecksum(json: ArticlesJson): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify(
-        json.articles.map((unit) => ({
-          key: unit.key,
-          chapterKey: unit.chapterKey,
-          chapterTitle: unit.chapterTitle,
-          unitType: unit.unitType,
-          number: unit.number,
-          title: unit.title,
-          pages: unit.pages,
-          blocks: unit.blocks,
-          body: unit.body,
-        })),
-      ),
-    )
-    .digest("hex");
+  return sha256Hex(
+    JSON.stringify(
+      json.articles.map((unit) => ({
+        key: unit.key,
+        chapterKey: unit.chapterKey,
+        chapterTitle: unit.chapterTitle,
+        unitType: unit.unitType,
+        number: unit.number,
+        title: unit.title,
+        pages: unit.pages,
+        blocks: unit.blocks,
+        body: unit.body,
+      })),
+    ),
+  );
 }
 
 async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleRow, "blocks">[]) {
-  const ids = [
-    ...new Set(
-      units.flatMap((unit) =>
-        unit.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
-    ),
-  ];
+  const ids = imageAssetIds(units);
   if (!ids.length) return;
   const assets = await ctx.tx
     .select({ id: mediaAsset.id })
@@ -279,20 +239,12 @@ async function validateImageReferences(ctx: CommandContext, units: Pick<ArticleR
   if (assets.length !== ids.length) throw new DomainError(t("T-1303"));
 }
 
-/** Reemplaza todos los artículos del documento por los del JSON, en una sola transacción. */
 export async function replaceArticles(
   ctx: CommandContext,
   documentId: string,
   json: ArticlesJson,
 ): Promise<number> {
-  const [row] = await ctx.tx
-    .select()
-    .from(document)
-    .where(eq(document.id, documentId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await lockDocument(ctx, documentId);
   const parsed = parseArticlesJson(
     JSON.stringify(json.format === ARTICLES_FORMAT ? { ...json, units: json.articles } : json),
   );
@@ -338,23 +290,11 @@ export async function replaceArticles(
   return data.articles.length;
 }
 
-export function publishDocumentAs(
-  actor: Actor,
-  id: string,
-  expectedContentSha256?: string | null,
-): Promise<void> {
-  return runCommand(actor, (ctx) => publishDocument(ctx, id, expectedContentSha256));
-}
+export const publishDocumentAs = asCommand(publishDocument);
+export const unpublishDocumentAs = asCommand(unpublishDocument);
+export const replaceArticlesAs = asCommand(replaceArticles);
 
-export function unpublishDocumentAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => unpublishDocument(ctx, id));
-}
-
-export function replaceArticlesAs(actor: Actor, id: string, json: ArticlesJson): Promise<number> {
-  return runCommand(actor, (ctx) => replaceArticles(ctx, id, json));
-}
-
-export interface PublishedDocument {
+interface PublishedDocument {
   id: string;
   title: string;
   kind: DocumentRow["kind"];
@@ -366,83 +306,79 @@ export interface PublishedDocument {
   unitCount: number;
 }
 
-/** Lo publicado, para el lector de Mi OE: por tipo (estatutos primero) y título. */
+const publishedColumns = {
+  id: document.id,
+  title: document.title,
+  kind: document.kind,
+  version: document.version,
+  audience: document.audience,
+  byteSize: document.byteSize,
+  updatedAt: document.updatedAt,
+  articleCount,
+  unitCount,
+};
+
+/** Por tipo (estatutos primero) y título. */
 export async function listPublishedDocuments(): Promise<PublishedDocument[]> {
   const rows = await getDb()
-    .select({
-      id: document.id,
-      title: document.title,
-      kind: document.kind,
-      version: document.version,
-      audience: document.audience,
-      byteSize: document.byteSize,
-      updatedAt: document.updatedAt,
-      articleCount,
-      unitCount,
-    })
+    .select(publishedColumns)
     .from(document)
     .where(eq(document.status, "PUBLISHED"))
     .orderBy(asc(document.title));
-  const order = new Map(DOCUMENT_KINDS.map((kind, index) => [kind, index]));
-  return rows.sort((a, b) => (order.get(a.kind) ?? 9) - (order.get(b.kind) ?? 9));
+  return rows.sort((a, b) => DOCUMENT_KINDS.indexOf(a.kind) - DOCUMENT_KINDS.indexOf(b.kind));
 }
 
-export interface PublishedDocumentDetail {
+/** El más reciente; lo enlaza el semáforo rojo de un aval (ADR-197). */
+export async function findPublishedCrisisProtocol(): Promise<{ id: string; title: string } | null> {
+  const [row] = await getDb()
+    .select({ id: document.id, title: document.title })
+    .from(document)
+    .where(and(eq(document.status, "PUBLISHED"), eq(document.kind, "PROTOCOLO_CRISIS")))
+    .orderBy(desc(document.updatedAt))
+    .limit(1);
+  return row ?? null;
+}
+
+interface PublishedDocumentDetail {
   document: PublishedDocument;
   articles: ArticleRow[];
+}
+
+function listArticles(documentId: string): Promise<ArticleRow[]> {
+  return getDb()
+    .select()
+    .from(documentArticle)
+    .where(eq(documentArticle.documentId, documentId))
+    .orderBy(asc(documentArticle.sortOrder));
 }
 
 /** Lectura administrativa; la ruta o el comando operativo deben autorizar ADMIN antes de usarla. */
 export async function getDocumentWithArticles(
   id: string,
 ): Promise<{ document: DocumentListRow; articles: ArticleRow[] } | null> {
-  const [row] = await getDb()
-    .select({ row: document, articleCount, unitCount })
+  const [found] = await getDb()
+    .select(listColumns)
     .from(document)
     .where(eq(document.id, id))
     .limit(1);
-  if (!row) return null;
-  const articles = await getDb()
-    .select()
-    .from(documentArticle)
-    .where(eq(documentArticle.documentId, id))
-    .orderBy(asc(documentArticle.sortOrder));
-  return {
-    document: { ...row.row, articleCount: row.articleCount, unitCount: row.unitCount },
-    articles,
-  };
+  return found ? { document: found, articles: await listArticles(id) } : null;
 }
 
 export async function getPublishedDocumentWithArticles(
   id: string,
 ): Promise<PublishedDocumentDetail | null> {
   const [row] = await getDb()
-    .select({
-      id: document.id,
-      title: document.title,
-      kind: document.kind,
-      version: document.version,
-      audience: document.audience,
-      byteSize: document.byteSize,
-      updatedAt: document.updatedAt,
-      articleCount,
-      unitCount,
-    })
+    .select(publishedColumns)
     .from(document)
     .where(and(eq(document.id, id), eq(document.status, "PUBLISHED")))
     .limit(1);
   if (!row) {
     return null;
   }
-  const articles = await getDb()
-    .select()
-    .from(documentArticle)
-    .where(eq(documentArticle.documentId, id))
-    .orderBy(asc(documentArticle.sortOrder));
-  return { document: row, articles };
+  return { document: row, articles: await listArticles(id) };
 }
 
-export interface ArticleHit {
+interface ArticleHit {
   documentId: string;
   documentTitle: string;
   documentKind: DocumentRow["kind"];
@@ -456,8 +392,7 @@ export interface ArticleHit {
 
 export const HIGHLIGHT = { start: "[[", end: "]]" } as const;
 
-/** Búsqueda en español sobre los artículos publicados (`websearch_to_tsquery` + `ts_headline`). */
-export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[]> {
+export async function searchArticles(q: string): Promise<ArticleHit[]> {
   const query = q.trim();
   if (!query) {
     return [];
@@ -482,20 +417,15 @@ export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[
       sql`ts_rank(${documentArticle.search}, ${tsquery}) desc`,
       asc(documentArticle.sortOrder),
     )
-    .limit(limit);
+    .limit(20);
   return rows.map(({ rank: _rank, ...hit }) => hit);
 }
-
-export type DocumentRedirect =
-  | { status: 404 }
-  | { status: 403 }
-  | { status: 302; url: string; cacheControl: string };
 
 /** El PDF original: solo con sesión y solo publicado (o en borrador para ADMIN); URL de 10 minutos. */
 export async function resolveDocumentRedirect(
   id: string,
   viewer: { authenticated: boolean; isAdmin: boolean },
-): Promise<DocumentRedirect> {
+): Promise<SignedRedirect> {
   const row = await getDocument(id);
   if (!row || (row.status !== "PUBLISHED" && !viewer.isAdmin)) {
     return { status: 404 };

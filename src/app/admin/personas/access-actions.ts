@@ -1,0 +1,66 @@
+"use server";
+
+import "server-only";
+import { redirect } from "next/navigation";
+import QRCode from "qrcode";
+import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
+import { actorContext, requireStepUp } from "@/app/_lib/actor";
+import { idSchema } from "@/app/_lib/form";
+import {
+  ACCESS_GRANT_KINDS,
+  assertBoard,
+  ForbiddenError,
+  issueAccessGrantAs,
+  requireSignedIn,
+} from "@/modules/identity";
+import { t } from "@/shared/copy";
+import { siteUrl } from "@/shared/lib/site-url";
+import { type IssueGrantState, initialIssueGrantState } from "./access-state";
+
+// Vive en `src/app` porque compone `identity` (actor, guard y step-up) con la ficha. La URL se
+// devuelve una sola vez, en el estado del formulario: no se guarda, no pasa por `message` y no
+// vuelve a mostrarse (ADR-051).
+
+const inputSchema = z.object({
+  personId: idSchema,
+  kind: z.enum(ACCESS_GRANT_KINDS),
+});
+
+export async function issueGrantAction(
+  _previous: IssueGrantState,
+  formData: FormData,
+): Promise<IssueGrantState> {
+  const parsed = inputSchema.safeParse({
+    personId: formData.get("personId"),
+    kind: formData.get("kind"),
+  });
+  const returnTo = z.string().safeParse(formData.get("returnTo")).data ?? "/admin/personas";
+  const actor = await requireSignedIn(returnTo);
+  try {
+    assertBoard(actor);
+  } catch (error) {
+    if (error instanceof ForbiddenError) {
+      redirect("/app");
+    }
+    throw error;
+  }
+  requireStepUp(actor, returnTo);
+  if (!parsed.success) {
+    return { ...initialIssueGrantState, error: t("T-2127") };
+  }
+  try {
+    const { token, expiresAt } = await issueAccessGrantAs(await actorContext(actor), parsed.data);
+    const url = siteUrl(`/activar/${token}`);
+    // El QR se dibuja en el servidor, en el mismo paso: así el enlace no viaja por ningún otro lado.
+    const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    return {
+      url,
+      qrSvg,
+      expiresAt: expiresAt.toISOString(),
+      error: null,
+    };
+  } catch (error) {
+    return { ...initialIssueGrantState, error: rejectionMessage(error) };
+  }
+}

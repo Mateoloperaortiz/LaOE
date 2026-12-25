@@ -4,67 +4,56 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
+import { attempt, firstIssue, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { requireAdminActor } from "@/modules/identity";
-import { campaignInputSchema, cancelCampaignAs, createCampaignsAs } from "@/modules/participation";
+import {
+  boostCampaignInputSchema,
+  cancelBoostCampaignAs,
+  createBoostCampaignsAs,
+} from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 
-// Campañas de puntos (ADR-067 regla 9): una fila por objetivo, ventana en hora de Bogotá.
+// Cada reto u ocasión elegidos crea su propia campaña; la ventana llega en hora de Bogotá
+// (ADR-067).
 
 const BACK = "/admin/gamificacion/campanas";
 
-function safeTermId(value: string): string {
-  return /^[a-z0-9-]+$/i.test(value) ? value : "";
+const ID = /^[a-z0-9-]+$/i;
+
+function termBack(formData: FormData): string {
+  const termId = formText(formData, "termId");
+  return ID.test(termId) ? `${BACK}?termId=${termId}` : BACK;
 }
 
 export async function createCampaignAction(formData: FormData): Promise<void> {
-  const termId = safeTermId(formText(formData, "termId"));
-  const back = termId ? `${BACK}?termId=${termId}` : BACK;
-  const actor = await requireAdminActor(back);
+  const back = termBack(formData);
+  const actor = await requireAdminContext(back);
   const startsRaw = formText(formData, "startsAt");
   const endsRaw = formText(formData, "endsAt");
-  const parsed = campaignInputSchema.safeParse({
-    name: formText(formData, "name"),
-    percent: formText(formData, "percent"),
-    challengeIds: formData.getAll("challengeIds"),
-    occasionIds: formData.getAll("occasionIds"),
-    startsAt: startsRaw ? bogotaInputToUtc(startsRaw) : "",
-    endsAt: endsRaw ? bogotaInputToUtc(endsRaw) : "",
-  });
-  if (!parsed.success) {
-    redirect(withQuery(back, { error: parsed.error.issues[0]?.message ?? "T-260" }));
-  }
-  try {
-    await createCampaignsAs(await actorContext(actor), parsed.data);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
-  }
+  const input = validInput(
+    back,
+    boostCampaignInputSchema.safeParse({
+      name: formText(formData, "name"),
+      percent: formText(formData, "percent"),
+      challengeIds: formData.getAll("challengeIds"),
+      occasionIds: formData.getAll("occasionIds"),
+      startsAt: startsRaw ? bogotaInputToUtc(startsRaw) : "",
+      endsAt: endsRaw ? bogotaInputToUtc(endsRaw) : "",
+    }),
+    firstIssue,
+  );
+  await attempt(back, () => createBoostCampaignsAs(actor, input));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }
 
 export async function cancelCampaignAction(formData: FormData): Promise<void> {
-  const id = z
-    .string()
-    .regex(/^[a-z0-9-]+$/i)
-    .parse(formData.get("id"));
-  const termId = safeTermId(formText(formData, "termId"));
-  const back = termId ? `${BACK}?termId=${termId}` : BACK;
-  const actor = await requireAdminActor(back);
-  try {
-    await cancelCampaignAs(await actorContext(actor), id);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
-  }
+  const id = z.string().regex(ID).parse(formData.get("id"));
+  const back = termBack(formData);
+  const actor = await requireAdminContext(back);
+  await attempt(back, () => cancelBoostCampaignAs(actor, id));
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
 }

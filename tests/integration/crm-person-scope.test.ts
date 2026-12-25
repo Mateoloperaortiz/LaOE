@@ -3,14 +3,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { addNoteAs, completePersonTaskAs, createTaskAs, editNoteAs } from "@/modules/crm";
 import { interaction, task } from "@/modules/crm/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122 regla 1: la ficha de una persona edita sus notas y completa sus tareas.
-// Los dos comandos reciben la persona de la ficha y la comprueban: la nota o la tarea de otra persona
-// responde como una que no existe (T-032) y queda como estaba.
+// La ficha de una persona edita sus notas y completa sus tareas (ADR-122). Los dos comandos reciben la
+// persona de la ficha: la nota o la tarea de otra responde como una que no existe (T-032).
 
 const BODY = "Nota sintética";
 
@@ -41,24 +40,20 @@ async function taskStatus(id: string): Promise<string | undefined> {
   return row?.status;
 }
 
-async function audits(): Promise<number> {
-  return (await getDb().select({ id: auditLog.id }).from(auditLog)).length;
-}
-
 describe("la nota y la tarea desde la ficha de su persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("desde la ficha de una persona, la nota de otra responde como si no existiera y no se edita", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(
       editNoteAs(f.author, f.noteId, "Cambiada desde otra ficha", { personId: f.pageId }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await noteOf(f.noteId)).toEqual({ body: BODY, editedAt: null });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("sin la persona de la ficha no se edita la nota", async () => {
@@ -83,14 +78,14 @@ describe("la nota y la tarea desde la ficha de su persona", () => {
 
   it("desde la ficha de una persona, la tarea de otra responde como si no existiera y sigue abierta", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(completePersonTaskAs(f.author, f.taskId, { personId: f.pageId })).rejects.toThrow(
       t("T-032"),
     );
 
     expect(await taskStatus(f.taskId)).toBe("OPEN");
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("sin la persona de la ficha no se completa la tarea", async () => {

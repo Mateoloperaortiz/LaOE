@@ -3,7 +3,7 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inflateRawSync } from "node:zlib";
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import { isApplePassConfigured, signPass } from "@/shared/adapters/apple-pass";
@@ -14,8 +14,9 @@ import {
   signSaveJwt,
 } from "@/shared/adapters/google-wallet";
 import credentials from "../fixtures/wallet/toy-credentials.json";
+import { unzip } from "../helpers/zip";
 
-const { env } = vi.hoisted(() => ({ env: {} as Partial<Env> }));
+const env = vi.hoisted((): Partial<Env> => ({}));
 vi.mock("@/env", () => ({ getEnv: () => env }));
 
 function decode(token: string): { header: unknown; claims: Record<string, unknown> } {
@@ -32,30 +33,6 @@ function decode(token: string): { header: unknown; claims: Record<string, unknow
     header: JSON.parse(Buffer.from(header, "base64url").toString()),
     claims: JSON.parse(Buffer.from(payload, "base64url").toString()),
   };
-}
-
-/** Lee el directorio ZIP para comprobar los bytes de cada entrada, no solo sus nombres. */
-function unzip(buffer: Buffer): Map<string, Buffer> {
-  const entries = new Map<string, Buffer>();
-  const end = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  expect(end).toBeGreaterThanOrEqual(0);
-  let cursor = buffer.readUInt32LE(end + 16);
-  const count = buffer.readUInt16LE(end + 10);
-  for (let i = 0; i < count; i++) {
-    expect(buffer.readUInt32LE(cursor)).toBe(0x02014b50);
-    const method = buffer.readUInt16LE(cursor + 10);
-    const size = buffer.readUInt32LE(cursor + 20);
-    const nameLength = buffer.readUInt16LE(cursor + 28);
-    const extraLength = buffer.readUInt16LE(cursor + 30);
-    const commentLength = buffer.readUInt16LE(cursor + 32);
-    const local = buffer.readUInt32LE(cursor + 42);
-    const name = buffer.subarray(cursor + 46, cursor + 46 + nameLength).toString();
-    const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
-    const compressed = buffer.subarray(start, start + size);
-    entries.set(name, method === 0 ? compressed : inflateRawSync(compressed));
-    cursor += 46 + nameLength + extraLength + commentLength;
-  }
-  return entries;
 }
 
 beforeEach(() => {
@@ -151,7 +128,7 @@ describe("adaptador Apple Wallet", () => {
     delete env.APPLE_PASS_KEY_BASE64;
     expect(isApplePassConfigured()).toBe(false);
     await expect(signPass({ files: {}, props: {} })).rejects.toThrow("sin configurar");
-    // El motivo va aparte del mensaje: es lo que la ruta registra (DT-228, ADR-120 regla 13).
+    // El motivo va aparte del mensaje: es lo que la ruta registra (ADR-120).
     await expect(signPass({ files: {}, props: {} })).rejects.toMatchObject({
       reason: "NOT_CONFIGURED",
     });
@@ -188,7 +165,7 @@ describe("adaptador Google Wallet", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-07T00:00:00Z"));
     const requests: { url: string; init: RequestInit }[] = [];
-    const fake = vi.fn(async (url: string, init: RequestInit) => {
+    setGoogleWalletTransportForTests(async (url, init) => {
       requests.push({ url, init });
       if (url === "https://oauth2.googleapis.com/token") {
         const params = new URLSearchParams(String(init.body));
@@ -207,7 +184,6 @@ describe("adaptador Google Wallet", () => {
       expect(init.redirect).toBe("error");
       return Response.json({ id: "1234567890.persona" });
     });
-    setGoogleWalletTransportForTests(fake);
     await Promise.all([
       googleWalletRequest("GET", "/genericClass/1234567890.test"),
       googleWalletRequest("PUT", "genericObject/1234567890.persona", { state: "ACTIVE" }),
@@ -218,6 +194,9 @@ describe("adaptador Google Wallet", () => {
     expect(requests.find((request) => request.init.method === "PUT")?.init.body).toBe(
       '{"state":"ACTIVE"}',
     );
+    vi.setSystemTime(new Date("2026-09-07T00:58:59Z"));
+    await googleWalletRequest("GET", "genericObject/1234567890.persona");
+    expect(oauthRequests()).toHaveLength(1);
     vi.setSystemTime(new Date("2026-09-07T00:59:01Z"));
     await googleWalletRequest("GET", "genericObject/1234567890.persona");
     expect(oauthRequests()).toHaveLength(2);
@@ -225,14 +204,13 @@ describe("adaptador Google Wallet", () => {
 
   it("devuelve estado HTTP sin filtrar cuerpos sensibles y limpia token ante 401", async () => {
     let oauthCount = 0;
-    const fake = vi.fn(async (url: string) => {
+    setGoogleWalletTransportForTests(async (url) => {
       if (url === "https://oauth2.googleapis.com/token") {
         oauthCount++;
         return Response.json({ access_token: "oauth-test", expires_in: 3600 });
       }
       return Response.json({ error: "datos-personales" }, { status: 401 });
     });
-    setGoogleWalletTransportForTests(fake);
     expect(await googleWalletRequest("GET", "genericObject/1234567890.persona")).toEqual({
       status: 401,
       body: null,
@@ -242,26 +220,28 @@ describe("adaptador Google Wallet", () => {
   });
 
   it("sanitiza errores de OAuth y transporte y permite reintentar", async () => {
+    const failure = () => googleWalletRequest("GET", "genericClass/test").catch((error) => error);
     setGoogleWalletTransportForTests(async () =>
       Response.json({ error: "secreto" }, { status: 400 }),
     );
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toThrow(
-      "autorización HTTP 400",
-    );
     // Una credencial que Google no acepta y un Google que no responde llevan motivos distintos.
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toMatchObject({
+    const rejected = await failure();
+    expect(rejected).toMatchObject({
+      message: "Google Wallet: autorización HTTP 400",
       reason: "PROVIDER_AUTH",
       status: 400,
     });
+    // `inspect` también escribe la causa y los campos del error.
+    expect(inspect(rejected)).not.toContain("secreto");
     setGoogleWalletTransportForTests(async () => {
       throw new Error("secreto-del-transporte");
     });
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toThrow(
-      "Google Wallet no respondió dentro del plazo",
-    );
-    await expect(googleWalletRequest("GET", "genericClass/test")).rejects.toMatchObject({
+    const unreachable = await failure();
+    expect(unreachable).toMatchObject({
+      message: "Google Wallet no respondió dentro del plazo",
       reason: "PROVIDER_UNREACHABLE",
     });
+    expect(inspect(unreachable)).not.toContain("secreto");
   });
 
   it("limita también OAuth a diez segundos mediante AbortSignal", async () => {
@@ -273,7 +253,7 @@ describe("adaptador Google Wallet", () => {
       return controller.signal;
     });
     setGoogleWalletTransportForTests(
-      async (_url, init) =>
+      (_url, init) =>
         new Promise<Response>((_resolve, reject) => {
           init.signal?.addEventListener("abort", () => reject(new Error("secreto")), {
             once: true,

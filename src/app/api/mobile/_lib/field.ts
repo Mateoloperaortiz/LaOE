@@ -1,0 +1,254 @@
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { adminAreaRoles } from "@/app/_authz/admin-area";
+import { canOperateOccasion } from "@/app/_authz/occasion";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { registerByHandAs } from "@/app/_lib/manual-check-in";
+import { type FieldDay, getFieldDay } from "@/app/_reads/field-day";
+import { loadHostMode } from "@/app/_reads/occasion-console";
+import { decideRequestAs, getRequest } from "@/modules/crm";
+import type { Actor } from "@/modules/identity";
+import type { InventoryReservationView } from "@/modules/inventory";
+import { decideCheckInAs, getOccasion } from "@/modules/participation";
+import { occasionStatusCell } from "@/modules/participation/admin";
+import { getPeopleByIds, personNameOf } from "@/modules/people";
+import { t, tList } from "@/shared/copy";
+import { formatDateRange, formatTime } from "@/shared/lib/dates";
+import { DomainError } from "@/shared/lib/errors";
+import { isRecordId } from "@/shared/lib/record-id";
+import { commandAt, denied, invalid } from "./commands";
+import { deliveryPath } from "./deliveries";
+import {
+  actionRow,
+  dots,
+  filledSection,
+  link,
+  type MobileCommand,
+  type MobileScreen,
+  type MobileSection,
+  rowsOr,
+} from "./model";
+
+const fieldPath = "/admin/campo";
+const hostPath = (id: string) => `/admin/ocasiones/${id}/anfitrion`;
+export async function fieldOccasion(actor: Actor, id: string) {
+  if (!isRecordId(id)) return null;
+  const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
+  return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
+}
+type Roles = Awaited<ReturnType<typeof adminAreaRoles>>;
+
+function excusesSection(rows: FieldDay["excuses"]["rows"]): MobileSection[] {
+  const [excuses, approve, see] = tList("T-4912");
+  return filledSection(
+    "excuses",
+    excuses,
+    rows.flatMap((row) => [
+      {
+        ...link(`/admin/solicitudes?solicitud=${row.id}`, row.personName, row.detail),
+        meta: see,
+      },
+      ...(row.markedLate
+        ? []
+        : [
+            {
+              id: `${row.id}-approve`,
+              title: approve,
+              detail: row.personName,
+              action: { id: "field.excuse", label: approve, values: { requestId: row.id } },
+            },
+          ]),
+    ]),
+  );
+}
+function gamesSection(competitions: Roles["competitions"]): MobileSection[] {
+  if (!competitions.length) return [];
+  const [games, score, judge] = tList("T-4913");
+  return [
+    {
+      id: "games",
+      title: games,
+      rows: competitions.flatMap((item) => [
+        ...(item.operator
+          ? [link(`/admin/the-games/${item.competitionId}`, item.name, score)]
+          : []),
+        ...(item.judgeBaseIds.length
+          ? [link(`/admin/the-games/${item.competitionId}/juez`, item.name, judge)]
+          : []),
+      ]),
+    },
+  ];
+}
+function deliveriesSection(reservations: InventoryReservationView[]): MobileSection[] {
+  const [inventory, deliver, receive] = tList("T-5070");
+  return filledSection(
+    "inventory",
+    inventory,
+    reservations.map((row) => ({
+      ...link(`${deliveryPath}?reserva=${row.id}`, row.scopeLabel),
+      detail: [
+        row.collectorName,
+        formatDateRange(row.status === "OUT" ? row.endsAt : row.startsAt, null),
+        row.status === "OUT" ? receive : deliver,
+      ].join(" · "),
+    })),
+  );
+}
+export async function fieldScreen(actor: Actor): Promise<MobileScreen | null> {
+  const roles = await adminAreaRoles(actor);
+  if (!roles.any) return null;
+  const day = await getFieldDay(roles);
+  const [title, subtitle] = tList("T-4909");
+  const [occasions, scan, consoleTitle] = tList("T-4910");
+  const sections: MobileSection[] = [
+    ...filledSection(
+      "occasions",
+      occasions,
+      day.operable.flatMap((row, index) => [
+        {
+          ...link(hostPath(row.id), row.title),
+          meta: occasionStatusCell(row.status).text,
+          detail: dots(
+            formatDateRange(row.startsAt, row.endsAt),
+            row.location,
+            t("T-4911", {
+              n: day.counts[index]?.approved ?? 0,
+              p: day.counts[index]?.pending ?? 0,
+            }),
+            scan,
+          ),
+        },
+        link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
+      ]),
+    ),
+    ...excusesSection(day.excuses.rows),
+    ...gamesSection(roles.competitions),
+    ...deliveriesSection([...day.toHandOver, ...day.toReceive]),
+  ];
+  if (day.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
+  return {
+    title,
+    subtitle,
+    sections,
+    ...(day.onlyOpen
+      ? { links: [{ id: "scan", href: hostPath(day.onlyOpen.id), title: t("T-4915") }] }
+      : {}),
+  };
+}
+export async function hostScreen(actor: Actor, id: string, url: URL): Promise<MobileScreen | null> {
+  const occasion = await fieldOccasion(actor, id);
+  if (!occasion) return null;
+  const q = url.searchParams.get("q")?.trim().slice(0, 160) ?? "";
+  const { canRegister, results, latest, pending, people } = await loadHostMode(actor, occasion, q);
+  const [approve, reject] = tList("T-592");
+  const sections: MobileSection[] = [];
+  if (q && canRegister)
+    sections.push({
+      id: "results",
+      rows: rowsOr(
+        results.map((p) =>
+          actionRow(p.id, p.fullName.trim(), {
+            id: "field.register",
+            label: tList("T-598")[1],
+            values: { occasionId: id, personId: p.id },
+          }),
+        ),
+        t("T-600"),
+      ),
+    });
+  sections.push(
+    ...filledSection(
+      "pending",
+      `${t("T-591")} · ${pending.length}`,
+      pending.flatMap((c) =>
+        (["APPROVE", "REJECT"] as const).map((decision) =>
+          actionRow(c.id + decision, personNameOf(people, c.personId), {
+            id: "field.decide",
+            label: decision === "APPROVE" ? approve : reject,
+            values: { occasionId: id, checkInId: c.id, decision },
+          }),
+        ),
+      ),
+    ),
+  );
+  sections.push({
+    id: "recent",
+    title: t("T-603"),
+    rows: latest.length
+      ? latest.map((c) => ({
+          id: c.id,
+          title: t("T-621", { nombre: personNameOf(people, c.personId), hora: formatTime(c.at) }),
+        }))
+      : [{ id: "none", title: t("T-671") }],
+  });
+  return {
+    title: t("T-614", { título: occasion.title }),
+    subtitle: t("T-615"),
+    links: [
+      { id: "field", href: fieldPath, title: tList("T-4909")[0] },
+      {
+        id: "console",
+        href: `/admin/ocasiones/${id}`,
+        title: t("T-584", { título: occasion.title }),
+      },
+    ],
+    logistics: {
+      kind: "host",
+      occasionId: id,
+      operatorId: actor.personId,
+      canRegister,
+      q,
+    },
+    sections,
+  };
+}
+function hostCommand(
+  run: (
+    who: CommandActor,
+    occasionId: string,
+    values: Record<string, string>,
+    actor: Actor,
+  ) => Promise<unknown>,
+): MobileCommand {
+  return {
+    path: fieldPath,
+    async run(actor, values) {
+      const id = values.occasionId ?? "";
+      if (!(await fieldOccasion(actor, id))) throw denied();
+      await run(await actorContext(actor), id, values, actor);
+      revalidatePath(hostPath(id));
+      return hostPath(id);
+    },
+  };
+}
+export const fieldCommands: Record<string, MobileCommand> = {
+  "field.register": hostCommand(async (who, occasionId, v, actor) => {
+    const personId = v.personId ?? "";
+    const person = (await getPeopleByIds([personId])).get(personId);
+    if (!person) throw new DomainError(t("T-032"));
+    await registerByHandAs(who, actor, {
+      occasionId,
+      personId,
+      personName: person.fullName.trim(),
+      choice: "FULL",
+    });
+  }),
+  "field.decide": hostCommand(async (who, occasionId, v, actor) => {
+    if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT")) throw denied();
+    await decideCheckInAs(who, {
+      occasionId,
+      checkInId: v.checkInId ?? "",
+      decision: v.decision,
+      reason: null,
+      seenStatus: "PENDING",
+    });
+  }),
+  "field.excuse": commandAt(fieldPath, async (who, v, actor) => {
+    if (!(await adminAreaRoles(actor)).isAdmin) throw denied();
+    const row = await getRequest(v.requestId ?? "");
+    if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || row.markedLate)
+      throw invalid();
+    await decideRequestAs(who, row.id, { decision: "APPROVED" });
+    revalidatePath("/admin/solicitudes");
+  }),
+};

@@ -7,8 +7,8 @@ const sha = "a".repeat(40);
 const canonical = "https://app.example.test";
 let base: string;
 let wrongSha = false;
-let robots = `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${canonical}/sitemap.xml\n`;
-const defaultRobots = robots;
+const defaultRobots = `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${canonical}/sitemap.xml\n`;
+let robots = defaultRobots;
 const server = createServer((request, response) => {
   const bodies: Record<string, [string, string]> = {
     "/": ["text/html", "<!doctype html><title>Prueba</title>"],
@@ -57,6 +57,7 @@ afterAll(async () => {
 });
 afterEach(() => {
   robots = defaultRobots;
+  wrongSha = false;
 });
 
 function options(): SmokeOptions {
@@ -93,13 +94,9 @@ describe("smoke HTTP de release", () => {
   });
   it("detecta otro SHA aunque la salud sea 200", async () => {
     wrongSha = true;
-    try {
-      const results = await runSmoke(options());
-      expect(results.find((result) => result.check === "salud y SHA")?.ok).toBe(false);
-      expect(results.filter((result) => result.ok)).toHaveLength(5);
-    } finally {
-      wrongSha = false;
-    }
+    const results = await runSmoke(options());
+    expect(results.find((result) => result.check === "salud y SHA")?.ok).toBe(false);
+    expect(results.filter((result) => result.ok)).toHaveLength(5);
   });
   it("no acepta CSP de otro bucket ni indexación contraria", async () => {
     const results = await runSmoke({

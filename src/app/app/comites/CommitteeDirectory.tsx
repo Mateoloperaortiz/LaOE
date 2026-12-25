@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { LogoComite } from "@/shared/brand/LogoComite";
+import { matchesCommittee } from "@/app/_lib/committee-search";
+import { CommitteeLogo } from "@/shared/brand/CommitteeLogo";
 import { t } from "@/shared/copy/client";
-import { stripAccents } from "@/shared/lib/accents";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { SearchIcon } from "@/shared/ui/icons/SearchIcon";
@@ -16,10 +16,6 @@ type Committee = {
   logoKey: string | null;
   summary: string;
 };
-
-function normalize(value: string) {
-  return stripAccents(value).toLocaleLowerCase("es");
-}
 
 function CommitteeCard({ item, own = false }: { item: Committee; own?: boolean }) {
   // El acento pertenece a la sigla y no cambia cuando se filtra la lista.
@@ -34,7 +30,7 @@ function CommitteeCard({ item, own = false }: { item: Committee; own?: boolean }
         <div className={styles.cardHeader}>
           <div className={styles.logoPanel} data-tone={tone} aria-hidden="true">
             {item.logoKey ? (
-              <LogoComite slug={item.logoKey} name={item.name} size={88} />
+              <CommitteeLogo slug={item.logoKey} name={item.name} size={88} />
             ) : (
               <span className={styles.monogram}>{item.slug.slice(0, 3).toUpperCase()}</span>
             )}
@@ -63,8 +59,7 @@ export function CommitteeDirectory({ mine, others }: { mine: Committee[]; others
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const searchId = useId();
-  const term = normalize(query.trim());
-  const matching = others.filter((item) => normalize(`${item.name} ${item.slug}`).includes(term));
+  const matching = others.filter((item) => matchesCommittee(item, query.trim()));
   function clearSearch() {
     setQuery("");
     input.current?.focus();

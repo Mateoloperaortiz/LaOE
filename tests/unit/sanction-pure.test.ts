@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths,
   deriveDates,
   expulsionWarning,
   hasOfficeBan,
   isLive,
   SANCTION_KINDS,
+  SANCTION_STATES,
   type SanctionLike,
   sanctionState,
   suspendedUntil,
 } from "@/modules/people/domain/sanction-pure";
 import { tList } from "@/shared/copy";
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, addMonths } from "@/shared/lib/dates-pure";
 
-// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060 regla 6): duraciones, vigencia y efectos.
+// Faltas y sanciones (Regl. cap. 9 y Anexo 1; ADR-060): duraciones, vigencia y efectos.
 
 function sanction(overrides: Partial<SanctionLike> & { kind: SanctionLike["kind"] }): SanctionLike {
   const occurredOn = overrides.occurredOn ?? "2026-09-01";
@@ -46,7 +46,7 @@ describe("fechas derivadas", () => {
     });
   });
 
-  it("una suspensión explícita exige su fin dentro del mes siguiente (Regl. art. 58)", () => {
+  it("una suspensión explícita exige su fin dentro del mes siguiente (Regl. art. 59)", () => {
     expect(deriveDates("SUSPENSION", "2026-09-01", "2026-09-25")).toEqual({
       suspendedFrom: "2026-09-01",
       suspendedUntil: "2026-09-25",
@@ -61,9 +61,10 @@ describe("fechas derivadas", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
   });
 
-  it("los tipos tienen su etiqueta en T-2229 en el mismo orden", () => {
+  // Qué posición de la lista lee cada valor lo fija enum-label-pairs.test.ts.
+  it("T-2229 trae una etiqueta por cada tipo y T-2243 una por cada estado", () => {
     expect(tList("T-2229")).toHaveLength(SANCTION_KINDS.length);
-    expect(tList("T-2243")).toHaveLength(3);
+    expect(tList("T-2243")).toHaveLength(SANCTION_STATES.length);
   });
 });
 
@@ -80,16 +81,12 @@ describe("efectos", () => {
   });
 
   it("los derechos quedan suspendidos mientras dure la sanción más larga viva", () => {
-    const items = [
-      sanction({ kind: "WARNING" }),
-      sanction({ kind: "MINOR", occurredOn: "2026-09-03" }),
-    ];
+    const minor = sanction({ kind: "MINOR", occurredOn: "2026-09-03" });
+    const items = [sanction({ kind: "WARNING" }), minor];
     expect(suspendedUntil(items, "2026-09-01")).toBe("2026-09-08");
     expect(suspendedUntil(items, "2026-09-10")).toBe("2026-09-23");
     expect(suspendedUntil(items, "2026-09-24")).toBeNull();
-    expect(
-      suspendedUntil([{ ...(items[1] as SanctionLike), revokedAt: new Date() }], "2026-09-10"),
-    ).toBeNull();
+    expect(suspendedUntil([{ ...minor, revokedAt: new Date() }], "2026-09-10")).toBeNull();
     expect(suspendedUntil([sanction({ kind: "MAJOR" })], "2026-09-01")).toBeNull();
   });
 

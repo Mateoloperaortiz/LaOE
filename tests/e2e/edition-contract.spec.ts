@@ -1,0 +1,82 @@
+import { expect } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { CONTRACT_FILE_SLOTS, listContracts } from "@/modules/finance";
+import { appointment } from "@/modules/people/schema";
+import { deleteObject } from "@/shared/adapters/storage";
+import { t, tLabels, tList } from "@/shared/copy";
+import {
+  macroeventId,
+  seedAppointment,
+  seedEdition,
+  seedMacroeventDirector,
+  seedTerm,
+} from "../factories";
+import { test } from "./fixtures";
+import { memberPerson } from "./identities";
+import { seedAccount, signInAs } from "./sessions";
+
+test.use({ storageState: "tests/e2e/.auth/member.json", viewport: { width: 390, height: 844 } });
+
+test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma en Avales", async ({
+  page,
+  browser,
+}) => {
+  test.slow();
+  const owner = await memberPerson();
+  const editionId = await seedEdition(
+    await macroeventId("inventiva"),
+    "finanzas-prueba",
+    "Edición de contratos",
+  );
+  const term = await seedTerm();
+  const seat = await seedMacroeventDirector(owner.id, term, editionId, "FINANZAS");
+  const president = await seedAccount("presidencia-contratos@ensayo.example");
+  await seedAppointment(president.personId, term, "PRESIDENT");
+  const title = "Alquiler de sonido de la edición";
+  const fields = tList("T-5171");
+  const labels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
+  const cleanup: string[] = [];
+  try {
+    await page.goto(`/app/macroeventos/${editionId}/contratos`);
+    await expect(page.getByRole("heading", { name: t("T-5970") })).toBeVisible();
+    await page.getByLabel(fields[1], { exact: true }).fill(title);
+    await page.getByLabel(fields[2], { exact: true }).fill("Proveedor ficticio");
+    await page.getByLabel(fields[3], { exact: true }).fill("2000");
+    for (const slot of CONTRACT_FILE_SLOTS) {
+      await page.getByLabel(labels[slot], { exact: true }).setInputFiles({
+        name: `${slot}.pdf`,
+        mimeType: "application/pdf",
+        buffer: Buffer.from(`%PDF-1.4\nRespaldo de ${slot}\n%%EOF`),
+      });
+    }
+    await page.getByRole("button", { name: fields[4] }).click();
+    await expect(page.getByText(tList("T-5175")[2], { exact: true })).toBeVisible();
+    const [row] = await listContracts({ editionId, personId: owner.id });
+    if (!row) throw new Error("Falta el expediente");
+    for (const slot of CONTRACT_FILE_SLOTS)
+      cleanup.push(`contracts/files/${row.id}/${slot}/${row.files[slot].digest}`);
+    const board = await signInAs(browser, president, "/admin/avales");
+    await board.getByRole("link", { name: title }).click();
+    for (const slot of CONTRACT_FILE_SLOTS) {
+      const link = board.getByRole("link", { name: `${labels[slot]} · ${slot}.pdf`, exact: true });
+      const href = await link.getAttribute("href");
+      if (!href) throw new Error("Falta la descarga");
+      const response = await board.request.get(href);
+      expect(await response.text()).toContain(`Respaldo de ${slot}`);
+      expect((await page.request.get(href, { maxRedirects: 0 })).status()).toBe(302);
+    }
+    await board.getByRole("button", { name: fields[5], exact: true }).click();
+    await expect(board).toHaveURL(/guardado=1/);
+    await page.reload();
+    await expect(page.locator("summary").filter({ hasText: title })).toContainText(
+      tList("T-5173")[1],
+    );
+    await getDb().delete(appointment).where(eq(appointment.id, seat));
+    expect(
+      (await page.request.get(`/api/contratos/${row.id}/legal`, { maxRedirects: 0 })).status(),
+    ).toBe(404);
+  } finally {
+    await Promise.all(cleanup.map((key) => deleteObject(key)));
+  }
+});

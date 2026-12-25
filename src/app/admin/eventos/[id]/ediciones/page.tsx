@@ -1,26 +1,22 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getEvent } from "@/modules/events";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ResourcePage } from "../../../_kit/ResourcePage";
-import { edicionesResource as editionsResource } from "../../../_kit/registry";
+import { editionsWithRegistrationsResource as editionsResource } from "../../../_kit/registry";
 
-// Ediciones de un evento: el recurso plano "ediciones" montado bajo su evento (ADR-033, punto 12).
-
-// cuid2 de la app o uuid de la migración 0003 (los cuatro macroeventos).
-const ID = /^[a-z0-9-]{10,40}$/;
-
-async function cargar(id: string) {
-  return ID.test(id) ? getEvent(id) : null;
+async function loadEvent(id: string) {
+  return isRecordId(id) ? getEvent(id) : null;
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/eventos/[id]/ediciones">): Promise<Metadata> {
   const { id } = await params;
-  const evento = await cargar(id);
+  const event = await loadEvent(id);
   return {
-    title: evento
-      ? `${editionsResource.names.plural} · ${evento.name}`
+    title: event
+      ? `${editionsResource.names.plural} · ${event.name}`
       : editionsResource.names.plural,
   };
 }
@@ -30,17 +26,17 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/eventos/[id]/ediciones">) {
   const { id } = await params;
-  const evento = await cargar(id);
-  if (!evento) {
+  const event = await loadEvent(id);
+  if (!event) {
     notFound();
   }
   return (
     <ResourcePage
       resource={editionsResource}
       searchParams={await searchParams}
-      basePath={`/admin/eventos/${evento.id}/ediciones`}
-      fixedFilters={{ eventId: evento.id }}
-      title={`${editionsResource.names.plural} · ${evento.name}`}
+      basePath={`/admin/eventos/${event.id}/ediciones`}
+      fixedFilters={{ eventId: event.id }}
+      title={`${editionsResource.names.plural} · ${event.name}`}
     />
   );
 }

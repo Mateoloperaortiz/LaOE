@@ -5,20 +5,32 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
+import { attempt, firstIssue, reject, validInput } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
-import { withQuery } from "@/app/_lib/search";
+import { requestApproval } from "@/app/_lib/approval-request";
+import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_lib/form";
+import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
-  approvalRequestSchema,
-  expenseInputSchema,
+  cancelPurchaseAs,
+  contractRequestSchema,
+  eventApprovalRequestSchema,
+  eventApprovalVersionSchema,
   getBudget,
   prerequestInputSchema,
-  recordExpenseAs,
-  recordTransferAs,
+  purchaseCancellationSchema,
+  purchasePaymentSchema,
+  purchaseRequestSchema,
+  recordPurchasePaymentAs,
+  requestBudgetDraftApprovalAs,
+  requestContractAs,
   requestEventApprovalAs,
+  requestPurchaseAs,
+  requestTransferAs,
+  resubmitEventApprovalAs,
   submitPrerequestAs,
   transferInputSchema,
+  withdrawPurchaseAs,
 } from "@/modules/finance";
 import {
   createOccasionAs,
@@ -27,11 +39,13 @@ import {
 } from "@/modules/participation";
 import {
   addCommitteeMemberAs,
-  type CommitteeRoleRow,
+  type CommitteeArea,
+  type CommitteeCapability,
   committeeProfileSchema,
   getPeopleByIds,
   listCommitteeRoles,
-  type RoleView,
+  personNameOf,
+  REPRESENTATIVE_ROLES,
   removalRequestSchema,
   requestCommitteeRemovalAs,
   rosterChangeSchema,
@@ -41,63 +55,84 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { recordIdSchema } from "@/shared/lib/record-id";
+import { rolesFromForm } from "../../_kit/role-checkboxes";
+import { areaHref } from "./_ui/href";
 
-// Acciones de ocasiones de la vista del comité (ADR-035 regla 15, ADR-058): quien tiene la capacidad
-// OCCASIONS (ADMIN, líder técnico o la dirección por su cargo); una ocasión nueva nace en borrador con
-// el comité fijo; la serie semanal crea reuniones abiertas sin puntos.
+// Cada acción exige la capacidad de su área, que tienen ADMIN, el líder técnico y la dirección por
+// sus cargos (ADR-058).
 
-const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
+type Params = Record<string, string>;
 
-async function leaderOf(slug: string, returnTo: string) {
-  const access = await requireCommitteeCapability(slug, "OCCASIONS", returnTo);
-  return { actor: access.actor, committee: access.roster.committee };
+/** `back` abre el área con el panel desde el que se envió el formulario. */
+type Origin = { slug: string; area: CommitteeArea; back: string };
+
+async function enter(
+  rawSlug: unknown,
+  capability: CommitteeCapability,
+  area: CommitteeArea,
+  panel?: Params,
+) {
+  const slug = idSchema.parse(rawSlug);
+  const origin: Origin = { slug, area, back: areaHref(slug, area, panel) };
+  const access = await requireCommitteeCapability(slug, capability, origin.back);
+  return {
+    origin,
+    access,
+    actor: await actorContext(access.actor),
+    committeeId: access.roster.committee.id,
+  };
 }
 
-function back(slug: string, extra: Record<string, string> = {}): string {
-  return withQuery(`/admin/comites/${slug}`, extra);
+function finish(
+  { slug, area }: Origin,
+  done: Params = { guardado: "1" },
+  alsoStale: string[] = [],
+): never {
+  for (const path of [`/admin/comites/${slug}`, ...alsoStale]) {
+    revalidatePath(path);
+  }
+  redirect(areaHref(slug, area, done));
 }
 
-const actividades = { area: "actividades" };
+async function run(
+  origin: Origin,
+  command: () => Promise<unknown>,
+  done?: Params,
+  alsoStale?: string[],
+): Promise<never> {
+  await attempt(origin.back, command);
+  finish(origin, done, alsoStale);
+}
+
+// Una ocasión nueva nace en borrador con el comité fijo; la serie semanal crea reuniones abiertas
+// sin puntos (ADR-035).
 
 export async function proposeOccasionAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, committee } = await leaderOf(
-    slug,
-    back(slug, { ...actividades, accion: "nueva" }),
+  const { origin, actor, committeeId } = await enter(
+    formData.get("slug"),
+    "OCCASIONS",
+    "actividades",
+    { accion: "nueva" },
   );
   const parsed = occasionInputSchema.safeParse({
     title: formText(formData, "title"),
     kind: "ACTIVITY",
     category: formText(formData, "category") || "OTHER",
+    sport: formText(formData, "sport"),
+    opponent: formText(formData, "opponent"),
+    scoreMode: formText(formData, "scoreMode") || undefined,
     description: formText(formData, "description"),
     location: formText(formData, "location"),
     startsAt: formText(formData, "startsAt"),
     endsAt: formText(formData, "endsAt") || undefined,
     points: formText(formData, "points") || "0",
     approval: formText(formData, "approval") || "AUTO",
-    committeeId: committee.id,
+    committeeId,
   });
-  if (!parsed.success) {
-    redirect(
-      back(slug, {
-        ...actividades,
-        accion: "nueva",
-        error: parsed.error.issues[0]?.message ?? t("T-260"),
-      }),
-    );
-  }
-  try {
-    await createOccasionAs(await actorContext(actor), parsed.data);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...actividades, accion: "nueva", error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...actividades, guardado: "1" }));
+  const input = validInput(origin.back, parsed, firstIssue);
+  await run(origin, () => createOccasionAs(actor, input));
 }
 
 const seriesSchema = z.object({
@@ -109,384 +144,335 @@ const seriesSchema = z.object({
 });
 
 export async function createSeriesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, committee } = await leaderOf(
-    slug,
-    back(slug, { ...actividades, accion: "serie" }),
+  const { origin, actor, committeeId } = await enter(
+    formData.get("slug"),
+    "OCCASIONS",
+    "actividades",
+    { accion: "serie" },
   );
-  const parsed = seriesSchema.safeParse({
-    title: formText(formData, "title"),
-    firstDate: formText(formData, "firstDate"),
-    time: formText(formData, "time"),
-    durationMinutes: formText(formData, "durationMinutes") || "90",
-    location: formText(formData, "location"),
-  });
-  const local = parsed.success ? `${parsed.data.firstDate}T${parsed.data.time}` : "";
-  if (!parsed.success || !LOCAL_INPUT.test(local)) {
-    redirect(back(slug, { ...actividades, accion: "serie", error: t("T-260") }));
-  }
-  try {
-    const result = await createOccasionSeriesAs(await actorContext(actor), {
-      committeeId: committee.id,
-      title: parsed.data.title,
-      firstStartsAt: bogotaInputToUtc(local),
-      durationMinutes: parsed.data.durationMinutes,
-      location: parsed.data.location,
-    });
-    revalidatePath(back(slug));
-    redirect(
-      back(slug, {
-        ...actividades,
-        serie: String(result.created),
-        hasta: result.lastStartsAt ? result.lastStartsAt.toISOString() : "",
-      }),
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...actividades, accion: "serie", error: error.message }));
-    }
-    throw error;
-  }
-}
-
-// Área Personas (ADR-058, decisión 4): agregar, cargos y pedido de retiro, con la capacidad ROSTER; las
-// guardas finas viven en `people`. Las casillas se llaman `role-CODIGO` y `co-CODIGO`; un cargo de
-// dirección que el actor no puede tocar (sin DIRECTION) se conserva como está.
-
-const personas = { area: "personas" };
-
-function rolesFromForm(
-  formData: FormData,
-  catalog: CommitteeRoleRow[],
-  keep: RoleView[],
-  canDirect: boolean,
-): Array<{ roleCode: string; coDirector: boolean }> {
-  const roles: Array<{ roleCode: string; coDirector: boolean }> = [];
-  for (const role of catalog) {
-    if (role.code === "MIEMBRO") {
-      continue;
-    }
-    if (role.isLeadership && !canDirect) {
-      const current = keep.find((item) => item.roleCode === role.code);
-      if (current) {
-        roles.push({ roleCode: role.code, coDirector: current.coDirector });
-      }
-      continue;
-    }
-    if (formData.get(`role-${role.code}`) === "on") {
-      roles.push({ roleCode: role.code, coDirector: formData.get(`co-${role.code}`) === "on" });
-    }
-  }
-  return roles;
-}
-
-export async function addMemberAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const q = formText(formData, "q");
-  const panel = { ...personas, accion: "agregar", ...(q ? { q } : {}) };
-  const access = await requireCommitteeCapability(slug, "ROSTER", back(slug, panel));
-  const term = access.roster.term;
-  if (!term) {
-    redirect(back(slug, { ...personas, error: t("T-2140") }));
-  }
-  const catalog = await listCommitteeRoles();
-  const parsed = rosterChangeSchema.safeParse({
-    personId: formText(formData, "personId"),
-    roles: rolesFromForm(formData, catalog, [], access.capabilities.has("DIRECTION")),
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...panel, error: t("T-260") }));
-  }
-  try {
-    await addCommitteeMemberAs(
-      await actorContext(access.actor),
-      { committeeId: access.roster.committee.id, termId: term.id },
-      access.context,
-      parsed.data,
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
-  }
-  const people = await getPeopleByIds([parsed.data.personId]);
-  revalidatePath(back(slug));
-  redirect(
-    back(slug, {
-      ...personas,
-      agregado: people.get(parsed.data.personId)?.fullName?.trim() ?? "",
+  const input = validInput(
+    origin.back,
+    seriesSchema.safeParse({
+      title: formText(formData, "title"),
+      firstDate: formText(formData, "firstDate"),
+      time: formText(formData, "time"),
+      durationMinutes: formText(formData, "durationMinutes") || "90",
+      location: formText(formData, "location"),
     }),
   );
-}
-
-export async function setRolesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const personId = formText(formData, "personId");
-  const panel = { ...personas, accion: "cargos", persona: personId };
-  const access = await requireCommitteeCapability(slug, "ROSTER", back(slug, panel));
-  const term = access.roster.term;
-  if (!term) {
-    redirect(back(slug, { ...personas, error: t("T-2140") }));
-  }
-  const member = access.roster.members.find((item) => item.personId === personId);
-  const catalog = await listCommitteeRoles();
-  const parsed = rosterChangeSchema.safeParse({
-    personId,
-    roles: rolesFromForm(
-      formData,
-      catalog,
-      member?.roles ?? [],
-      access.capabilities.has("DIRECTION"),
-    ),
+  const { created, lastStartsAt } = await attempt(origin.back, () =>
+    createOccasionSeriesAs(actor, {
+      committeeId,
+      title: input.title,
+      firstStartsAt: bogotaInputToUtc(`${input.firstDate}T${input.time}`),
+      durationMinutes: input.durationMinutes,
+      location: input.location,
+    }),
+  );
+  finish(origin, {
+    serie: String(created),
+    hasta: lastStartsAt ? lastStartsAt.toISOString() : "",
   });
-  if (!parsed.success) {
-    redirect(back(slug, { ...panel, error: t("T-260") }));
-  }
-  try {
-    await setMemberRolesAs(
-      await actorContext(access.actor),
-      { committeeId: access.roster.committee.id, termId: term.id },
-      access.context,
-      parsed.data,
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...personas, guardado: "1" }));
 }
 
-export async function requestRemovalAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const personId = formText(formData, "personId");
-  const panel = { ...personas, accion: "retiro", persona: personId };
-  const access = await requireCommitteeCapability(slug, "ROSTER", back(slug, panel));
-  const term = access.roster.term;
-  if (!term) {
-    redirect(back(slug, { ...personas, error: t("T-2140") }));
-  }
-  const parsed = removalRequestSchema.safeParse({ personId, reason: formText(formData, "reason") });
-  if (!parsed.success) {
-    redirect(back(slug, { ...panel, error: t("T-260") }));
-  }
-  try {
-    await requestCommitteeRemovalAs(
-      await actorContext(access.actor),
-      { committeeId: access.roster.committee.id, termId: term.id },
-      access.context,
-      parsed.data,
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...personas, pedido: "1" }));
-}
+// Las guardas finas viven en `people`.
 
-// Área Comunicación (ADR-058, decisión 5): cartelera interna con BOARD y ficha con PROFILE.
-
-const comunicacion = { area: "comunicacion" };
-
-export async function createCommitteeAnnouncementAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const panel = { ...comunicacion, accion: "anuncio" };
-  const access = await requireCommitteeCapability(slug, "BOARD", back(slug, panel));
-  const parsed = committeeAnnouncementSchema.safeParse({
-    title: formText(formData, "title"),
-    body: typeof formData.get("body") === "string" ? formData.get("body") : "",
-    push: formData.get("push") === "on",
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...panel, error: t("T-260") }));
-  }
-  try {
-    await createCommitteeAnnouncementAs(
-      await actorContext(access.actor),
-      access.roster.committee.id,
-      parsed.data,
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...comunicacion, guardado: "1" }));
-}
-
-export async function updateProfileAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const access = await requireCommitteeCapability(slug, "PROFILE", back(slug, comunicacion));
-  const parsed = committeeProfileSchema.safeParse({
-    presentation:
-      typeof formData.get("presentation") === "string" ? formData.get("presentation") : "",
-    contactUrl: formText(formData, "contactUrl"),
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...comunicacion, error: t("T-260") }));
-  }
-  try {
-    await updateCommitteeProfileAs(
-      await actorContext(access.actor),
-      access.roster.committee.id,
-      parsed.data,
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...comunicacion, error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...comunicacion, guardado: "1" }));
-}
-
-// Representantes ante la Asamblea Directiva (ADR-060 regla 7): quien tiene ROSTER nombra al titular y
-// al suplente del término entre los miembros activos del comité.
-const representativeIdSchema = z.string().regex(/^[a-z0-9-]*$/);
-
-export async function setRepresentativesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const returnTo = back(slug, { area: "personas" });
-  const access = await requireCommitteeCapability(slug, "ROSTER", returnTo);
-  const term = await getCurrentTerm();
-  if (!term) {
-    redirect(back(slug, { area: "personas", error: t("T-260") }));
-  }
-  const actor = await actorContext(access.actor);
-  try {
-    for (const role of ["TITULAR", "SUPLENTE"] as const) {
-      await setRepresentativeAs(actor, {
-        committeeId: access.roster.committee.id,
-        termId: term.id,
-        role,
-        personId: representativeIdSchema.parse(formText(formData, role.toLowerCase())) || null,
-      });
-    }
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { area: "personas", error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(returnTo);
-  revalidatePath("/admin/asambleas");
-  redirect(back(slug, { area: "personas", guardado: "1" }));
-}
-
-// Área Finanzas (ADR-059 regla 2; ADR-060 regla 12): quien tiene FINANCE registra la presolicitud del
-// mes, gastos y traslados sobre un presupuesto de su comité, y pide el aval de un evento.
-const finanzas = { area: "finanzas" };
-
-async function financeOf(slug: string, budgetId: string) {
-  const access = await requireCommitteeCapability(slug, "FINANCE", back(slug, finanzas));
-  const budget = budgetId ? await getBudget(budgetId) : null;
-  if (budgetId && (!budget || budget.committeeId !== access.roster.committee.id)) {
-    redirect(back(slug, { ...finanzas, error: t("T-032") }));
-  }
+async function rosterOf(rawSlug: unknown, panel: Params) {
+  const { origin, access, actor, committeeId } = await enter(rawSlug, "ROSTER", "personas", panel);
+  const { term, members } = access.roster;
+  if (!term) reject(areaHref(origin.slug, "personas"), t("T-2140"));
   return {
-    actor: await actorContext(access.actor),
-    committee: access.roster.committee,
+    origin,
+    actor,
+    scope: { committeeId, termId: term.id },
+    context: access.context,
+    members,
+    canDirect: access.capabilities.has("DIRECTION"),
   };
 }
 
-async function runFinance(
+export async function addMemberAction(formData: FormData): Promise<void> {
+  const q = formText(formData, "q");
+  const { origin, actor, scope, context, canDirect } = await rosterOf(formData.get("slug"), {
+    accion: "agregar",
+    ...(q ? { q } : {}),
+  });
+  const input = validInput(
+    origin.back,
+    rosterChangeSchema.safeParse({
+      personId: formText(formData, "personId"),
+      roles: rolesFromForm(formData, await listCommitteeRoles(), { canDirect }),
+    }),
+  );
+  await attempt(origin.back, () => addCommitteeMemberAs(actor, scope, context, input));
+  const people = await getPeopleByIds([input.personId]);
+  finish(origin, { agregado: personNameOf(people, input.personId) });
+}
+
+export async function setRolesAction(formData: FormData): Promise<void> {
+  const personId = formText(formData, "personId");
+  const { origin, actor, scope, context, members, canDirect } = await rosterOf(
+    formData.get("slug"),
+    { accion: "cargos", persona: personId },
+  );
+  const held = members.find((item) => item.personId === personId)?.roles ?? [];
+  const input = validInput(
+    origin.back,
+    rosterChangeSchema.safeParse({
+      personId,
+      roles: rolesFromForm(formData, await listCommitteeRoles(), { held, canDirect }),
+    }),
+  );
+  await run(origin, () => setMemberRolesAs(actor, scope, context, input));
+}
+
+export async function requestRemovalAction(formData: FormData): Promise<void> {
+  const personId = formText(formData, "personId");
+  const { origin, actor, scope, context } = await rosterOf(formData.get("slug"), {
+    accion: "retiro",
+    persona: personId,
+  });
+  const input = validInput(
+    origin.back,
+    removalRequestSchema.safeParse({ personId, reason: formText(formData, "reason") }),
+  );
+  await run(origin, () => requestCommitteeRemovalAs(actor, scope, context, input), {
+    pedido: "1",
+  });
+}
+
+/** El titular y el suplente del término ante la Asamblea Directiva, entre los miembros activos (ADR-060). */
+export async function setRepresentativesAction(formData: FormData): Promise<void> {
+  const { origin, actor, committeeId } = await enter(formData.get("slug"), "ROSTER", "personas");
+  const term = await getCurrentTerm();
+  if (!term) reject(origin.back);
+  await run(
+    origin,
+    async () => {
+      for (const role of REPRESENTATIVE_ROLES) {
+        const personId = formOptional(formData, role.toLowerCase());
+        await setRepresentativeAs(actor, {
+          committeeId,
+          termId: term.id,
+          role,
+          personId: personId ? idSchema.parse(personId) : null,
+        });
+      }
+    },
+    undefined,
+    ["/admin/asambleas"],
+  );
+}
+
+export async function submitCreativeAction(
   slug: string,
-  guardado: string,
-  work: () => Promise<unknown>,
-): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...finanzas, error: error.message }));
-    }
-    throw error;
+  raw: unknown,
+): Promise<{ error?: string }> {
+  const { actor, committeeId } = await enter(slug, "BOARD", "comunicacion");
+  const parsed = creativeRequestSchema.safeParse(raw);
+  if (!parsed.success) return { error: t("T-260") };
+  return requestApproval(`/admin/comites/${slug}`, () =>
+    requestCreativeAs(actor, committeeId, parsed.data),
+  );
+}
+
+export async function publishCreativeAction(formData: FormData): Promise<void> {
+  const { origin, actor, committeeId } = await enter(formData.get("slug"), "BOARD", "comunicacion");
+  const id = validInput(origin.back, z.cuid2().safeParse(formData.get("pieceId")));
+  await run(origin, () => publishCreativeAs(actor, committeeId, id), { guardado: "difusion" }, [
+    `/app/comites/${origin.slug}`,
+    "/admin/avales",
+  ]);
+}
+
+export async function createCommitteeAnnouncementAction(formData: FormData): Promise<void> {
+  const { origin, actor, committeeId } = await enter(
+    formData.get("slug"),
+    "BOARD",
+    "comunicacion",
+    { accion: "anuncio" },
+  );
+  const input = validInput(
+    origin.back,
+    committeeAnnouncementSchema.safeParse({
+      title: formText(formData, "title"),
+      body: formRaw(formData, "body"),
+      push: formChecked(formData, "push"),
+    }),
+  );
+  await run(origin, () => createCommitteeAnnouncementAs(actor, committeeId, input));
+}
+
+export async function updateProfileAction(formData: FormData): Promise<void> {
+  const { origin, actor, committeeId } = await enter(
+    formData.get("slug"),
+    "PROFILE",
+    "comunicacion",
+  );
+  const input = validInput(
+    origin.back,
+    committeeProfileSchema.safeParse({
+      presentation: formRaw(formData, "presentation"),
+      contactUrl: formText(formData, "contactUrl"),
+    }),
+  );
+  await run(origin, () => updateCommitteeProfileAs(actor, committeeId, input));
+}
+
+/** Un presupuesto que no es de ese comité no pasa. */
+async function financeOf(rawSlug: unknown, budgetId = "") {
+  const { origin, actor, committeeId } = await enter(rawSlug, "FINANCE", "finanzas");
+  if (budgetId && (await getBudget(budgetId))?.committeeId !== committeeId) {
+    reject(origin.back, t("T-032"));
   }
-  revalidatePath(back(slug));
-  redirect(back(slug, { ...finanzas, guardado }));
+  return { origin, actor, scope: { committeeId } };
+}
+
+async function financeForm(formData: FormData) {
+  const budgetId = formText(formData, "budgetId");
+  return { budgetId, ...(await financeOf(formData.get("slug"), budgetId)) };
 }
 
 export async function submitPrerequestAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const budgetId = formText(formData, "budgetId");
-  const { actor, committee } = await financeOf(slug, budgetId);
-  const parsed = prerequestInputSchema.safeParse({
-    budgetId,
-    month: formText(formData, "month"),
-    notes: formText(formData, "notes"),
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...finanzas, error: t("T-260") }));
-  }
-  await runFinance(slug, "presolicitud", () =>
-    submitPrerequestAs(actor, parsed.data, { committeeId: committee.id }),
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    prerequestInputSchema.safeParse({
+      budgetId,
+      month: formText(formData, "month"),
+      notes: formText(formData, "notes"),
+    }),
+  );
+  await run(origin, () => submitPrerequestAs(actor, input, scope), { guardado: "presolicitud" });
+}
+
+export async function requestPurchaseAction(formData: FormData): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    purchaseRequestSchema.safeParse({
+      requestId: formText(formData, "requestId"),
+      budgetId,
+      lineId: formText(formData, "lineId"),
+      plannedOn: formText(formData, "plannedOn"),
+      amount: formText(formData, "amount"),
+      description: formText(formData, "description"),
+      supplier: formText(formData, "supplier"),
+      approvalId: formOptional(formData, "approvalId"),
+    }),
+  );
+  await run(origin, () => requestPurchaseAs(actor, input, scope), { guardado: "compra" });
+}
+
+export async function submitContractAction(
+  slug: string,
+  raw: unknown,
+): Promise<{ error?: string }> {
+  const { actor, scope } = await financeOf(slug);
+  const parsed = contractRequestSchema.safeParse(raw);
+  if (!parsed.success) return { error: t("T-260") };
+  return requestApproval(`/admin/comites/${slug}`, () =>
+    requestContractAs(actor, parsed.data, scope),
   );
 }
 
-export async function recordExpenseAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const budgetId = formText(formData, "budgetId");
-  const { actor, committee } = await financeOf(slug, budgetId);
-  const parsed = expenseInputSchema.safeParse({
-    budgetId,
-    lineId: formText(formData, "lineId"),
-    spentOn: formText(formData, "spentOn"),
-    amount: formText(formData, "amount"),
-    description: formText(formData, "description"),
-    supplier: formText(formData, "supplier"),
-    approvalId: formText(formData, "approvalId") || undefined,
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...finanzas, error: t("T-260") }));
-  }
-  await runFinance(slug, "gasto", () =>
-    recordExpenseAs(actor, parsed.data, { committeeId: committee.id }),
+export async function recordPurchasePaymentAction(formData: FormData): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    purchasePaymentSchema.safeParse({
+      budgetId,
+      purchaseId: formText(formData, "purchaseId"),
+      paidOn: formText(formData, "paidOn"),
+    }),
   );
+  await run(origin, () => recordPurchasePaymentAs(actor, input, scope), { guardado: "pago" });
 }
 
-export async function recordTransferAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const budgetId = formText(formData, "budgetId");
-  const { actor, committee } = await financeOf(slug, budgetId);
-  const parsed = transferInputSchema.safeParse({
-    budgetId,
-    fromLineId: formText(formData, "fromLineId"),
-    toLineId: formText(formData, "toLineId"),
-    amount: formText(formData, "amount"),
-    reason: formText(formData, "reason"),
-    approvalId: formText(formData, "approvalId") || undefined,
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { ...finanzas, error: t("T-260") }));
-  }
-  await runFinance(slug, "traslado", () =>
-    recordTransferAs(actor, parsed.data, { committeeId: committee.id }),
+/** El comité retira la compra pendiente o desiste de la aprobada sin pago, con motivo (ADR-207). */
+async function endPurchase(
+  formData: FormData,
+  command: typeof withdrawPurchaseAs | typeof cancelPurchaseAs,
+  saved: string,
+): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    purchaseCancellationSchema.safeParse({
+      budgetId,
+      purchaseId: formText(formData, "purchaseId"),
+      note: formText(formData, "note"),
+    }),
   );
+  await run(origin, () => command(actor, input, scope), { guardado: saved });
 }
 
-export async function requestApprovalAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const budgetId = formText(formData, "budgetId");
-  const { actor, committee } = await financeOf(slug, budgetId);
-  const parsed = approvalRequestSchema.safeParse({
-    committeeId: committee.id,
-    budgetId: budgetId || undefined,
-    editionId: formText(formData, "editionId") || undefined,
+export async function withdrawPurchaseAction(formData: FormData): Promise<void> {
+  await endPurchase(formData, withdrawPurchaseAs, "retirada");
+}
+
+export async function cancelPurchaseAction(formData: FormData): Promise<void> {
+  await endPurchase(formData, cancelPurchaseAs, "desistida");
+}
+
+export async function requestBudgetDraftApprovalAction(formData: FormData): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  await run(origin, () => requestBudgetDraftApprovalAs(actor, budgetId, scope), {
+    guardado: "aval-presupuesto",
+  });
+}
+
+export async function requestTransferAction(formData: FormData): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    transferInputSchema.safeParse({
+      budgetId,
+      fromLineId: formText(formData, "fromLineId"),
+      toLineId: formText(formData, "toLineId"),
+      amount: formText(formData, "amount"),
+      reason: formText(formData, "reason"),
+      approvalId: formOptional(formData, "approvalId"),
+    }),
+  );
+  await run(origin, () => requestTransferAs(actor, input, scope), { guardado: "traslado" });
+}
+
+function eventFields(formData: FormData) {
+  return {
     title: formText(formData, "title"),
     description: formText(formData, "description"),
     eventOn: formText(formData, "eventOn"),
+    riskLevel: formText(formData, "riskLevel"),
+    riskJustification: formText(formData, "riskJustification"),
+  };
+}
+
+export async function requestEventApprovalAction(formData: FormData): Promise<void> {
+  const { origin, budgetId, actor, scope } = await financeForm(formData);
+  const input = validInput(
+    origin.back,
+    eventApprovalRequestSchema.safeParse({
+      ...scope,
+      budgetId: budgetId || undefined,
+      editionId: formOptional(formData, "editionId"),
+      ...eventFields(formData),
+    }),
+  );
+  await run(origin, () => requestEventApprovalAs(actor, input), { guardado: "aval" });
+}
+
+export async function resubmitEventApprovalAction(formData: FormData): Promise<void> {
+  const { origin, actor, scope } = await financeOf(formData.get("slug"));
+  const input = validInput(
+    origin.back,
+    eventApprovalVersionSchema.safeParse(eventFields(formData)),
+  );
+  const approvalId = validInput(
+    origin.back,
+    recordIdSchema.safeParse(formText(formData, "approvalId")),
+  );
+  await run(origin, () => resubmitEventApprovalAs(actor, approvalId, input, scope), {
+    guardado: "version",
   });
-  if (!parsed.success) {
-    redirect(back(slug, { ...finanzas, error: t("T-260") }));
-  }
-  await runFinance(slug, "aval", () => requestEventApprovalAs(actor, parsed.data));
 }

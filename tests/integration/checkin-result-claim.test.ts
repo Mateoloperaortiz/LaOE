@@ -1,62 +1,20 @@
 import { eq } from "drizzle-orm";
 import type { ReactNode } from "react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { closeDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import {
-  currentTermCode,
-  seedCheckIn,
-  seedMembership,
-  seedOccasion,
-  seedPerson,
-  seedTerm,
-} from "../factories";
+import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
-import { truncateAll } from "./db";
+import { session } from "../helpers/session";
+import { db, truncateAll } from "./db";
 
-// El `r` de la dirección de `/a/[publicId]` (ADR-120 regla 6): la action redirige con él recién
-// escrita la asistencia, pero cualquiera con sesión lo puede escribir a mano. Un resultado que
-// anuncia un registro vale solo con la fila que lo respalda; sin ella no pinta nada y decide la fila.
-// Esta matriz fija, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con
-// qué marca y si lleva el sello, antes de juntar las dos listas que la página tenía de esos
-// resultados (DT-312, inciso 6). La pantalla se monta entera contra Postgres; solo se reemplaza quién
-// tiene la sesión.
-
-const db = () => getDb();
-
-let session = { personId: "" };
-
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () =>
-      Promise.resolve({
-        personId: session.personId,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: "ACTIVE",
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
+// El `r` de la dirección de `/a/[publicId]` es el resultado con que la action redirige, pero
+// cualquiera con sesión lo puede escribir a mano: el que anuncia un registro vale solo si la
+// asistencia guardada lo respalda (ADR-120). Si no, no pinta nada y la pantalla sale según lo
+// guardado.
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -65,7 +23,6 @@ const FORM = { mark: "(formulario)", text: "", seal: false };
 
 type Existing = "APPROVED" | "PENDING" | "REJECTED" | null;
 
-/** Lo que la pantalla muestra: la marca del resultado, su texto y si lleva el sello de la marca. */
 async function shown(publicId: string, result: string) {
   const tree: ReactNode = await CheckInPage({
     params: Promise.resolve({ publicId }),
@@ -81,15 +38,17 @@ async function shown(publicId: string, result: string) {
   return {
     mark: message.props["data-resultado"],
     text: message.props.children,
-    seal: all.some((item) => typeof item.type === "function" && item.type.name === "SelloOE"),
+    // El sello llega solo o dentro del momento de marca (ADR-160), que lo envuelve.
+    seal: all.some(
+      (item) =>
+        typeof item.type === "function" && ["SelloOE", "SuccessMoment"].includes(item.type.name),
+    ),
   };
 }
 
-/** Una ocasión abierta con puntos, un miembro activo y, si se pide, su asistencia en ese estado. */
 async function seedClaim(existing: Existing): Promise<string> {
-  const termId = await seedTerm(currentTermCode());
-  const personId = await seedPerson("quien.registra@eafit.edu.co");
-  await seedMembership(personId, termId, "ACTIVE");
+  const termId = await seedTerm();
+  const personId = await seedMember("quien.registra@eafit.edu.co");
   const seeded = await seedOccasion(termId, { status: "OPEN", points: POINTS });
   const [row] = await db().select().from(occasion).where(eq(occasion.id, seeded.id));
   if (!row) throw new Error("sin ocasión");
@@ -97,19 +56,14 @@ async function seedClaim(existing: Existing): Promise<string> {
   if (existing) {
     await seedCheckIn(row.id, personId, existing, { source: "SELF_QR" });
   }
-  session = { personId };
+  session.actor = memberActor(personId);
   return row.publicId;
 }
 
 const withPoints = () => t("T-092", { n: POINTS }).replace(/\s*¡OE OE OE!$/, "");
 
-beforeEach(async () => {
-  await truncateAll();
-});
-
-afterAll(async () => {
-  await closeDb();
-});
+beforeEach(truncateAll);
+afterAll(closeDb);
 
 describe("el resultado que trae la dirección de un check-in", () => {
   it.each([
@@ -121,9 +75,8 @@ describe("el resultado que trae la dirección de un check-in", () => {
     attendanceExtent,
     attendanceList,
   }) => {
-    const termId = await seedTerm(currentTermCode());
-    const personId = await seedPerson("parcial.pantalla@eafit.edu.co");
-    await seedMembership(personId, termId, "ACTIVE");
+    const termId = await seedTerm();
+    const personId = await seedMember("parcial.pantalla@eafit.edu.co");
     const assembly = await seedOccasion(termId, {
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
@@ -135,7 +88,7 @@ describe("el resultado que trae la dirección de un check-in", () => {
       .update(checkIn)
       .set({ status, attendanceExtent, attendanceList })
       .where(eq(checkIn.id, checkInId));
-    session = { personId };
+    session.actor = memberActor(personId);
     const tree = await CheckInPage({
       params: Promise.resolve({ publicId: assembly.publicId }),
       searchParams: Promise.resolve({ r: "registrado" }),

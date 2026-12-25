@@ -1,120 +1,169 @@
 import { t, tList } from "@/shared/copy";
 
-// Navegación del área de administración (ADR-083): la única lista. Cada destino aparece una vez, dentro
-// de su grupo y con su etiqueta. El layout la pinta para ADMIN y la usa para ubicar en su grupo los
-// destinos propios de los demás roles; `tests/unit/admin-nav.test.ts` exige una página por destino.
+// Navegación de la Operación, por espacios (ADR-159). Cada destino aparece una vez; ADMIN los ve todos y
+// los demás roles, los suyos en su espacio.
 
-export interface AdminNavItem {
-  href: string;
-  label: string;
-}
+/** El icono de cada espacio (ADR-159); el cliente lo traduce a su glifo. */
+export type AdminSpaceIcon =
+  | "people"
+  | "committees"
+  | "admission"
+  | "communication"
+  | "participation"
+  | "permanence"
+  | "finance"
+  | "macroevents"
+  | "board"
+  | "system";
 
 export interface AdminNavGroup {
+  id: string;
   label: string;
-  items: AdminNavItem[];
+  icon: AdminSpaceIcon;
+  items: { href: string; label: string }[];
 }
 
-export function adminNavGroups(): AdminNavGroup[] {
-  const [comites] = tList("T-261");
-  const [terminos] = tList("T-262");
-  const [permisos] = tList("T-263");
-  const [paginas] = tList("T-330");
-  const [cartelera] = tList("T-331");
-  const [medios] = tList("T-334");
-  const [eventos] = tList("T-332");
-  const [personas, importar, cargos, etiquetas, tareas, segmentos, documentos, importaciones] =
-    tList("T-509");
-  const [ocasiones, ledger, rankings, asambleas, cierre, alias] = tList("T-561");
-  const [reglas, grupos, evaluaciones, cumplimiento, cierrePermanencia, junta] = tList("T-708");
-  const [formularios, pipelines, organizaciones, solicitudes, convocatorias] = tList("T-908");
-  const [plantillas, campanas, mensajes] = tList("T-1172");
-  const groupLabels = tList("T-1400");
-  // Grupos en el orden de T-1400; Gamificación (T-2403) va justo después de Participación.
+export function adminNavGroups(): Omit<AdminNavGroup, "id">[] {
+  const [committees] = tList("T-261");
+  const [terms] = tList("T-262");
+  const [permissions] = tList("T-263");
+  const [pages] = tList("T-330");
+  const [announcements] = tList("T-331");
+  const [media] = tList("T-334");
+  const [events] = tList("T-332");
+  const [people, importRoster, roles, tags, tasks, segments, documents, imports] = tList("T-509");
+  const [occasions, ledger, rankings, assemblies, closing, alias] = tList("T-561");
+  const [rules, groups, evaluations, compliance, permanenceClosing, board] = tList("T-708");
+  const [forms, pipelines, organizations, requests, calls] = tList("T-908");
+  const [templates, campaigns, messages] = tList("T-1172");
+  const gamification = tList("T-2404");
+  const [
+    peopleSpace,
+    committeesSpace,
+    admissionSpace,
+    communicationSpace,
+    participationSpace,
+    permanenceSpace,
+    financeSpace,
+    macroeventsSpace,
+    boardSpace,
+    systemSpace,
+  ] = tList("T-5040");
   return [
     {
-      label: groupLabels[0],
+      label: peopleSpace,
+      icon: "people",
       items: [
-        { href: "/admin/personas", label: personas },
-        { href: "/admin/comites", label: comites },
-        { href: "/admin/macroeventos", label: t("T-2344") },
-        { href: "/admin/the-games", label: t("T-2763") },
-        { href: "/admin/cargos", label: cargos },
-        { href: "/admin/horario-preferencial", label: tList("T-2323")[0] },
-        { href: "/admin/terminos", label: terminos },
-        { href: "/admin/etiquetas", label: etiquetas },
-        { href: "/admin/segmentos", label: segmentos },
-        { href: "/admin/personas/importar", label: importar },
+        { href: "/admin/personas", label: people },
         { href: "/admin/personas/activacion", label: t("T-2128") },
+        { href: "/admin/personas/padrinos", label: tList("T-5017")[0] },
+        { href: "/admin/personas/importar", label: importRoster },
+        { href: "/admin/tareas", label: tasks },
+        { href: "/admin/solicitudes", label: requests },
+        { href: "/admin/cargos", label: roles },
+        { href: "/admin/segmentos", label: segments },
+        { href: "/admin/etiquetas", label: tags },
       ],
     },
     {
-      label: groupLabels[1],
+      label: committeesSpace,
+      icon: "committees",
+      items: [{ href: "/admin/comites", label: committees }],
+    },
+    {
+      label: admissionSpace,
+      icon: "admission",
       items: [
-        { href: "/admin/tareas", label: tareas },
-        { href: "/admin/formularios", label: formularios },
+        { href: "/admin/formularios", label: forms },
         { href: "/admin/pipelines", label: pipelines },
-        { href: "/admin/organizaciones", label: organizaciones },
-        { href: "/admin/solicitudes", label: solicitudes },
-        { href: "/admin/convocatorias", label: convocatorias },
+        { href: "/admin/convocatorias", label: calls },
+        { href: "/admin/organizaciones", label: organizations },
+        { href: "/admin/oportunidades", label: tList("T-5023")[0] },
       ],
     },
     {
-      label: groupLabels[2],
+      label: communicationSpace,
+      icon: "communication",
       items: [
-        { href: "/admin/paginas", label: paginas },
-        { href: "/admin/cartelera", label: cartelera },
-        { href: "/admin/eventos", label: eventos },
-        { href: "/admin/medios", label: medios },
-        { href: "/admin/documentos", label: documentos },
+        { href: "/admin/campanas", label: campaigns },
+        { href: "/admin/plantillas", label: templates },
+        { href: "/admin/mensajes", label: messages },
+        { href: "/admin/cartelera", label: announcements },
+        { href: "/admin/paginas", label: pages },
+        { href: "/admin/medios", label: media },
+        { href: "/admin/documentos", label: documents },
       ],
     },
     {
-      label: groupLabels[3],
+      label: participationSpace,
+      icon: "participation",
       items: [
-        { href: "/admin/plantillas", label: plantillas },
-        { href: "/admin/campanas", label: campanas },
-        { href: "/admin/mensajes", label: mensajes },
-      ],
-    },
-    {
-      label: groupLabels[4],
-      items: [
-        { href: "/admin/ocasiones", label: ocasiones },
+        { href: "/admin/ocasiones", label: occasions },
+        { href: "/admin/asambleas", label: assemblies },
         { href: "/admin/ledger", label: ledger },
         { href: "/admin/rankings", label: rankings },
-        { href: "/admin/asambleas", label: asambleas },
-        { href: "/admin/cierre", label: cierre },
+        { href: "/admin/cierre", label: closing },
+        { href: "/admin/gamificacion", label: gamification[0] },
+        { href: "/admin/gamificacion/retos", label: gamification[1] },
+        { href: "/admin/gamificacion/revision", label: gamification[2] },
+        { href: "/admin/gamificacion/campanas", label: gamification[3] },
+        { href: "/admin/gamificacion/insignias", label: gamification[4] },
+        { href: "/admin/gamificacion/limites", label: gamification[5] },
+        { href: "/admin/gamificacion/metas", label: tList("T-4986")[0] },
+        { href: "/admin/gamificacion/recompensas", label: tList("T-4988")[0] },
+        { href: "/admin/gamificacion/entregas", label: tList("T-4990")[0] },
       ],
     },
     {
-      label: t("T-2403"),
+      label: permanenceSpace,
+      icon: "permanence",
       items: [
-        { href: "/admin/gamificacion", label: tList("T-2404")[0] },
-        { href: "/admin/gamificacion/retos", label: tList("T-2404")[1] },
-        { href: "/admin/gamificacion/revision", label: tList("T-2404")[2] },
-        { href: "/admin/gamificacion/campanas", label: tList("T-2404")[3] },
-        { href: "/admin/gamificacion/insignias", label: tList("T-2404")[4] },
-        { href: "/admin/gamificacion/limites", label: tList("T-2404")[5] },
+        { href: "/admin/permanencia/reglas", label: rules },
+        { href: "/admin/permanencia/grupos", label: groups },
+        { href: "/admin/permanencia/evaluaciones", label: evaluations },
+        { href: "/admin/permanencia/cumplimiento", label: compliance },
+        { href: "/admin/permanencia/cierre", label: permanenceClosing },
       ],
     },
     {
-      label: groupLabels[5],
+      label: financeSpace,
+      icon: "finance",
       items: [
-        { href: "/admin/permanencia/reglas", label: reglas },
-        { href: "/admin/permanencia/grupos", label: grupos },
-        { href: "/admin/permanencia/evaluaciones", label: evaluaciones },
-        { href: "/admin/permanencia/cumplimiento", label: cumplimiento },
-        { href: "/admin/permanencia/cierre", label: cierrePermanencia },
+        { href: "/admin/cotizaciones", label: t("T-5660") },
         { href: "/admin/presupuestos", label: tList("T-2200")[0] },
-        { href: "/admin/junta", label: junta },
+        // Solo lo ve quien maneja el inventario, ni siquiera ADMIN: lo filtra `operationNavigation`.
+        { href: "/admin/inventario", label: t("T-4300") },
       ],
     },
     {
-      label: groupLabels[6],
+      label: macroeventsSpace,
+      icon: "macroevents",
+      items: [
+        { href: "/admin/macroeventos", label: t("T-2344") },
+        { href: "/admin/the-games", label: t("T-2763") },
+        { href: "/admin/eventos", label: events },
+      ],
+    },
+    {
+      label: boardSpace,
+      icon: "board",
+      items: [
+        { href: "/admin/junta", label: board },
+        { href: "/admin/junta/composicion", label: tList("T-5082")[0] },
+        { href: "/admin/avales", label: tList("T-5092")[0] },
+        { href: "/admin/faltas", label: tList("T-5099")[0] },
+        { href: "/admin/calendario/junta", label: tList("T-5115")[0] },
+        { href: "/admin/terminos", label: terms },
+        { href: "/admin/permisos", label: permissions },
+        { href: "/admin/horario-preferencial", label: tList("T-2323")[0] },
+      ],
+    },
+    {
+      label: systemSpace,
+      icon: "system",
       items: [
         { href: "/admin/sistema/politica", label: t("T-1180") },
-        { href: "/admin/permisos", label: permisos },
-        { href: "/admin/sistema/importaciones", label: importaciones },
+        { href: "/admin/sistema/importaciones", label: imports },
         { href: "/admin/sistema/jobs", label: t("T-241") },
         { href: "/admin/sistema/alias", label: alias },
       ],

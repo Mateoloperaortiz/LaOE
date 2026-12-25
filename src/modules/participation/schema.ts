@@ -10,15 +10,18 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
 import { eventEdition } from "@/modules/events/schema";
 import { form } from "@/modules/forms/schema";
-import { committee, person } from "@/modules/people/schema";
+import { committee, person, type SeatAuthority } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import type { SportScore } from "@/shared/sport-match";
 import type { HslColor } from "./color-types";
+import type { CampaignPercent, PersonalPercent } from "./gamification-types";
 import type { WordleLetterState } from "./wordle-types";
 
 // Participación (ADR-006, ADR-007, ADR-009, ADR-024, ADR-035): una sola mecánica de asistencia
@@ -41,12 +44,12 @@ export const occasionCategory = pgEnum("occasion_category", [
   "WORKSHOP",
   "SOCIAL",
   "OTHER",
-  // Inducción de nuevos (Regl. art. 48; ADR-060 regla 13): obligatoria para nuevos como las asambleas.
+  // Inducción de nuevos (Regl. art. 48; ADR-060): obligatoria para nuevos como las asambleas.
   "INDUCTION",
 ]);
 export const occasionApproval = pgEnum("occasion_approval", ["AUTO", "MANUAL"]);
 export const occasionStatus = pgEnum("occasion_status", ["DRAFT", "OPEN", "CLOSED", "CANCELLED"]);
-// EXCUSED: falta con excusa válida aceptada (ADR-060 regla 5); no da puntos ni cuenta como falta.
+// EXCUSED: falta con excusa válida aceptada; no da puntos ni cuenta como falta.
 export const checkInStatus = pgEnum("check_in_status", [
   "PENDING",
   "APPROVED",
@@ -73,6 +76,10 @@ export const pointEntryKind = pgEnum("point_entry_kind", [
   "PANAL",
   "PRESENCE_STREAK",
   "COLOR",
+  // ADR-197: lo que se apuesta, se gana o se devuelve en los pronósticos del Athletic.
+  "PREDICTION_STAKE",
+  "PREDICTION_PAYOUT",
+  "PREDICTION_REFUND",
 ]);
 
 export const wordleStatus = pgEnum("wordle_status", ["IN_PROGRESS", "WON", "LOST", "EXPIRED"]);
@@ -130,8 +137,7 @@ export const badgeFamily = pgEnum("badge_family", [
 export const reconciliationMode = pgEnum("reconciliation_mode", ["DRY_RUN", "APPLY"]);
 export const reconciliationStatus = pgEnum("reconciliation_status", ["RUNNING", "DONE", "FAILED"]);
 
-// La respuesta es privada: únicamente las proyecciones del dominio pueden salir de este módulo.
-// Panal diario: el catálogo privado se conserva por versión, el progreso por palabra.
+// El catálogo del Panal es privado y se conserva por versión; el progreso, por palabra.
 export const panalGame = pgTable(
   "panal_game",
   {
@@ -452,6 +458,9 @@ export const colorRun = pgTable(
   ],
 );
 
+export const sportScoreMode = pgEnum("sport_score_mode", ["points", "sets"]);
+export const sportMatchStatus = pgEnum("sport_match_status", ["scheduled", "live", "final"]);
+
 // Momento con check-in: actividad, asamblea o sesión de una edición. `publicId` va en la URL y el QR.
 export const occasion = pgTable(
   "occasion",
@@ -464,6 +473,9 @@ export const occasion = pgTable(
     kind: occasionKind().notNull().default("ACTIVITY"),
     assemblyKind: assemblyKind(),
     category: occasionCategory().notNull().default("OTHER"),
+    sport: text(),
+    opponent: text(),
+    scoreMode: sportScoreMode().notNull().default("points"),
     newMembersOnly: boolean().notNull().default(false),
     title: text().notNull(),
     description: text().notNull().default(""), // Markdown
@@ -479,7 +491,8 @@ export const occasion = pgTable(
     rotatingSecret: text(),
     committeeId: text().references(() => committee.id),
     editionId: text().references(() => eventEdition.id, { onDelete: "set null" }),
-    // Encuesta al cerrar (ADR-038 regla 13): un formulario de miembros cuyas preguntas responden los asistentes.
+    // Encuesta al cerrar (ADR-038): un formulario de miembros cuyas preguntas responden los
+    // asistentes.
     surveyFormId: text().references(() => form.id, { onDelete: "set null" }),
     status: occasionStatus().notNull().default("DRAFT"),
     openedAt: timestampTz(),
@@ -512,6 +525,36 @@ export const occasion = pgTable(
       sql`${t.kind} <> 'EDITION_SESSION' or ${t.editionId} is not null`,
     ),
   ],
+);
+
+// El registro de asistencia y la transmisión tienen ciclos independientes.
+export const sportMatchBoard = pgTable(
+  "sport_match_board",
+  {
+    matchId: text()
+      .primaryKey()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    reporterId: text().references(() => person.id, { onDelete: "set null" }),
+    status: sportMatchStatus().notNull().default("scheduled"),
+    score: jsonb().$type<SportScore>(),
+    version: integer().notNull().default(0),
+  },
+  (t) => [
+    check("sport_board_score_visible", sql`(${t.status} = 'scheduled') = (${t.score} is null)`),
+  ],
+);
+
+export const sportMatchFollower = pgTable(
+  "sport_match_follower",
+  {
+    matchId: text()
+      .notNull()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.personId] })],
 );
 
 // Registro de una persona en una ocasión; único por par. La IP queda en la auditoría (ADR-014).
@@ -553,8 +596,8 @@ export const checkIn = pgTable(
   ],
 );
 
-// Ledger append-only (ADR-007): un check-in aprobado tiene exactamente una entrada CHECKIN viva;
-// cualquier otro estado equivale a neto cero mediante una REVERSAL con reversalOfId único.
+// Ledger append-only: un check-in aprobado tiene exactamente una entrada CHECKIN viva; cualquier
+// otro estado equivale a neto cero mediante una REVERSAL con reversalOfId único.
 export const pointEntry = pgTable(
   "point_entry",
   {
@@ -572,6 +615,8 @@ export const pointEntry = pgTable(
     colorRunId: text().references(() => colorRun.id),
     panalGameId: text().references(() => panalGame.id),
     panalCheckpoint: integer(),
+    /** El pronóstico del Athletic de un movimiento PREDICTION_* (módulo `predictions`, sin clave foránea). */
+    predictionTicketId: text(),
     rewardId: text().references((): AnyPgColumn => reward.id),
     presenceBonusId: text().references((): AnyPgColumn => presenceBonus.id),
     kind: pointEntryKind().notNull(),
@@ -613,6 +658,18 @@ export const pointEntry = pgTable(
     uniqueIndex("point_entry_reward_kind_unique")
       .on(t.rewardId, t.kind)
       .where(sql`${t.rewardId} is not null`),
+    // Un movimiento de cada tipo por pronóstico: apostar, cobrar y devolver no se repiten.
+    uniqueIndex("point_entry_prediction_kind_unique")
+      .on(t.predictionTicketId, t.kind)
+      .where(sql`${t.predictionTicketId} is not null`),
+    check(
+      "point_entry_prediction_consistent",
+      sql`(${t.kind}::text like 'PREDICTION_%') = (${t.predictionTicketId} is not null)`,
+    ),
+    check(
+      "point_entry_prediction_sign",
+      sql`${t.kind}::text not like 'PREDICTION_%' or (${t.kind}::text = 'PREDICTION_STAKE') = (${t.points} < 0)`,
+    ),
     uniqueIndex("point_entry_legacy_id_unique")
       .on(t.legacyId)
       .where(sql`${t.legacyId} is not null`),
@@ -706,8 +763,8 @@ export const presenceBonus = pgTable(
   ],
 );
 
-// Score de un comité en una ocasión (ADR-009, ADR-024): solo comités con elegibles; el denominador
-// se congela al cerrar la ocasión.
+// Score de un comité en una ocasión: solo comités con elegibles; el denominador se congela al
+// cerrar la ocasión.
 export const committeeParticipation = pgTable(
   "committee_participation",
   {
@@ -752,7 +809,7 @@ export const termStanding = pgTable(
   (t) => [uniqueIndex("term_standing_term_unique").on(t.termId)],
 );
 
-// Ajuste individual al requisito de asambleas (ADR-024, ADR-028): el valor por defecto se deriva del
+// Ajuste individual al requisito de asambleas (ADR-028): el valor por defecto se deriva del
 // término; aquí solo viven los ajustes de ADMIN con motivo.
 export const assemblyRequirement = pgTable(
   "assembly_requirement",
@@ -775,8 +832,8 @@ export const assemblyRequirement = pgTable(
   (t) => [uniqueIndex("assembly_requirement_unique").on(t.termId, t.personId)],
 );
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): la invitación sabe quién puede responder y si
-// respondió; la respuesta no referencia a nadie.
+// Encuesta anónima tras la ocasión: la invitación sabe quién puede responder y si respondió; la
+// respuesta no referencia a nadie.
 export const occasionSurveyInvite = pgTable(
   "occasion_survey_invite",
   {
@@ -812,9 +869,10 @@ export const occasionSurveyResponse = pgTable(
   (t) => [index("occasion_survey_response_occasion_idx").on(t.occasionId)],
 );
 
-// Asistencia de cada comité a una asamblea cerrada (Regl. art. 14 y 65; ADR-060 regla 7): representado
-// si su titular, su suplente o cualquier cargo de dirección registró asistencia; con excusa si alguno
-// de ellos tiene la excusa aceptada. Derivada por outbox al cerrar la asamblea y al cambiar un check-in.
+// Asistencia de cada comité a una asamblea cerrada (Regl. art. 14 y 65; ADR-060): representado si
+// su titular, su suplente o cualquier cargo de dirección registró asistencia; con excusa si alguno
+// de ellos tiene la excusa aceptada. Derivada por outbox al cerrar la asamblea y al cambiar un
+// check-in.
 export const committeeAssemblyAttendance = pgTable(
   "committee_assembly_attendance",
   {
@@ -839,8 +897,8 @@ export const committeeAssemblyAttendance = pgTable(
   ],
 );
 
-// Retos relámpago (ADR-067): `status` persiste DRAFT/PUBLISHED/CANCELLED; programado, abierto y
-// vencido se derivan de `opensAt`/`closesAt`. Publicar congela formato, público, premio y umbral.
+// Retos relámpago: `status` persiste DRAFT/PUBLISHED/CANCELLED; programado, abierto y vencido se
+// derivan de `opensAt`/`closesAt`. Publicar congela formato, público, premio y umbral.
 export const challenge = pgTable(
   "challenge",
   {
@@ -899,8 +957,8 @@ export const challenge = pgTable(
   ],
 );
 
-// Preguntas de una trivia (ADR-067): `correctIndex` es privado y solo sale en la proyección
-// cuando el reto está cerrado o cancelado.
+// Preguntas de una trivia: `correctIndex` es privado y solo sale en la proyección cuando el reto
+// está cerrado o cancelado.
 export const challengeQuestion = pgTable(
   "challenge_question",
   {
@@ -928,8 +986,9 @@ export const challengeQuestion = pgTable(
   ],
 );
 
-// Una entrega por reto y persona; `requestId` absorbe reintentos de red (patrón del Wordle) y se guarda
-// con su persona (`<persona>:<requestId>`, ADR-118 regla 18); las filas anteriores lo tienen sin ella.
+// Una entrega por reto y persona; `requestId` absorbe reintentos de red (patrón del Wordle) y se
+// guarda con su persona (`<persona>:<requestId>`, ADR-118); las filas anteriores lo tienen sin
+// ella.
 export const challengeParticipation = pgTable(
   "challenge_participation",
   {
@@ -966,7 +1025,7 @@ export const challengeParticipation = pgTable(
   ],
 );
 
-// Imágenes de una misión con evidencia (ADR-067): fuera de `media_asset`; las sirve solo
+// Imágenes de una misión con evidencia: fuera de `media_asset`; las sirve solo
 // `/api/retos/evidencia/[id]` al autor o a un ADMIN, y solo en READY.
 export const challengeEvidenceFile = pgTable(
   "challenge_evidence_file",
@@ -995,8 +1054,8 @@ export const challengeEvidenceFile = pgTable(
   ],
 );
 
-// Campaña de puntos extra de GH (ADR-067): una fila por objetivo; al reservar aplica la activa
-// de mayor porcentaje vigente sobre ese objetivo.
+// Campaña de puntos extra de GH: una fila por objetivo; al reservar aplica la activa de mayor
+// porcentaje vigente sobre ese objetivo.
 export const boostCampaign = pgTable(
   "boost_campaign",
   {
@@ -1005,7 +1064,7 @@ export const boostCampaign = pgTable(
       .notNull()
       .references(() => term.id),
     name: text().notNull(),
-    percent: integer().notNull(),
+    percent: integer().$type<CampaignPercent>().notNull(),
     challengeId: text().references(() => challenge.id, { onDelete: "cascade" }),
     occasionId: text().references(() => occasion.id, { onDelete: "cascade" }),
     startsAt: timestampTz().notNull(),
@@ -1028,8 +1087,8 @@ export const boostCampaign = pgTable(
   ],
 );
 
-// Booster personal de un uso (ADR-067): Impulso (+50 %) o Superimpulso (+100 %); vence al
-// terminar el término de emisión (EXPIRED es derivado) y nace de un nivel de insignia o de GH.
+// Booster personal de un uso: Impulso (+50 %) o Superimpulso (+100 %); vence al terminar el término
+// de emisión (EXPIRED es derivado) y nace de un nivel de insignia o de GH.
 export const boosterItem = pgTable(
   "booster_item",
   {
@@ -1079,8 +1138,8 @@ export const boosterItem = pgTable(
   ],
 );
 
-// Premio calculado en servidor (ADR-067): día y semana de Colombia (la semana empieza el lunes)
-// y el snapshot de los topes se fijan al reservar. El cupo cuenta RESERVED, GRANTED y REVERSED.
+// Premio calculado en servidor: día y semana de Colombia (la semana empieza el lunes) y el snapshot
+// de los topes se fijan al reservar. El cupo cuenta RESERVED, GRANTED y REVERSED.
 export const reward = pgTable(
   "reward",
   {
@@ -1097,9 +1156,9 @@ export const reward = pgTable(
     }),
     checkInId: text().references(() => checkIn.id, { onDelete: "set null" }),
     basePoints: integer().notNull(),
-    personalPercent: integer().notNull().default(0),
-    requestedPersonalPercent: integer().notNull().default(0),
-    campaignPercent: integer().notNull().default(0),
+    personalPercent: integer().$type<PersonalPercent>().notNull().default(0),
+    requestedPersonalPercent: integer().$type<PersonalPercent>().notNull().default(0),
+    campaignPercent: integer().$type<0 | CampaignPercent>().notNull().default(0),
     campaignId: text().references(() => boostCampaign.id, { onDelete: "set null" }),
     boosterItemId: text().references(() => boosterItem.id, { onDelete: "set null" }),
     baseGranted: integer().notNull(),
@@ -1143,8 +1202,8 @@ export const reward = pgTable(
   ],
 );
 
-// Catálogo de insignias en datos (ADR-067): la migración siembra las cuatro familias; GH crea
-// ediciones especiales vinculadas a una ocasión o a un reto.
+// Catálogo de insignias en datos: la migración siembra las cuatro familias; GH crea ediciones
+// especiales vinculadas a una ocasión o a un reto.
 export const badgeDefinition = pgTable(
   "badge_definition",
   {
@@ -1181,8 +1240,8 @@ export const badgeDefinition = pgTable(
   ],
 );
 
-// Insignia desbloqueada por una persona (ADR-067): `historical` viene de la conciliación y no da
-// booster ni push; `featuredPosition` (1 a 3) destaca hasta tres en el directorio.
+// Insignia desbloqueada por una persona: `historical` viene de la conciliación y no da booster ni
+// push; `featuredPosition` (1 a 3) destaca hasta tres en el directorio.
 export const achievement = pgTable(
   "achievement",
   {
@@ -1220,8 +1279,8 @@ export const achievement = pgTable(
   ],
 );
 
-// Corrida de la conciliación histórica (ADR-067): reanudable por `cursor` (personId) en lotes
-// de cien; DRY_RUN informa sin escribir.
+// Corrida de la conciliación histórica: reanudable por `cursor` (personId) en lotes de cien;
+// DRY_RUN informa sin escribir.
 export const badgeReconciliationRun = pgTable("badge_reconciliation_run", {
   id: id(),
   mode: reconciliationMode().notNull(),
@@ -1238,3 +1297,196 @@ export const badgeReconciliationRun = pgTable("badge_reconciliation_run", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+// La capa social (ADR-175, ADR-178). Lo que ve otra persona depende de `person.socialVisible`.
+
+// Aplausos entre miembros de un mismo comité (ADR-176).
+export const applause = pgTable(
+  "applause",
+  {
+    id: id(),
+    fromPersonId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    toPersonId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    committeeId: text()
+      .notNull()
+      .references(() => committee.id, { onDelete: "cascade" }),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    message: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("applause_committee_idx").on(t.committeeId, t.createdAt),
+    index("applause_to_idx").on(t.toPersonId, t.createdAt),
+    index("applause_from_idx").on(t.fromPersonId, t.createdAt),
+    check("applause_not_self", sql`${t.fromPersonId} <> ${t.toPersonId}`),
+  ],
+);
+
+// Metas colectivas (ADR-177): un número que se alcanza entre todos en un rango de fechas.
+export const collectiveGoalMetric = pgEnum("collective_goal_metric", [
+  "CHECKINS",
+  "CHALLENGES",
+  "GAMES",
+]);
+
+export const collectiveGoal = pgTable(
+  "collective_goal",
+  {
+    id: id(),
+    title: text().notNull(),
+    metric: collectiveGoalMetric().notNull(),
+    target: integer().notNull(),
+    committeeId: text().references(() => committee.id, { onDelete: "cascade" }),
+    startsOn: date({ mode: "string" }).notNull(),
+    endsOn: date({ mode: "string" }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("collective_goal_target_positive", sql`${t.target} > 0`),
+    check("collective_goal_dates_ordered", sql`${t.endsOn} >= ${t.startsOn}`),
+    index("collective_goal_dates_idx").on(t.startsOn, t.endsOn),
+  ],
+);
+
+// Recompensas por umbral: reclamar no toca el libro de puntos.
+export const thresholdReward = pgTable(
+  "threshold_reward",
+  {
+    id: id(),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    points: integer().notNull(),
+    title: text().notNull(),
+    description: text().notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("threshold_reward_points_positive", sql`${t.points} > 0`),
+    uniqueIndex("threshold_reward_term_title_unique").on(t.termId, t.title),
+  ],
+);
+
+export const thresholdRewardClaim = pgTable(
+  "threshold_reward_claim",
+  {
+    id: id(),
+    rewardId: text()
+      .notNull()
+      .references(() => thresholdReward.id, { onDelete: "cascade" }),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    claimedAt: createdAt(),
+    deliveredAt: timestampTz(),
+  },
+  (t) => [uniqueIndex("threshold_reward_claim_unique").on(t.rewardId, t.personId)],
+);
+
+// Ligas semanales: la liga de cada persona en cada semana (lunes, hora de la OE).
+export const leagueTier = pgEnum("league_tier", ["BRONCE", "PLATA", "ORO", "DIAMANTE"]);
+
+export const leagueStanding = pgTable(
+  "league_standing",
+  {
+    id: id(),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    weekStart: date({ mode: "string" }).notNull(),
+    tier: leagueTier().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("league_standing_person_week_unique").on(t.personId, t.weekStart),
+    index("league_standing_week_tier_idx").on(t.weekStart, t.tier),
+  ],
+);
+
+// El modo asamblea (ADR-180): consultas dentro de una asamblea. El padrón dice quién votó; el conteo
+// suma votos por opción. En una consulta secreta el padrón no guarda la opción y no hay papeletas
+// sueltas: nada une a la persona con lo que eligió.
+export const assemblyPollStatus = pgEnum("assembly_poll_status", ["DRAFT", "OPEN", "CLOSED"]);
+
+export const assemblyPoll = pgTable(
+  "assembly_poll",
+  {
+    id: id(),
+    occasionId: text()
+      .notNull()
+      .references(() => occasion.id, { onDelete: "cascade" }),
+    question: text().notNull(),
+    options: jsonb().$type<string[]>().notNull(),
+    secret: boolean().notNull().default(false),
+    status: assemblyPollStatus().notNull().default("DRAFT"),
+    openedAt: timestampTz(),
+    closedAt: timestampTz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("assembly_poll_occasion_idx").on(t.occasionId),
+    uniqueIndex("assembly_poll_one_open_unique").on(t.occasionId).where(sql`${t.status} = 'OPEN'`),
+  ],
+);
+
+export const assemblyVoter = pgTable(
+  "assembly_voter",
+  {
+    pollId: text()
+      .notNull()
+      .references(() => assemblyPoll.id, { onDelete: "cascade" }),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    // Solo en una consulta consultiva; en una secreta siempre es nula.
+    optionIndex: integer(),
+  },
+  (t) => [uniqueIndex("assembly_voter_unique").on(t.pollId, t.personId)],
+);
+
+export const assemblyTally = pgTable(
+  "assembly_tally",
+  {
+    pollId: text()
+      .notNull()
+      .references(() => assemblyPoll.id, { onDelete: "cascade" }),
+    optionIndex: integer().notNull(),
+    votes: integer().notNull().default(0),
+  },
+  (t) => [uniqueIndex("assembly_tally_unique").on(t.pollId, t.optionIndex)],
+);
+
+export const scheduleConflict = pgTable(
+  "schedule_conflict",
+  {
+    id: id(),
+    pairKey: text().notNull().unique(),
+    scopeKeys: jsonb().$type<string[]>().notNull(),
+    firstRef: text().notNull(),
+    secondRef: text().notNull(),
+    firstTitle: text().notNull(),
+    secondTitle: text().notNull(),
+    startsAt: timestampTz().notNull(),
+    endsAt: timestampTz().notNull(),
+    seat: text().$type<"VP_ADMIN" | "VP_GH">().notNull(),
+    requesterId: text()
+      .notNull()
+      .references(() => person.id),
+    attempts: text().notNull(),
+    requestedAt: createdAt(),
+    resolution: text(),
+    resolvedById: text().references(() => person.id),
+    resolvedAs: text().$type<SeatAuthority>(),
+    resolvedAt: timestampTz(),
+  },
+  (s) => [index("schedule_conflict_inbox_idx").on(s.seat, s.resolvedAt)],
+);

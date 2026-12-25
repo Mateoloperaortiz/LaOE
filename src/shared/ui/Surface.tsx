@@ -1,21 +1,19 @@
 import type { ReactNode } from "react";
 
-// Superficie de la capa funcional (ADR-163 regla 7, sobre ADR-158 regla 3): fondo de superficie y sin
-// grano, que va solo en las superficies de marca. Agrupa un formulario, una lista o una ficha.
-// - `flota` va sobre el fondo: sin borde y con sombra suave en claro; con una línea y sin sombra en oscuro.
-// - `plana` va dentro de otra superficie: se separa con la línea tenue y nunca lleva sombra.
+// Superficie de la capa funcional (ADR-163), sin grano, que es solo de la marca. `flota` va sobre
+// el fondo; `plana`, dentro de otra superficie, y nunca lleva sombra.
 
 type Tag = "div" | "section" | "article" | "aside";
-type Variant = "flota" | "plana";
+type Variant = "floating" | "flat";
 
 const VARIANT: Record<Variant, string> = {
-  flota: "border border-superficie-borde sombra-flota",
-  plana: "border border-linea-tenue",
+  floating: "border border-superficie-borde sombra-flota",
+  flat: "border border-linea-tenue",
 };
 
 export function Surface({
   as: Element = "div",
-  variant = "flota",
+  variant = "floating",
   children,
   className = "",
 }: {

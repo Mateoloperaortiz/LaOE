@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+import { ResourcePanel } from "@/shared/admin-kit";
+import { t } from "@/shared/copy";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { RecordForm } from "./RecordForm";
+
+export type PanelFormProps = {
+  title: string;
+  closeHref: string;
+  action: (formData: FormData) => Promise<void>;
+  hidden?: Readonly<Record<string, string>>;
+  submit?: string;
+  /** Botón cálido, para lo que da de alta o no se deshace. */
+  warm?: boolean;
+  disabled?: boolean;
+  stickyButtons?: boolean;
+  intro?: ReactNode;
+  children?: ReactNode;
+};
+
+export function PanelForm({
+  title,
+  closeHref,
+  action,
+  hidden,
+  submit = t("T-253"),
+  warm = false,
+  disabled = false,
+  stickyButtons = false,
+  intro,
+  children,
+}: PanelFormProps) {
+  return (
+    <ResourcePanel title={title} closeHref={closeHref}>
+      {intro}
+      <RecordForm action={action} hidden={hidden} className="flex flex-col gap-4">
+        {children}
+        <div
+          className={
+            stickyButtons
+              ? "admin-form-actions mt-2 flex flex-wrap items-center gap-3"
+              : "flex items-center gap-3"
+          }
+        >
+          <SubmitButton className={warm ? "boton-calido" : "boton-primario"} disabled={disabled}>
+            {submit}
+          </SubmitButton>
+          <Link href={closeHref} className="boton-secundario">
+            {t("T-254")}
+          </Link>
+        </div>
+      </RecordForm>
+    </ResourcePanel>
+  );
+}

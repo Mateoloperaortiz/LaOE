@@ -1,13 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { issueError } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
+import { sourceFiles } from "../helpers/ratchet";
 
-// DT-312, inciso 4 (ADR-123 regla 24): el adaptador compartido declara solo sus motivos, y los que
-// solo conoce la emisión viven en el módulo `wallet`, que los lanza por su fábrica. Es una regla de
-// tipos: la sostiene el compilador (`npm run typecheck` falla si una línea marcada deja de ser un
-// error), y acá queda además que el error que sale es el mismo de siempre.
+// Los motivos que solo conoce la emisión los lanza la fábrica del módulo `wallet`, no el adaptador
+// compartido (ADR-123). Lo sostiene el compilador: `npm run typecheck` falla si una línea marcada
+// deja de ser un error.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };
@@ -41,12 +39,8 @@ describe("los motivos de un fallo de billetera", () => {
   // El tipo de la clase no lo impide: `new WalletError<string>("LO_QUE_SEA", …)` compila, porque
   // `shared` no puede conocer la unión del módulo. Por eso se lee.
   it("en `src` solo la fábrica le nombra a `WalletError` el tipo de su motivo", () => {
-    const naming = readdirSync("src", { recursive: true, encoding: "utf8" })
-      .filter((path) => /\.tsx?$/.test(path))
-      .map((path) => join("src", path))
-      .filter((path) => /\bWalletError</.test(readFileSync(path, "utf8")))
-      .sort();
-    expect(naming).toEqual([
+    const naming = sourceFiles("src").filter(({ text }) => /\bWalletError</.test(text));
+    expect(naming.map(({ path }) => path)).toEqual([
       "src/modules/wallet/domain/failure.ts",
       "src/shared/adapters/wallet-error.ts",
     ]);

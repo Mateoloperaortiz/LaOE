@@ -1,22 +1,24 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
 type DraftValue = { name: string; value: string; checked?: boolean; files?: File[] };
 type DraftStore = Map<string, unknown>;
 const DraftContext = createContext<DraftStore | null>(null);
 
-/** Memoria de la navegación administrativa: los errores de una acción pueden remontar su formulario.
- * Se descarta al salir/cambiar de operación. No usa almacenamiento persistente ni pone datos en URL. */
+/**
+ * Los errores de una acción pueden remontar su formulario: el borrador vive en memoria hasta salir
+ * o cambiar de operación, nunca en almacenamiento persistente ni en la URL.
+ */
 export function AdminFormDrafts({ children }: { children: ReactNode }) {
-  const drafts = useRef<DraftStore>(new Map());
+  const [drafts] = useState<DraftStore>(() => new Map());
   const pathname = usePathname();
   const search = useSearchParams();
   useEffect(() => {
-    if (pathname && !search.has("error")) drafts.current.clear();
-  }, [pathname, search]);
-  return <DraftContext.Provider value={drafts.current}>{children}</DraftContext.Provider>;
+    if (pathname && !search.has("error")) drafts.clear();
+  }, [drafts, pathname, search]);
+  return <DraftContext.Provider value={drafts}>{children}</DraftContext.Provider>;
 }
 
 function controls(form: HTMLFormElement) {
@@ -85,9 +87,6 @@ export function useAdminFormDraft() {
         }
       }
       drafts?.delete(key);
-    },
-    clear(form: HTMLFormElement) {
-      drafts?.delete(draftKey(form));
     },
   };
 }

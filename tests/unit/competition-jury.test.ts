@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { juryRanking, parseJurySheet, podiumTie } from "@/modules/competition/domain/jury-pure";
 import { THE_CHALLENGE_RUBRIC } from "@/modules/competition/domain/rubric-pure";
 
-// Los jurados de The Challenge (ADR-103): la tabla de cada jurado y el orden con el promedio. Los
-// nombres de los equipos son sintéticos.
-
 const teams = [
   { id: "t1", number: 1, name: "Herederos de Prueba" },
   { id: "t2", number: 2, name: "Guardianes de Ensayo" },

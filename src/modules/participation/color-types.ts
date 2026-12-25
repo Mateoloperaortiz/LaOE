@@ -1,4 +1,7 @@
 // Contrato serializable de Color (ADR-134). Los objetivos futuros no salen del servidor.
+
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
 export interface HslColor {
   h: number;
   s: number;
@@ -35,24 +38,15 @@ export interface ColorRunView {
   points: number;
 }
 
-export interface TodayColor {
+export interface TodayColor extends DailyGameToday {
   serverNow: string;
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
   open: ColorRunView | null;
   credited: ColorRunView | null;
   best: number;
 }
 
 export type ColorDenial =
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
+  | DailyGameDenial
   | "FINISHED"
   | "REQUEST_CONFLICT"
   | "ROUND_NOT_READY"

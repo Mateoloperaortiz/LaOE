@@ -1,0 +1,250 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, type Page } from "@playwright/test";
+import { and, eq } from "drizzle-orm";
+import QRCode from "qrcode";
+import { getDb } from "@/db/client";
+import { checkIn } from "@/modules/participation/schema";
+import { t, tList } from "@/shared/copy";
+import { seedCheckIn, seedOccasion } from "../factories";
+import { expectNoViolations } from "./axe";
+import { carnetToken } from "./carnet-token";
+import { test } from "./fixtures";
+import { adminPerson, memberIds } from "./identities";
+import { openAs } from "./sessions";
+
+// El flujo en vivo de la consola, el celular y el proyector (ADR-179) y la cola del modo anfitrión
+// sin señal (ADR-182).
+
+test.use({ storageState: "tests/e2e/.auth/admin.json" });
+
+const [, question, options, , create, open] = tList("T-4992");
+const [, alreadyVoted, , vote] = tList("T-5002");
+
+const readQueue = (page: Page, key: string) =>
+  page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key);
+
+async function openPoll(page: Page, occasionId: string, text: string): Promise<void> {
+  await page.goto(`/admin/ocasiones/${occasionId}`);
+  await page.getByLabel(question, { exact: true }).fill(text);
+  await page.getByLabel(options, { exact: true }).fill("Sí\nNo");
+  await page.getByRole("button", { name: create, exact: true }).click();
+  await expect(page).toHaveURL(/consultas=1/);
+  await page.getByRole("button", { name: open, exact: true }).click();
+  await expect(page).toHaveURL(/consultas=1/);
+  // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
+  await expect(page.getByRole("button", { name: open, exact: true })).toHaveCount(0);
+}
+
+test("una consulta se vota desde el celular y el proyector la cuenta sin recargar", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const assembly = await seedOccasion(termId, {
+    title: "e2e-Ola4 asamblea",
+    kind: "ASSEMBLY",
+    assemblyKind: "ORDINARY",
+    points: 0,
+  });
+  await seedCheckIn(assembly.id, memberId, "APPROVED");
+
+  await openPoll(page, assembly.id, "¿Hacemos la integración el viernes?");
+
+  const projector = await page.context().newPage();
+  await projector.goto(`/presentar/asamblea/${assembly.id}`);
+  await expect(projector.getByText("¿Hacemos la integración el viernes?")).toBeVisible();
+  await expect(projector.getByText(t("T-5000", { n: 0 })).first()).toBeVisible();
+  const phone = await openAs(browser, "member");
+  await phone.goto(`/app/asamblea/${assembly.id}`);
+  await phone.getByRole("radio", { name: "Sí", exact: true }).check();
+  await phone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(phone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
+
+  // El proyector se entera por el flujo en vivo, sin que nadie lo recargue.
+  await expect(projector.getByText(t("T-5000", { n: 1 })).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras actualizarse el flujo", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const { id: adminId } = await adminPerson();
+  const assembly = await seedOccasion(termId, {
+    title: "e2e-Ola4 borrador y operador",
+    kind: "ASSEMBLY",
+    assemblyKind: "ORDINARY",
+    points: 0,
+  });
+  await seedCheckIn(assembly.id, adminId, "APPROVED");
+  await seedCheckIn(assembly.id, memberId, "APPROVED");
+
+  await openPoll(page, assembly.id, "¿Seguimos con el segundo punto?");
+
+  await page.getByLabel(question, { exact: true }).fill("Borrador interno que no se proyecta");
+  await page.getByLabel(options, { exact: true }).fill("Opción 1\nOpción 2");
+  await page.getByRole("button", { name: create, exact: true }).click();
+  await expect(page.getByText("Borrador interno que no se proyecta")).toBeVisible();
+
+  const projector = await page.context().newPage();
+  await projector.goto(`/presentar/asamblea/${assembly.id}`);
+  await expect(projector.getByText("¿Seguimos con el segundo punto?")).toBeVisible();
+  await expect(projector.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
+
+  // Quien opera también vota como miembro desde Mi OE.
+  const operatorPhone = await page.context().newPage();
+  await operatorPhone.goto(`/app/asamblea/${assembly.id}`);
+  await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
+  await operatorPhone.getByRole("radio", { name: "Sí", exact: true }).check();
+  await operatorPhone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(operatorPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
+  const memberPhone = await openAs(browser, "member");
+  await memberPhone.goto(`/app/asamblea/${assembly.id}`);
+  await memberPhone.getByRole("radio", { name: "No", exact: true }).check();
+  await memberPhone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(memberPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
+
+  await expect(projector.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({ timeout: 15_000 });
+  await expect(projector.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
+
+  await expect(operatorPhone.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(operatorPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
+  await expect(operatorPhone.getByRole("button", { name: vote, exact: true })).toHaveCount(0);
+  await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
+});
+
+test("la consola de una ocasión en el proyector muestra el QR y cuántos van, sin nombres", async ({
+  page,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 actividad" });
+  await seedCheckIn(seeded.id, memberId, "APPROVED");
+  await page.goto(`/presentar/ocasion/${seeded.id}`);
+  await expect(page.getByText(t("T-586"))).toBeVisible();
+  await expect(page.locator(".presentacion-qr-imagen svg")).toBeVisible();
+  await expect(page.locator(".presentacion-cifra")).toHaveText("1");
+  await expect(page.locator("main")).not.toContainText("Miembro E2E");
+});
+
+test("el modo anfitrión sube solo lo que guardó sin señal y vacía su cola", async ({ page }) => {
+  const { termId } = await memberIds();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 sin señal" });
+  const key = `oe.sin-senal.${seeded.id}`;
+  await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+  // Lo que quedó de un escaneo sin red: al abrir con señal, la cola sube y se vacía; un carnet que no
+  // existe vuelve con su respuesta, y también sale.
+  await page.evaluate(
+    (storageKey) =>
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify([{ token: "oe1-carnet-que-no-existe-0000", at: Date.now() }]),
+      ),
+    key,
+  );
+  await page.reload();
+  await expect.poll(() => readQueue(page, key)).toBeNull();
+});
+
+test("un carnet leído con mala señal queda pendiente y se reintenta solo al volver la red", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 mala señal", points: 0 });
+  const key = `oe.sin-senal.${seeded.id}`;
+  const memberPage = await openAs(browser, "member");
+  await memberPage.goto("/app/carnet");
+  const token = await carnetToken(memberPage);
+
+  const dir = mkdtempSync(join(tmpdir(), "carnet-mala-senal-"));
+  const photo = join(dir, "carnet.png");
+  try {
+    await QRCode.toFile(photo, token, { width: 480, margin: 2 });
+    await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+
+    // Simula mala señal mientras el navegador sigue marcando conexión (`navigator.onLine === true`).
+    let failPost = true;
+    const urlPattern = `**/admin/ocasiones/${seeded.id}/anfitrion`;
+    await page.route(urlPattern, async (route) => {
+      if (route.request().method() === "POST" && failPost) {
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.locator("input[type=file]").setInputFiles(photo);
+
+    const [queuedCopy, pendingCopy] = tList("T-5007");
+    await expect(page.locator('[data-estado="pendiente"]')).toHaveText(queuedCopy);
+    await expect(page.locator('[data-cola-pendiente="1"]')).toContainText(
+      pendingCopy.replace("{n}", "1"),
+    );
+    expect(await readQueue(page, key)).toContain(token);
+
+    // La señal vuelve sin recargar la página ni disparar un evento `online`.
+    failPost = false;
+    await page.unroute(urlPattern);
+
+    await expect.poll(() => readQueue(page, key), { timeout: 15_000 }).toBeNull();
+    await expect(page.locator("[data-cola-pendiente]")).toHaveCount(0);
+    await expect(page.getByText(t("T-602", { nombre: "Miembro E2E" })).first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const [saved] = await getDb()
+      .select({ status: checkIn.status })
+      .from(checkIn)
+      .where(and(eq(checkIn.occasionId, seeded.id), eq(checkIn.personId, memberId)));
+    expect(saved?.status).toBe("APPROVED");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor con su motivo", async ({
+  page,
+  browser,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const seeded = await seedOccasion(termId, { title: "e2e-Ola4 rechazos cola", points: 0 });
+  // Miembro E2E ya tiene asistencia aprobada: al subir su carnet en la cola, el servidor responde rechazo.
+  await seedCheckIn(seeded.id, memberId, "APPROVED");
+  const memberPage = await openAs(browser, "member");
+  await memberPage.goto("/app/carnet");
+  const validToken = await carnetToken(memberPage);
+
+  const key = `oe.sin-senal.${seeded.id}`;
+  // La cola se escribe desde la consola, que no tiene lector: escrita en el modo anfitrión, esa misma
+  // página alcanza a subirla mientras se recarga y los rechazos se van con ella.
+  await page.goto(`/admin/ocasiones/${seeded.id}`);
+  const scannedAt = Date.now();
+  await page.evaluate(
+    ([storageKey, memberToken, at]) =>
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify([
+          { token: "oe1-carnet-que-no-existe-0000", at },
+          { token: memberToken, at: at + 60_000 },
+        ]),
+      ),
+    [key, validToken, scannedAt] as const,
+  );
+  await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
+
+  await expect.poll(() => readQueue(page, key)).toBeNull();
+  const [rejectedTitle, dismissRejected] = tList("T-5222");
+  const alert = page.locator('[data-cola-rechazos="2"]');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText(rejectedTitle);
+  await expect(alert).toContainText(t("T-618"));
+  await expect(alert).toContainText(t("T-601", { nombre: "Miembro E2E" }));
+  await expectNoViolations(page);
+
+  await alert.getByRole("button", { name: dismissRejected, exact: true }).click();
+  await expect(page.locator("[data-cola-rechazos]")).toHaveCount(0);
+});

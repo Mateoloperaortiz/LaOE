@@ -1,24 +1,15 @@
-import { createServer, type Server, type Socket } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { connect as connectTls } from "node:tls";
-import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { markConnectionFailure, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { hostNotFound } from "../helpers/log-fixtures";
+import { loggedAloneAndAsCause } from "../helpers/logged-error";
+import { errOf, written } from "../helpers/logs";
 
-// Lo que quedaba de a dónde iba una conexión (DT-307, ADR-123 regla 16): el host que Node deja como
-// campo en un error de socket sin `syscall`, el host configurado en un fallo que quien abre la
-// conexión marcó, y los renglones `at …` de la traza, que no se tocan.
-
-/** `error` como se registra suelto y como causa de una consulta. */
-async function logged(error: Error): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => {
-    logger.error({ err: error }, "falló");
-    logger.error({ err: new DrizzleQueryError("select 1", [], error) }, "falló la consulta");
-  });
-  expect(lines).toHaveLength(2);
-  return lines;
-}
+// Por dónde más puede salir a dónde iba una conexión (ADR-123): el host que Node deja como campo en
+// un error de socket sin `syscall` y el host configurado en un fallo que quien abre la conexión
+// marcó. Los renglones `at …` de la traza no se tocan.
 
 const frames = (stack: unknown) =>
   String(stack)
@@ -28,7 +19,7 @@ const frames = (stack: unknown) =>
 /** El error de verdad: un servidor que cierra apenas le llegan, y Node esperándole un saludo TLS. */
 async function tlsDisconnectedBeforeHandshake(host: string): Promise<Error & { port?: number }> {
   const accepted: Socket[] = [];
-  const server: Server = createServer((socket) => {
+  const server = createServer((socket) => {
     accepted.push(socket);
     socket.on("error", () => {});
     socket.end();
@@ -58,11 +49,12 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
     expect(error).not.toHaveProperty("syscall");
     expect(typeof error.port).toBe("number");
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
-    for (const { line } of lines) {
+    for (const { line, record } of lines) {
       expect(line).not.toContain("127.0.0.1");
-      expect(line).not.toContain(String(error.port));
+      // Sin la hora: sus milisegundos pueden traer por azar las cifras del puerto.
+      expect(JSON.stringify({ ...record, time: undefined })).not.toContain(String(error.port));
     }
     expect(errOf(lines[0])).toMatchObject({ code: "ECONNRESET", message: error.message });
     for (const field of ["host", "port", "path", "localAddress"]) {
@@ -77,7 +69,7 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
       port: 443,
       statusCode: 422,
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.warn({ err }, "correo no enviado");
     });
 
@@ -90,23 +82,15 @@ describe("un error de socket que trae el destino como campos, sin `syscall`", ()
 });
 
 describe("los renglones `at …` de la traza", () => {
-  // La forma que le da Node, con un host que también es una carpeta de este archivo.
-  const notFound = (hostname: string) =>
-    Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), {
-      errno: -3008,
-      code: "ENOTFOUND",
-      syscall: "getaddrinfo",
-      hostname,
-    });
-
   it("quitar un host corto del mensaje no lo borra de las rutas de la traza", async () => {
-    const error = notFound("unit");
+    // «unit» también es una carpeta de la ruta de este archivo.
+    const error = hostNotFound("unit");
     const original = frames(error.stack);
     expect(original.some((line) => line.includes("/unit/log-connection-target.test.ts"))).toBe(
       true,
     );
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0]).message).toBe("getaddrinfo ENOTFOUND [oculto]");
     expect(String(errOf(lines[0]).stack).split("\n")[0]).toBe(
@@ -136,7 +120,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
     markConnectionFailure(error, URL_WITH_SHORT_HOST);
     const original = frames(error.stack);
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0])).toMatchObject({
       code: "08004",
@@ -155,7 +139,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
   it("sin la marca, la misma palabra no se toca: un host corto no se borra de cualquier mensaje", async () => {
     const error = refusedByProxy();
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0])).toMatchObject({
       message: "el balanceador no encontró un servidor para db:6543 (db)",
@@ -169,7 +153,7 @@ describe("un fallo al conectar que marcó quien abre la conexión", () => {
     markConnectionFailure(error, "esto no es una URL");
     markConnectionFailure("no es un error", URL_WITH_SHORT_HOST);
 
-    const lines = await logged(error);
+    const lines = await loggedAloneAndAsCause(error);
 
     expect(errOf(lines[0]).message).toBe(
       "el balanceador no encontró un servidor para db:6543 (db)",

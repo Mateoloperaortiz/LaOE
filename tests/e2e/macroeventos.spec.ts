@@ -1,28 +1,26 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { event } from "@/modules/events/schema";
-import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
-import { seedEdition } from "../factories";
-import { sinViolaciones } from "./axe";
+import { macroeventId, seedEdition } from "../factories";
+import { expectNoViolations } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
+import { expectNoOverflow } from "./overflow";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) => {
-  const db = getDb();
-  const [macro] = await db.select().from(event).where(eq(event.slug, "enfemenino"));
-  const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!macro || !member) throw new Error("Faltan datos sintéticos");
-  await seedEdition(macro.id, "equipo-prueba", "Edición del equipo de prueba", {
+  const member = await memberPerson();
+  const eventId = await macroeventId("enfemenino");
+  const editionId = await seedEdition(eventId, "equipo-prueba", "Edición del equipo de prueba", {
     startsAt: new Date(`${withinTermInput()}-05:00`),
   });
   await page.goto("/admin/macroeventos");
   await page.getByRole("link", { name: `${t("T-2346")} · EnFemenino` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("EnFemenino");
+  // La ficha abre en la edición más nueva, que al final del semestre es una del siguiente.
+  await page.goto(`/admin/macroeventos/enfemenino?editionId=${editionId}`);
   await expect(page.getByLabel(tList("T-2270")[0], { exact: true }).locator("option")).toHaveCount(
     8,
   );
@@ -78,13 +76,11 @@ test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) 
   ).toBeVisible();
   await page.goto("/app");
   await page.goto(teamUrl);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("combobox", { name: t("T-2344"), exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
 });
 
 test("catálogos por macroevento y acceso reservado a ADMIN", async ({ page, browser }) => {
@@ -96,9 +92,7 @@ test("catálogos por macroevento y acceso reservado a ADMIN", async ({ page, bro
     await page.goto(`/admin/macroeventos/${slug}`);
     await expect(page.getByRole("heading", { level: 3 })).toHaveCount(count);
   }
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const memberPage = await context.newPage();
+  const memberPage = await openAs(browser, "member");
   await memberPage.goto("/admin/macroeventos/inventiva");
   await expect(memberPage).toHaveURL(/\/app$/);
-  await context.close();
 });

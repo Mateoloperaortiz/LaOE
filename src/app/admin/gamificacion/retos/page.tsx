@@ -1,86 +1,143 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { single, withQuery } from "@/app/_lib/search";
+import { pageOf } from "@/app/admin/_kit/list-view";
+import { TableHead } from "@/app/admin/_kit/table";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
-import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
+import {
+  CHALLENGE_KINDS,
+  CHALLENGE_STATES,
+  type ChallengeState,
+  listChallengesAdmin,
+} from "@/modules/participation";
 import { Pagination } from "@/shared/admin-kit";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { termOptions } from "@/shared/admin-kit/options";
+import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { pageCount } from "@/shared/lib/pages";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
-// Lista de retos del admin (ADR-067 regla 16): filtros por semestre, estado y formato.
-
-export const metadata: Metadata = { title: tList("T-2405")[1] ?? "" };
-
-type Search = Record<string, string | string[] | undefined>;
+export const metadata: Metadata = { title: tList("T-2405")[1] };
 
 const PAGE_SIZE = 50;
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-const STATES = [
-  "DRAFT",
-  "SCHEDULED",
-  "OPEN",
-  "CLOSED",
-  "CANCELLED",
-] as const satisfies readonly ChallengeState[];
 
-export default async function RetosPage({ searchParams }: PageProps<"/admin/gamificacion/retos">) {
-  await requireAdminActor("/admin/gamificacion/retos");
-  const search = (await searchParams) as Search;
-  const termId = single(search.termId);
-  const state = single(search.estado);
-  const kind = single(search.formato);
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
-  const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === termId) ?? current ?? terms[0];
+type ChallengeRow = Awaited<ReturnType<typeof listChallengesAdmin>>["rows"][number];
+
+function kindLabel(kind: ChallengeRow["kind"]): string {
+  return tLabels("T-2409", CHALLENGE_KINDS)[kind] ?? kind;
+}
+
+function stateLabel(state: ChallengeState): string {
+  return tLabels("T-2511", CHALLENGE_STATES)[state] ?? state;
+}
+
+function FilterSelect({
+  name,
+  label,
+  value,
+  blank,
+  options,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  blank?: string;
+  options: readonly FilterOption[];
+}) {
+  return (
+    <LabeledField label={label}>
+      <select name={name} defaultValue={value} className={controlClass}>
+        {blank === undefined ? null : <option value="">{blank}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </LabeledField>
+  );
+}
+
+function ChallengeTable({ title, rows }: { title: string; rows: readonly ChallengeRow[] }) {
   const columns = tList("T-2582");
+  return (
+    <AdminTableRegion label={title}>
+      <table className="admin-data-table">
+        <TableHead columns={columns} />
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-borde border-t">
+              <td data-label={columns[0]} className="font-semibold">
+                <Link href={`/admin/gamificacion/retos/${row.id}`}>{row.title}</Link>
+              </td>
+              <td data-label={columns[1]}>{kindLabel(row.kind)}</td>
+              <td data-label={columns[2]}>{stateLabel(row.state)}</td>
+              <td data-label={columns[3]} className="whitespace-nowrap">
+                {formatDateTime(row.opensAt)}
+              </td>
+              <td data-label={columns[4]} className="whitespace-nowrap">
+                {formatDateTime(row.closesAt)}
+              </td>
+              <td data-label={columns[5]} className="tabular-nums">
+                {row.basePoints}
+              </td>
+              <td data-label={columns[6]} className="tabular-nums">
+                {row.participants}
+              </td>
+              <td data-label={columns[7]} className="tabular-nums">
+                {row.pending}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </AdminTableRegion>
+  );
+}
+
+export default async function ChallengesPage({
+  searchParams,
+}: PageProps<"/admin/gamificacion/retos">) {
+  await requireAdminActor("/admin/gamificacion/retos");
+  const search = await searchParams;
+  const stateFilter = single(search.estado);
+  const kindFilter = single(search.formato);
+  const page = pageOf(search);
+  const { terms, term } = await resolveTerm(search.termId);
   const filters = tList("T-2565");
-  const kindLabels = tLabels("T-2409", CHALLENGE_KINDS);
-  const stateLabels = tLabels("T-2511", STATES);
   const [title, empty] = tList("T-2574");
 
   const result = term
     ? await listChallengesAdmin({
         termId: term.id,
-        state: (STATES.includes(state as ChallengeState) ? state : undefined) as
-          | ChallengeState
-          | undefined,
-        kind: CHALLENGE_KINDS.includes(kind as never) ? (kind as never) : undefined,
+        state: CHALLENGE_STATES.find((value) => value === stateFilter),
+        kind: CHALLENGE_KINDS.find((value) => value === kindFilter),
         page,
         pageSize: PAGE_SIZE,
       })
     : { rows: [], total: 0 };
-  const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-  const current_ = new URLSearchParams();
-  if (term) current_.set("termId", term.id);
-  if (state) current_.set("estado", state);
-  if (kind) current_.set("formato", kind);
-  const hrefFor = (extra: Record<string, string>) => {
-    const params = new URLSearchParams(current_);
-    for (const [key, value] of Object.entries(extra)) params.set(key, value);
-    const query = params.toString();
-    return `/admin/gamificacion/retos${query ? `?${query}` : ""}`;
-  };
+  const hrefFor = (n: number) =>
+    withQuery("/admin/gamificacion/retos", {
+      ...(term && { termId: term.id }),
+      ...(stateFilter && { estado: stateFilter }),
+      ...(kindFilter && { formato: kindFilter }),
+      pagina: String(n),
+    });
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{title}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <Link href="/admin/gamificacion/retos/nuevo" className="boton-calido">
           {t("T-2503")}
@@ -88,105 +145,40 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       </header>
 
       <ActionForm
-        key={JSON.stringify([term?.id ?? "", state, kind])}
+        key={JSON.stringify([term?.id ?? "", stateFilter, kindFilter])}
         action="/admin/gamificacion/retos"
         method="get"
         className="flex flex-wrap items-end gap-3"
       >
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[0]}</span>
-          <select name="termId" defaultValue={term?.id ?? ""} className={inputClass}>
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[1]}</span>
-          <select name="estado" defaultValue={state} className={inputClass}>
-            <option value="">—</option>
-            {STATES.map((value) => (
-              <option key={value} value={value}>
-                {stateLabels[value] ?? value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="eyebrow text-xs">{filters[2]}</span>
-          <select name="formato" defaultValue={kind} className={inputClass}>
-            <option value="">—</option>
-            {CHALLENGE_KINDS.map((value) => (
-              <option key={value} value={value}>
-                {kindLabels[value] ?? value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <AdminSubmitButton type="submit" className="boton-secundario">
-          {t("T-250")}
-        </AdminSubmitButton>
+        <FilterSelect
+          name="termId"
+          label={filters[0]}
+          value={term?.id ?? ""}
+          options={termOptions(terms)}
+        />
+        <FilterSelect
+          name="estado"
+          label={filters[1]}
+          value={stateFilter}
+          blank="—"
+          options={CHALLENGE_STATES.map((state) => ({ value: state, label: stateLabel(state) }))}
+        />
+        <FilterSelect
+          name="formato"
+          label={filters[2]}
+          value={kindFilter}
+          blank="—"
+          options={CHALLENGE_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
+        />
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
       </ActionForm>
 
       {result.rows.length === 0 ? (
         <p className="text-tinta-suave">{empty}</p>
       ) : (
-        <AdminTableRegion label={title}>
-          <table className="admin-data-table w-full text-sm">
-            <thead>
-              <tr className="text-left">
-                {columns.map((label) => (
-                  <th scope="col" key={label} className="eyebrow py-2 pr-4 text-xs">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((row) => (
-                <tr key={row.id} className="border-borde border-t">
-                  <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
-                    <Link href={`/admin/gamificacion/retos/${row.id}`}>{row.title}</Link>
-                  </td>
-                  <td data-label={columns[1]} className="py-2 pr-4">
-                    {kindLabels[row.kind] ?? row.kind}
-                  </td>
-                  <td data-label={columns[2]} className="py-2 pr-4">
-                    {stateLabels[row.state] ?? row.state}
-                  </td>
-                  <td data-label={columns[3]} className="py-2 pr-4 whitespace-nowrap">
-                    {formatDateTime(row.opensAt)}
-                  </td>
-                  <td data-label={columns[4]} className="py-2 pr-4 whitespace-nowrap">
-                    {formatDateTime(row.closesAt)}
-                  </td>
-                  <td data-label={columns[5]} className="py-2 pr-4 tabular-nums">
-                    {row.basePoints}
-                  </td>
-                  <td data-label={columns[6]} className="py-2 pr-4 tabular-nums">
-                    {row.participants}
-                  </td>
-                  <td data-label={columns[7]} className="py-2 pr-4 tabular-nums">
-                    {row.pending}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableRegion>
+        <ChallengeTable title={title} rows={result.rows} />
       )}
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        hrefFor={(n) => hrefFor({ pagina: String(n) })}
-        labels={{
-          summary: t("T-257", { n: page, total: totalPages }),
-          previous: tList("T-258")[0] ?? "",
-          next: tList("T-258")[1] ?? "",
-        }}
-      />
+      <Pagination page={page} totalPages={pageCount(result.total, PAGE_SIZE)} hrefFor={hrefFor} />
     </div>
   );
 }

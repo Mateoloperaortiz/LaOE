@@ -10,23 +10,15 @@ import {
   setPrivacyPolicyVersionAs,
 } from "@/modules/system";
 import { seedPerson } from "../factories";
+import { holdTransaction } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// La caché de `getConfig` por la interfaz pública de `system`: un comando cambia una clave y otra lectura
-// cae cuando el cambio ya está escrito y su transacción todavía no confirma (DT-076, ADR-113 regla 9).
-// Esa ventana se abre deteniendo el commit: un trigger diferido de la prueba, que corre al confirmar,
-// pide un candado consultivo que la prueba tiene tomado en otra sesión.
+// Una lectura de `getConfig` que cae con el cambio ya escrito y su transacción sin confirmar
+// (ADR-113). La ventana se abre deteniendo el commit: un trigger diferido pide un candado
+// consultivo que la prueba tiene tomado en otra sesión.
 
 const HOUR = 60 * 60_000;
 const NOW = new Date("2026-10-07T15:00:00.000Z");
-
-function barrier() {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}
 
 async function dropCommitHold(): Promise<void> {
   await getDb().execute(sql`
@@ -47,17 +39,12 @@ async function holdConfigCommits(): Promise<() => Promise<void>> {
     create constraint trigger hold_config_commit after insert or update on app_config
     deferrable initially deferred for each row execute function hold_config_commit();
   `);
-  const taken = barrier();
-  const freed = barrier();
-  const holding = getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(7130, 76)`);
-    taken.release();
-    await freed.promise;
-  });
-  await Promise.race([taken.promise, holding]);
+  const held = await holdTransaction((tx) =>
+    tx.execute(sql`select pg_advisory_xact_lock(7130, 76)`),
+  );
   return async () => {
-    freed.release();
-    await holding;
+    held.release();
+    await held.done;
   };
 }
 

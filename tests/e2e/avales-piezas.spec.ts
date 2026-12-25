@@ -1,0 +1,148 @@
+import { expect } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { listCreativeApprovals } from "@/modules/comms";
+import { listCommitteeAnnouncements } from "@/modules/content";
+import { listMarketingDirectors } from "@/modules/people";
+import { appointment } from "@/modules/people/schema";
+import { deleteObject } from "@/shared/adapters/storage";
+import { t, tList } from "@/shared/copy";
+import {
+  seedAppointment,
+  seedCommittee,
+  seedCommitteeMembership,
+  seedMember,
+  seedTerm,
+  seedWorkGroupMembership,
+} from "../factories";
+import { seedCreativePiece } from "../factories/creative";
+import { test } from "./fixtures";
+import { memberPerson, workCommitteeId } from "./identities";
+import { openAs } from "./sessions";
+
+test.use({ storageState: "tests/e2e/.auth/admin.json" });
+
+for (const destination of ["cartelera", "externo"] as const) {
+  test(`el comité publica manualmente la pieza aprobada en su canal: ${destination}`, async ({
+    page,
+    browser,
+  }) => {
+    const slug = "teatro-piezas";
+    const committeeId = await seedCommittee(slug, "Teatro de prueba");
+    const term = await seedTerm();
+    const vp = await memberPerson();
+    const appointmentId = await seedAppointment(vp.id, term, "VP_COMMUNICATIONS");
+    const title = "Afiche del festival de teatro";
+    const caption = "La función empieza a las seis.";
+    const bytes = Buffer.from("%PDF-1.4\nCartel final del festival sintético\n%%EOF");
+    const [sectionName, titleLabel, channel, captionLabel, file, send] = tList("T-5178");
+    const section = page.getByRole("region", { name: sectionName, exact: true });
+    const [publish, record, saved, download] = tList("T-5182");
+    const member = await openAs(browser, "member");
+    try {
+      await page.goto(`/admin/comites/${slug}?area=comunicacion`);
+      await section.getByRole("link", { name: send }).click();
+      await page.getByLabel(titleLabel, { exact: true }).fill(title);
+      if (destination === "externo") {
+        await page.getByLabel(channel, { exact: true }).selectOption("other");
+        await page.getByLabel(tList("T-5181")[2], { exact: true }).fill("Red social de Teatro");
+      }
+      await page.getByLabel(captionLabel, { exact: true }).fill(caption);
+      await page
+        .getByLabel(file, { exact: true })
+        .setInputFiles({ name: "afiche.pdf", mimeType: "application/pdf", buffer: bytes });
+      await page.getByRole("button", { name: send, exact: true }).click();
+      await expect(page.getByRole("status")).toContainText(tList("T-5179")[2]);
+      await expect(section.getByRole("button", { name: publish })).toHaveCount(0);
+      const origin = new URL(page.url()).origin;
+      await member.goto(`${origin}/admin/mesa`);
+      await member.getByRole("link").filter({ hasText: title }).click();
+      const attachment = await member
+        .getByRole("link", { name: `${file} · afiche.pdf` })
+        .getAttribute("href");
+      if (!attachment) throw new Error("Falta el archivo para decidir");
+      const url = new URL(attachment, origin).href;
+      expect(await (await member.request.get(url)).body()).toEqual(bytes);
+      await member.getByRole("button", { name: tList("T-5086")[0], exact: true }).click();
+      await expect(member).toHaveURL(/guardado=1/);
+      expect(await listCommitteeAnnouncements(committeeId)).toHaveLength(0);
+      await getDb().delete(appointment).where(eq(appointment.id, appointmentId));
+      expect((await member.request.get(url, { maxRedirects: 0 })).status()).toBe(404);
+      await page.reload();
+      await section
+        .getByRole("button", { name: destination === "cartelera" ? publish : record, exact: true })
+        .click();
+      await expect(page.getByRole("status")).toContainText(saved);
+      expect((await member.request.get(url, { maxRedirects: 0 })).status()).toBe(404);
+      await seedCommitteeMembership(vp.id, committeeId, term);
+      await member.goto(`${origin}/app/comites/${slug}`);
+      if (destination === "cartelera") {
+        await member.getByRole("link", { name: title, exact: true }).click();
+        await expect(member.getByText(caption, { exact: true })).toBeVisible();
+        await expect(member.getByRole("link", { name: download })).toHaveAttribute(
+          "href",
+          attachment,
+        );
+        expect(await (await member.request.get(url)).body()).toEqual(bytes);
+      } else {
+        await expect(member.getByRole("link", { name: title })).toHaveCount(0);
+        expect((await member.request.get(url, { maxRedirects: 0 })).status()).toBe(404);
+      }
+    } finally {
+      for (const piece of await listCreativeApprovals({ committeeId }))
+        await deleteObject(`creatives/files/${piece.id}/${piece.digest}`);
+    }
+  });
+}
+
+test("un integrante del CCM comenta la primera publicación desde Mi OE", async ({ browser }) => {
+  const term = await seedTerm();
+  const committee = await seedCommittee("ccm-lectura", "Comité sintético CCM");
+  const director = await seedMember("mercadeo.ccm@eafit.edu.co");
+  await seedCommitteeMembership(director, committee, term, "MERCADEO");
+  const [assignment] = await listMarketingDirectors(committee, term);
+  if (!assignment) throw new Error("Falta el cargo");
+  const member = await memberPerson();
+  await seedWorkGroupMembership(await workCommitteeId("CCM"), member.id);
+  await seedCreativePiece({
+    committeeId: committee,
+    title: "Afiche de prueba del feed",
+    channel: "Feed de Instagram",
+    fileName: "afiche.png",
+    digest: "a".repeat(64),
+    status: "APPROVED",
+    decidedAt: new Date(),
+    decidedAs: "HOLDER",
+    publishedAt: new Date(),
+    marketingDirectorId: director,
+    marketingAssignmentId: assignment.id,
+    marketingTermId: term,
+    channelVerified: true,
+  });
+  const page = await openAs(browser, "member");
+  await page.goto("/app/mercadeo");
+  await page.getByLabel(tList("T-5188")[1]).fill("Cuida el margen del afiche");
+  await page.getByRole("button", { name: tList("T-5186")[4] }).click();
+  await expect(page.getByText("Cuida el margen del afiche")).toBeVisible();
+});
+
+test("un aviso del comité con imagen en una nota al pie GFM se rechaza y uno solo de texto pasa", async ({
+  page,
+}) => {
+  const slug = "teatro-avisos-gfm";
+  await seedCommittee(slug, "Teatro avisos GFM");
+  await page.goto(`/admin/comites/${slug}?area=comunicacion`);
+  const [, newAnnouncement] = tList("T-2182");
+  await page.getByRole("link", { name: newAnnouncement, exact: true }).click();
+  await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso con nota al pie");
+  await page
+    .getByLabel(t("T-336"))
+    .fill("Ver detalles[^1].\n\n[^1]: ![Afiche](/api/media/archivo)");
+  await page.getByRole("button", { name: t("T-342"), exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: t("T-5185") })).toBeVisible();
+
+  await page.getByLabel(t("T-335"), { exact: true }).fill("Aviso de texto con nota al pie");
+  await page.getByLabel(t("T-336")).fill("Ver detalles[^1].\n\n[^1]: Solo texto en la nota.");
+  await page.getByRole("button", { name: t("T-342"), exact: true }).click();
+  await expect(page.getByText("Aviso de texto con nota al pie", { exact: true })).toBeVisible();
+});

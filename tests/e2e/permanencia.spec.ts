@@ -1,18 +1,12 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
-// Permanencia en Mi OE (10-verificacion, e2e): el miembro ve la barra en el inicio y su desglose,
-// hace check-in en una integración y el criterio sube sin esperar al outbox (vista en vivo).
+// El criterio sube sin esperar al outbox: la permanencia de Mi OE es una vista en vivo.
 
 test.describe("miembro", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -20,82 +14,56 @@ test.describe("miembro", () => {
   let publicId = "";
 
   test.beforeEach(async () => {
-    const db = getDb();
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!current) throw new Error("sin término");
-    const now = Date.now();
+    const current = await currentTerm();
     const row = await seedOccasion(current.id, {
-      publicId: `e2ei${String(now % 1_000_000).padStart(6, "0")}`,
       title: "e2e-Integración de permanencia",
-      kind: "ACTIVITY",
       category: "INTEGRATION",
       points: 0,
-      status: "OPEN",
-      startsAt: new Date(now),
-      checkInOpensAt: new Date(now - 3_600_000),
-      checkInClosesAt: new Date(now + 3_600_000),
     });
     publicId = row.publicId;
-    await closeDb();
   });
 
   test("ve su permanencia y el criterio sube tras un check-in de integración", async ({ page }) => {
     await page.goto("/app");
-    const barra = page.getByRole("region", { name: t("T-110") });
-    await expect(barra).toBeVisible();
-    await expect(barra.getByRole("progressbar").first()).toBeVisible();
-    await expect(barra.getByRole("link", { name: t("T-699") })).toBeVisible();
+    const permanenceRegion = page.getByRole("region", { name: t("T-110") });
+    await expect(permanenceRegion).toBeVisible();
+    await expect(permanenceRegion.getByRole("progressbar").first()).toBeVisible();
+    await expect(permanenceRegion.getByRole("link", { name: t("T-699") })).toBeVisible();
 
     await page.goto("/app/permanencia");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-110"));
-    // Otras suites ya pudieron registrar al miembro en integraciones e2e: se compara contra lo que había.
-    const integraciones = page
+    const integrations = page
       .getByRole("listitem")
       .filter({ hasText: tList("T-125")[0] })
       .first();
-    await expect(integraciones).toContainText(copyPattern("T-682", { peso: 10 }));
+    await expect(integrations).toContainText(copyPattern("T-682", { peso: 10 }));
     const before = Number(
-      (await integraciones.innerText()).match(
+      (await integrations.innerText()).match(
         new RegExp(t("T-682", { logrado: "(\\d+)", peso: 10 })),
       )?.[1] ?? "0",
     );
     await expect(page.getByText(copyPattern("T-124"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto(`/a/${publicId}`);
     await page.getByRole("button", { name: t("T-091") }).click();
     await expect(page.getByText(t("T-093"))).toBeVisible();
 
     await page.goto("/app/permanencia");
-    await expect(
-      page
-        .getByRole("listitem")
-        .filter({ hasText: tList("T-125")[0] })
-        .first(),
-    ).toContainText(t("T-682", { logrado: Math.min(10, before + 2), peso: 10 }));
+    await expect(integrations).toContainText(
+      t("T-682", { logrado: Math.min(10, before + 2), peso: 10 }),
+    );
   });
 
   test("un GT de macroevento acreditado cumple su GAP y el desglose lo explica", async ({
     page,
   }) => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!member || !current) throw new Error("sin miembro o término");
-    const grupo = {
-      id: await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", { kind: "GT_MACROEVENT" }),
-    };
-    await seedWorkGroupMembership(grupo.id, member.id, "GOOD", member.id);
-    await closeDb();
+    const member = await memberPerson();
+    const current = await currentTerm();
+    const groupId = await seedWorkGroup(current.id, "e2e-GT que cumple el GAP", {
+      kind: "GT_MACROEVENT",
+    });
+    await seedWorkGroupMembership(groupId, member.id, "GOOD", member.id);
 
     await page.goto("/app/permanencia");
     const gap = page
@@ -104,7 +72,7 @@ test.describe("miembro", () => {
       .first();
     await expect(gap).toContainText("e2e-GT que cumple el GAP");
     await expect(gap).toContainText(t("T-2617", { tipo: tList("T-725")[1] }));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -114,13 +82,7 @@ test.describe("GH", () => {
   test("cumplimiento lista el roster, filtra y abre la pestaña Permanencia de la persona", async ({
     page,
   }) => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    await closeDb();
-    if (!member) throw new Error("sin miembro");
+    const member = await memberPerson();
 
     await page.goto("/admin/permanencia/cumplimiento");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-788"));
@@ -128,11 +90,11 @@ test.describe("GH", () => {
     await expect(page.getByText(t("T-795"))).toBeVisible();
     await page.getByRole("link", { name: tList("T-789")[5] }).click();
     await expect(page).toHaveURL(/filtro=exentos/);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.goto(`/admin/personas/${member.id}?pestana=permanencia`);
     await expect(page.getByText(tList("T-829")[0])).toBeVisible();
     await expect(page.getByText(t("T-120"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

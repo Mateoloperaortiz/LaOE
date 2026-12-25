@@ -1,16 +1,36 @@
-import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNull,
+  max,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { advisoryLock } from "@/db/locks";
+import {
+  type Actor,
+  type CommandContext,
+  type Executor,
+  requirePersonId,
+  runCommand,
+  type Tx,
+} from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { pushSubscription } from "../schema";
+import { groupBy } from "@/shared/lib/group-by";
+import { nativePushValidity, pushSubscription } from "../schema";
 import { isKnownPushEndpoint, MAX_DEVICES_PER_PERSON } from "./push-endpoint-pure";
 
-// Suscripciones push (ADR-038 regla 5, ADR-113 regla 6): un dispositivo por endpoint, solo de un
-// servicio de push conocido y hasta diez por persona. Registrar el propio lo actualiza; el de otra
-// persona no se reasigna. Se borra al quitar, al cerrar sesión en ese navegador (ADR-118 regla 17), al
-// responder 404/410 o al salir de la OE.
+// Suscripciones push (ADR-038, ADR-113): un dispositivo por endpoint, solo de un servicio de push
+// conocido y hasta diez por persona.
 
 export const subscriptionInputSchema = z.object({
   endpoint: z.url().max(2000).refine(isKnownPushEndpoint),
@@ -20,9 +40,9 @@ export const subscriptionInputSchema = z.object({
   }),
 });
 
-export type SubscriptionInput = z.infer<typeof subscriptionInputSchema>;
+type SubscriptionInput = z.infer<typeof subscriptionInputSchema>;
 
-export interface SubscriptionView {
+interface SubscriptionView {
   id: string;
   endpoint: string;
   userAgent: string | null;
@@ -30,15 +50,17 @@ export interface SubscriptionView {
   lastSeenAt: Date;
 }
 
-export interface SubscriptionRecord {
-  id: string;
-  personId: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
+export type SubscriptionRecord = typeof pushSubscription.$inferSelect;
+export type SubscriptionRef = Pick<
+  SubscriptionRecord,
+  "id" | "personId" | "endpoint" | "nativePlatform"
+>;
+
+export function canAddressDevice(device: SubscriptionRef): boolean {
+  return device.nativePlatform !== null || isKnownPushEndpoint(device.endpoint);
 }
 
-/** El endpoint ya es de otra persona y no se reasigna (ADR-113 regla 6); la ruta responde 409. */
+/** El endpoint ya es de otra persona y no se reasigna; la ruta responde 409. */
 export class SubscriptionTakenError extends DomainError {
   constructor() {
     super(t("T-3208"), "endpoint");
@@ -46,138 +68,122 @@ export class SubscriptionTakenError extends DomainError {
   }
 }
 
-/**
- * Registra el dispositivo del actor. Vuelve a validar el endpoint (no confía en la ruta), y dentro de
- * la transacción comprueba de quién es y cuántos tiene la persona, bajo un candado por persona: dos
- * registros simultáneos hacen fila y el tope no se pasa.
- */
-export async function saveSubscriptionAs(
-  actor: Actor,
-  input: SubscriptionInput,
-  userAgent: string | null,
-  now = new Date(),
-): Promise<{ id: string; created: boolean }> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
-  const parsed = subscriptionInputSchema.parse(input);
-  return runCommand(actor, async (ctx) => {
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`push-subscription:${personId}`}, 0))`,
-    );
-    const [existing] = await ctx.tx
-      .select({ id: pushSubscription.id, personId: pushSubscription.personId })
-      .from(pushSubscription)
-      .where(eq(pushSubscription.endpoint, parsed.endpoint))
-      .limit(1);
-    if (existing) {
-      if (existing.personId !== personId) {
-        throw new SubscriptionTakenError();
-      }
-      await ctx.tx
-        .update(pushSubscription)
-        .set({
-          p256dh: parsed.keys.p256dh,
-          auth: parsed.keys.auth,
-          userAgent,
-          lastSeenAt: now,
-        })
-        .where(eq(pushSubscription.id, existing.id));
-      return { id: existing.id, created: false };
-    }
-    const [devices] = await ctx.tx
-      .select({ n: count() })
-      .from(pushSubscription)
-      .where(eq(pushSubscription.personId, personId));
-    // Sin cuenta no se registra: el tope falla cerrado.
-    if (!devices || devices.n >= MAX_DEVICES_PER_PERSON) {
-      throw new DomainError(t("T-3209"), "endpoint");
-    }
-    const [row] = await ctx.tx
-      .insert(pushSubscription)
-      .values({
-        personId,
-        endpoint: parsed.endpoint,
-        p256dh: parsed.keys.p256dh,
-        auth: parsed.keys.auth,
-        userAgent,
-        lastSeenAt: now,
-      })
-      .onConflictDoNothing({ target: pushSubscription.endpoint })
-      .returning({ id: pushSubscription.id });
-    if (!row) {
-      // Otra persona lo registró entre la lectura y el guardado: el índice único decide.
-      throw new SubscriptionTakenError();
-    }
-    await ctx.audit({
-      action: "push-subscription.created",
-      entityType: "push_subscription",
-      entityId: row.id,
-      after: { userAgent },
-    });
-    return { id: row.id, created: true };
-  });
+/** Los registros simultáneos de una persona hacen fila: así el tope de dispositivos no se pasa. */
+export async function lockPersonDevices(tx: Tx, personId: string): Promise<void> {
+  await advisoryLock(tx, `push-subscription:${personId}`);
 }
 
-/** La persona quita uno de sus dispositivos (por endpoint o por id). */
-export async function removeSubscriptionAs(
-  actor: Actor,
-  selector: { endpoint?: string; id?: string },
-): Promise<boolean> {
-  const personId = actor.personId;
-  if (!personId) {
-    throw new Error("Sin persona");
-  }
-  return runCommand(actor, async (ctx) => {
-    const condition = selector.id
-      ? and(eq(pushSubscription.id, selector.id), eq(pushSubscription.personId, personId))
-      : selector.endpoint
-        ? and(
-            eq(pushSubscription.endpoint, selector.endpoint),
-            eq(pushSubscription.personId, personId),
-          )
-        : null;
-    if (!condition) {
-      return false;
-    }
-    const rows = await ctx.tx
-      .delete(pushSubscription)
-      .where(condition)
-      .returning({ id: pushSubscription.id });
-    for (const row of rows) {
-      await ctx.audit({
-        action: "push-subscription.removed",
-        entityType: "push_subscription",
-        entityId: row.id,
-      });
-    }
-    return rows.length > 0;
-  });
+export async function reachedDeviceLimit(tx: Tx, personId: string): Promise<boolean> {
+  const [devices] = await tx
+    .select({ n: count() })
+    .from(pushSubscription)
+    .where(eq(pushSubscription.personId, personId));
+  // Sin cuenta no se registra: el tope falla cerrado.
+  return !devices || devices.n >= MAX_DEVICES_PER_PERSON;
 }
 
-/**
- * Cerrar sesión retira el dispositivo de ese navegador (ADR-118 regla 17). Corre dentro del comando que
- * cierra la sesión, con la persona de la sesión cerrada: el endpoint de otra persona no se toca.
- */
-export async function releaseSubscriptionOnSignOut(
+export async function addDevice(
+  ctx: CommandContext,
+  values: typeof pushSubscription.$inferInsert,
+  after: Record<string, string | null>,
+): Promise<string> {
+  const [row] = await ctx.tx
+    .insert(pushSubscription)
+    .values(values)
+    .onConflictDoNothing({ target: pushSubscription.endpoint })
+    .returning({ id: pushSubscription.id });
+  if (!row) {
+    // Otra persona lo registró entre la lectura y el guardado: el índice único decide.
+    throw new SubscriptionTakenError();
+  }
+  await ctx.audit({
+    action: "push-subscription.created",
+    entityType: "push_subscription",
+    entityId: row.id,
+    after,
+  });
+  return row.id;
+}
+
+/** Borra dispositivos de la persona, y solo de ella, y responde si había alguno. */
+export async function removeDevices(
   ctx: CommandContext,
   personId: string,
-  endpoint: string,
+  which: SQL | undefined,
+  after?: { reason: string },
 ): Promise<boolean> {
   const rows = await ctx.tx
     .delete(pushSubscription)
-    .where(and(eq(pushSubscription.endpoint, endpoint), eq(pushSubscription.personId, personId)))
+    .where(and(eq(pushSubscription.personId, personId), which))
     .returning({ id: pushSubscription.id });
   for (const row of rows) {
     await ctx.audit({
       action: "push-subscription.removed",
       entityType: "push_subscription",
       entityId: row.id,
-      after: { reason: "sign-out" },
+      ...(after ? { after } : {}),
     });
   }
   return rows.length > 0;
+}
+
+/** Vuelve a validar el endpoint: no confía en la ruta. */
+export async function saveSubscriptionAs(
+  actor: Actor,
+  input: SubscriptionInput,
+  userAgent: string | null,
+  now = new Date(),
+): Promise<{ id: string; created: boolean }> {
+  const personId = requirePersonId(actor);
+  const { endpoint, keys } = subscriptionInputSchema.parse(input);
+  const fields = { p256dh: keys.p256dh, auth: keys.auth, userAgent, lastSeenAt: now };
+  return runCommand(actor, async (ctx) => {
+    await lockPersonDevices(ctx.tx, personId);
+    const [existing] = await ctx.tx
+      .select({ id: pushSubscription.id, personId: pushSubscription.personId })
+      .from(pushSubscription)
+      .where(eq(pushSubscription.endpoint, endpoint))
+      .limit(1);
+    if (existing) {
+      if (existing.personId !== personId) {
+        throw new SubscriptionTakenError();
+      }
+      await ctx.tx.update(pushSubscription).set(fields).where(eq(pushSubscription.id, existing.id));
+      return { id: existing.id, created: false };
+    }
+    if (await reachedDeviceLimit(ctx.tx, personId)) {
+      throw new DomainError(t("T-3209"), "endpoint");
+    }
+    const id = await addDevice(ctx, { personId, endpoint, ...fields }, { userAgent });
+    return { id, created: true };
+  });
+}
+
+export async function removeSubscriptionAs(
+  actor: Actor,
+  selector: { endpoint?: string; id?: string },
+): Promise<boolean> {
+  const personId = requirePersonId(actor);
+  return runCommand(actor, async (ctx) => {
+    if (selector.id) {
+      return removeDevices(ctx, personId, eq(pushSubscription.id, selector.id));
+    }
+    if (selector.endpoint) {
+      return removeDevices(ctx, personId, eq(pushSubscription.endpoint, selector.endpoint));
+    }
+    return false;
+  });
+}
+
+/** Cerrar sesión retira el dispositivo de ese navegador, en el mismo comando que cierra la sesión. */
+export function releaseSubscriptionOnSignOut(
+  ctx: CommandContext,
+  personId: string,
+  endpoint: string,
+): Promise<boolean> {
+  return removeDevices(ctx, personId, eq(pushSubscription.endpoint, endpoint), {
+    reason: "sign-out",
+  });
 }
 
 export async function listSubscriptionsFor(personId: string): Promise<SubscriptionView[]> {
@@ -195,14 +201,9 @@ export async function listSubscriptionsFor(personId: string): Promise<Subscripti
 }
 
 export async function countSubscriptionsFor(personId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(pushSubscription)
-    .where(eq(pushSubscription.personId, personId));
-  return row?.n ?? 0;
+  return getDb().$count(pushSubscription, eq(pushSubscription.personId, personId));
 }
 
-/** Cantidad de dispositivos y último uso, para la Persona 360. */
 export async function subscriptionSummaryFor(
   personId: string,
 ): Promise<{ devices: number; lastSeenAt: Date | null }> {
@@ -213,30 +214,41 @@ export async function subscriptionSummaryFor(
   return { devices: row?.n ?? 0, lastSeenAt: row?.last ?? null };
 }
 
-/** Suscripciones de varias personas, para el bus. */
+/** El vencimiento se cumple aunque aún no haya corrido la limpieza de sesiones. */
+export function activeDeviceSession(exec: Executor, now: Date) {
+  return or(
+    isNull(pushSubscription.nativeSessionId),
+    exists(
+      exec
+        .select({ id: nativePushValidity.subscriptionId })
+        .from(nativePushValidity)
+        .where(
+          and(
+            eq(nativePushValidity.subscriptionId, pushSubscription.id),
+            gt(nativePushValidity.expiresAt, now),
+          ),
+        ),
+    ),
+  );
+}
+
 export async function listSubscriptionsForPeople(
   personIds: string[],
-): Promise<Map<string, SubscriptionRecord[]>> {
-  const result = new Map<string, SubscriptionRecord[]>();
+  now: Date,
+): Promise<Map<string, SubscriptionRef[]>> {
   if (personIds.length === 0) {
-    return result;
+    return new Map();
   }
   const rows = await getDb()
     .select({
       id: pushSubscription.id,
       personId: pushSubscription.personId,
       endpoint: pushSubscription.endpoint,
-      p256dh: pushSubscription.p256dh,
-      auth: pushSubscription.auth,
+      nativePlatform: pushSubscription.nativePlatform,
     })
     .from(pushSubscription)
-    .where(inArray(pushSubscription.personId, personIds));
-  for (const row of rows) {
-    const list = result.get(row.personId) ?? [];
-    list.push(row);
-    result.set(row.personId, list);
-  }
-  return result;
+    .where(and(inArray(pushSubscription.personId, personIds), activeDeviceSession(getDb(), now)));
+  return groupBy(rows, (row) => row.personId);
 }
 
 /** Al salir de la OE o anonimizarse (ADR-030). */

@@ -1,4 +1,5 @@
-import { sql } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
+import type { DomainEvent } from "@/domain-events/define";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { type Db, getDb } from "./client";
 
@@ -7,34 +8,36 @@ import { type Db, getDb } from "./client";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** Base o transacción: lo que reciben los comandos del dominio. */
 export type Executor = Db | Tx;
 
 /**
- * Quién ejecuta el comando y desde qué IP. `personId` nulo es el sistema (jobs, scripts). La IP es
- * obligatoria (ADR-121 regla 1): quien arma un actor dice de dónde la saca, o escribe `null` porque no
- * hay request (un trabajo, un script) o porque esa auditoría va sin IP a propósito.
+ * Quién ejecuta el comando y desde qué IP. `personId` nulo es el sistema. La IP es obligatoria
+ * (ADR-121): quien arma un actor dice de dónde la saca o escribe `null` a propósito.
  */
 export interface Actor {
   personId: string | null;
   ip: string | null;
 }
 
+/** Un actor que es una persona: el sistema no puede correr ese comando. */
+export type PersonActor = Actor & { personId: string };
+
 export const SYSTEM_ACTOR: Actor = { personId: null, ip: null };
 
-export interface AuditEntry {
+/** El id de quien ejecuta un comando que el sistema no puede correr. */
+export function requirePersonId(actor: Actor): string {
+  if (!actor.personId) {
+    throw new Error("Sin persona");
+  }
+  return actor.personId;
+}
+
+interface AuditEntry {
   action: string;
   entityType: string;
   entityId: string;
   before?: unknown;
   after?: unknown;
-}
-
-export interface DomainEvent {
-  type: string;
-  payload: Record<string, unknown>;
-  /** Con clave, un evento pendiente igual no se duplica. */
-  dedupeKey?: string;
 }
 
 export interface CommandContext {
@@ -44,10 +47,13 @@ export interface CommandContext {
   emit(event: DomainEvent): Promise<void>;
 }
 
+/** La fila espera su entrega: el predicado de los índices parciales del outbox. */
+export const inQueue = [isNull(outbox.processedAt), isNull(outbox.deadLetterAt)];
+
 /**
- * Encola un evento de dominio; con dedupeKey no duplica un pendiente igual. `nextAttemptAt` se
- * estampa con el reloj de la app, el mismo que usa el poller: si el reloj de Postgres va unos
- * milisegundos adelante (pasa en OrbStack), la fila no queda "todavía no vencida" al encolarla.
+ * Encola un evento de dominio; con dedupeKey no duplica un pendiente igual. `nextAttemptAt` lleva
+ * el reloj de la app, que es el del poller: el de Postgres puede ir adelante y la fila parecería no
+ * vencida.
  */
 export async function enqueueEvent(
   exec: Executor,
@@ -67,6 +73,14 @@ export async function enqueueEvent(
   await insert.onConflictDoNothing({
     target: outbox.dedupeKey,
     where: sql`${outbox.processedAt} is null and ${outbox.deadLetterAt} is null`,
+  });
+}
+
+/** Varias lecturas sobre la misma foto de la base, aunque otra conexión escriba en el medio. */
+export function readSnapshot<T>(read: (tx: Tx) => Promise<T>): Promise<T> {
+  return getDb().transaction(read, {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
   });
 }
 
@@ -96,4 +110,12 @@ export async function runCommand<T>(
     };
     return command(ctx);
   }, options);
+}
+
+/** El comando en su propia transacción, con quién lo ejecuta en vez del contexto. */
+export function asCommand<Args extends unknown[], Result>(
+  command: (ctx: CommandContext, ...args: Args) => Promise<Result>,
+) {
+  return (actor: Actor, ...args: Args): Promise<Result> =>
+    runCommand(actor, (ctx) => command(ctx, ...args));
 }

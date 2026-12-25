@@ -1,0 +1,74 @@
+import { TableHead } from "@/app/admin/_kit/table";
+import { type LedgerListRow, POINT_ENTRY_KINDS } from "@/modules/participation";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import type { HrefFor, Term } from "./Filters";
+
+export type Entry = LedgerListRow;
+
+/** Se revierte lo que se registró a mano y sigue en pie. */
+function ReverseCell({ entry, hrefFor }: { entry: Entry; hrefFor: HrefFor }) {
+  if (entry.reversedById) {
+    return <span className="text-xs text-tinta-suave">{tList("T-085")[2]}</span>;
+  }
+  if (entry.kind !== "ADJUSTMENT" && entry.kind !== "LEGACY") return null;
+  return (
+    <Link href={hrefFor({ accion: "revertir", entrada: entry.id })} className="boton-secundario">
+      {t("T-630")}
+    </Link>
+  );
+}
+
+export function EntriesTable({
+  entries,
+  terms,
+  nameOf,
+  hrefFor,
+}: {
+  entries: Entry[];
+  terms: Term[];
+  nameOf: (personId: string) => string;
+  hrefFor: HrefFor;
+}) {
+  if (entries.length === 0) return <p className="text-tinta-suave">{t("T-256")}</p>;
+  const termCode = new Map(terms.map((item) => [item.id, item.code]));
+  const kindLabels = tLabels("T-085", POINT_ENTRY_KINDS);
+  const columns = tList("T-623");
+  return (
+    <div className="overflow-x-auto">
+      <table className="admin-data-table">
+        <TableHead columns={columns} withActions />
+        <tbody>
+          {entries.map((row) => (
+            <tr key={row.id} className="border-borde border-t">
+              <td data-label={columns[0]} className="whitespace-nowrap">
+                {formatDateTime(row.createdAt)}
+              </td>
+              <td data-label={columns[1]} className="font-semibold">
+                <Link href={`/admin/personas/${row.personId}?pestana=participacion`}>
+                  {nameOf(row.personId)}
+                </Link>
+              </td>
+              <td data-label={columns[2]}>{termCode.get(row.termId) ?? ""}</td>
+              <td data-label={columns[3]}>{kindLabels[row.kind] ?? row.kind}</td>
+              <td
+                data-label={columns[4]}
+                className={`tabular-nums ${row.points < 0 ? "text-oe-orange" : ""}`}
+              >
+                {row.points > 0 ? `+${row.points}` : row.points}
+              </td>
+              <td data-label={columns[5]}>{row.reason}</td>
+              <td data-label={columns[6]}>
+                {row.createdById ? nameOf(row.createdById) : t("T-515")}
+              </td>
+              <td data-label={t("T-1500")}>
+                <ReverseCell entry={row} hrefFor={hrefFor} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

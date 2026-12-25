@@ -6,7 +6,7 @@ const privateDir = "src/modules/wallet/assets";
 const publicDir = "public/wallet";
 const source = "public/logos/isotipo.svg";
 
-async function mark(size: number): Promise<Buffer> {
+async function renderMark(size: number): Promise<Buffer> {
   const { data, info } = await sharp(source, { density: 600 })
     .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .ensureAlpha()
@@ -32,14 +32,16 @@ for (const scale of [1, 2, 3]) {
     ["icon", 29],
     ["logo", 50],
   ] as const) {
-    await sharp(await mark(base * scale))
+    await sharp(await renderMark(base * scale))
       .png()
       .toFile(`${privateDir}/${name}${suffix}.png`);
   }
 }
-const size = 1024;
-await sharp({ create: { width: size, height: size, channels: 4, background: "#001F3E" } })
-  .composite([{ input: await mark(Math.round(size * 0.7)), gravity: "centre" }])
+const googleLogoSize = 1024;
+await sharp({
+  create: { width: googleLogoSize, height: googleLogoSize, channels: 4, background: "#001F3E" },
+})
+  .composite([{ input: await renderMark(Math.round(googleLogoSize * 0.7)), gravity: "centre" }])
   .png()
   .toFile(`${publicDir}/google-logo.png`);
 process.stdout.write("Assets de billeteras generados desde el isotipo.\n");

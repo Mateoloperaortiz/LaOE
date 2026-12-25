@@ -1,6 +1,6 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { getCurrentTerm } from "@/modules/terms";
+import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
 import {
   assemblyRequirement,
@@ -12,6 +12,7 @@ import {
 } from "../schema";
 import { getGamerProfile } from "./gamer";
 import { balanceFor } from "./ledger";
+import { getPresenceStreak } from "./presence-streak";
 
 /** Hechos propios completos; los motivos libres del personal requieren revisión (ADR-143). */
 export async function collectOwnParticipationData(personId: string) {
@@ -123,4 +124,21 @@ export async function collectOwnParticipationData(personId: string) {
     data: { ...collections.data, currentGamification },
     auditSubjects: { reward: rewardIds.map((row) => row.id) },
   };
+}
+
+/** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
+export async function listPresenceHistoryFor(personId: string) {
+  const terms = await listAllTerms();
+  const bonuses = await getDb()
+    .select()
+    .from(presenceBonus)
+    .where(eq(presenceBonus.personId, personId))
+    .orderBy(asc(presenceBonus.weekKey), asc(presenceBonus.version));
+  const seasons = await Promise.all(
+    terms.map(async (term) => ({
+      termId: term.id,
+      ...(await getPresenceStreak(personId, term.id)),
+    })),
+  );
+  return { seasons, bonuses };
 }

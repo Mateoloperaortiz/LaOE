@@ -1,7 +1,10 @@
 import { t } from "@/shared/copy";
 
-// Reglas puras de la dirección del comité (ADR-058): cómo se leen varios cargos y qué cambio de
-// cargos puede hacer cada quien. Sin I/O: el comando trae los estados y traduce el código a texto.
+// Reglas puras de la dirección del comité (ADR-058): el comando trae los estados y lanza el error
+// con `rolesChangeMessage`.
+
+/** El código de quien está en el comité sin ningún cargo. */
+export const MEMBER_ROLE = "MIEMBRO";
 
 export interface RoleView {
   roleCode: string;
@@ -9,15 +12,18 @@ export interface RoleView {
   coDirector: boolean;
 }
 
+/** El cargo como se muestra: "Codirección de General" para una codirección. */
+export function assignedRoleLabel(roleLabel: string, coDirector: boolean): string {
+  return coDirector ? t("T-2144", { cargo: roleLabel }) : roleLabel;
+}
+
 /**
  * "General y Logística", "Codirección de General", "Financiero, Publicidad y Codirección de
  * Relaciones Públicas"; sin cargos, `fallback` (la etiqueta de Miembro).
  */
 export function committeeRolesLabel(roles: readonly RoleView[], fallback: string): string {
-  const labels = roles.map((role) =>
-    role.coDirector ? t("T-2144", { cargo: role.roleLabel }) : role.roleLabel,
-  );
-  const last = labels[labels.length - 1];
+  const labels = roles.map((role) => assignedRoleLabel(role.roleLabel, role.coDirector));
+  const last = labels.at(-1);
   if (last === undefined) {
     return fallback;
   }
@@ -39,13 +45,22 @@ export interface DirectionActor {
   capabilities: ReadonlySet<string>;
 }
 
-export type RolesChangeError = "T-2163" | "T-2167" | "T-2168" | "T-2169";
+type RolesChangeError = "T-2163" | "T-2167" | "T-2168" | "T-2169";
 
-function sameRole(a: RoleState, b: RoleState): boolean {
+type RoleKey = Pick<RoleView, "roleCode" | "coDirector">;
+
+export function sameRole(a: RoleKey, b: RoleKey): boolean {
   return a.roleCode === b.roleCode && a.coDirector === b.coDirector;
 }
 
-/** El cargo obligatorio cuyo titular quedaría vacante con el cambio, si hay alguno. */
+/** Los cargos como texto comparable, sin importar el orden. */
+export function rolesKey(roles: readonly RoleKey[]): string {
+  return roles
+    .map((role) => `${role.roleCode}${role.coDirector ? "*" : ""}`)
+    .sort()
+    .join("+");
+}
+
 export function vacatedRequiredRole(
   current: readonly RoleState[],
   target: readonly RoleState[],
@@ -90,7 +105,6 @@ export function checkRolesChange(input: {
   return null;
 }
 
-/** El texto de un error de cambio de cargos, con el cargo vacante cuando aplica. */
 export function rolesChangeMessage(
   error: RolesChangeError,
   current: readonly RoleState[],

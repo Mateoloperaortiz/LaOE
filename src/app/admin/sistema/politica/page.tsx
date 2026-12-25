@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { requireStepUp } from "@/app/_lib/actor";
+import { requireAdminActor } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { ResourceForm } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: t("T-1180") };
 
 export default async function Page({ searchParams }: PageProps<"/admin/sistema/politica">) {
   const actor = await requireAdminActor(PATH);
-  if (!hasRecentStepUp(actor)) redirect(`/ingresar/paso?next=${encodeURIComponent(PATH)}`);
+  requireStepUp(actor, PATH);
   const [policy, query] = await Promise.all([getPrivacyPolicyState(), searchParams]);
   const version = policy.version ?? "pendiente";
   return (

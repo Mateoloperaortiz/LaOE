@@ -1,0 +1,86 @@
+import { surveyAnswerLabel } from "@/app/_lib/survey-answer";
+import { type OccasionSurveySummary, SURVEY_TEXT_MIN } from "@/modules/participation";
+import { Insignia } from "@/shared/brand";
+import { t } from "@/shared/copy";
+
+type Question = OccasionSurveySummary["questions"][number];
+
+function Distribution({ question }: { question: Question }) {
+  return (
+    <ul className="flex list-none flex-wrap gap-2 p-0 text-sm">
+      {question.distribution.map((item) => (
+        <li key={item.value}>
+          <Insignia background="sky">
+            {surveyAnswerLabel(question.type, item.value)}: {item.count}
+          </Insignia>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Answers({ question }: { question: Question }) {
+  if (question.type === "RATING") {
+    return (
+      <>
+        <p className="text-display-md">
+          {question.average === null ? "—" : t("T-1164", { promedio: question.average.toFixed(1) })}
+        </p>
+        <Distribution question={question} />
+      </>
+    );
+  }
+  if (question.distribution.length > 0) return <Distribution question={question} />;
+  if (question.texts) {
+    return (
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+        {question.texts.map((text, index) => (
+          <li key={`${question.key}-${index.toString()}`}>{text}</li>
+        ))}
+      </ul>
+    );
+  }
+  return <p className="text-sm text-tinta-suave">{t("T-1165", { n: SURVEY_TEXT_MIN })}</p>;
+}
+
+export function SurveyResults({ survey }: { survey: OccasionSurveySummary | null }) {
+  return (
+    <section
+      aria-labelledby="encuesta-titulo"
+      className="rounded-xl border border-borde bg-fondo p-4"
+    >
+      <details>
+        <summary id="encuesta-titulo" className="cursor-pointer py-1 font-semibold">
+          {t("T-1161")}
+        </summary>
+        <div className="mt-4">
+          {!survey ? (
+            <p className="text-tinta-suave">{t("T-1166")}</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <p className="font-semibold">
+                {survey.formTitle} ·{" "}
+                {t("T-1162", { respondieron: survey.answered, invitados: survey.invited })}
+              </p>
+              {survey.answered === 0 ? (
+                <p className="text-tinta-suave">{t("T-1163")}</p>
+              ) : (
+                <ul className="flex list-none flex-col gap-4 p-0">
+                  {survey.questions.map((question) => (
+                    <li
+                      key={question.key}
+                      className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4"
+                    >
+                      <h3 className="font-semibold">{question.label}</h3>
+                      <Answers question={question} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </details>
+    </section>
+  );
+}

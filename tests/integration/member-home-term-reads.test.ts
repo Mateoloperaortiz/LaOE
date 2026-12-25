@@ -1,61 +1,22 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import type { Actor } from "@/modules/identity";
 import { getPersonPermanence } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
-import { seedConsent, seedMember } from "../factories";
+import { memberActor } from "../factories/actor";
+import { seedMemberWithConsent } from "../factories/consented-member";
 import { type CountedQuery, countQueries } from "../helpers/queries";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (DT-226 incisos b y e, ADR-121
-// regla 11). El layout y cada página se llaman como funciones contra Postgres y se cuenta lo que
-// mandan; solo se reemplaza quién tiene la sesión. Es la cuenta de esas funciones, no la de un request
-// entero: los componentes async que devuelven no corren acá. Tampoco hay render de servidor, así que
-// lo que React comparte dentro de un request (`cache`) no se ve en estas cuentas: eso lo cuenta
-// `render-shared-reads.test.ts`, en un proceso con el servidor de componentes. Acá queda lo que la
-// página se ahorra pasando el término que ya leyó, y que fuera de un render y dentro de una
-// transacción nada queda guardado.
-
-const session = vi.hoisted(() => ({ actor: null as unknown }));
-
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return { ...mod, requireActor: () => Promise.resolve(session.actor) };
-});
+// Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (ADR-121). No es la cuenta de
+// un request entero: los componentes async que devuelven no corren acá, y lo que React comparte en
+// un render (`cache`) lo cuenta `render-shared-reads.test.ts`.
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");
-const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
-
-function memberActor(personId: string): Actor {
-  const now = new Date();
-  return {
-    personId,
-    sessionId: "sesion-de-prueba",
-    email: "miembro.inicio@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: now,
-    sessionLastSeenAt: now,
-    sessionRemembered: false,
-    isAdmin: false,
-  };
-}
+const { default: PermanencePage } = await import("@/app/app/permanencia/page");
 
 /** Las lecturas de `term` de una cuenta, en orden: la del día de hoy, la de un término por su id o la lista. */
 function termReads(queries: CountedQuery[]): string[] {
@@ -73,8 +34,7 @@ let personId = "";
 
 beforeEach(async () => {
   await truncateAll();
-  personId = await seedMember("miembro.inicio@eafit.edu.co");
-  await seedConsent(personId);
+  personId = await seedMemberWithConsent("miembro.inicio@eafit.edu.co");
   session.actor = memberActor(personId);
 });
 
@@ -93,7 +53,7 @@ describe("las lecturas del término en el inicio de Mi OE", () => {
 
   it("Mi permanencia trae la lista y el de hoy, y la permanencia no lo vuelve a leer por su id", async () => {
     const { queries } = await countQueries(() =>
-      PermanenciaPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }),
+      PermanencePage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }),
     );
     expect(termReads(queries)).toEqual(["todos", "por fecha"]);
   });

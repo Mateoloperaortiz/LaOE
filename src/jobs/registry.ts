@@ -1,23 +1,22 @@
 import type pino from "pino";
 import type { DomainEventDefinition, EventPayload } from "@/domain-events/define";
 
-// Registro de handlers del outbox. Cada módulo registra los suyos en su jobs.ts. Un evento puede
-// tener varios handlers (uno por módulo interesado, ADR-034): el poller los corre en orden y, si uno
-// falla, el evento entero se reintenta, así que cada uno es idempotente por su cuenta.
+// Un evento puede tener varios handlers, uno por módulo interesado (ADR-034): el poller los corre
+// en orden y, si uno falla, reintenta el evento entero, así que cada uno es idempotente por su
+// cuenta.
 
 export interface JobContext {
   id: string;
   attempt: number;
   log: pino.Logger;
   /**
-   * El instante de esta entrega según el reloj del poller, leído cuando arranca el handler (ADR-118
-   * regla 2). El handler que decide por la hora usa este y no `new Date()`: así una prueba lo adelanta
-   * con `drainOutbox({ now })` sin esperar.
+   * El instante de esta entrega según el reloj del poller (ADR-118). El handler que decide por la
+   * hora usa este y no `new Date()`: así una prueba lo adelanta con `drainOutbox({ now })`.
    */
   now: Date;
 }
 
-export type JobHandler = (payload: Record<string, unknown>, ctx: JobContext) => Promise<void>;
+type JobHandler = (payload: Record<string, unknown>, ctx: JobContext) => Promise<void>;
 
 const handlers = new Map<string, JobHandler[]>();
 
@@ -31,8 +30,8 @@ export function registerHandler(eventType: string, handler: JobHandler): void {
 }
 
 /**
- * Handler de un evento del catálogo (ADR-084): recibe el payload ya validado contra su contrato. Un payload
- * que no lo cumple hace fallar el intento, igual que antes lo hacía el `parse` escrito en cada handler.
+ * Handler de un evento del catálogo (ADR-084): recibe el payload ya validado. Uno que no cumple su
+ * contrato hace fallar el intento.
  */
 export function onEvent<Definition extends DomainEventDefinition>(
   definition: Definition,
@@ -68,7 +67,6 @@ export function getHandlers(eventType: string): JobHandler[] {
   return handlers.get(eventType) ?? [];
 }
 
-/** Solo para pruebas. */
 export function resetHandlersForTests(): void {
   handlers.clear();
 }

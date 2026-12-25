@@ -1,0 +1,92 @@
+import { and, asc, eq, inArray, isNull, not, sql } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { resembles } from "@/db/filters";
+import { countOf } from "@/db/rows";
+import { committeeMembership, membership, person } from "../schema";
+import { liveCommitteeMembershipIn } from "./committees";
+import { inCommittee } from "./persons";
+
+function byNameSimilarity(q: string) {
+  return [sql`similarity(${person.fullName}, ${q}) desc`, asc(person.fullName)];
+}
+
+export interface EligibleMember {
+  id: string;
+  fullName: string;
+  preferredName: string | null;
+  /** Comités vivos que ya tiene en el término, para comparar con `committees.max`. */
+  committeeCount: number;
+}
+
+/**
+ * Miembros activos que no están en el comité este término. La respuesta no trae correo ni celular.
+ */
+export async function searchEligibleMembers(
+  committeeId: string,
+  termId: string,
+  q: string,
+): Promise<EligibleMember[]> {
+  const rows = await getDb()
+    .select({
+      id: person.id,
+      fullName: person.fullName,
+      preferredName: person.preferredName,
+      committeeCount: countOf(
+        committeeMembership,
+        and(eq(committeeMembership.personId, person.id), liveCommitteeMembershipIn(termId)),
+      ),
+    })
+    .from(person)
+    .innerJoin(membership, eq(membership.personId, person.id))
+    .where(
+      and(
+        eq(membership.status, "ACTIVE"),
+        eq(person.stage, "MEMBER"),
+        isNull(person.anonymizedAt),
+        not(inCommittee(committeeId, termId)),
+        resembles(person.fullName, q),
+      ),
+    )
+    .orderBy(...byNameSimilarity(q))
+    .limit(8);
+  return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
+}
+
+interface CommitteeMemberMatch {
+  id: string;
+  fullName: string;
+  committeeId: string;
+}
+
+/**
+ * La gente de unos comités en un término, por nombre y sin correo, para la paleta ⌘K. El llamador ya
+ * recortó los comités a su alcance (ADR-072); quien está en dos sale una vez por cada uno.
+ */
+export async function searchCommitteeMembers(
+  q: string,
+  committeeIds: string[],
+  termId: string,
+): Promise<CommitteeMemberMatch[]> {
+  if (committeeIds.length === 0) {
+    return [];
+  }
+  const rows = await getDb()
+    .select({
+      id: person.id,
+      fullName: person.fullName,
+      committeeId: committeeMembership.committeeId,
+    })
+    .from(committeeMembership)
+    .innerJoin(person, eq(person.id, committeeMembership.personId))
+    .where(
+      and(
+        inArray(committeeMembership.committeeId, committeeIds),
+        liveCommitteeMembershipIn(termId),
+        isNull(person.anonymizedAt),
+        resembles(person.fullName, q),
+      ),
+    )
+    .orderBy(...byNameSimilarity(q))
+    .limit(8);
+  return rows.map((row) => ({ ...row, fullName: row.fullName?.trim() ?? "" }));
+}

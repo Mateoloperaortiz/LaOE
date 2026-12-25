@@ -1,0 +1,20 @@
+import { VibrateOnce } from "@/shared/ui/VibrateOnce";
+import { SelloOE } from "./SelloOE";
+
+// Momento de marca (ADR-160): el sello «¡OE OE OE!» que cierra un éxito de la persona. La entrada y
+// la vibración salen solo sin movimiento reducido.
+
+type Props = {
+  /** Identifica el momento: vibra una sola vez por cada uno. */
+  momentKey: string;
+  size?: "md" | "lg";
+};
+
+export function SuccessMoment({ momentKey, size = "lg" }: Props) {
+  return (
+    <div className="py-2">
+      <SelloOE size={size} />
+      <VibrateOnce momentKey={momentKey} />
+    </div>
+  );
+}

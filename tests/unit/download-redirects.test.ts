@@ -4,6 +4,7 @@ import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { GET as personalData } from "@/app/api/mis-datos/route";
 import { GET as evidenceFile } from "@/app/api/retos/evidencia/[id]/route";
 import { safeNextPath } from "@/modules/identity/domain/pure";
+import { redirectTarget } from "../helpers/redirects";
 
 const identity = vi.hoisted(() => ({
   getActor: vi.fn(),
@@ -39,7 +40,6 @@ function exportRequest(path: string): Promise<Response> {
 const documentId = "documentosintetico";
 const fileId = "archivosintetico";
 
-/** El PDF de `documentId`, con la pantalla que nombra su enlace si trae una. */
 function pdfRequest(screen?: string): Promise<Response> {
   const search = screen === undefined ? "" : `?pantalla=${encodeURIComponent(screen)}`;
   return documentPdf(internalRequest(`/api/documentos/${documentId}/pdf${search}`), {
@@ -47,7 +47,6 @@ function pdfRequest(screen?: string): Promise<Response> {
   });
 }
 
-/** La evidencia `fileId`, con la pantalla que nombra su enlace si trae una. */
 function evidenceRequest(screen?: string): Promise<Response> {
   const search = screen === undefined ? "" : `?pantalla=${encodeURIComponent(screen)}`;
   return evidenceFile(internalRequest(`/api/retos/evidencia/${fileId}${search}`), {
@@ -57,7 +56,7 @@ function evidenceRequest(screen?: string): Promise<Response> {
 
 /** A dónde manda la ruta y qué destino de vuelta nombra, siempre en el origen público y sin caché. */
 function gate(response: Response): { path: string; next: string } {
-  const location = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+  const location = redirectTarget(response);
   expect(response.status).toBe(302);
   expect(location.origin).toBe("https://oe-sintetica.example");
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -184,17 +183,17 @@ describe("el PDF de normativa y la evidencia de un reto vuelven a la pantalla qu
   });
 
   it("la evidencia sin sesión vuelve a la pantalla del admin que la pidió: la bandeja con su búsqueda o el detalle del reto", async () => {
-    const bandeja = "/admin/gamificacion/revision?termId=terminosintetico&todas=1";
-    const reto = "/admin/gamificacion/retos/retosintetico";
-    expect(gate(await evidenceRequest(bandeja))).toEqual({
+    const tray = "/admin/gamificacion/revision?termId=terminosintetico&todas=1";
+    const challenge = "/admin/gamificacion/retos/retosintetico";
+    expect(gate(await evidenceRequest(tray))).toEqual({
       path: "/ingresar",
-      next: `${bandeja}&descarga=1`,
+      next: `${tray}&descarga=1`,
     });
-    expect(gate(await evidenceRequest(reto))).toEqual({
+    expect(gate(await evidenceRequest(challenge))).toEqual({
       path: "/ingresar",
-      next: `${reto}?descarga=1`,
+      next: `${challenge}?descarga=1`,
     });
-    expect(safeNextPath(`${bandeja}&descarga=1`)).toBe(`${bandeja}&descarga=1`);
+    expect(safeNextPath(`${tray}&descarga=1`)).toBe(`${tray}&descarga=1`);
   });
 
   it("la evidencia sin pantalla, o con una que no es de la revisión de retos, vuelve a la bandeja de revisión", async () => {

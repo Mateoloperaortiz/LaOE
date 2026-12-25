@@ -1,0 +1,166 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { type RefObject, useEffect, useEffectEvent, useId, useRef } from "react";
+import { t, tList } from "@/shared/copy/client";
+import { isTextEntry } from "@/shared/ui/list-navigation";
+import { type FocusPlace, operationCommand } from "./operation-keys";
+
+// Los atajos de la Operación y su mapa (ADR-167). Cada uno hace lo mismo que un clic que ya existe; las
+// teclas las lee `operationCommand`. J, K, X, Enter y Esc son de la lista y del panel (ListShortcuts,
+// ResourcePanel): aquí solo salen en el mapa.
+
+const GO_WINDOW_MS = 1500;
+
+export type ShortcutSpace = { key: string; href: string; label: string };
+
+function focusPlace(): FocusPlace {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && isTextEntry(active)) return "typing";
+  if (document.querySelector("dialog[open]")) return "dialog";
+  return "page";
+}
+
+function clickFirst(selectors: string[]): boolean {
+  for (const selector of selectors) {
+    const target = document.querySelector<HTMLElement>(selector);
+    if (target) {
+      target.click();
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Corre un atajo sobre lo que hay en la pantalla; `false` si no encontró a qué aplicarlo. */
+function runOnPage(kind: "create" | "search" | "edit" | "save"): boolean {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  switch (kind) {
+    case "create":
+      return clickFirst(['main [data-shortcut="crear-aqui"]', '[data-shortcut="crear"] > summary']);
+    case "search": {
+      const search = document.querySelector<HTMLInputElement>('main input[type="search"]');
+      if (search) search.focus();
+      else clickFirst(['[data-shortcut="buscar"]']);
+      return true;
+    }
+    case "edit": {
+      const target =
+        active?.closest("[data-row]")?.querySelector<HTMLElement>('[data-shortcut="editar"]') ??
+        document.querySelector<HTMLElement>('main [data-shortcut="editar"]');
+      target?.click();
+      return target !== null;
+    }
+    case "save": {
+      const form = active?.closest("form");
+      form?.requestSubmit();
+      return Boolean(form);
+    }
+  }
+}
+
+/** Olvida la «G» que esperaba su letra. */
+function clearGo(pending: RefObject<number | null>) {
+  if (pending.current !== null) window.clearTimeout(pending.current);
+  pending.current = null;
+}
+
+function useOperationKeys(spaces: ShortcutSpace[], map: RefObject<HTMLDialogElement | null>) {
+  const router = useRouter();
+  const pendingGo = useRef<number | null>(null);
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat) return;
+    const command = operationCommand(event, focusPlace(), pendingGo.current !== null);
+    clearGo(pendingGo);
+    if (!command) return;
+    switch (command.kind) {
+      case "map":
+        event.preventDefault();
+        map.current?.showModal();
+        return;
+      case "go-prefix":
+        pendingGo.current = window.setTimeout(clearGo, GO_WINDOW_MS, pendingGo);
+        return;
+      case "go": {
+        const space = spaces.find((item) => item.key === command.key);
+        if (!space) return;
+        event.preventDefault();
+        router.push(space.href);
+        return;
+      }
+      default:
+        if (runOnPage(command.kind)) event.preventDefault();
+    }
+  });
+
+  useEffect(() => {
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      clearGo(pendingGo);
+    };
+  }, []);
+}
+
+export function OperationShortcuts({ spaces }: { spaces: ShortcutSpace[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const labels = tList("T-4896");
+  const [mapTitle, spacesTitle, thenLabel] = tList("T-4895");
+  useOperationKeys(spaces, dialog);
+
+  const rows: [string, string][] = [
+    ["⌘K", labels[0]],
+    ["?", labels[1]],
+    ["C", labels[2]],
+    ["/", labels[3]],
+    ["J · K", labels[4]],
+    ["Enter", labels[5]],
+    ["Esc", labels[6]],
+    ["X", labels[7]],
+    ["E", labels[8]],
+    ["⌘Enter", labels[9]],
+  ];
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="admin-shortcuts m-auto w-full max-w-lg rounded-2xl bg-superficie p-6 text-tinta shadow-2xl backdrop:bg-oe-navy/50"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <h2 id={titleId} className="text-display-md">
+          {mapTitle}
+        </h2>
+        <button type="button" className="boton-secundario" onClick={() => dialog.current?.close()}>
+          {t("T-291")}
+        </button>
+      </div>
+      <dl className="admin-shortcuts-list mt-4">
+        {rows.map(([key, label]) => (
+          <div key={key}>
+            <dt>
+              <kbd>{key}</kbd>
+            </dt>
+            <dd>{label}</dd>
+          </div>
+        ))}
+      </dl>
+      {spaces.length > 0 ? (
+        <>
+          <h3 className="etiqueta-corta mt-6 text-tinta-secundaria">{spacesTitle}</h3>
+          <dl className="admin-shortcuts-list mt-2">
+            {spaces.map((space) => (
+              <div key={space.key}>
+                <dt>
+                  <kbd>G</kbd> <span className="sr-only">{thenLabel}</span>
+                  <kbd>{space.key.toUpperCase()}</kbd>
+                </dt>
+                <dd>{space.label}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : null}
+    </dialog>
+  );
+}

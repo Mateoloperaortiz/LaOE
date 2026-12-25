@@ -1,6 +1,6 @@
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   GamerLeaderboard,
   GamerSeason,
@@ -9,8 +9,7 @@ import {
 import type { GamerProfile, GamerStanding } from "@/modules/participation/gamer-types";
 import { t } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
+import { first } from "../helpers/first";
 
 const profile = (overrides: Partial<GamerProfile> = {}): GamerProfile => ({
   launched: true,
@@ -34,7 +33,7 @@ const profile = (overrides: Partial<GamerProfile> = {}): GamerProfile => ({
 });
 
 function renderSeason(mine: GamerProfile, closed = false) {
-  const standing: GamerStanding = {
+  const ownStanding: GamerStanding = {
     personId: "persona-sintetica",
     name: "Persona sintética",
     anonymized: false,
@@ -49,8 +48,8 @@ function renderSeason(mine: GamerProfile, closed = false) {
       null,
       createElement(GamerSeason, { profile: mine, termCode: "2026-2", closed }),
       createElement(GamerLeaderboard, {
-        leaderboard: mine.rankingMetric === null || mine.rank === null ? [] : [standing],
-        personId: standing.personId,
+        leaderboard: mine.rankingMetric === null || mine.rank === null ? [] : [ownStanding],
+        personId: ownStanding.personId,
         rankingMetric: mine.rankingMetric,
       }),
       createElement(GamerStreak, { profile: mine, closed }),
@@ -162,14 +161,13 @@ describe("podio por puestos reales", () => {
 
   it("conserva diez primeros visibles, declara el alcance y respeta el anonimato", () => {
     const rows = Array.from({ length: 10 }, (_, index) => standing(`sintetica-${index}`, 1));
-    const first = rows[0];
-    if (!first) throw new Error("Falta la primera persona sintética");
-    first.anonymized = true;
+    const leader = first(rows);
+    leader.anonymized = true;
     const html = renderPodium(rows);
     expect(html).toContain(t("T-3551"));
     expect(html).toContain(t("T-3550"));
     expect(html).toContain(t("T-223"));
-    expect(html).not.toContain(first.name);
+    expect(html).not.toContain(leader.name);
     for (const row of rows.slice(1)) expect(html).toContain(row.name);
     expect(html).not.toContain(t("T-3407", { n: 2 }));
     expect(html).not.toContain(t("T-3407", { n: 3 }));

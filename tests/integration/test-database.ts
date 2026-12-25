@@ -1,3 +1,5 @@
+import { LOCAL_HOSTS } from "../../src/shared/lib/local-hosts";
+
 // Bases exclusivas para las pruebas de integración: nunca la de desarrollo, donde corre el poller.
 // Cada ranura concurrente de Vitest (`VITEST_POOL_ID`) usa la suya, para que el vaciado entre
 // pruebas de un archivo no borre lo que otro archivo está escribiendo en paralelo.
@@ -8,21 +10,17 @@ const WORKER_SUFFIX = /_test(?:_w\d+)?$/;
 type WorkerEnv = Readonly<Record<string, string | undefined>>;
 
 function positiveWorkerCount(raw: string | undefined, label: string): number {
-  if (raw === undefined || raw === "") return 1;
-  if (!/^\d+$/.test(raw)) {
-    throw new Error(`${label} debe ser un entero entre 1 y ${MAX_INTEGRATION_WORKERS}`);
-  }
+  if (!raw) return 1;
   const value = Number(raw);
-  if (value < 1 || value > MAX_INTEGRATION_WORKERS) {
+  if (!/^\d+$/.test(raw) || value < 1 || value > MAX_INTEGRATION_WORKERS) {
     throw new Error(`${label} debe ser un entero entre 1 y ${MAX_INTEGRATION_WORKERS}`);
   }
   return value;
 }
 
-/** Cuántos archivos de integración pueden correr a la vez en este proceso. */
 export function integrationWorkers(env: WorkerEnv = process.env): number {
   const raw = env.INTEGRATION_WORKERS;
-  return raw === undefined || raw === "" ? 2 : positiveWorkerCount(raw, "INTEGRATION_WORKERS");
+  return raw ? positiveWorkerCount(raw, "INTEGRATION_WORKERS") : 2;
 }
 
 /** La ranura de Vitest de este proceso; sin Vitest o en serie es la primera. */
@@ -52,7 +50,7 @@ export function testDatabaseUrl(base: string, poolId = 1): string {
   const url = new URL(base);
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+    !LOCAL_HOSTS.has(url.hostname) ||
     !/^\/[a-zA-Z0-9_-]+$/.test(url.pathname)
   ) {
     throw new Error(

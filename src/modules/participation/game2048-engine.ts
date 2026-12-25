@@ -1,16 +1,12 @@
 import type { Game2048Move, Game2048State } from "./game2048-types";
 
-// Motor del 2048 (ADR-075). Vive en la raíz del módulo, no en `domain/`, porque lo corren igual el
-// navegador y el servidor: la regla `componentes-sin-servidor` prohíbe que un componente importe
-// dominio. Es la pieza que hace verificable el juego: el servidor reparte la semilla, recibe la
-// lista de movimientos y rejuega la partida entera, así que el puntaje nunca lo pone el cliente.
-//
-// Todo es aritmética entera de 32 bits (sumas truncadas con `| 0`, xor, desplazamientos, una
-// rotación y módulo): sin coma flotante, dos motores de JavaScript distintos no pueden divergir.
+// Motor del 2048 (ADR-075), fuera de `domain/` porque lo corren el navegador y el servidor, que
+// rejuega la partida desde la semilla para poner el puntaje. Solo aritmética entera de 32 bits: sin
+// coma flotante, dos motores de JavaScript no pueden divergir.
 
 export const GAME2048_RULES_VERSION = "4x4-sfc32-v1";
 export const GAME2048_MAX_MOVES = 4000;
-export const GAME2048_SEED_PATTERN = /^[0-9a-f]{16}$/;
+const GAME2048_SEED_PATTERN = /^[0-9a-f]{16}$/;
 
 /** Umbrales de premio, del más alto al más bajo: paga el primero que alcance el puntaje. */
 export const GAME2048_REWARDS: ReadonlyArray<readonly [score: number, points: number]> = [
@@ -24,7 +20,6 @@ export const GAME2048_REWARDS: ReadonlyArray<readonly [score: number, points: nu
 
 const SIZE = 4;
 const CELLS = SIZE * SIZE;
-const MOVES = "UDLR";
 
 type Rng = Game2048State["rng"];
 
@@ -34,7 +29,7 @@ function nextRandom(rng: Rng): { value: number; rng: Rng } {
   const t = (((a + b) | 0) + d) | 0;
   return {
     value: t >>> 0,
-    rng: [b ^ (b >>> 9), (c + (c << 3)) | 0, (((c << 21) | (c >>> 11)) + t) | 0 | 0, (d + 1) | 0],
+    rng: [b ^ (b >>> 9), (c + (c << 3)) | 0, (((c << 21) | (c >>> 11)) + t) | 0, (d + 1) | 0],
   };
 }
 
@@ -75,7 +70,7 @@ const LINES: Record<Game2048Move, number[][]> = {
   R: linesFor("R"),
 };
 
-/** Junta una línea contra su borde. Una ficha recién fusionada no vuelve a fusionarse en el mismo movimiento. */
+/** Una ficha recién fusionada no vuelve a fusionarse en el mismo movimiento. */
 function collapse(line: number[]): { line: number[]; gained: number } {
   const packed = line.filter((value) => value !== 0);
   const out: number[] = [];
@@ -128,9 +123,9 @@ function spawn(board: readonly number[], rng: Rng): { board: number[]; rng: Rng 
     return { board: next, rng };
   }
   const slot = nextBelow(rng, free.length);
-  const value = nextBelow(slot.rng, 10);
-  next[free[slot.value] as number] = value.value === 0 ? 4 : 2;
-  return { board: next, rng: value.rng };
+  const roll = nextBelow(slot.rng, 10);
+  next[free[slot.value] as number] = roll.value === 0 ? 4 : 2;
+  return { board: next, rng: roll.rng };
 }
 
 function isOver(board: readonly number[]): boolean {
@@ -150,10 +145,6 @@ function isOver(board: readonly number[]): boolean {
   return true;
 }
 
-function highest(board: readonly number[]): number {
-  return board.reduce((top, value) => (value > top ? value : top), 0);
-}
-
 export function isGame2048Seed(value: string): boolean {
   return GAME2048_SEED_PATTERN.test(value);
 }
@@ -162,7 +153,6 @@ export function isGame2048Moves(value: string): boolean {
   return value.length <= GAME2048_MAX_MOVES && /^[UDLR]*$/.test(value);
 }
 
-/** Tablero inicial: dos apariciones por la misma regla que las demás. */
 export function newGame2048(seed: string): Game2048State {
   let board: readonly number[] = new Array<number>(CELLS).fill(0);
   let rng = seedRng(seed);
@@ -171,12 +161,19 @@ export function newGame2048(seed: string): Game2048State {
     board = spawned.board;
     rng = spawned.rng;
   }
-  return { board, score: 0, maxTile: highest(board), moves: 0, over: isOver(board), rng };
+  return { board, score: 0, maxTile: Math.max(...board), moves: 0, over: isOver(board), rng };
+}
+
+/**
+ * La pantalla cierra un tablero sin más jugadas: si siguiera en juego, no tendría salida (ADR-122).
+ */
+export function game2048Finished(state: Pick<Game2048State, "over" | "moves">): boolean {
+  return state.over || state.moves >= GAME2048_MAX_MOVES;
 }
 
 /** `null` si el movimiento no mueve nada: un movimiento inerte no es un movimiento. */
 export function applyGame2048Move(state: Game2048State, move: Game2048Move): Game2048State | null {
-  if (state.over || state.moves >= GAME2048_MAX_MOVES) {
+  if (game2048Finished(state)) {
     return null;
   }
   const slid = slide(state.board, move);
@@ -187,7 +184,7 @@ export function applyGame2048Move(state: Game2048State, move: Game2048Move): Gam
   return {
     board: spawned.board,
     score: state.score + slid.gained,
-    maxTile: highest(spawned.board),
+    maxTile: Math.max(...spawned.board),
     moves: state.moves + 1,
     over: isOver(spawned.board),
     rng: spawned.rng,
@@ -196,8 +193,7 @@ export function applyGame2048Move(state: Game2048State, move: Game2048Move): Gam
 
 /**
  * Rejuega la partida entera desde la semilla: el puntaje que sale de aquí es el único que vale.
- * `null` si la lista no es reproducible —carácter ajeno, más movimientos que el tope o uno inerte—,
- * así un puntaje inventado no tiene lista de movimientos que lo sostenga.
+ * `null` si la lista no es reproducible: carácter ajeno, más movimientos que el tope o uno inerte.
  */
 export function replayGame2048(seed: string, moves: string): Game2048State | null {
   if (!isGame2048Seed(seed) || !isGame2048Moves(moves)) {
@@ -214,14 +210,10 @@ export function replayGame2048(seed: string, moves: string): Game2048State | nul
   return state;
 }
 
-/** GH Points del puntaje: el umbral más alto alcanzado, 0 si no llega al primero. */
+/** Puntos gamer del puntaje: el umbral más alto alcanzado, 0 si no llega al primero. */
 export function game2048Reward(score: number): number {
   if (!Number.isInteger(score) || score < 0) {
     return 0;
   }
   return GAME2048_REWARDS.find(([threshold]) => score >= threshold)?.[1] ?? 0;
-}
-
-export function isGame2048Move(value: string): value is Game2048Move {
-  return value.length === 1 && MOVES.includes(value);
 }

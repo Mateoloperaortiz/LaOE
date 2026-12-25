@@ -1,24 +1,12 @@
-import { posix } from "node:path";
 import ts from "typescript";
-import { parse, type TextFile } from "./test-suite-metrics";
+import { isImportCall, localTarget, parse, type TextFile } from "./ts-source";
 
-// La lectura de lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (DT-396,
-// ADR-129 regla 9). No es una medida de `npm run audit:metrics`: la usa solo
-// `tests/unit/module-index-loads-without-next.test.ts`, para saber qué archivos de `src` carga la E2E
-// por fuera del `index.ts` de un módulo, y por eso vive acá y no con las medidas de
-// `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se lee un archivo. Solo lee texto: quien
-// llama decide qué archivos le pasa.
-//
-// Cuenta lo que queda después de compilar: el `import` y el `export … from` con algún nombre que no
-// sea un tipo, el `import "…"` suelto, el `export * from` y el `import("…")` escrito con un texto. No
-// cuenta el `import type`, el `export type … from` ni el `import { type A }` que solo trae tipos, que
-// el compilador borra, ni un tipo escrito `import("…").Nombre`. Sí cuenta el `import` de un nombre
-// que el archivo usa solo como tipo: para saber que se borra hay que resolver los nombres, y contar
-// uno de más carga un archivo de más, que no esconde nada.
+// Lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129). Cuenta lo que
+// queda después de compilar: un import solo de tipos no cuenta, pero sí el de un nombre que el archivo
+// usa solo como tipo, porque contar un archivo de más no esconde nada.
 
-/** Una carga que la lectura no pudo llevar a un archivo. */
-export interface UnreadImport {
-  /** El archivo que la escribe. */
+interface UnreadImport {
+  /** El archivo que escribe la carga. */
   path: string;
   /** Lo que carga, como va escrito; `import(…)` si no es un texto. */
   specifier: string;
@@ -38,7 +26,6 @@ const ENDINGS = ["", ".ts", ".tsx", ".mts", ".mjs", "/index.ts", "/index.tsx"];
 /** Lo que se importa y no es código: no carga nada más. */
 const DATA = /\.(?:json|css|svg|png|jpg|webp|txt|md)$/;
 
-/** Si de esos nombres no queda ninguno al compilar: todos son tipos. */
 function onlyTypes(names: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>): boolean {
   return names.length > 0 && names.every((name) => name.isTypeOnly);
 }
@@ -48,12 +35,14 @@ function erasedImport(clause: ts.ImportClause | undefined): boolean {
   if (!clause) return false;
   if (clause.isTypeOnly) return true;
   const { name, namedBindings } = clause;
-  return !name && !!namedBindings && ts.isNamedImports(namedBindings)
-    ? onlyTypes(namedBindings.elements)
-    : false;
+  return (
+    !name &&
+    !!namedBindings &&
+    ts.isNamedImports(namedBindings) &&
+    onlyTypes(namedBindings.elements)
+  );
 }
 
-/** Si el compilador borra ese `export … from`. */
 function erasedExport(node: ts.ExportDeclaration): boolean {
   if (node.isTypeOnly) return true;
   const { exportClause } = node;
@@ -73,7 +62,7 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
       if (node.moduleSpecifier && !erasedExport(node)) found.push(written(node.moduleSpecifier));
       return;
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (isImportCall(node)) {
       const [argument] = node.arguments;
       found.push(argument ? written(argument) : null);
     }
@@ -83,23 +72,16 @@ function runtimeSpecifiers(file: TextFile): (string | null)[] {
   return found;
 }
 
-/** La ruta desde la raíz a la que apunta una carga de la casa; nulo si es un paquete o algo de Node. */
-function localTarget(from: string, specifier: string): string | null {
-  if (specifier.startsWith("@/")) return `src/${specifier.slice(2)}`;
-  if (!specifier.startsWith(".")) return null;
-  return posix.normalize(posix.join(posix.dirname(from), specifier));
-}
-
 /**
- * Lo que `entries` carga al ejecutarse. Sigue cada `import` de la casa, con `@/` o con una ruta
- * relativa: si lleva a uno de `files`, lo recorre también; si lleva a una de `leaves`, la anota y no
- * sigue por ahí; si no lleva a ninguno, queda en `unread`, igual que la carga que no es un texto.
- * Un paquete, un módulo de Node o un archivo de datos no se siguen. Las rutas van desde la raíz.
+ * Si un `import` de la casa lleva a uno de `files`, lo recorre también; si lleva a una de `leaves`,
+ * la anota y no sigue; si no lleva a ninguno, queda en `unread`, igual que una carga que no es un
+ * texto. Los paquetes, los módulos de Node y los archivos de datos no se siguen. Las rutas van
+ * desde la raíz.
  */
 export function importClosure(
   files: TextFile[],
   entries: string[],
-  leaves: Iterable<string> = [],
+  leaves: Iterable<string>,
 ): ImportClosure {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const known = new Set(leaves);

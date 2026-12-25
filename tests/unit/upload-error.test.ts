@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
-// Qué texto ve la persona cuando una subida falla (ADR-118 regla 22).
-
 // El texto que le pasan el cargador de fotos y el de medios.
 const FALLBACK = t("T-363");
 const UPLOADERS = [
   "src/modules/people/components/PhotoUploader.tsx",
-  "src/modules/content/components/MediaUploader.tsx",
-  "src/modules/content/components/DocumentUploader.tsx",
+  // La subida que comparten `MediaUploader` y `DocumentUploader`.
+  "src/modules/content/components/UploadForm.tsx",
   "src/modules/people/components/RosterUploader.tsx",
 ];
 
@@ -34,7 +32,7 @@ describe("el texto de una subida que falló", () => {
     expect(uploadErrorMessage(reason, FALLBACK)).toBe("El archivo pesa más de 5 MB.");
   });
 
-  it("los cuatro subidores pasan sus fallos por ahí", () => {
+  it("todos los subidores pasan sus fallos por ahí", () => {
     for (const path of UPLOADERS) {
       const source = readFileSync(path, "utf8");
       expect(source, path).not.toContain("error.message");

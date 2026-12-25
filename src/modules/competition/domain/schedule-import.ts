@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionBase,
@@ -10,38 +10,37 @@ import {
   competitionTeam,
 } from "../schema";
 import type { CompetitionActor } from "./access";
-import { dayRotations, issueKey, scheduleOf } from "./play";
+import { dayField, openCompetition, sheetTeams } from "./command-scope";
+import { dayRotations, scheduleOf } from "./day-schedule";
+import { scheduleIssueText } from "./labels";
 import {
   MAX_SHEET_LENGTH,
   parseScheduleSheet,
+  type ScheduleSheet,
   type SheetProblem,
-  teamKey,
 } from "./schedule-import-pure";
 import {
   type Day,
-  SCHEDULE_ISSUE_KINDS,
+  newIssues,
   type ScheduleIssue,
   type ScheduleRotation,
   validateSchedule,
 } from "./schedule-pure";
-import { openCompetition } from "./setup";
+import { namedBases, teamKey } from "./sheet-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
-// schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el
-// validador (ADR-089 regla 8, ADR-093) y se guarda todo en la misma transacción, o nada.
+// La hoja la lee `schedule-import-pure`; aquí se resuelven equipos y bases, se pasa por el
+// validador (ADR-089, ADR-093) y se guarda todo en la misma transacción, o nada (ADR-094).
 
 const MAX_TEAM_NUMBER = 99;
 
-export const importDayInputSchema = z.object({
-  day: z.coerce
-    .number()
-    .int()
-    .pipe(z.union([z.literal(1), z.literal(2)])),
+const importDayInputSchema = z.object({
+  day: dayField,
   plannedMinutes: z.coerce.number().int().min(1).max(240),
   text: z.string().max(MAX_SHEET_LENGTH),
   confirmWarnings: z.boolean().default(false),
 });
-export type ImportDayInput = z.input<typeof importDayInputSchema>;
+type ImportDayInput = z.input<typeof importDayInputSchema>;
 
 export interface ImportDayResult {
   saved: boolean;
@@ -88,6 +87,180 @@ function blocked(errors: string[], warnings: string[] = []): ImportDayResult {
   };
 }
 
+interface NewTeam {
+  tempId: string;
+  number: number;
+  name: string;
+}
+
+interface DayBase {
+  id: string;
+  orderIndex: number;
+  name: string;
+}
+
+interface NewBase {
+  tempId: string;
+  orderIndex: number;
+  name: string;
+}
+
+/** Qué equipo de la competencia es cada nombre de la hoja. Sin equipos, se crean todos, con un id
+ *  provisional hasta guardarlos. */
+function matchTeams(named: ScheduleSheet["teams"], teams: readonly NumberedTeam[]) {
+  if (teams.length === 0) {
+    const created = named.map(({ key, name }, index) => ({
+      key,
+      tempId: `nuevo-equipo-${index + 1}`,
+      number: index + 1,
+      name,
+    }));
+    return { ids: new Map(created.map((team) => [team.key, team.tempId])), created, errors: [] };
+  }
+  const ids = new Map(teams.map((team) => [teamKey(team.name), team.id]));
+  const errors = named
+    .filter(({ key }) => !ids.has(key))
+    .map(({ name }) => t("T-2917", { nombre: name }));
+  return { ids, created: [], errors };
+}
+
+/** Qué base de la jornada es cada número de la hoja: la que se llama «Base N» y, si no, la del puesto
+ *  N. Sin bases, se crean, como los equipos. */
+function matchBases(numbers: readonly number[], day: Day, bases: readonly DayBase[]) {
+  if (bases.length === 0) {
+    const created = numbers.map((number) => ({
+      number,
+      tempId: `nueva-base-${number}`,
+      orderIndex: number - 1,
+      name: t("T-2920", { n: number }),
+    }));
+    return { ids: new Map(created.map((base) => [base.number, base.tempId])), created, errors: [] };
+  }
+  const ids = new Map([
+    ...bases.map((base) => [base.orderIndex + 1, base.id] as const),
+    ...[...namedBases(bases)].map(([number, base]) => [number, base.id] as const),
+  ]);
+  const errors = numbers
+    .filter((number) => !ids.has(number))
+    .map((number) => t("T-2918", { dia: day, base: number }));
+  return { ids, created: [], errors };
+}
+
+function resolveSheet(
+  sheet: ScheduleSheet,
+  day: Day,
+  teams: readonly NumberedTeam[],
+  dayBases: readonly DayBase[],
+) {
+  const teamMatch = matchTeams(sheet.teams, teams);
+  const baseMatch = matchBases(sheet.bases, day, dayBases);
+  const newTeams: NewTeam[] = teamMatch.created;
+  const newBases: NewBase[] = baseMatch.created;
+  return {
+    errors: [...teamMatch.errors, ...baseMatch.errors],
+    rotations: sheet.rotations.map(
+      (matchups, index): ScheduleRotation => ({
+        day,
+        number: sheet.firstRotation + index,
+        matchups: matchups.map((matchup) => ({
+          baseId: baseMatch.ids.get(matchup.base) ?? "",
+          teamAId: teamMatch.ids.get(matchup.a) ?? "",
+          teamBId: teamMatch.ids.get(matchup.b) ?? "",
+        })),
+      }),
+    ),
+    newTeams,
+    newBases,
+    names: new Map([
+      ...teams.map((team) => [team.id, teamLabel(team)] as const),
+      ...newTeams.map((team) => [team.tempId, teamLabel(team)] as const),
+      ...dayBases.map((base) => [base.id, base.name] as const),
+      ...newBases.map((base) => [base.tempId, base.name] as const),
+    ]),
+  };
+}
+
+/** Guarda los equipos nuevos y devuelve el id de cada id provisional. */
+async function insertTeams(
+  ctx: CommandContext,
+  competitionId: string,
+  teams: readonly NewTeam[],
+): Promise<Array<[string, string]>> {
+  if (teams.length === 0) return [];
+  const inserted = await ctx.tx
+    .insert(competitionTeam)
+    .values(teams.map(({ number, name }) => ({ competitionId, number, name })))
+    .returning({ id: competitionTeam.id, number: competitionTeam.number });
+  const ids: Array<[string, string]> = [];
+  for (const { tempId, number, name } of teams) {
+    const row = inserted.find((item) => item.number === number);
+    if (!row) throw new Error("team insert");
+    ids.push([tempId, row.id]);
+    await ctx.audit({
+      action: "competition.team.create",
+      entityType: "competition_team",
+      entityId: row.id,
+      after: { number, name, color: null, submissionId: null },
+    });
+  }
+  return ids;
+}
+
+/** Guarda las bases nuevas y devuelve el id de cada id provisional. */
+async function insertBases(
+  ctx: CommandContext,
+  competitionId: string,
+  day: Day,
+  bases: readonly NewBase[],
+): Promise<Array<[string, string]>> {
+  if (bases.length === 0) return [];
+  const inserted = await ctx.tx
+    .insert(competitionBase)
+    .values(bases.map(({ orderIndex, name }) => ({ competitionId, day, orderIndex, name })))
+    .returning({ id: competitionBase.id, orderIndex: competitionBase.orderIndex });
+  const ids: Array<[string, string]> = [];
+  for (const { tempId, orderIndex, name } of bases) {
+    const row = inserted.find((item) => item.orderIndex === orderIndex);
+    if (!row) throw new Error("base insert");
+    ids.push([tempId, row.id]);
+    await ctx.audit({
+      action: "competition.base.create",
+      entityType: "competition_base",
+      entityId: row.id,
+      after: { day, orderIndex, name, kind: "NORMAL", location: null },
+    });
+  }
+  return ids;
+}
+
+/** Devuelve cuántos enfrentamientos quedaron. */
+async function insertRotations(
+  ctx: CommandContext,
+  competitionId: string,
+  proposed: readonly ScheduleRotation[],
+  plannedSeconds: number,
+  realIds: ReadonlyMap<string, string>,
+): Promise<number> {
+  const rotations = await ctx.tx
+    .insert(competitionRotation)
+    .values(proposed.map(({ day, number }) => ({ competitionId, day, number, plannedSeconds })))
+    .returning({ id: competitionRotation.id, number: competitionRotation.number });
+  const realId = (id: string) => realIds.get(id) ?? id;
+  const matchups = proposed.flatMap((rotation) => {
+    const row = rotations.find((item) => item.number === rotation.number);
+    if (!row) throw new Error("rotation insert");
+    return rotation.matchups.map((matchup) => ({
+      rotationId: row.id,
+      baseId: realId(matchup.baseId),
+      teamAId: realId(matchup.teamAId),
+      teamBId: realId(matchup.teamBId),
+      source: "MANUAL" as const,
+    }));
+  });
+  if (matchups.length > 0) await ctx.tx.insert(competitionMatchup).values(matchups);
+  return matchups.length;
+}
+
 /** Importa una jornada sin rotaciones. Crea los equipos si la competencia no tiene, y las bases si la
  *  jornada no tiene; si ya los hay, la hoja tiene que usar los existentes. */
 export async function importDaySchedule(
@@ -99,7 +272,7 @@ export async function importDaySchedule(
   await openCompetition(ctx, actor, competitionId);
   const parsed = importDayInputSchema.safeParse(raw);
   if (!parsed.success) {
-    const tooLong = typeof raw.text === "string" && raw.text.length > MAX_SHEET_LENGTH;
+    const tooLong = raw.text.length > MAX_SHEET_LENGTH;
     throw new DomainError(t(tooLong ? "T-2923" : "T-2777"), tooLong ? "text" : "plannedMinutes");
   }
   const input = parsed.data;
@@ -111,10 +284,7 @@ export async function importDaySchedule(
   if (!sheet) return blocked(problems.map(describeProblem));
 
   const current = await scheduleOf(ctx, competitionId);
-  const teams = await ctx.tx
-    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
+  const teams = await sheetTeams(ctx, competitionId);
   const dayBases = await ctx.tx
     .select({
       id: competitionBase.id,
@@ -124,180 +294,34 @@ export async function importDaySchedule(
     .from(competitionBase)
     .where(and(eq(competitionBase.competitionId, competitionId), eq(competitionBase.day, day)));
 
-  // Cada equipo y cada base de la hoja, con su id; los que faltan llevan un id provisional.
-  const errors: string[] = [];
-  const teamIds = new Map<string, string>();
-  const newTeams: { tempId: string; number: number; name: string }[] = [];
-  if (teams.length === 0) {
-    if (sheet.teams.length > MAX_TEAM_NUMBER) {
-      return blocked([t("T-2919", { equipos: sheet.teams.length })]);
-    }
-    for (const [index, team] of sheet.teams.entries()) {
-      const tempId = `nuevo-equipo-${index + 1}`;
-      newTeams.push({ tempId, number: index + 1, name: team.name });
-      teamIds.set(team.key, tempId);
-    }
-  } else {
-    const byKey = new Map(teams.map((team) => [teamKey(team.name), team.id]));
-    for (const team of sheet.teams) {
-      const id = byKey.get(team.key);
-      if (id) teamIds.set(team.key, id);
-      else errors.push(t("T-2917", { nombre: team.name }));
-    }
+  if (teams.length === 0 && sheet.teams.length > MAX_TEAM_NUMBER) {
+    return blocked([t("T-2919", { equipos: sheet.teams.length })]);
   }
-  const baseIds = new Map<number, string>();
-  const newBases: { tempId: string; orderIndex: number; name: string }[] = [];
-  if (dayBases.length === 0) {
-    for (const number of sheet.bases) {
-      const tempId = `nueva-base-${number}`;
-      newBases.push({ tempId, orderIndex: number - 1, name: t("T-2920", { n: number }) });
-      baseIds.set(number, tempId);
-    }
-  } else {
-    // Primero la que se llama «Base N» (sin ambigüedad) y si no, la del puesto N.
-    const byPosition = new Map(dayBases.map((base) => [base.orderIndex + 1, base.id]));
-    const named = dayBases.flatMap((base) => {
-      const match = /^base\s+(\d+)(?:$|\s)/i.exec(base.name.trim());
-      return match?.[1] ? [{ number: Number(match[1]), id: base.id }] : [];
-    });
-    const byName = new Map(
-      named
-        .filter((item) => named.filter((other) => other.number === item.number).length === 1)
-        .map((item) => [item.number, item.id]),
-    );
-    for (const number of sheet.bases) {
-      const id = byName.get(number) ?? byPosition.get(number);
-      if (id) baseIds.set(number, id);
-      else errors.push(t("T-2918", { dia: day, base: number }));
-    }
-  }
-  if (errors.length > 0) return blocked(errors);
+  const resolved = resolveSheet(sheet, day, teams, dayBases);
+  if (resolved.errors.length > 0) return blocked(resolved.errors);
 
-  const proposed: ScheduleRotation[] = sheet.rotations.map((matchups, index) => ({
-    day,
-    number: sheet.firstRotation + index,
-    matchups: matchups.map((matchup) => ({
-      baseId: baseIds.get(matchup.base) ?? "",
-      teamAId: teamIds.get(matchup.a) ?? "",
-      teamBId: teamIds.get(matchup.b) ?? "",
-    })),
-  }));
+  const { rotations, newTeams, newBases, names } = resolved;
   const allTeams = [
     ...current.teams,
-    ...newTeams.map((team) => ({ id: team.tempId, number: team.number, active: true })),
+    ...newTeams.map(({ tempId, number }) => ({ id: tempId, number, active: true })),
   ];
-  const allBases = [...current.bases, ...newBases.map((base) => ({ id: base.tempId, day }))];
-  const before = validateSchedule(current.schedule, current.teams, current.bases);
-  const report = validateSchedule([...current.schedule, ...proposed], allTeams, allBases);
-  const knownErrors = new Set(before.errors.map(issueKey));
-  const knownWarnings = new Set(before.warnings.map(issueKey));
-  const newErrors = report.errors.filter((issue) => !knownErrors.has(issueKey(issue)));
-  const newWarnings = report.warnings.filter((issue) => !knownWarnings.has(issueKey(issue)));
+  const allBases = [...current.bases, ...newBases.map(({ tempId }) => ({ id: tempId, day }))];
+  const { errors, warnings } = newIssues(
+    validateSchedule(current.schedule, current.teams, current.bases),
+    validateSchedule([...current.schedule, ...rotations], allTeams, allBases),
+  );
+  const describe = (issue: ScheduleIssue) => scheduleIssueText(issue, names);
+  if (errors.length > 0) return blocked(errors.map(describe));
+  if (warnings.length > 0 && !input.confirmWarnings) return blocked([], warnings.map(describe));
 
-  const teamLabel = new Map<string, string>([
-    ...teams.map((team) => [team.id, `${team.number} ${team.name}`] as const),
-    ...newTeams.map((team) => [team.tempId, `${team.number} ${team.name}`] as const),
+  const realIds = new Map([
+    ...(await insertTeams(ctx, competitionId, newTeams)),
+    ...(await insertBases(ctx, competitionId, day, newBases)),
   ]);
-  const baseLabel = new Map<string, string>([
-    ...dayBases.map((base) => [base.id, base.name] as const),
-    ...newBases.map((base) => [base.tempId, base.name] as const),
-  ]);
-  const labels = tLabels("T-2841", SCHEDULE_ISSUE_KINDS);
-  const describe = (issue: ScheduleIssue): string => {
-    const label = labels[issue.kind] ?? issue.kind;
-    if ("teamAId" in issue) {
-      return `${label}: ${teamLabel.get(issue.teamAId) ?? issue.teamAId} · ${
-        teamLabel.get(issue.teamBId) ?? issue.teamBId
-      }`;
-    }
-    const parts = [
-      "rotation" in issue ? t("T-2837", { n: issue.rotation, dia: issue.day }) : null,
-      "teamId" in issue ? (teamLabel.get(issue.teamId) ?? issue.teamId) : null,
-      "baseId" in issue ? (baseLabel.get(issue.baseId) ?? issue.baseId) : null,
-    ].filter(Boolean);
-    return `${label}: ${parts.join(" · ")}`;
-  };
-  if (newErrors.length > 0) return blocked(newErrors.map(describe));
-  if (newWarnings.length > 0 && !input.confirmWarnings) {
-    return blocked([], newWarnings.map(describe));
-  }
-
-  // Todo cuadra: se guarda en la misma transacción.
-  const realIds = new Map<string, string>();
-  if (newTeams.length > 0) {
-    const inserted = await ctx.tx
-      .insert(competitionTeam)
-      .values(newTeams.map((team) => ({ competitionId, number: team.number, name: team.name })))
-      .returning({ id: competitionTeam.id, number: competitionTeam.number });
-    for (const team of newTeams) {
-      const row = inserted.find((item) => item.number === team.number);
-      if (!row) throw new Error("team insert");
-      realIds.set(team.tempId, row.id);
-      await ctx.audit({
-        action: "competition.team.create",
-        entityType: "competition_team",
-        entityId: row.id,
-        after: { number: team.number, name: team.name, color: null, submissionId: null },
-      });
-    }
-  }
-  if (newBases.length > 0) {
-    const inserted = await ctx.tx
-      .insert(competitionBase)
-      .values(
-        newBases.map((base) => ({
-          competitionId,
-          day,
-          orderIndex: base.orderIndex,
-          name: base.name,
-        })),
-      )
-      .returning({ id: competitionBase.id, orderIndex: competitionBase.orderIndex });
-    for (const base of newBases) {
-      const row = inserted.find((item) => item.orderIndex === base.orderIndex);
-      if (!row) throw new Error("base insert");
-      realIds.set(base.tempId, row.id);
-      await ctx.audit({
-        action: "competition.base.create",
-        entityType: "competition_base",
-        entityId: row.id,
-        after: {
-          day,
-          orderIndex: base.orderIndex,
-          name: base.name,
-          kind: "NORMAL",
-          location: null,
-        },
-      });
-    }
-  }
-  const real = (id: string) => realIds.get(id) ?? id;
-  const rotations = await ctx.tx
-    .insert(competitionRotation)
-    .values(
-      proposed.map((rotation) => ({
-        competitionId,
-        day,
-        number: rotation.number,
-        plannedSeconds: input.plannedMinutes * 60,
-      })),
-    )
-    .returning({ id: competitionRotation.id, number: competitionRotation.number });
-  const matchups = proposed.flatMap((rotation) => {
-    const row = rotations.find((item) => item.number === rotation.number);
-    if (!row) throw new Error("rotation insert");
-    return rotation.matchups.map((matchup) => ({
-      rotationId: row.id,
-      baseId: real(matchup.baseId),
-      teamAId: real(matchup.teamAId),
-      teamBId: real(matchup.teamBId),
-      source: "MANUAL" as const,
-    }));
-  });
-  if (matchups.length > 0) await ctx.tx.insert(competitionMatchup).values(matchups);
+  const plannedSeconds = input.plannedMinutes * 60;
   const summary = {
-    rotations: proposed.length,
-    matchups: matchups.length,
+    rotations: rotations.length,
+    matchups: await insertRotations(ctx, competitionId, rotations, plannedSeconds, realIds),
     teamsCreated: newTeams.length,
     basesCreated: newBases.length,
   };

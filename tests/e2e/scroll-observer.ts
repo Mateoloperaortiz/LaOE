@@ -27,22 +27,3 @@ export function expectNoPageJump(positions: number[], before: number): void {
   );
   expect(positions.at(-1)).toBeLessThan(before + 80);
 }
-
-export async function holdPost(page: Page, pattern: string) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let markStarted = () => {};
-  const started = new Promise<void>((resolve) => {
-    markStarted = resolve;
-  });
-  await page.route(pattern, async (route) => {
-    if (route.request().method() === "POST") {
-      markStarted();
-      await held;
-    }
-    await route.continue();
-  });
-  return { started, release };
-}

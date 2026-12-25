@@ -1,54 +1,37 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ComitesPage from "@/app/(public)/comites/page";
+import CommitteesPage from "@/app/(public)/comites/page";
 import { CommitteeDirectory } from "@/app/app/comites/CommitteeDirectory";
 import { checkPassword } from "@/modules/identity/domain/pure";
-import { detectMapping, normalizeHeader, normalizeText } from "@/modules/people/domain/roster-pure";
+import { detectMapping, normalizeHeader } from "@/modules/people/domain/roster-file-pure";
+import { normalizeText } from "@/modules/people/domain/roster-parse-pure";
 import { parseGroupCsv } from "@/modules/permanence/domain/groups-pure";
 import { ResourceMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { type GhSnapshot, ghManifestSchema, planGhImport } from "../../scripts/lib/ghpoints-plan";
 
-// DT-074: «quitar acentos» estaba escrito en ocho sitios fuera de `competition`. Acá queda lo que
-// responde hoy cada uno por su función pública, con tildes, eñes, diéresis, mayúsculas y espacios.
-//
-// Los ocho pliegan igual el español: la ñ sale como n en todos. Hasta el ciclo 10 no quitaban las
-// mismas marcas después de descomponer (cuatro el bloque U+0300 a U+036F, tres toda marca y uno los
-// diacríticos), y por eso cada sitio lleva además tres textos que delataban la diferencia:
+// Lo que responde cada sitio que quita acentos fuera de `competition`, por su función pública, con
+// tildes, eñes, diéresis, mayúsculas y espacios. Los ocho quitan lo mismo, toda marca (ADR-123), y
+// cada uno lleva además tres textos que delatarían a uno que quitara otro conjunto:
 //   - una flecha combinante (U+20D7) o el selector de variante de un emoji (U+FE0F): son marcas, pero
 //     no del bloque U+0300 a U+036F;
 //   - un acento suelto (´, U+00B4), el que deja una tecla muerta: es un diacrítico, pero no una marca;
 //   - un unidor de grafemas (U+034F): es del bloque y es marca, pero no es un diacrítico.
-// Desde DT-332 (ADR-123 regla 18) los ocho quitan lo mismo, toda marca: los dos primeros y el tercero
-// salen en todos, y el acento suelto no sale en ninguno. Las celdas que cambiaron son las de la
-// contraseña, el roster (dos veces) y los grupos, que quitaban solo el bloque, y las del selector
-// múltiple del admin, que quitaba los diacríticos. Qué texto cambia y cuál no, por la función que
-// comparten, está en `accents.test.ts`.
 
 const ARROW = "\u20d7";
 const VARIANT = "\ufe0f";
 const LOOSE_ACUTE = "\u00b4";
 const JOINER = "\u034f";
 
-const search = vi.hoisted(() => ({
-  query: "",
-  committees: [] as Array<{
-    id: string;
-    slug: string;
-    name: string;
-    logoKey: string | null;
-    presentation: string | null;
-  }>,
-}));
+const search = vi.hoisted(() => ({ query: "" }));
 
-// Los dos buscadores de cliente guardan lo escrito en su estado y la suite unitaria no tiene DOM: el
-// estado que nace vacío devuelve lo que la prueba «escribió», y el filtro que corre es el del componente.
 // El HTML se renderiza sin el router de Next; las transiciones se prueban en navegador.
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push: vi.fn() }),
 }));
-
+// Los dos buscadores de cliente guardan lo escrito en su estado y la suite unitaria no tiene DOM: el
+// estado que nace vacío devuelve lo que la prueba «escribió», y el filtro que corre es el del componente.
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
@@ -59,17 +42,13 @@ vi.mock("react", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/modules/people", () => ({ listPublishedCommittees: async () => search.committees }));
+vi.mock("@/modules/people", () => ({ listPublishedCommittees: async () => COMMITTEES }));
+// La página cierra con la invitación a postularse (ADR-189): aquí no hay convocatoria abierta.
+vi.mock("@/modules/crm", () => ({ listAdmissionPipelineIds: async () => [] }));
+vi.mock("@/modules/forms", () => ({ findOpenPublicFormForPipelines: async () => null }));
 vi.mock("@/modules/content", async () => {
   const { excerpt } = await import("@/modules/content/domain/markdown-pure");
   return { excerpt };
-});
-// Se conservan las piezas reales; se evita cargar next/font desde el barrel de marca.
-vi.mock("@/shared/brand", async () => {
-  const { BarraTitulo } = await import("@/shared/brand/BarraTitulo");
-  const { Cartel } = await import("@/shared/brand/Cartel");
-  const { feedVariant } = await import("@/shared/brand/feed");
-  return { BarraTitulo, Cartel, feedVariant };
 });
 
 const COMMITTEES = [
@@ -112,7 +91,6 @@ function hrefsUnder(html: string, prefix: string): string[] {
 
 beforeEach(() => {
   search.query = "";
-  search.committees = COMMITTEES;
 });
 
 describe("quitar acentos, sitio por sitio", () => {
@@ -150,8 +128,8 @@ describe("quitar acentos, sitio por sitio", () => {
   });
 
   it("el nombre se lee igual que la contraseña: uno partido por una marca de fuera del bloque ya no cuenta como dos trozos, y la clave que lleva solo uno pasa", () => {
-    // El caso al revés de ADR-123 regla 18: con solo el bloque, la marca quedaba y partía el nombre
-    // en «rosa» y «linda»; sin ella es un solo trozo, «rosalinda». Ningún nombre real la trae.
+    // Si la marca quedara, partiría el nombre en «rosa» y «linda»; sin ella es un solo trozo,
+    // «rosalinda». Ningún nombre real la trae.
     const context = { email: "otra@eafit.edu.co", names: [`Rosa${ARROW}linda`] };
     expect(checkPassword("una-rosa-azul-2026", context)).toBeNull();
     expect(checkPassword("una-linda-clave-2026", context)).toBeNull();
@@ -342,35 +320,33 @@ describe("quitar acentos, sitio por sitio", () => {
         .filter((chunk) => !chunk.slice(0, chunk.indexOf(">")).includes(' hidden=""'))
         .map((chunk) => /<span>([^<]*)<\/span>/.exec(chunk)?.[1] ?? "");
     };
-    const found = (
-      [
-        ["", labels],
-        ["cafe", ["Café Ágora"]],
-        ["CAFÉ ÁGORA", ["Café Ágora"]],
-        ["  agora ", ["Café Ágora"]],
-        ["pinguinos", ["Pingüinos del Ñame"]],
-        ["PINGÜINOS DEL ÑAME", ["Pingüinos del Ñame"]],
-        ["name", ["Pingüinos del Ñame"]],
-        ["ñame", ["Pingüinos del Ñame"]],
-        ["NINOS", ["Niños  OE"]],
-        ["gemís", ["GEMIS"]],
-        ["niños oe", []],
-        ["niños  oe", ["Niños  OE"]],
-        // Toda marca se quita, también la que no es un diacrítico; un acento suelto no es una marca.
-        [`caf${LOOSE_ACUTE}e`, []],
-        [LOOSE_ACUTE, []],
-        [`cafe${VARIANT}`, ["Café Ágora"]],
-        [`ca${JOINER}fe`, ["Café Ágora"]],
-      ] as Array<[string, string[]]>
-    ).map(([query, expected]) => ({ query, expected, got: visible(query) }));
-    for (const { query, expected, got } of found) {
-      expect(got, JSON.stringify(query)).toEqual(expected);
+    const searches: Array<[query: string, found: string[]]> = [
+      ["", labels],
+      ["cafe", ["Café Ágora"]],
+      ["CAFÉ ÁGORA", ["Café Ágora"]],
+      ["  agora ", ["Café Ágora"]],
+      ["pinguinos", ["Pingüinos del Ñame"]],
+      ["PINGÜINOS DEL ÑAME", ["Pingüinos del Ñame"]],
+      ["name", ["Pingüinos del Ñame"]],
+      ["ñame", ["Pingüinos del Ñame"]],
+      ["NINOS", ["Niños  OE"]],
+      ["gemís", ["GEMIS"]],
+      ["niños oe", []],
+      ["niños  oe", ["Niños  OE"]],
+      // Toda marca se quita, también la que no es un diacrítico; un acento suelto no es una marca.
+      [`caf${LOOSE_ACUTE}e`, []],
+      [LOOSE_ACUTE, []],
+      [`cafe${VARIANT}`, ["Café Ágora"]],
+      [`ca${JOINER}fe`, ["Café Ágora"]],
+    ];
+    for (const [query, found] of searches) {
+      expect(visible(query), JSON.stringify(query)).toEqual(found);
     }
   });
 
   it("el buscador público de comités encuentra por nombre o sigla sin tildes ni mayúsculas, y quita toda marca", async () => {
     for (const [query, slugs] of COMMITTEE_SEARCHES) {
-      const page = await ComitesPage({
+      const page = await CommitteesPage({
         params: Promise.resolve({}),
         searchParams: Promise.resolve({ q: query }),
       });

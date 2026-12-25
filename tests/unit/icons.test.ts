@@ -5,7 +5,6 @@ import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { HomeFilledIcon } from "@/shared/ui/icons/HomeFilledIcon";
 import { HomeIcon } from "@/shared/ui/icons/HomeIcon";
 
-// Fachada de iconos (ADR-076): valores de la casa y accesibilidad.
 describe("iconos de la casa digital", () => {
   it("sale decorativo por defecto, con el lado y el trazo de la casa", () => {
     const html = renderToStaticMarkup(createElement(HomeIcon));

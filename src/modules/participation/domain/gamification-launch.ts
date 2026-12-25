@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, runCommand } from "@/db/tx";
 import { clearConfigCache, readConfigNow, requireConfigIn, setConfig } from "@/modules/system";
 
@@ -17,9 +17,7 @@ export async function getGamificationLaunch(): Promise<{ launchedAt: string | nu
 export async function setGamificationEnabledAs(actor: Actor, enabled: boolean): Promise<void> {
   try {
     await runCommand(actor, async (ctx) => {
-      await ctx.tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended('gamification-launch', 0))`,
-      );
+      await advisoryLock(ctx.tx, "gamification-launch");
       const launch = await requireConfigIn(ctx, "gamification.launch");
       if (enabled && launch.at === null)
         await setConfig(ctx, "gamification.launch", { at: new Date().toISOString() });

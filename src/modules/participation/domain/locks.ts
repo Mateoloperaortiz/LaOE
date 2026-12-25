@@ -1,0 +1,25 @@
+import { advisoryLock } from "@/db/locks";
+import type { Tx } from "@/db/tx";
+import { lockTermPoints } from "@/modules/terms";
+
+/**
+ * Los rewards pertenecen a la persona, no al término. Un escritor de varias personas toma esta
+ * barrera global antes del término y de cualquier fila/reward: así dos semestres todavía abiertos
+ * tampoco invierten A → B y B → A. Los escritores de una persona conservan su paralelismo.
+ */
+export async function lockParticipationBatch(tx: Tx): Promise<void> {
+  await advisoryLock(tx, "participation-batch");
+}
+
+/** Serializa los premios de la persona: el cupo del día y su booster se deciden dentro de este candado. */
+export async function lockPersonRewards(tx: Tx, personId: string): Promise<void> {
+  await advisoryLock(tx, `reward:${personId}`);
+}
+
+/**
+ * Toma el término compartido (ADR-041) y dice si sus puntos siguen abiertos: haberlos cerrado es un
+ * dato de la respuesta, no un error, y el candado queda tomado igual.
+ */
+export async function lockTermIfOpen(tx: Tx, termId: string): Promise<boolean> {
+  return !(await lockTermPoints(tx, termId)).pointsClosedAt;
+}

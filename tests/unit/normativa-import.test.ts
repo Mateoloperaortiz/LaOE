@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  matchNormativaDocument,
-  normativaContentChecksum,
-  normativaImportIntent,
-  normativaManifestSchema,
+  articlesChecksum,
+  documentImportIntent,
+  documentManifestSchema,
+  matchExistingDocument,
 } from "../../scripts/lib/normativa-import";
 
 const identity = {
@@ -35,15 +35,15 @@ describe("importación operativa de normativa", () => {
       version: "2026-05-08",
       audience: "MEMBERS",
     };
-    expect(normativaManifestSchema.parse({ documents: [document] }).documents[0]?.assets).toEqual(
+    expect(documentManifestSchema.parse({ documents: [document] }).documents[0]?.assets).toEqual(
       {},
     );
     expect(
-      normativaManifestSchema.safeParse({ documents: [{ ...document, audience: "PUBLIC" }] })
+      documentManifestSchema.safeParse({ documents: [{ ...document, audience: "PUBLIC" }] })
         .success,
     ).toBe(false);
     expect(
-      normativaManifestSchema.safeParse({
+      documentManifestSchema.safeParse({
         documents: [
           {
             ...document,
@@ -53,58 +53,58 @@ describe("importación operativa de normativa", () => {
       }).success,
     ).toBe(false);
     expect(
-      normativaManifestSchema.safeParse({ documents: [{ ...document, actorId: "no-permitido" }] })
+      documentManifestSchema.safeParse({ documents: [{ ...document, actorId: "no-permitido" }] })
         .success,
     ).toBe(false);
   });
 
   it("identifica el mismo PDF y rechaza versiones ambiguas o metadatos distintos", () => {
-    expect(matchNormativaDocument(identity, [existing])).toBe(existing);
-    expect(matchNormativaDocument(identity, [{ ...existing, version: "2025" }])).toBeUndefined();
+    expect(matchExistingDocument(identity, [existing])).toBe(existing);
+    expect(matchExistingDocument(identity, [{ ...existing, version: "2025" }])).toBeUndefined();
     for (const changed of [
       { ...existing, sha256: "b".repeat(64) },
       { ...existing, title: "Otro título" },
       { ...existing, audience: "PUBLIC" },
     ]) {
-      expect(() => matchNormativaDocument(identity, [changed])).toThrow(
+      expect(() => matchExistingDocument(identity, [changed])).toThrow(
         "otro PDF, título o audiencia",
       );
     }
     expect(() =>
-      matchNormativaDocument(identity, [existing, { ...existing, id: "otrodocumento" }]),
+      matchExistingDocument(identity, [existing, { ...existing, id: "otrodocumento" }]),
     ).toThrow("duplicados");
   });
 
   it("publicar requiere la carga previa idéntica y cargar no modifica lo publicado", () => {
-    expect(normativaImportIntent(undefined, false)).toBe("create");
-    expect(normativaImportIntent({ status: "DRAFT", identical: false }, false)).toBe("replace");
-    expect(normativaImportIntent({ status: "DRAFT", identical: true }, false)).toBe("unchanged");
-    expect(normativaImportIntent({ status: "DRAFT", identical: true }, true)).toBe("publish");
-    expect(normativaImportIntent({ status: "PUBLISHED", identical: true }, true)).toBe("unchanged");
-    expect(() => normativaImportIntent(undefined, true)).toThrow("carga previa idéntica");
-    expect(() => normativaImportIntent({ status: "DRAFT", identical: false }, true)).toThrow(
+    expect(documentImportIntent(undefined, false)).toBe("create");
+    expect(documentImportIntent({ status: "DRAFT", identical: false }, false)).toBe("replace");
+    expect(documentImportIntent({ status: "DRAFT", identical: true }, false)).toBe("unchanged");
+    expect(documentImportIntent({ status: "DRAFT", identical: true }, true)).toBe("publish");
+    expect(documentImportIntent({ status: "PUBLISHED", identical: true }, true)).toBe("unchanged");
+    expect(() => documentImportIntent(undefined, true)).toThrow("carga previa idéntica");
+    expect(() => documentImportIntent({ status: "DRAFT", identical: false }, true)).toThrow(
       "carga previa idéntica",
     );
-    expect(() => normativaImportIntent({ status: "PUBLISHED", identical: false }, false)).toThrow(
+    expect(() => documentImportIntent({ status: "PUBLISHED", identical: false }, false)).toThrow(
       "publicado tiene otro contenido",
     );
   });
 
   it("compara imágenes por bytes conservando orden, alt, páginas y texto", () => {
     const local = imageUnit("organigrama");
-    const remote = { ...imageUnit("assetremotodeprueba"), key: undefined, articleKey: "art-1" };
     const localHashes = new Map([["organigrama", "a".repeat(64)]]);
     const remoteHashes = new Map([["assetremotodeprueba", "a".repeat(64)]]);
     // La clave persistida se llama articleKey y su ID de imagen cambia en cada entorno.
-    const { key: _key, ...stored } = remote;
-    const checksum = normativaContentChecksum([local], localHashes);
-    expect(normativaContentChecksum([stored], remoteHashes)).toBe(checksum);
-    expect(normativaContentChecksum([local], new Map([["organigrama", "b".repeat(64)]]))).not.toBe(
+    const { key, ...unit } = imageUnit("assetremotodeprueba");
+    const stored = { ...unit, articleKey: key };
+    const checksum = articlesChecksum([local], localHashes);
+    expect(articlesChecksum([stored], remoteHashes)).toBe(checksum);
+    expect(articlesChecksum([local], new Map([["organigrama", "b".repeat(64)]]))).not.toBe(
       checksum,
     );
-    expect(normativaContentChecksum([{ ...local, pages: [2] }], localHashes)).not.toBe(checksum);
+    expect(articlesChecksum([{ ...local, pages: [2] }], localHashes)).not.toBe(checksum);
     expect(
-      normativaContentChecksum(
+      articlesChecksum(
         [
           {
             ...local,
@@ -114,7 +114,7 @@ describe("importación operativa de normativa", () => {
         localHashes,
       ),
     ).not.toBe(checksum);
-    expect(() => normativaContentChecksum([local], new Map())).toThrow("verificar una imagen");
+    expect(() => articlesChecksum([local], new Map())).toThrow("verificar una imagen");
   });
 
   it("la huella detecta cambios y reordenamientos en tablas y secciones", () => {
@@ -138,10 +138,10 @@ describe("importación operativa de normativa", () => {
       number: null,
       blocks: [{ type: "text" as const, text: "Texto del anexo" }],
     };
-    const checksum = normativaContentChecksum([first, section], new Map());
-    expect(normativaContentChecksum([section, first], new Map())).not.toBe(checksum);
+    const checksum = articlesChecksum([first, section], new Map());
+    expect(articlesChecksum([section, first], new Map())).not.toBe(checksum);
     expect(
-      normativaContentChecksum(
+      articlesChecksum(
         [
           {
             ...first,

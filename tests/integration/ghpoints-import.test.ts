@@ -12,12 +12,11 @@ import {
 import * as ledger from "@/modules/participation/domain/ledger";
 import { checkIn, occasion, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { computePerson, loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
+import { computePerson } from "@/modules/permanence";
 import { referenceGeneralRules } from "@/modules/permanence/domain/templates";
 import { permanenceRule, workGroupMembership } from "@/modules/permanence/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { applyGhImport, previewGhImport } from "../../scripts/lib/ghpoints-db";
-import { GhImportError, type GhManifest, ghManifestSchema } from "../../scripts/lib/ghpoints-plan";
+import { GhImportError, type GhManifest } from "../../scripts/lib/ghpoints-plan";
 import {
   seedCommittee,
   seedCommitteeMembership,
@@ -26,10 +25,18 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { first } from "../helpers/first";
+import { ghManifest } from "../helpers/ghpoints";
+import { rejectionsOf } from "../helpers/locks";
+import { personFacts } from "../helpers/person-facts";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-let termId: string, actorId: string, personId: string, m: GhManifest;
+let termId: string;
+let actorId: string;
+let personId: string;
+let manifest: GhManifest;
 beforeEach(async () => {
   await truncateAll();
   termId = await seedTerm("2025-2");
@@ -38,30 +45,7 @@ beforeEach(async () => {
   await seedPermission(actorId, "ADMIN");
   personId = await seedPerson("person@example.test");
   await seedMembership(personId, termId, "ON_LEAVE");
-  m = ghManifestSchema.parse({
-    format: "oe-ghpoints/2",
-    batchId: "synthetic-batch",
-    termCode: "2025-2",
-    targetTermId: termId,
-    allowOnLeavePoints: true,
-    sources: [{ key: "SOURCE", path: "source.txt", sha256: "0".repeat(64) }],
-    activities: [
-      {
-        key: "ACTIVITY",
-        title: "Actividad sintética",
-        type: "DECORACION",
-        date: "2025-09-08",
-        endDate: "2025-09-10",
-        datePrecision: "DAY",
-        newMembersOnly: true,
-        existingOccasionId: null,
-        sourceKey: "SOURCE",
-        evidenceEvaluation: "GOOD",
-        participants: [{ recordId: "RECORD", email: "person@example.test", sourceRow: 1 }],
-      },
-    ],
-    permanenceRules: referenceGeneralRules(3),
-  });
+  manifest = ghManifest({ targetTermId: termId, permanenceRules: referenceGeneralRules(3) });
 });
 afterEach(() => vi.restoreAllMocks());
 afterAll(closeDb);
@@ -74,13 +58,16 @@ const opts = (hash: string, skipBlocked = false) => ({
   manifestKey: "imports/test/manifest.json",
 });
 
+const activatePerson = () =>
+  getDb().update(membership).set({ status: "ACTIVE" }).where(eq(membership.personId, personId));
+
 describe("importación administrativa de GH Points", () => {
   it("importa completas y parciales por separado, conserva ambas fuentes y permite reintentar", async () => {
     const otherId = await seedPerson("other@example.test");
     await seedMembership(otherId, termId);
-    const base = first(m.activities);
-    m.sources.push({ key: "SECOND", path: "second.xlsx", sha256: "1".repeat(64) });
-    m.activities = [
+    const base = first(manifest.activities);
+    manifest.sources.push({ key: "SECOND", path: "second.xlsx", sha256: "1".repeat(64) });
+    manifest.activities = [
       {
         ...base,
         type: "ASAMBLEA",
@@ -110,7 +97,7 @@ describe("importación administrativa de GH Points", () => {
         ],
       },
     ];
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     expect(preview.summary).toMatchObject({
       rowsToAdd: 2,
       fullToAdd: 1,
@@ -121,7 +108,7 @@ describe("importación administrativa de GH Points", () => {
       ...opts(preview.planHash),
       evidenceKeys: { SOURCE: "imports/test/source.txt", SECOND: "imports/test/second.xlsx" },
     };
-    await applyGhImport(m, options);
+    await applyGhImport(manifest, options);
     const assembly = first(await listTermAssemblies(termId));
     expect(await findCheckIn(assembly.id, personId)).toMatchObject({
       status: "APPROVED",
@@ -133,10 +120,7 @@ describe("importación administrativa de GH Points", () => {
       attendanceExtent: "FULL",
       attendanceList: null,
     });
-    const audit = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "checkin.imported"));
+    const audit = await auditRows("checkin.imported");
     expect(audit.map((row) => row.after)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -176,26 +160,20 @@ describe("importación administrativa de GH Points", () => {
         }),
       ]),
     );
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.approved"));
+    const events = await outboxRows("checkin.approved");
     expect(events.map((row) => row.payload)).toEqual([
       expect.objectContaining({ personId: otherId, kind: "ASSEMBLY", source: "IMPORT", points: 0 }),
     ]);
-    const partials = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.partial"));
+    const partials = await outboxRows("checkin.partial");
     expect(partials.map((row) => row.payload)).toEqual([
       expect.objectContaining({ personId, attendanceExtent: "PARTIAL", attendanceList: "SECOND" }),
     ]);
     expect(await getDb().select().from(pointEntry)).toHaveLength(0);
-    const recheck = await previewGhImport(m, "test");
+    const recheck = await previewGhImport(manifest, "test");
     expect(recheck.summary).toMatchObject({ rowsToAdd: 0, rowsExisting: 2, rowsBlocked: 0 });
-    expect((await applyGhImport(m, { ...options, planHash: recheck.planHash })).applied).toBe(
-      false,
-    );
+    expect(
+      (await applyGhImport(manifest, { ...options, planHash: recheck.planHash })).applied,
+    ).toBe(false);
     expect(await listTermAssemblies(termId)).toHaveLength(1);
     const settings = await loadGamificationSettings();
     await runCommand({ personId: actorId, ip: null }, (ctx) =>
@@ -212,22 +190,19 @@ describe("importación administrativa de GH Points", () => {
       attendanceList: "SECOND",
       reason: "Excusa sintética aceptada",
     });
-    const afterExcuse = await previewGhImport(m, "test");
+    const afterExcuse = await previewGhImport(manifest, "test");
     expect(afterExcuse.summary).toMatchObject({ rowsExisting: 2, rowsToAdd: 0, rowsBlocked: 0 });
-    expect((await applyGhImport(m, { ...options, planHash: afterExcuse.planHash })).applied).toBe(
-      false,
-    );
+    expect(
+      (await applyGhImport(manifest, { ...options, planHash: afterExcuse.planHash })).applied,
+    ).toBe(false);
     expect(await findCheckIn(assembly.id, personId)).toEqual(excused);
   });
   it("tres asambleas aportan 10% sin créditos, conservan hoja/fila y se pueden reconsultar sin duplicar", async () => {
-    await getDb()
-      .update(membership)
-      .set({ status: "ACTIVE" })
-      .where(eq(membership.personId, personId));
+    await activatePerson();
     const committeeId = await seedCommittee("assembly-committee");
     await seedCommitteeMembership(personId, committeeId, termId);
-    const base = first(m.activities);
-    m.activities = [1, 2, 3].map((i) => ({
+    const base = first(manifest.activities);
+    manifest.activities = [1, 2, 3].map((i) => ({
       ...base,
       key: `ASSEMBLY-${i}`,
       title: `Asamblea sintética ${i}`,
@@ -241,9 +216,9 @@ describe("importación administrativa de GH Points", () => {
         { recordId: `ASSEMBLY-RECORD-${i}`, email: "person@example.test", sourceRow: 7 },
       ],
     }));
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     expect(preview.summary).toMatchObject({ rowsToAdd: 3, pointsToAdd: 0 });
-    await applyGhImport(m, opts(preview.planHash));
+    await applyGhImport(manifest, opts(preview.planHash));
     expect(await getDb().select().from(pointEntry)).toHaveLength(0);
     expect(await getDb().select().from(workGroupMembership)).toHaveLength(0);
     const assemblies = await getDb().select().from(occasion);
@@ -255,10 +230,7 @@ describe("importación administrativa de GH Points", () => {
         points: 0,
         status: "CLOSED",
       });
-    const audit = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "checkin.imported"));
+    const audit = await auditRows("checkin.imported");
     expect(audit).toHaveLength(3);
     expect(audit.map((a) => (a.after as { sourceSheet: string }).sourceSheet).sort()).toEqual([
       "Hoja 1",
@@ -266,42 +238,31 @@ describe("importación administrativa de GH Points", () => {
       "Hoja 3",
     ]);
     for (const a of audit) expect(a.after).toMatchObject({ sourceRow: 7 });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.approved"));
+    const events = await outboxRows("checkin.approved");
     expect(events).toHaveLength(3);
     for (const e of events)
       expect(e.payload).toMatchObject({ kind: "ASSEMBLY", source: "IMPORT", points: 0 });
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw Error("Faltan hechos");
-    const result = computePerson(
-      facts,
-      first(await loadPeopleFacts(facts, [personId])),
-      new Date("2025-10-01T15:00:00Z"),
-    );
+    const { facts, person } = await personFacts(termId, personId);
+    const result = computePerson(facts, person, new Date("2025-10-01T15:00:00Z"));
     expect(result.general.find((r) => r.key === "asambleas")?.achieved).toBe(10);
     expect(result.mandatory.attended.ordinary).toBe(3);
-    const recheck = await previewGhImport(m, "test");
+    const recheck = await previewGhImport(manifest, "test");
     expect(recheck.summary).toMatchObject({
       rowsExisting: 3,
       rowsToAdd: 0,
       rowsBlocked: 0,
       pointsToAdd: 0,
     });
-    expect((await applyGhImport(m, opts(recheck.planHash))).applied).toBe(false);
+    expect((await applyGhImport(manifest, opts(recheck.planHash))).applied).toBe(false);
     expect(await getDb().select().from(checkIn)).toHaveLength(3);
   });
   it("las evidencias importadas producen 4% de juegos, 5% de apoyo y 10% de decoración en el cálculo real", async () => {
-    await getDb()
-      .update(membership)
-      .set({ status: "ACTIVE" })
-      .where(eq(membership.personId, personId));
+    await activatePerson();
     const committeeId = await seedCommittee("synthetic");
     await seedCommitteeMembership(personId, committeeId, termId);
-    const base = first(m.activities);
+    const base = first(manifest.activities);
     for (let i = 1; i <= 5; i++)
-      m.activities.push({
+      manifest.activities.push({
         ...base,
         key: `ACTIVITY-${i}`,
         title: `Actividad sintética ${i}`,
@@ -311,12 +272,10 @@ describe("importación administrativa de GH Points", () => {
         endDate: `2025-08-0${i}`,
         participants: [{ recordId: `RECORD-${i}`, email: "person@example.test", sourceRow: i + 1 }],
       });
-    const preview = await previewGhImport(m, "test");
-    await applyGhImport(m, opts(preview.planHash));
-    const facts = await loadTermFacts(termId);
-    if (!facts) throw new Error("Faltan hechos");
-    const personFacts = first(await loadPeopleFacts(facts, [personId]));
-    const result = computePerson(facts, personFacts, new Date("2025-10-01T15:00:00Z"));
+    const preview = await previewGhImport(manifest, "test");
+    await applyGhImport(manifest, opts(preview.planHash));
+    const { facts, person } = await personFacts(termId, personId);
+    const result = computePerson(facts, person, new Date("2025-10-01T15:00:00Z"));
     expect(result.generalTotal).toBe(19);
     const values = result.general
       .filter((r) => r.achieved > 0)
@@ -325,10 +284,10 @@ describe("importación administrativa de GH Points", () => {
     expect(values).toEqual([4, 5, 10]);
   });
   it("la vista previa no escribe; importa licencia, evidencia evaluada y reglas, y el reintento no duplica", async () => {
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     expect(preview.summary.pointsToAdd).toBe(30);
     expect(await getDb().select().from(occasion)).toHaveLength(0);
-    const applied = await applyGhImport(m, opts(preview.planHash));
+    const applied = await applyGhImport(manifest, opts(preview.planHash));
     expect(applied.applied).toBe(true);
     const credits = await getDb().select().from(pointEntry);
     expect(credits).toHaveLength(1);
@@ -339,60 +298,57 @@ describe("importación administrativa de GH Points", () => {
     expect(
       (await getDb().select().from(membership).where(eq(membership.personId, personId)))[0]?.status,
     ).toBe("ON_LEAVE");
-    const next = await previewGhImport(m, "test");
+    const next = await previewGhImport(manifest, "test");
     expect(next.summary.rowsExisting).toBe(1);
-    expect((await applyGhImport(m, opts(next.planHash))).applied).toBe(false);
+    expect((await applyGhImport(manifest, opts(next.planHash))).applied).toBe(false);
     expect(await getDb().select().from(pointEntry)).toHaveLength(1);
   });
   it("reconsulta elegibilidad y no aplica una vista previa obsoleta", async () => {
-    const preview = await previewGhImport(m, "test");
-    await getDb()
-      .update(membership)
-      .set({ status: "ACTIVE" })
-      .where(eq(membership.personId, personId));
+    const preview = await previewGhImport(manifest, "test");
+    await activatePerson();
     // El cambio no altera elegibilidad: después se elimina la condición de nuevo, que sí afecta al plan.
     const oldTerm = await seedTerm("2025-1");
     await getDb()
       .update(membership)
       .set({ firstTermId: oldTerm })
       .where(eq(membership.personId, personId));
-    await expect(applyGhImport(m, opts(preview.planHash))).rejects.toThrow("Cambió");
+    await expect(applyGhImport(manifest, opts(preview.planHash))).rejects.toThrow("Cambió");
     expect(await getDb().select().from(occasion)).toHaveLength(0);
   });
   it("retiene desconocidos y exige optar por omitirlos; después admite solo la fila recién registrada", async () => {
-    first(m.activities).participants.push({
+    first(manifest.activities).participants.push({
       recordId: "MISSING-RECORD",
       email: "missing@example.test",
       sourceRow: 2,
     });
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     expect(preview.summary.rowsBlocked).toBe(1);
-    await expect(applyGhImport(m, opts(preview.planHash))).rejects.toThrow("retenidas");
-    await applyGhImport(m, opts(preview.planHash, true));
+    await expect(applyGhImport(manifest, opts(preview.planHash))).rejects.toThrow("retenidas");
+    await applyGhImport(manifest, opts(preview.planHash, true));
     const id = await seedPerson("missing@example.test");
     await seedMembership(id, termId);
-    const updated = await previewGhImport(m, "test");
+    const updated = await previewGhImport(manifest, "test");
     expect(updated.summary).toMatchObject({ rowsToAdd: 1, rowsExisting: 1, rowsBlocked: 0 });
-    await applyGhImport(m, opts(updated.planHash));
+    await applyGhImport(manifest, opts(updated.planHash));
     expect(await getDb().select().from(pointEntry)).toHaveLength(2);
   });
   it("dos cargas concurrentes del mismo plan no duplican puntos", async () => {
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     await warmPool();
     const results = await Promise.allSettled([
-      applyGhImport(m, opts(preview.planHash)),
-      applyGhImport(m, opts(preview.planHash)),
+      applyGhImport(manifest, opts(preview.planHash)),
+      applyGhImport(manifest, opts(preview.planHash)),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     // La que esperó el candado de las tablas ya ve la carga de la otra: la rechaza el plan, no un índice.
-    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected[0]?.reason).toBeInstanceOf(GhImportError);
+    const rejected = rejectionsOf(results);
+    expect(rejected[0]).toBeInstanceOf(GhImportError);
     expect(await getDb().select().from(pointEntry)).toHaveLength(1);
   });
   it("revierte todo el lote si falla un crédito después de otra asistencia", async () => {
     const id = await seedPerson("second@example.test");
     await seedMembership(id, termId);
-    first(m.activities).participants.push({
+    first(manifest.activities).participants.push({
       recordId: "SECOND-RECORD",
       email: "second@example.test",
       sourceRow: 2,
@@ -401,16 +357,18 @@ describe("importación administrativa de GH Points", () => {
     vi.spyOn(ledger, "creditCheckIn")
       .mockImplementationOnce(original)
       .mockRejectedValueOnce(new Error("Fallo sintético"));
-    const preview = await previewGhImport(m, "test");
-    await expect(applyGhImport(m, opts(preview.planHash))).rejects.toThrow("Fallo sintético");
+    const preview = await previewGhImport(manifest, "test");
+    await expect(applyGhImport(manifest, opts(preview.planHash))).rejects.toThrow(
+      "Fallo sintético",
+    );
     expect(await getDb().select().from(pointEntry)).toHaveLength(0);
     expect(await getDb().select().from(occasion)).toHaveLength(0);
     expect(await getDb().select().from(permanenceRule)).toHaveLength(0);
   });
   it("requiere ADMIN y omite notificaciones de créditos históricos", async () => {
-    const preview = await previewGhImport(m, "test");
+    const preview = await previewGhImport(manifest, "test");
     await expect(
-      applyGhImport(m, { ...opts(preview.planHash), actorId: personId }),
+      applyGhImport(manifest, { ...opts(preview.planHash), actorId: personId }),
     ).rejects.toThrow("ADMIN");
     await expect(
       pushPointsCredited({
@@ -426,9 +384,3 @@ describe("importación administrativa de GH Points", () => {
     ).resolves.toBeNull();
   });
 });
-
-function first<T>(items: T[]): T {
-  const item = items[0];
-  if (item === undefined) throw new Error("Falta dato sintético");
-  return item;
-}

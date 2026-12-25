@@ -4,9 +4,9 @@ import { closeDb, getDb } from "@/db/client";
 import { seedTag } from "../factories";
 import { truncateAll } from "./db";
 
-// Qué tablas alcanza el vaciado de la base de pruebas (DT-030, ADR-124 regla 1). Lo que deja en cada
-// una está en `truncate-all.test.ts`; acá va lo que esa caracterización no puede decir con las tablas
-// de las migraciones: qué pasa con una tabla que nadie anotó y con lo que vive fuera de `public`.
+// Qué hace el vaciado (ADR-124) con una tabla que nadie anotó, que también vacía, y con lo que vive
+// fuera de `public`, que no toca. Lo que deja en cada tabla de las migraciones está en
+// `truncate-all.test.ts`.
 
 // Lo que estas pruebas crean. Nada de esto sale de una migración: se crea en la prueba y se borra al
 // terminar, y `global-setup.ts` arranca cada corrida con `public` desde cero.
@@ -39,9 +39,7 @@ async function dropWhatTheTestsCreate(): Promise<void> {
 beforeAll(dropWhatTheTestsCreate);
 afterEach(dropWhatTheTestsCreate);
 
-afterAll(async () => {
-  await closeDb();
-});
+afterAll(closeDb);
 
 describe("las tablas que alcanza el vaciado de la base entre pruebas", () => {
   it("no toca lo que vive fuera de public: ni el registro de migraciones ni una tabla ajena que se llama como una de public, aunque el search_path la ponga primero", async () => {

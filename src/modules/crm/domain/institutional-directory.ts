@@ -1,0 +1,192 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { getPeopleByIds, isPresidency } from "@/modules/people";
+import { tList } from "@/shared/copy";
+import { DomainError } from "@/shared/lib/errors";
+import { institutionalDirectoryEntry, organization, organizationContact } from "../schema";
+import { createExternalContact, createOrganization, externalContactSchema } from "./organizations";
+
+// El directorio institucional (ADR-197): las organizaciones «Unidad EAFIT» del CRM y sus contactos.
+// Lo edita la Presidencia y lo ve toda la OE en Mi OE. Solo lleva datos de trabajo, nunca el correo
+// ni el teléfono; la foto, solo con la autorización de la persona.
+
+const errorText = (index: number) => tList("T-5143")[index] ?? "";
+
+async function assertPresidency(ctx: CommandContext) {
+  if (!(await isPresidency(ctx))) throw new DomainError(errorText(0));
+}
+
+async function assertUnit(ctx: CommandContext, organizationId: string) {
+  const [row] = await ctx.tx
+    .select({ kind: organization.kind })
+    .from(organization)
+    .where(eq(organization.id, organizationId));
+  if (row?.kind !== "EAFIT_UNIT") throw new DomainError(errorText(1));
+}
+
+const unitInputSchema = z.object({ name: z.string().trim().min(2).max(120) });
+type UnitInput = z.input<typeof unitInputSchema>;
+
+/** Una dependencia de la Universidad, como organización «Unidad EAFIT» del CRM. */
+export function createUnitAs(actor: Actor, raw: UnitInput): Promise<{ id: string }> {
+  return runCommand(actor, async (ctx) => {
+    const input = unitInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    return createOrganization(ctx, { name: input.name, kind: "EAFIT_UNIT", notes: "" });
+  });
+}
+
+/** Nombre, correo de trabajo (para no duplicar a la persona en el CRM) y cargo; el correo no se publica. */
+const unitContactInputSchema = externalContactSchema
+  .pick({ firstName: true, lastName: true, email: true })
+  .extend({ role: z.string().trim().min(2).max(120) });
+type UnitContactInput = z.input<typeof unitContactInputSchema>;
+
+/** Una persona de una dependencia: queda como contacto externo del CRM, con su cargo. */
+export function addUnitContactAs(
+  actor: Actor,
+  organizationId: string,
+  raw: UnitContactInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, async (ctx) => {
+    const input = unitContactInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    await assertUnit(ctx, organizationId);
+    const created = await createExternalContact(ctx, organizationId, {
+      ...input,
+      isPrimary: false,
+    });
+    return { id: created.id };
+  });
+}
+
+const directoryEntryInputSchema = z.object({
+  functions: z.string().trim().max(2000).default(""),
+  handles: z.string().trim().max(2000).default(""),
+  published: z.boolean().default(false),
+  photoAuthorized: z.boolean().default(false),
+  photoAssetId: z.string().trim().min(1).nullable().default(null),
+});
+type DirectoryEntryInput = z.input<typeof directoryEntryInputSchema>;
+
+/** La foto exige la autorización de la persona. */
+export function saveDirectoryEntryAs(
+  actor: Actor,
+  contactId: string,
+  raw: DirectoryEntryInput,
+): Promise<void> {
+  return runCommand(actor, async (ctx) => {
+    const input = directoryEntryInputSchema.parse(raw);
+    await assertPresidency(ctx);
+    const contact = await requireRow(
+      ctx.tx
+        .select({ organizationId: organizationContact.organizationId })
+        .from(organizationContact)
+        .where(eq(organizationContact.id, contactId)),
+      errorText(1),
+    );
+    await assertUnit(ctx, contact.organizationId);
+    if (input.photoAssetId && !input.photoAuthorized)
+      throw new DomainError(errorText(2), "photoAssetId");
+    const [before] = await ctx.tx
+      .select()
+      .from(institutionalDirectoryEntry)
+      .where(eq(institutionalDirectoryEntry.contactId, contactId));
+    const values = {
+      functions: input.functions,
+      handles: input.handles,
+      published: input.published,
+      photoAssetId: input.photoAuthorized ? input.photoAssetId : null,
+      photoAuthorizedAt: input.photoAuthorized ? (before?.photoAuthorizedAt ?? new Date()) : null,
+      updatedById: ctx.actor.personId,
+    };
+    await ctx.tx
+      .insert(institutionalDirectoryEntry)
+      .values({ contactId, ...values })
+      .onConflictDoUpdate({ target: institutionalDirectoryEntry.contactId, set: values });
+    await ctx.audit({
+      action: "directory.entry-saved",
+      entityType: "organization_contact",
+      entityId: contactId,
+      before,
+      after: values,
+    });
+  });
+}
+
+interface DirectoryPerson {
+  contactId: string;
+  fullName: string;
+  role: string;
+  functions: string;
+  handles: string;
+  published: boolean;
+  photoAssetId: string | null;
+  photoAuthorized: boolean;
+}
+
+interface DirectoryUnit {
+  id: string;
+  name: string;
+  people: DirectoryPerson[];
+}
+
+/**
+ * Las dependencias y su gente. Para Mi OE, solo lo publicado y sin dependencias vacías; para la
+ * Presidencia, todo.
+ */
+export async function listInstitutionalDirectory(
+  options: { publishedOnly: boolean } = { publishedOnly: true },
+): Promise<DirectoryUnit[]> {
+  const db = getDb();
+  const units = await db
+    .select({ id: organization.id, name: organization.name })
+    .from(organization)
+    .where(eq(organization.kind, "EAFIT_UNIT"))
+    .orderBy(asc(organization.name));
+  if (units.length === 0) return [];
+  const contacts = await db
+    .select({
+      contactId: organizationContact.id,
+      organizationId: organizationContact.organizationId,
+      personId: organizationContact.personId,
+      role: organizationContact.role,
+      entry: institutionalDirectoryEntry,
+    })
+    .from(organizationContact)
+    .leftJoin(
+      institutionalDirectoryEntry,
+      eq(institutionalDirectoryEntry.contactId, organizationContact.id),
+    )
+    .where(
+      and(
+        inArray(
+          organizationContact.organizationId,
+          units.map((unit) => unit.id),
+        ),
+        options.publishedOnly ? eq(institutionalDirectoryEntry.published, true) : undefined,
+      ),
+    );
+  const people = await getPeopleByIds(contacts.map((row) => row.personId));
+  return units
+    .map((unit) => ({
+      ...unit,
+      people: contacts
+        .filter((row) => row.organizationId === unit.id)
+        .map((row) => ({
+          contactId: row.contactId,
+          fullName: people.get(row.personId)?.fullName ?? "",
+          role: row.role ?? "",
+          functions: row.entry?.functions ?? "",
+          handles: row.entry?.handles ?? "",
+          published: row.entry?.published ?? false,
+          photoAssetId: row.entry?.photoAuthorizedAt ? row.entry.photoAssetId : null,
+          photoAuthorized: row.entry?.photoAuthorizedAt != null,
+        }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    }))
+    .filter((unit) => !options.publishedOnly || unit.people.length > 0);
+}

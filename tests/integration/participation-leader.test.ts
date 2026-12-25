@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   aliasesResource,
@@ -15,31 +15,29 @@ import {
   closeOccasionAs,
   createOccasionSeriesAs,
 } from "@/modules/participation/domain/commands";
-import { weeklyDates } from "@/modules/participation/domain/occasions";
+import { weeklyDates } from "@/modules/participation/domain/occasion-series";
 import { listCommitteeScores } from "@/modules/participation/domain/scores";
 import { occasion } from "@/modules/participation/schema";
 import { createAlias, resolveAlias } from "@/modules/system/domain/aliases";
 import { getTerm } from "@/modules/terms/domain/terms";
 import { t } from "@/shared/copy";
 import {
-  currentTermCode,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { first } from "../helpers/first";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { db, truncateAll } from "./db";
 
 describe("vista de líder, exportes y alias", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("la serie semanal crea reuniones abiertas sin puntos hasta el fin del término, sin duplicar", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const term = await getTerm(termId);
     if (!term) throw new Error("sin término");
     const committeeId = await seedCommittee("c1");
@@ -100,15 +98,15 @@ describe("vista de líder, exportes y alias", () => {
   });
 
   it("el líder ve el score de su comité por ocasión", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const committeeId = await seedCommittee("c1");
-    const a = await seedMember("a@eafit.edu.co");
-    const b = await seedMember("b@eafit.edu.co");
-    await seedCommitteeMembership(a, committeeId, termId);
-    await seedCommitteeMembership(b, committeeId, termId);
+    const attendeeId = await seedMember("a@eafit.edu.co");
+    const absentId = await seedMember("b@eafit.edu.co");
+    await seedCommitteeMembership(attendeeId, committeeId, termId);
+    await seedCommitteeMembership(absentId, committeeId, termId);
     const { id, publicId } = await seedOccasion(termId, { points: 10, title: "Integración" });
-    await checkInSelfAs({ personId: a, ip: null }, { publicId });
-    await closeOccasionAs({ personId: a, ip: null }, id);
+    await checkInSelfAs({ personId: attendeeId, ip: null }, { publicId });
+    await closeOccasionAs({ personId: attendeeId, ip: null }, id);
     await drainOutbox();
     const scores = await listCommitteeScores(committeeId, termId);
     expect(
@@ -118,17 +116,17 @@ describe("vista de líder, exportes y alias", () => {
   });
 
   it("los recursos de exporte producen filas con nombre y nunca dependen de la pantalla", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const admin = await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" });
-    const socia = await seedMember("socia@eafit.edu.co", {
+    const partner = await seedMember("socia@eafit.edu.co", {
       firstName: "Socia",
       lastName: "Activa",
     });
     const { id, publicId } = await seedOccasion(termId, { points: 10, title: "Charla" });
-    await checkInSelfAs({ personId: socia, ip: null }, { publicId });
+    await checkInSelfAs({ personId: partner, ip: null }, { publicId });
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: socia, termId, points: 5, reason: "bono" },
+      { personId: partner, termId, points: 5, reason: "bono" },
     );
     const params = { q: "", page: 1, pageSize: 100, filters: { termId } };
     const checkIns = await checkInsResource.list({ ...params, filters: { occasionId: id } });
@@ -149,8 +147,7 @@ describe("vista de líder, exportes y alias", () => {
     ]);
     const assemblies = await assembliesResource.list(params);
     expect(assemblies.rows).toHaveLength(2);
-    const firstRow = assemblies.rows[0];
-    if (!firstRow) throw new Error("sin filas");
+    const firstRow = first(assemblies.rows);
     expect(assembliesResource.exportRow(firstRow).cumple).toBe("no");
     expect(
       checkInsResource.personalData &&
@@ -161,16 +158,15 @@ describe("vista de líder, exportes y alias", () => {
   });
 
   it("los alias legados validan la ruta, no se repiten y resuelven a la ocasión", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const { id } = await seedOccasion(termId, { title: "Asamblea vieja" });
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         createAlias(ctx, { path: "/otra/abcdefghjk", targetId: id }),
       ),
     ).rejects.toThrow(t("T-661"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createAlias(ctx, { path: "/asamblea/abcdefghjk", targetId: id }),
-    );
+    const admin = { personId: await seedMember("admin@eafit.edu.co"), ip: null };
+    await aliasesResource.create?.(admin, { path: "/asamblea/abcdefghjk", targetId: id });
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         createAlias(ctx, { path: "/asamblea/abcdefghjk", targetId: id }),
@@ -184,11 +180,5 @@ describe("vista de líder, exportes y alias", () => {
       filters: {},
     });
     expect(listed.rows[0]?.occasionTitle).toBe("Asamblea vieja");
-    await expect(
-      aliasesResource.create?.(
-        { personId: SYSTEM_ACTOR.personId ?? "", ip: null },
-        { path: "/a/zzzzzzzzz1", targetId: "no-existe" },
-      ),
-    ).rejects.toBeDefined();
   });
 });

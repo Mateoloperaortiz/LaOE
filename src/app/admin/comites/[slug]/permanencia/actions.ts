@@ -3,10 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
+import { attempt, reject, validInput } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { formText, idSchema } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import {
   decideExcuseForCommitteeAs,
@@ -20,29 +20,22 @@ import {
   createRuleAs,
   deleteRuleAs,
   leaderScoreInputSchema,
-  ruleInputSchema,
   scoreCriterionAs,
   type TableRef,
   updateRuleAs,
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
-import { ruleInputFromForm } from "../../../permanencia/_ui/reglas";
+import { validRule } from "../../../_kit/valid-rule";
 
-// Tabla de permanencia del comité (ADR-026, ADR-036 regla 3, ADR-058): quien tiene la capacidad
-// PERMANENCE (ADMIN, líder técnico o la dirección por su cargo), sobre el término actual; solo ADMIN
-// pasa por encima del bloqueo de GH. Cada comando recibe la tabla del comité y el dominio rechaza un
-// criterio de otra (ADR-072).
-
-const slugSchema = z.string().regex(/^[a-z0-9-]+$/);
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
+// Sobre el término actual; solo ADMIN pasa por encima del bloqueo de GH. Cada comando recibe la
+// tabla del comité y el dominio rechaza un criterio de otra (ADR-072).
 
 function back(slug: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/comites/${slug}/permanencia`, extra);
 }
 
-async function leaderOf(slug: string, returnTo: string) {
+async function tableEditor(slug: string, returnTo: string) {
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
   const term = await getCurrentTerm();
   if (!term) {
@@ -50,7 +43,6 @@ async function leaderOf(slug: string, returnTo: string) {
   }
   const ref: TableRef = {
     termId: term.id,
-    scope: "COMMITTEE",
     committeeId: access.roster.committee.id,
   };
   return {
@@ -60,110 +52,87 @@ async function leaderOf(slug: string, returnTo: string) {
   };
 }
 
-function failed(returnTo: string, error: unknown): never {
-  if (error instanceof DomainError) {
-    const separator = returnTo.includes("?") ? "&" : "?";
-    redirect(`${returnTo}${separator}error=${encodeURIComponent(error.message)}`);
-  }
-  throw error;
+function finish(slug: string, extra: Record<string, string> = {}): never {
+  revalidatePath(back(slug));
+  redirect(back(slug, { guardado: "1", ...extra }));
+}
+
+/** Un cambio de la tabla que no sale de un panel; lo que devuelve va a la URL de vuelta. */
+async function changeTable(
+  formData: FormData,
+  change: (table: Awaited<ReturnType<typeof tableEditor>>) => Promise<Record<string, string>>,
+): Promise<never> {
+  const slug = idSchema.parse(formData.get("slug"));
+  const table = await tableEditor(slug, back(slug));
+  const extra = await attempt(back(slug), () => change(table));
+  finish(slug, extra);
 }
 
 export async function saveCommitteeRuleAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const id = formText(formData, "id");
   const panel = id ? { accion: "editar", regla: id } : { accion: "nueva" };
   const returnTo = back(slug, panel);
-  const { actor, editor, ref } = await leaderOf(slug, returnTo);
-  const parsed = ruleInputSchema.safeParse(ruleInputFromForm(formData, true));
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-730", { detalle: detail }))}`);
-  }
-  try {
-    if (id) {
-      await updateRuleAs(actor, ref, idSchema.parse(id), parsed.data, editor);
-    } else {
-      await createRuleAs(actor, ref, parsed.data, editor);
-    }
-  } catch (error) {
-    failed(returnTo, error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+  const { actor, editor, ref } = await tableEditor(slug, returnTo);
+  const input = validRule(returnTo, formData, { committeeScoped: true });
+  await attempt<unknown>(returnTo, () =>
+    id
+      ? updateRuleAs(actor, ref, idSchema.parse(id), input, editor)
+      : createRuleAs(actor, ref, input, editor),
+  );
+  finish(slug);
 }
 
 export async function deleteCommitteeRuleAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  try {
+  await changeTable(formData, async ({ actor, editor, ref }) => {
     await deleteRuleAs(actor, ref, idSchema.parse(formText(formData, "id")), editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+    return {};
+  });
 }
 
 export async function copyCommitteeRulesAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  try {
+  await changeTable(formData, async ({ actor, editor, ref }) => {
     await copyFromPreviousTermAs(actor, ref, editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+    return {};
+  });
 }
 
 export async function applyCommitteeTemplateAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
-  const { actor, editor, ref } = await leaderOf(slug, back(slug));
-  let n = 0;
-  try {
-    n = await applyTemplateAs(actor, ref, editor);
-  } catch (error) {
-    failed(back(slug), error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1", referencia: String(n) }));
+  await changeTable(formData, async ({ actor, editor, ref }) => ({
+    referencia: String(await applyTemplateAs(actor, ref, editor)),
+  }));
 }
 
-// ── Puntajes del líder y destacado del mes (F4-T5) ───────────────────────────────────────────
-
 export async function scoreAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));
   const ruleId = idSchema.parse(formData.get("ruleId"));
   const returnTo = back(slug, { accion: "puntaje", persona: personId, regla: ruleId });
-  const { actor, ref } = await leaderOf(slug, returnTo);
+  const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
   const member = roster?.members.find((item) => item.personId === personId);
-  const parsed = leaderScoreInputSchema.safeParse({
-    ruleId,
-    personId,
-    value: Number(formText(formData, "value")),
-    note: formText(formData, "note"),
-  });
-  if (!parsed.success) {
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-260"))}`);
-  }
-  try {
-    await scoreCriterionAs(actor, ref, parsed.data, {
+  const input = validInput(
+    returnTo,
+    leaderScoreInputSchema.safeParse({
+      ruleId,
+      personId,
+      value: Number(formText(formData, "value")),
+      note: formText(formData, "note"),
+    }),
+  );
+  await attempt(returnTo, () =>
+    scoreCriterionAs(actor, ref, input, {
       personName: member?.fullName ?? personId,
       committeeName: roster?.committee.name ?? slug,
-    });
-  } catch (error) {
-    failed(returnTo, error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(back(slug, { guardado: "1" }));
+    }),
+  );
+  finish(slug);
 }
 
 export async function recognizeAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const returnTo = back(slug, { accion: "destacado" });
-  const { actor, ref } = await leaderOf(slug, returnTo);
+  const { actor, ref } = await tableEditor(slug, returnTo);
   const roster = await listInternalRoster(slug);
   const parsed = recognitionInputSchema.safeParse({
     personId: formText(formData, "personId"),
@@ -173,89 +142,66 @@ export async function recognizeAction(formData: FormData): Promise<void> {
     month: formText(formData, "month"),
   });
   if (!parsed.success || !roster?.members.some((item) => item.personId === parsed.data.personId)) {
-    redirect(`${returnTo}&error=${encodeURIComponent(t("T-260"))}`);
+    reject(returnTo);
   }
-  let published = false;
-  try {
-    published = (await grantRecognitionAs(actor, parsed.data)).published;
-  } catch (error) {
-    failed(returnTo, error);
-  }
-  revalidatePath(`/admin/comites/${slug}/permanencia`);
-  redirect(
-    back(slug, {
-      guardado: "1",
-      destacado: published ? "publicado" : "registrado",
-      persona: parsed.data.personId,
-      mes: String(parsed.data.month ?? ""),
-    }),
-  );
+  const { published } = await attempt(returnTo, () => grantRecognitionAs(actor, parsed.data));
+  finish(slug, {
+    destacado: published ? "publicado" : "registrado",
+    persona: parsed.data.personId,
+    mes: String(parsed.data.month ?? ""),
+  });
 }
 
-// Excusas sobre las ocasiones del comité (ADR-060 regla 5): quien tiene PERMANENCE en el comité las
-// acepta o rechaza; el dominio vuelve a comprobar que la ocasión sea de este comité.
+/** El dominio vuelve a comprobar que la ocasión de la excusa sea de este comité. */
 export async function decideExcuseAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const requestId = idSchema.parse(formData.get("requestId"));
   const decision = formText(formData, "decision") === "APPROVED" ? "APPROVED" : "REJECTED";
   const returnTo = back(slug);
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
-  try {
-    await decideExcuseForCommitteeAs(
+  await attempt(returnTo, async () =>
+    decideExcuseForCommitteeAs(
       await actorContext(access.actor),
       requestId,
       access.roster.committee.id,
       { decision, reason: formText(formData, "reason") || undefined },
-    );
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { error: error.message }));
-    }
-    throw error;
-  }
+    ),
+  );
   revalidatePath(returnTo);
   revalidatePath("/admin/solicitudes");
   redirect(back(slug, { guardado: "1", excusa: decision }));
 }
 
-// Faltas del comité (Regl. art. 69 par. 2; ADR-060 regla 6): quien tiene PERMANENCE registra una falta
-// a un miembro de su comité; la suspensión explícita y la revocación quedan para GH. La action exige
-// la capacidad y declara el alcance; a quién y con qué tipo lo decide el comando (ADR-072 regla 1 y
-// ADR-112).
+/**
+ * La falta que anota el comité queda por avalar hasta que la VP de Gestión Humana la avale (Regl.
+ * art. 70 par. 2; ADR-196). A quién y con qué tipo lo decide el comando, según el alcance.
+ */
 export async function recordCommitteeSanctionAction(formData: FormData): Promise<void> {
-  const slug = slugSchema.parse(formData.get("slug"));
+  const slug = idSchema.parse(formData.get("slug"));
   const personId = idSchema.parse(formData.get("personId"));
   const returnTo = back(slug);
   const access = await requireCommitteeCapability(slug, "PERMANENCE", returnTo);
   const term = await getCurrentTerm();
-  if (!term) {
-    redirect(back(slug, { error: t("T-032") }));
-  }
+  if (!term) reject(returnTo, t("T-032"));
   const scope = {
     by: "COMMITTEE",
     committeeId: access.roster.committee.id,
     termId: term.id,
   } as const;
-  const parsed = sanctionInputSchema.safeParse({
-    termId: scope.termId,
-    kind: formText(formData, "kind"),
-    cause: formText(formData, "cause"),
-    reference: formText(formData, "reference") || null,
-    occurredOn: formText(formData, "occurredOn"),
-    suspendedUntil: null,
-    committeeId: scope.committeeId,
-  });
-  if (!parsed.success) {
-    redirect(back(slug, { error: t("T-260") }));
-  }
-  try {
-    await recordSanctionAs(await actorContext(access.actor), personId, parsed.data, scope);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(returnTo);
-  redirect(back(slug, { guardado: "1", sancion: "1" }));
+  const input = validInput(
+    returnTo,
+    sanctionInputSchema.safeParse({
+      termId: scope.termId,
+      kind: formText(formData, "kind"),
+      cause: formText(formData, "cause"),
+      reference: formText(formData, "reference") || null,
+      occurredOn: formText(formData, "occurredOn"),
+      suspendedUntil: null,
+      committeeId: scope.committeeId,
+    }),
+  );
+  await attempt(returnTo, async () =>
+    recordSanctionAs(await actorContext(access.actor), personId, input, scope),
+  );
+  finish(slug, { sancion: "1" });
 }

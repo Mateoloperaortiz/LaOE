@@ -1,10 +1,8 @@
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/crm/jobs";
-import "@/modules/identity/jobs";
+import { membershipChanged } from "@/domain-events/people";
 import {
   addNote,
   editNote,
@@ -13,8 +11,8 @@ import {
 } from "@/modules/crm/domain/interactions";
 import { completeTask, countOpenTasksFor, createTask, listTasks } from "@/modules/crm/domain/tasks";
 import { interaction, task } from "@/modules/crm/schema";
+import { recordConsentAs } from "@/modules/people";
 import { setCommitteeMemberships } from "@/modules/people/domain/committee-memberships";
-import { recordConsent } from "@/modules/people/domain/consents";
 import { changeMembershipStatus, endMembership } from "@/modules/people/domain/membership";
 import { listPeople } from "@/modules/people/domain/persons";
 import {
@@ -28,14 +26,13 @@ import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { DomainError } from "@/shared/lib/errors";
 import { leaveUntilSoon, seedCommittee, seedMember, seedTerm } from "../factories";
-import { truncateAll } from "./db";
+import { drainOutbox, redeliver } from "../helpers/outbox";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
+beforeEach(truncateAll);
+afterAll(closeDb);
 
 describe("línea de tiempo por outbox", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
-
   it("un cambio de estado produce exactamente una interacción aunque el evento se procese dos veces", async () => {
     const adminId = await seedMember("admin@eafit.edu.co", { firstName: "Ada", lastName: "Admin" });
     const personId = await seedMember("miembro@eafit.edu.co");
@@ -58,18 +55,7 @@ describe("línea de tiempo por outbox", () => {
         motivo: "Intercambio",
       }),
     });
-    // Misma referencia del outbox, otra vez: no duplica.
-    const [row] = await db().select().from(interaction);
-    await db()
-      .insert(interaction)
-      .values({
-        personId,
-        kind: "MEMBERSHIP",
-        refType: row?.refType,
-        refId: row?.refId,
-        summary: "repetida",
-      })
-      .onConflictDoNothing();
+    await redeliver(membershipChanged.type);
     const [total] = await db().select({ n: count() }).from(interaction);
     expect(total?.n).toBe(1);
     expect(await latestContact(personId)).not.toBeNull();
@@ -77,27 +63,24 @@ describe("línea de tiempo por outbox", () => {
 
   it("las notas las edita solo su autor y las tareas se cierran; salir borra las tareas", async () => {
     const adaId = await seedMember("ada@eafit.edu.co", { firstName: "Ada", lastName: "Admin" });
+    const ada = { personId: adaId, ip: null };
     const benId = await seedMember("ben@eafit.edu.co", { firstName: "Ben", lastName: "Admin" });
     const personId = await seedMember("persona@eafit.edu.co");
-    const note = await runCommand({ personId: adaId, ip: null }, (ctx) =>
-      addNote(ctx, personId, "Primera línea\n\nDetalle"),
-    );
+    const note = await runCommand(ada, (ctx) => addNote(ctx, personId, "Primera línea\n\nDetalle"));
     await expect(
       runCommand({ personId: benId, ip: null }, (ctx) =>
         editNote(ctx, note.id, "Otra", { personId }),
       ),
     ).rejects.toBeInstanceOf(DomainError);
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
-      editNote(ctx, note.id, "Corregida", { personId }),
-    );
+    await runCommand(ada, (ctx) => editNote(ctx, note.id, "Corregida", { personId }));
     const notes = await listInteractions(personId, "NOTE");
     expect(notes[0]).toMatchObject({ summary: "Corregida", body: "Corregida" });
     expect(notes[0]?.editedAt).toBeInstanceOf(Date);
 
-    const created = await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    const created = await runCommand(ada, (ctx) =>
       createTask(ctx, { title: "Llamar", kind: "GENERAL", assigneeId: adaId, personId }),
     );
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    await runCommand(ada, (ctx) =>
       createTask(ctx, { title: "Sin dueño", kind: "GENERAL", personId }),
     );
     expect(
@@ -110,13 +93,13 @@ describe("línea de tiempo por outbox", () => {
       1,
     );
     expect(await countOpenTasksFor(personId)).toBe(2);
-    await runCommand({ personId: adaId, ip: null }, (ctx) => completeTask(ctx, created.id));
+    await runCommand(ada, (ctx) => completeTask(ctx, created.id));
     expect(await countOpenTasksFor(personId)).toBe(1);
     expect(
       (await listTasks({ q: "", status: "DONE", page: 1, pageSize: 10 })).rows[0]?.assigneeName,
     ).toBe("Ada Admin");
 
-    await runCommand({ personId: adaId, ip: null }, (ctx) =>
+    await runCommand(ada, (ctx) =>
       endMembership(ctx, personId, {
         endReason: "RESIGNATION",
         memorialConsent: true,
@@ -136,13 +119,15 @@ describe("línea de tiempo por outbox", () => {
 });
 
 describe("etiquetas y segmentos", () => {
-  beforeEach(truncateAll);
-
   it("un segmento devuelve las personas esperadas y el listado lo usa como filtro", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3");
     const pixel = await seedCommittee("pixel");
-    const ana = await seedMember("ana@eafit.edu.co", { firstName: "Ana", lastName: "Arango" });
+    const ana = await seedMember("ana@eafit.edu.co", {
+      firstName: "Ana",
+      lastName: "Arango",
+      entryTermCode: "2024-2",
+    });
     const bruno = await seedMember("bruno@eafit.edu.co", {
       firstName: "Bruno",
       lastName: "Betancur",
@@ -151,30 +136,19 @@ describe("etiquetas y segmentos", () => {
       firstName: "Camila",
       lastName: "Cadavid",
     });
-    // Los tres son nuevos: el cargo de mesa de Ana entra con el aval registrado (ADR-060 regla 11).
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(
-        ctx,
-        ana,
-        termId,
-        [{ committeeId: a3, roleCode: "GENERAL", transferredIn: false }],
-        new Date(),
-        { reason: "Aval de la Vicepresidencia de GH" },
-      ),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, bruno, termId, [
-        { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, cami, termId, [
-        { committeeId: pixel, roleCode: "MIEMBRO", transferredIn: false },
-      ]),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, bruno, { purpose: "COMMUNICATIONS", source: "SELF" }),
-    );
+    // Ana es veterana: a alguien nuevo un cargo de mesa le pide aval (ADR-060).
+    for (const [personId, committeeId, roleCodes] of [
+      [ana, a3, ["GENERAL"]],
+      [bruno, a3, []],
+      [cami, pixel, []],
+    ] as const) {
+      await runCommand(SYSTEM_ACTOR, (ctx) =>
+        setCommitteeMemberships(ctx, personId, termId, [
+          { committeeId, roles: roleCodes.map((roleCode) => ({ roleCode })), transferredIn: false },
+        ]),
+      );
+    }
+    await recordConsentAs(SYSTEM_ACTOR, bruno, "COMMUNICATIONS", "SELF");
     const vip = await runCommand(SYSTEM_ACTOR, (ctx) => createTag(ctx, { name: "VIP" }));
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) => createTag(ctx, { name: "vip" })),
@@ -193,8 +167,12 @@ describe("etiquetas y segmentos", () => {
         segmentFilterSchema.parse({ roleCodes: ["GENERAL"], tagIds: [vip.id] }),
       ),
     ).toEqual([ana]);
-    expect((await findPeopleByFilter(segmentFilterSchema.parse({ entry: "NEW" }))).length).toBe(3);
-    expect(await findPeopleByFilter(segmentFilterSchema.parse({ entry: "VETERAN" }))).toEqual([]);
+    expect((await findPeopleByFilter(segmentFilterSchema.parse({ entry: "NEW" }))).sort()).toEqual(
+      [bruno, cami].sort(),
+    );
+    expect(await findPeopleByFilter(segmentFilterSchema.parse({ entry: "VETERAN" }))).toEqual([
+      ana,
+    ]);
 
     const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createSegment(ctx, { name: "A3 sin comunicaciones", ...filter }),

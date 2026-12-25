@@ -1,19 +1,12 @@
+import { type BoardSummary, listBoardSummaries } from "./boards";
 import { type CallListRow, listOpenCalls } from "./calls";
-import { listBoardSummaries } from "./cards";
-import { countPendingRequests } from "./requests";
+import { countPendingRequests } from "./request-reads";
 import { listTasks, type TaskRow } from "./tasks";
 
-// Tablero del inicio del admin (ADR-037 regla 11): lo que crm sabe de los pendientes. Las respuestas
-// recientes, las ocasiones abiertas y las alertas de sistema las compone src/app con sus módulos.
+// Solo lo que `crm` sabe de los pendientes: las respuestas recientes, las ocasiones abiertas y las
+// alertas de sistema las compone `src/app` (ADR-037).
 
-export interface BoardSummary {
-  pipelineId: string;
-  name: string;
-  kind: string;
-  stages: Array<{ name: string; open: number }>;
-}
-
-export interface AdminDashboard {
+interface AdminDashboard {
   /** Tareas abiertas asignadas al actor. */
   myTasks: { rows: TaskRow[]; total: number };
   /** Tareas abiertas y vencidas de todo el equipo. */
@@ -21,11 +14,10 @@ export interface AdminDashboard {
   pendingRequests: number;
   /** Pipelines sin archivar con sus tarjetas abiertas por etapa. */
   boards: BoardSummary[];
-  /** Convocatorias del término abiertas ahora mismo. */
   openCalls: CallListRow[];
 }
 
-export const DASHBOARD_ROWS = 6;
+const DASHBOARD_ROWS = 6;
 
 export async function dashboardForAdmin(
   actorId: string,
@@ -44,7 +36,7 @@ export async function dashboardForAdmin(
     listTasks({ q: "", overdue: true, page: 1, pageSize: DASHBOARD_ROWS }),
     countPendingRequests(),
     listBoardSummaries(),
-    termId ? listOpenCalls(termId, now) : Promise.resolve([]),
+    termId ? listOpenCalls(termId, now) : [],
   ]);
   return { myTasks, overdueTasks, pendingRequests, boards, openCalls };
 }

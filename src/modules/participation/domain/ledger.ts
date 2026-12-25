@@ -1,6 +1,15 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { CommandContext } from "@/db/tx";
+import { filterBy } from "@/db/filters";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
+import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { pointsAdjusted, pointsReversed } from "@/domain-events/participation";
 import { lockOpenTermPoints } from "@/modules/terms";
@@ -9,7 +18,6 @@ import { DomainError } from "@/shared/lib/errors";
 import type { PanalCheckpointId } from "../panal-types";
 import { pointEntry } from "../schema";
 import { ghPointCondition } from "./ledger-classification";
-import { POINT_ENTRY_KINDS, type PointEntryKind } from "./ledger-pure";
 
 // Ledger append-only (ADR-007): el crédito de un check-in nace en su misma transacción; corregir es
 // revertir con motivo, nunca editar. El saldo es la suma.
@@ -24,7 +32,7 @@ export interface CreditInput {
   reason: string;
 }
 
-/** La entrada CHECKIN de un check-in, si existe (el unique parcial garantiza una sola). */
+/** El unique parcial garantiza una sola. */
 async function checkInEntry(ctx: CommandContext, checkInId: string): Promise<PointEntryRow | null> {
   const [row] = await ctx.tx
     .select()
@@ -41,6 +49,29 @@ async function reversalOf(ctx: CommandContext, entryId: string): Promise<PointEn
     .where(eq(pointEntry.reversalOfId, entryId))
     .limit(1);
   return row ?? null;
+}
+
+/** Compensa una entrada con su contraria. El check de la tabla no admite `rewardId` en una REVERSAL. */
+async function insertReversal(
+  ctx: CommandContext,
+  entry: PointEntryRow,
+  reason: string,
+): Promise<PointEntryRow> {
+  return writtenRow(
+    ctx.tx
+      .insert(pointEntry)
+      .values({
+        personId: entry.personId,
+        termId: entry.termId,
+        checkInId: entry.checkInId,
+        kind: "REVERSAL",
+        points: -entry.points,
+        reason,
+        reversalOfId: entry.id,
+        createdById: ctx.actor.personId,
+      })
+      .returning(),
+  );
 }
 
 /** Acredita un check-in aprobado; si ya tiene su entrada, no duplica. Devuelve la entrada viva. */
@@ -82,21 +113,12 @@ export async function reverseCheckInCredit(
     return 0;
   }
   await lockOpenTermPoints(ctx.tx, entry.termId);
-  await ctx.tx.insert(pointEntry).values({
-    personId: entry.personId,
-    termId: entry.termId,
-    checkInId: entry.checkInId,
-    kind: "REVERSAL",
-    points: -entry.points,
-    reason,
-    reversalOfId: entry.id,
-    createdById: ctx.actor.personId,
-  });
+  await insertReversal(ctx, entry, reason);
   return entry.points;
 }
 
-// Premios de la gamificación (ADR-067 regla 5): la base entra como CHALLENGE y el extra como
-// BOOST, ambos ligados al `Reward` por `rewardId`; la corrección es una REVERSAL por entrada.
+// Premios de la gamificación (ADR-067): la base entra como CHALLENGE y el extra como BOOST, ambos
+// ligados al `Reward` por `rewardId`; la corrección es una REVERSAL por entrada.
 
 export interface CreditRewardInput {
   rewardId: string;
@@ -107,7 +129,7 @@ export interface CreditRewardInput {
   reason: string;
 }
 
-/** La entrada del kind dado de un premio, si existe (el unique parcial garantiza una sola). */
+/** El unique parcial garantiza una sola. */
 async function rewardEntry(
   ctx: CommandContext,
   rewardId: string,
@@ -171,25 +193,16 @@ export async function reverseRewardCredits(
     if (await reversalOf(ctx, entry.id)) {
       continue;
     }
-    // La REVERSAL no lleva rewardId: el check lo exige nulo fuera de CHALLENGE y BOOST.
-    await ctx.tx.insert(pointEntry).values({
-      personId: entry.personId,
-      termId: entry.termId,
-      kind: "REVERSAL",
-      points: -entry.points,
-      reason,
-      reversalOfId: entry.id,
-      createdById: ctx.actor.personId,
-    });
+    await insertReversal(ctx, entry, reason);
     reversed += entry.points;
   }
   return reversed;
 }
 
-// Premios de los juegos (ADR-119 regla 8): el libro es el único que sabe qué columna liga una
-// entrada con su partida. Si acredita, cuánto, con qué motivo y qué evento sale lo decide el juego.
+// Premios de los juegos (ADR-119): el libro es el único que sabe qué columna liga una entrada con
+// su partida. Si acredita, cuánto, con qué motivo y qué evento sale lo decide el juego.
 
-/** Los tipos de entrada que no son el premio de un juego. Cualquier otro del enum lo es. */
+/** Los tipos de entrada que no son el premio de un juego; los pronósticos son GH Points (ADR-197). */
 type NonGameKind =
   | "CHECKIN"
   | "ADJUSTMENT"
@@ -197,14 +210,13 @@ type NonGameKind =
   | "LEGACY"
   | "CHALLENGE"
   | "BOOST"
-  | "PRESENCE_STREAK";
+  | "PRESENCE_STREAK"
+  | "PREDICTION_STAKE"
+  | "PREDICTION_PAYOUT"
+  | "PREDICTION_REFUND";
 type GameKind = Exclude<PointEntryRow["kind"], NonGameKind>;
 
-/**
- * La columna de `point_entry` que guarda la partida de cada juego. Es exhaustivo sobre el enum de
- * la tabla: un tipo nuevo no compila hasta que dice aquí cuál es la suya, o hasta que entra a
- * `NonGameKind` si no es un juego.
- */
+/** La columna de la partida de cada juego. Un tipo nuevo no compila hasta entrar aquí o a `NonGameKind`. */
 const GAME_RUN_COLUMN = {
   WORDLE: "wordleGameId",
   GAME2048: "game2048RunId",
@@ -226,11 +238,9 @@ type CreditGameInput = GameRun & {
 };
 
 /**
- * Escribe el premio de una partida. El juego llega con el término tomado y abierto por la guardia
- * de la partida diaria (ADR-119 regla 7): aquí no se vuelve a tomar. Tampoco se busca una entrada
- * previa ni se descarta un premio sin puntos: los índices únicos por partida (y por meta en el
- * Panal) y los `check` de la tabla rechazan lo que el juego no debió mandar. La firma quien corre
- * el comando, como en el resto del libro; en los juegos es siempre quien juega.
+ * Escribe el premio de una partida, con el término ya tomado por la guardia de la partida diaria. No
+ * busca una entrada previa: los índices únicos por partida (y por meta en el Panal) y los `check` de
+ * la tabla rechazan lo que el juego no debió mandar.
  */
 export async function creditGame(ctx: CommandContext, input: CreditGameInput): Promise<void> {
   const run: Partial<Record<(typeof GAME_RUN_COLUMN)[GameKind], string>> = {};
@@ -247,7 +257,6 @@ export async function creditGame(ctx: CommandContext, input: CreditGameInput): P
   });
 }
 
-/** El bono semanal pasa por el mismo escritor del libro que asistencias, retos y juegos. */
 export async function creditPresenceBonus(
   ctx: CommandContext,
   input: {
@@ -279,27 +288,30 @@ export async function reversePresenceBonus(
   if (entry.kind !== "PRESENCE_STREAK") throw new Error("La entrada no es un bono presencial");
   await lockOpenTermPoints(ctx.tx, entry.termId);
   if (await reversalOf(ctx, entry.id)) return;
-  await ctx.tx.insert(pointEntry).values({
-    personId: entry.personId,
-    termId: entry.termId,
-    kind: "REVERSAL",
-    points: -entry.points,
-    reason,
-    reversalOfId: entry.id,
-    createdById: ctx.actor.personId,
-  });
+  await insertReversal(ctx, entry, reason);
 }
 
-/** Saldo del término: `SUM(points)`, nunca persistido. */
-export async function balanceFor(personId: string, termId: string): Promise<number> {
-  const [row] = await getDb()
+export async function sumPoints(exec: Executor, where: SQL | undefined): Promise<number> {
+  const [row] = await exec
     .select({ total: sql<number>`coalesce(sum(${pointEntry.points}), 0)::int` })
     .from(pointEntry)
-    .where(and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId), ghPointCondition));
+    .where(where);
   return row?.total ?? 0;
 }
 
-/** Movimientos de la persona en el término, del más reciente al más viejo. */
+/** Saldo del término: `SUM(points)`, nunca persistido. */
+export async function balanceFor(
+  personId: string,
+  termId: string,
+  exec: Executor = getDb(),
+): Promise<number> {
+  return sumPoints(
+    exec,
+    and(eq(pointEntry.personId, personId), eq(pointEntry.termId, termId), ghPointCondition),
+  );
+}
+
+/** Del más reciente al más viejo. */
 export async function listEntriesFor(personId: string, termId: string): Promise<PointEntryRow[]> {
   return getDb()
     .select()
@@ -308,8 +320,8 @@ export async function listEntriesFor(personId: string, termId: string): Promise<
     .orderBy(desc(pointEntry.createdAt));
 }
 
-// Ajustes y reversiones manuales (ADR-007, ADR-035 regla 9): ADMIN con motivo; solo se revierten
-// ajustes e históricos, y nunca una reversión.
+// Ajustes y reversiones manuales (ADR-035): ADMIN con motivo; solo se revierten ajustes e
+// históricos, y nunca una reversión.
 
 export interface AdjustInput {
   personId: string;
@@ -326,24 +338,20 @@ export async function adjustPoints(
   if (!Number.isInteger(input.points) || input.points === 0) {
     throw new DomainError(t("T-627"), "points");
   }
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
-  const [row] = await ctx.tx
-    .insert(pointEntry)
-    .values({
-      personId: input.personId,
-      termId: input.termId,
-      kind: "ADJUSTMENT",
-      points: input.points,
-      reason,
-      createdById: ctx.actor.personId,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo registrar el ajuste");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-628"), "reason");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(pointEntry)
+      .values({
+        personId: input.personId,
+        termId: input.termId,
+        kind: "ADJUSTMENT",
+        points: input.points,
+        reason,
+        createdById: ctx.actor.personId,
+      })
+      .returning(),
+  );
   await ctx.audit({
     action: "points.adjusted",
     entityType: "point_entry",
@@ -366,10 +374,9 @@ export async function reverseEntry(
   entryId: string,
   reason: string,
 ): Promise<PointEntryRow> {
-  const [entry] = await ctx.tx.select().from(pointEntry).where(eq(pointEntry.id, entryId)).limit(1);
-  if (!entry) {
-    throw new DomainError(t("T-032"));
-  }
+  const entry = await requireRow(
+    ctx.tx.select().from(pointEntry).where(eq(pointEntry.id, entryId)).limit(1),
+  );
   if (entry.kind !== "ADJUSTMENT" && entry.kind !== "LEGACY") {
     throw new DomainError(t("T-632"));
   }
@@ -377,26 +384,8 @@ export async function reverseEntry(
   if (await reversalOf(ctx, entry.id)) {
     throw new DomainError(t("T-633"));
   }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
-  const [row] = await ctx.tx
-    .insert(pointEntry)
-    .values({
-      personId: entry.personId,
-      termId: entry.termId,
-      checkInId: entry.checkInId,
-      kind: "REVERSAL",
-      points: -entry.points,
-      reason: cleanReason,
-      reversalOfId: entry.id,
-      createdById: ctx.actor.personId,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo revertir");
-  }
+  const cleanReason = requireFound(reason.trim(), t("T-628"), "reason");
+  const row = await insertReversal(ctx, entry, cleanReason);
   await ctx.audit({
     action: "points.reversed",
     entityType: "point_entry",
@@ -415,12 +404,10 @@ export async function reverseEntry(
   return row;
 }
 
-export interface LedgerListParams {
+export interface LedgerListParams extends PageRequest {
   personId?: string | undefined;
   termId?: string | undefined;
   kind?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 export interface LedgerListRow extends PointEntryRow {
@@ -429,57 +416,68 @@ export interface LedgerListRow extends PointEntryRow {
   account: "GH" | "GAMER";
 }
 
-// SQL crudo con la tabla exterior calificada (dentro de una plantilla `sql` las columnas salen sin calificar).
+// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
 const reversedBy = sql<string | null>`(
   select r.id from point_entry r where r.reversal_of_id = point_entry.id limit 1
 )`;
-const entryAccount = sql<"GH" | "GAMER">`case when ${ghPointCondition} then 'GH' else 'GAMER' end`;
+const ledgerColumns = {
+  ...getTableColumns(pointEntry),
+  reversedById: reversedBy,
+  account: sql<"GH" | "GAMER">`case when ${ghPointCondition} then 'GH' else 'GAMER' end`,
+};
 
-export async function listLedger(
-  params: LedgerListParams,
-): Promise<{ rows: LedgerListRow[]; total: number }> {
-  const conditions = [];
-  if (params.personId) {
-    conditions.push(eq(pointEntry.personId, params.personId));
-  }
-  if (params.termId) {
-    conditions.push(eq(pointEntry.termId, params.termId));
-  }
-  if (POINT_ENTRY_KINDS.includes(params.kind as PointEntryKind)) {
-    conditions.push(eq(pointEntry.kind, params.kind as PointEntryKind));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+export async function listLedger(params: LedgerListParams): Promise<Page<LedgerListRow>> {
+  const where = and(
+    filterBy(pointEntry.personId, params.personId),
+    filterBy(pointEntry.termId, params.termId),
+    filterBy(pointEntry.kind, params.kind),
+  );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select({ row: pointEntry, reversedById: reversedBy, account: entryAccount })
-      .from(pointEntry)
-      .where(where)
-      .orderBy(desc(pointEntry.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(pointEntry).where(where),
-  ]);
-  return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      reversedById: item.reversedById,
-      account: item.account,
-    })),
-    total: total?.n ?? 0,
-  };
+  return readPage(
+    params,
+    db.select(ledgerColumns).from(pointEntry).where(where).orderBy(desc(pointEntry.createdAt)),
+    db.$count(pointEntry, where),
+  );
 }
 
-/** Todas las entradas de una persona (todos los términos), para la Persona 360. */
+/** De todos los términos y de las dos cuentas, GH y gamer. */
 export async function listEntriesForPerson(personId: string): Promise<LedgerListRow[]> {
-  const rows = await getDb()
-    .select({ row: pointEntry, reversedById: reversedBy, account: entryAccount })
+  return getDb()
+    .select(ledgerColumns)
     .from(pointEntry)
     .where(eq(pointEntry.personId, personId))
     .orderBy(desc(pointEntry.createdAt));
-  return rows.map((item) => ({
-    ...item.row,
-    reversedById: item.reversedById,
-    account: item.account,
-  }));
+}
+
+export type PredictionEntryKind = "PREDICTION_STAKE" | "PREDICTION_PAYOUT" | "PREDICTION_REFUND";
+
+/**
+ * Escribe un movimiento de pronóstico en el libro de GH Points: lo apostado en negativo, lo ganado o
+ * lo devuelto en positivo. Es idempotente por pronóstico y tipo; un término con los puntos cerrados no
+ * acepta movimientos.
+ */
+export async function recordPredictionEntry(
+  ctx: CommandContext,
+  entry: {
+    personId: string;
+    termId: string;
+    kind: PredictionEntryKind;
+    points: number;
+    ticketId: string;
+    reason: string;
+  },
+): Promise<void> {
+  await lockOpenTermPoints(ctx.tx, entry.termId);
+  await ctx.tx
+    .insert(pointEntry)
+    .values({
+      personId: entry.personId,
+      termId: entry.termId,
+      kind: entry.kind,
+      points: entry.points,
+      reason: entry.reason,
+      predictionTicketId: entry.ticketId,
+      createdById: ctx.actor.personId,
+    })
+    .onConflictDoNothing();
 }

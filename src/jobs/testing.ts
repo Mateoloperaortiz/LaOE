@@ -5,11 +5,8 @@ import type { DomainEventDefinition } from "@/domain-events/define";
 import { outbox } from "@/modules/system/schema";
 import { type DrainResult, drain } from "./poller";
 
-// El único drenado del outbox de las pruebas de integración y de las E2E. Vive junto al poller porque
-// conoce su tabla y su reloj; solo lo importan las pruebas, por `tests/helpers/outbox.ts`, y nada de
-// la app ni del worker. Importarlo registra los handlers de todos los módulos. La semántica es la de
-// ADR-052 regla 5: eventos encadenados hasta agotarlos, tope de 5000 trabajos, lo agendado no se
-// adelanta y cualquier fallo rompe la llamada.
+// El único drenado del outbox de las pruebas de integración y de las E2E (ADR-052); nada de la app
+// ni del worker lo importa. Importarlo registra los handlers de todos los módulos.
 
 const BATCH_SIZE = 50;
 const MAX_ROUNDS = 100;
@@ -21,9 +18,8 @@ interface DrainOutboxOptions {
    */
   now?: Date;
   /**
-   * Eventos cuyo fallo la prueba espera: el contrato del catálogo (ADR-084) o, para un evento de prueba
-   * que no está en él, su tipo como cadena. Un fallo de cualquier otro tipo rompe la llamada, y también
-   * que uno de estos no esté fallido al terminar: la declaración no puede quedarse vieja.
+   * Eventos cuyo fallo la prueba espera: el contrato del catálogo o, si no está en él, su tipo.
+   * Rompen la llamada un fallo de otro tipo y también que uno de estos no haya fallado.
    */
   expectFailures?: readonly (DomainEventDefinition | string)[];
 }

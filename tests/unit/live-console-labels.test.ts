@@ -3,11 +3,9 @@ import { liveConsoleLabels } from "@/modules/participation/admin";
 import { CHECK_IN_STATUSES } from "@/modules/participation/domain/check-in-pure";
 import { tList } from "@/shared/copy";
 import { labelsFromProps } from "@/shared/copy/client";
+import { STRANGERS } from "../helpers/strangers";
 
-// Las etiquetas que la consola en vivo de una ocasión recibe por props (ADR-126 regla 5). Antes
-// recibía las listas T-596 y T-597 y las leía con dos órdenes propios; ahora recibe la etiqueta de
-// cada valor. Nombra las cuatro fuentes y los cinco estados, incluida una excusa aceptada.
-// Como la tabla de enum-label-pairs, compara con posiciones literales de la lista.
+// Como la tabla de enum-label-pairs, compara con posiciones literales de la lista (ADR-126).
 
 describe("las etiquetas que la consola en vivo recibe por props", () => {
   it("cada fuente lleva la pieza de su posición en T-596", () => {
@@ -50,9 +48,8 @@ describe("las etiquetas que la consola en vivo recibe por props", () => {
 
   it("leídas como las lee la consola, un valor ajeno cae al respaldo aunque se llame como una propiedad de Object", () => {
     const { sources, statuses } = liveConsoleLabels();
-    const strangers = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
 
-    expect(strangers.map((value) => labelsFromProps(sources)[value] ?? value)).toEqual(strangers);
-    expect(strangers.map((value) => labelsFromProps(statuses)[value] ?? value)).toEqual(strangers);
+    expect(STRANGERS.map((value) => labelsFromProps(sources)[value] ?? value)).toEqual(STRANGERS);
+    expect(STRANGERS.map((value) => labelsFromProps(statuses)[value] ?? value)).toEqual(STRANGERS);
   });
 });

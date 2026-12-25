@@ -3,12 +3,17 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { eventOf } from "@/domain-events/define";
+import {
+  committeeMembershipChanged,
+  membershipChanged,
+  personUpdated,
+} from "@/domain-events/people";
+import { walletReconcile, walletSync } from "@/domain-events/wallet";
 import { type Env, getEnv } from "@/env";
 import { processOne } from "@/jobs/poller";
 import { SCHEDULE } from "@/jobs/schedule";
 import { getCarnetCredential, readCarnet } from "@/modules/identity";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/identity/jobs";
 import { setCommitteeMembershipsAs, updatePersonAs } from "@/modules/people";
 import {
   anonymizePerson,
@@ -18,22 +23,10 @@ import {
 import { person } from "@/modules/people/schema";
 import { outbox } from "@/modules/system/schema";
 import { loadCarnetData } from "@/modules/wallet/domain/carnet-data";
-import {
-  issueGoogleSaveUrl,
-  setGoogleWalletTransportForTests,
-} from "@/modules/wallet/domain/google";
+import { issueGoogleSaveUrl, resetGoogleWalletForTests } from "@/modules/wallet/domain/google";
 import { listPassesFor, recordPassIssued } from "@/modules/wallet/domain/passes";
-import "@/modules/wallet/jobs";
-import { eventOf } from "@/domain-events/define";
-import {
-  committeeMembershipChanged,
-  membershipChanged,
-  personUpdated,
-} from "@/domain-events/people";
-import { walletReconcile, walletSync } from "@/domain-events/wallet";
 import { t } from "@/shared/copy";
 import {
-  currentTermCode,
   seedCarnetTokens,
   seedCommittee,
   seedCommitteeMembership,
@@ -43,6 +36,8 @@ import {
   seedTerm,
   seedWalletPasses,
 } from "../factories";
+import { deliver, drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 import { FakeGoogleWallet } from "./wallet-fixtures";
 
@@ -54,11 +49,11 @@ describe("wallet por outbox y reconciliación diaria", () => {
   beforeEach(async () => {
     original = { ...getEnv() };
     server = new FakeGoogleWallet();
-    setGoogleWalletTransportForTests(server.transport);
+    resetGoogleWalletForTests(server.transport);
     await truncateAll();
   });
   afterEach(() => {
-    setGoogleWalletTransportForTests();
+    resetGoogleWalletForTests();
     Object.assign(getEnv(), original);
     vi.useRealTimers();
   });
@@ -83,16 +78,16 @@ describe("wallet por outbox y reconciliación diaria", () => {
   it("el evento de comités encola un trabajo corto y solo wallet.sync toca Google", async () => {
     const personId = await seedMember("wallet-comites@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const committeeId = await seedCommittee("nuevo-wallet", "Comité nuevo");
     server.calls.length = 0;
     await setCommitteeMembershipsAs({ personId, ip: null }, personId, termId, [
-      { committeeId, roleCode: "MIEMBRO", transferredIn: false },
+      { committeeId, transferredIn: false },
     ]);
     expect(server.calls).toEqual([]);
     expect(await processOne(() => new Date(Date.now() + 1000))).toBe("processed");
     expect(server.calls).toEqual([]);
-    const queued = await getDb().select().from(outbox).where(eq(outbox.eventType, "wallet.sync"));
+    const queued = await outboxRows("wallet.sync");
     expect(queued).toHaveLength(1);
     expect(queued[0]?.dedupeKey).toMatch(/^wallet-sync:/);
     await drainOutbox();
@@ -236,8 +231,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     for (const field of ["barcode", "textModulesData", "subheader", "linksModuleData"])
       expect(tombstone).not.toHaveProperty(field);
     const count = server.calls.length;
-    await enqueueEvent(getDb(), eventOf(walletSync, { personId }));
-    await drainOutbox();
+    await deliver(eventOf(walletSync, { personId }));
     expect(server.calls).toHaveLength(count);
   });
 
@@ -270,13 +264,12 @@ describe("wallet por outbox y reconciliación diaria", () => {
     await seedCommitteeMembership(personId, oldCommittee, firstTerm);
     await issueGoogleSaveUrl(personId);
     await setCommitteeMembershipsAs({ personId, ip: null }, personId, nextTerm, [
-      { committeeId: futureCommittee, roleCode: "MIEMBRO", transferredIn: false },
+      { committeeId: futureCommittee, transferredIn: false },
     ]);
     await drainOutbox();
     expect((await listPassesFor(personId))[0]?.renderedTermId).toBe(firstTerm);
     vi.setSystemTime(new Date("2026-07-01T05:05:00Z"));
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     const [pass] = await listPassesFor(personId);
     expect(pass?.renderedTermId).toBe(nextTerm);
     const remote = server.objects.get(pass?.externalId ?? "");
@@ -285,8 +278,7 @@ describe("wallet por outbox y reconciliación diaria", () => {
     expect(JSON.stringify(remote)).not.toContain("Comité anterior");
     const credential = await getCarnetCredential(personId);
     server.calls.length = 0;
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     // La diaria también recupera cambios de nombre/comités cuyos eventos no llegaron al proveedor.
     expect(server.writes()).toHaveLength(1);
     expect(server.writes()[0]?.method).toBe("PUT");
@@ -303,22 +295,21 @@ describe("wallet por outbox y reconciliación diaria", () => {
         lastName: `Sintético ${index}`,
       })),
     );
-    const people = personIds.map((id) => ({ id }));
+    const passes = personIds.map((personId) => ({
+      personId,
+      externalId: `1234567890.carnet-oe-test.${personId}`,
+    }));
     await seedMemberships(personIds, termId);
     await seedCarnetTokens(personIds);
-    await seedWalletPasses(
-      personIds.map((id) => ({ personId: id, externalId: `1234567890.carnet-oe-test.${id}` })),
-    );
-    for (const { id } of people) {
-      const externalId = `1234567890.carnet-oe-test.${id}`;
+    await seedWalletPasses(passes);
+    for (const { externalId } of passes) {
       server.objects.set(externalId, {
         id: externalId,
         classId: "1234567890.carnet-oe-test",
         state: "ACTIVE",
       });
     }
-    await enqueueEvent(getDb(), eventOf(walletReconcile, {}));
-    await drainOutbox();
+    await deliver(eventOf(walletReconcile, {}));
     const jobs = await getDb().select().from(outbox);
     expect(jobs.filter((job) => job.eventType === "wallet.reconcile")).toHaveLength(2);
     expect(jobs.filter((job) => job.eventType === "wallet.sync")).toHaveLength(101);

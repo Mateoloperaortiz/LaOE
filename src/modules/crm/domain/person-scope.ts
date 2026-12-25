@@ -1,6 +1,6 @@
 import { scopeId } from "@/shared/lib/scope-id";
 
-/** La ficha desde la que se opera sobre una nota o una tarea: la de su persona (ADR-122 regla 1). */
+/** La ficha desde la que se opera sobre una nota o una tarea: la de su persona (ADR-122). */
 export interface PersonScope {
   personId: string;
 }

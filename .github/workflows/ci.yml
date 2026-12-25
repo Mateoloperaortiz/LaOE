@@ -20,6 +20,8 @@ defaults:
 env:
   CI: "true"
   NODE_OPTIONS: --max-old-space-size=2048
+  # En frío, TypeScript usa más de 2 GiB tanto en typecheck como en next build.
+  CI_TYPESCRIPT_NODE_OPTIONS: --max-old-space-size=3072
   INTEGRATION_WORKERS: "2"
   DATABASE_URL: postgresql://casa:casa@127.0.0.1:5433/casa_digital
   APP_URL: http://localhost:3000
@@ -94,8 +96,17 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+        env:
+          NODE_OPTIONS: ${{ env.CI_TYPESCRIPT_NODE_OPTIONS }}
       - run: npm run deps:check
       - run: npm run deadcode
+      - name: Comprobar el cliente nativo de Mi OE
+        working-directory: mobile/app
+        run: |
+          npm ci
+          npm run copy:sync -- --check
+          npm run typecheck
+          npm test
 
   unitarias:
     name: unit · extractor
@@ -153,6 +164,7 @@ jobs:
             ${{ runner.os }}-node24-next-quality-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-
       - run: npm run build
         env:
+          NODE_OPTIONS: ${{ env.CI_TYPESCRIPT_NODE_OPTIONS }}
           NODE_ENV: production
           OTP_FIXED_CODE: ""
       - name: Inventario completo de E2E, sin crear base ni arrancar servidor
@@ -350,6 +362,7 @@ jobs:
       - name: Build de producción para e2e
         run: npm run build
         env:
+          NODE_OPTIONS: ${{ env.CI_TYPESCRIPT_NODE_OPTIONS }}
           NODE_ENV: production
           OTP_FIXED_CODE: ""
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -427,8 +440,8 @@ jobs:
           git -c tar.umask=0022 archive --format=tar HEAD | tar --extract --same-permissions --no-same-owner --directory="$context"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
         with:
+          # El build frío de Next usa la memoria disponible del runner efímero.
           driver-opts: |
-            memory=3g
             cpu-period=100000
             cpu-quota=100000
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
@@ -496,6 +509,9 @@ jobs:
     needs: [cambios, estatica, unitarias, build, imagen, respaldo, integracion, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -503,12 +519,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - name: Descargar el informe más reciente de cada job de esta ejecución
         if: needs.cambios.outputs.mode != 'documentation'
-        with:
-          pattern: ci-*
-          path: ci-results
-          merge-multiple: true
+        run: python3 scripts/ci/download-reports.py
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Exigir jobs aprobados, inventario completo y outbox sano
         if: always()
         run: node scripts/ci/run.mjs gate

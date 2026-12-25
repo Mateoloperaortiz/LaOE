@@ -1,9 +1,16 @@
-import { requireAdminActor } from "@/modules/identity";
+import { redirect } from "next/navigation";
+import {
+  type Actor,
+  hasRecentStepUp,
+  requireActor,
+  requireAdminActor,
+  requireMemberActor,
+  stepUpUrl,
+} from "@/modules/identity";
 import { clientIp } from "@/shared/lib/request";
 
-// Quién ejecuta un comando, con la IP del request (ADR-082). `runCommand` escribe la IP del actor en la
-// auditoría: armar el actor a mano como `{ personId }` dejaba sin IP justo las acciones más sensibles
-// del admin (anonimizar, cambiar el estado de la membresía, sancionar, aplicar el roster).
+// Quién ejecuta un comando, con la IP del request, que `runCommand` escribe en la auditoría (ADR-082):
+// no armar el actor a mano como `{ personId }`.
 
 export interface CommandActor {
   personId: string;
@@ -24,7 +31,20 @@ export async function sessionActorContext<Session extends { personId: string }>(
   return { ...actor, ip: await clientIp() };
 }
 
-/** Guard de ADMIN y actor del comando en un paso, para las actions que no necesitan nada más del actor. */
+// El guard y el actor del comando en un paso, para las actions que no necesitan nada más de la sesión.
+
+export async function requireActorContext(returnTo: string): Promise<CommandActor> {
+  return actorContext(await requireActor(returnTo));
+}
+
+export async function requireMemberContext(returnTo: string): Promise<CommandActor> {
+  return actorContext(await requireMemberActor(returnTo));
+}
+
 export async function requireAdminContext(returnTo: string): Promise<CommandActor> {
   return actorContext(await requireAdminActor(returnTo));
+}
+
+export function requireStepUp(actor: Actor, returnTo: string): void {
+  if (!hasRecentStepUp(actor)) redirect(stepUpUrl(returnTo));
 }

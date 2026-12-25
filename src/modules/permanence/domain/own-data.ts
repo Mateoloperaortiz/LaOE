@@ -13,62 +13,67 @@ import {
   workGroupEvaluator,
   workGroupMembership,
 } from "../schema";
-import type { CriterionResult } from "./permanence-pure";
+import type { CriterionResult, GroupStanding } from "./permanence-types";
 import { committeeResultSchema, criterionSchema, mandatorySchema } from "./snapshot-pure";
 
+function ownGroup({ groupId, evaluation, equivalentKind }: GroupStanding) {
+  return { groupId, evaluation, equivalentKind };
+}
+
+function ownDetail(detail: CriterionResult["detail"]) {
+  switch (detail.type) {
+    case "CHECKIN_COUNT":
+      return {
+        type: detail.type,
+        attended: detail.attended,
+        perUnit: detail.perUnit,
+        occurred: detail.occurred,
+        opportunities: detail.opportunities,
+      };
+    case "CHECKIN_THRESHOLD":
+      return {
+        type: detail.type,
+        attended: detail.attended,
+        minCount: detail.minCount,
+        occurred: detail.occurred,
+        opportunities: detail.opportunities,
+      };
+    case "CHECKIN_RATE":
+      return {
+        type: detail.type,
+        attended: detail.attended,
+        held: detail.held,
+        future: detail.future,
+        rate: detail.rate,
+      };
+    case "GROUP_EVALUATED":
+      return {
+        type: detail.type,
+        goodCount: detail.goodCount,
+        pendingCount: detail.pendingCount,
+        tier: detail.tier,
+        groups: detail.groups.map(ownGroup),
+      };
+    case "COMPOSITE":
+      return {
+        type: detail.type,
+        attended: detail.attended,
+        minCount: detail.minCount,
+        group: detail.group ? ownGroup(detail.group) : null,
+      };
+    case "LEADER_SCORE":
+      return {
+        type: detail.type,
+        value: detail.value,
+        scoredAt: detail.scoredAt,
+        mandatory: detail.mandatory,
+      };
+    case "MANUAL":
+      return { type: detail.type, credited: detail.credited };
+  }
+}
+
 function ownCriterion(row: CriterionResult) {
-  const d = row.detail;
-  const detail = (() => {
-    switch (d.type) {
-      case "CHECKIN_COUNT":
-        return {
-          type: d.type,
-          attended: d.attended,
-          perUnit: d.perUnit,
-          occurred: d.occurred,
-          opportunities: d.opportunities,
-        };
-      case "CHECKIN_THRESHOLD":
-        return {
-          type: d.type,
-          attended: d.attended,
-          minCount: d.minCount,
-          occurred: d.occurred,
-          opportunities: d.opportunities,
-        };
-      case "CHECKIN_RATE":
-        return { type: d.type, attended: d.attended, held: d.held, future: d.future, rate: d.rate };
-      case "GROUP_EVALUATED":
-        return {
-          type: d.type,
-          goodCount: d.goodCount,
-          pendingCount: d.pendingCount,
-          tier: d.tier,
-          groups: d.groups.map((g) => ({
-            groupId: g.groupId,
-            evaluation: g.evaluation,
-            equivalentKind: g.equivalentKind,
-          })),
-        };
-      case "COMPOSITE":
-        return {
-          type: d.type,
-          attended: d.attended,
-          minCount: d.minCount,
-          group: d.group
-            ? {
-                groupId: d.group.groupId,
-                evaluation: d.group.evaluation,
-                equivalentKind: d.group.equivalentKind,
-              }
-            : null,
-        };
-      case "LEADER_SCORE":
-        return { type: d.type, value: d.value, scoredAt: d.scoredAt, mandatory: d.mandatory };
-      case "MANUAL":
-        return { type: d.type, credited: d.credited };
-    }
-  })();
   return {
     ruleId: row.ruleId,
     key: row.key,
@@ -88,7 +93,75 @@ function ownCriterion(row: CriterionResult) {
           },
         }
       : {}),
-    detail,
+    detail: ownDetail(row.detail),
+  };
+}
+
+const SNAPSHOT_COLUMNS = {
+  id: permanenceSnapshot.id,
+  termId: permanenceSnapshot.termId,
+  status: permanenceSnapshot.status,
+  isNew: permanenceSnapshot.isNew,
+  probation: permanenceSnapshot.probation,
+  expulsionWarning: permanenceSnapshot.expulsionWarning,
+  generalTotal: permanenceSnapshot.generalTotal,
+  generalMax: permanenceSnapshot.generalMax,
+  general: permanenceSnapshot.general,
+  results: permanenceSnapshot.results,
+  mandatory: permanenceSnapshot.mandatory,
+  computedAt: permanenceSnapshot.computedAt,
+  frozenAt: permanenceSnapshot.frozenAt,
+};
+
+type StoredSnapshot = Pick<typeof permanenceSnapshot.$inferSelect, keyof typeof SNAPSHOT_COLUMNS>;
+
+/** Un snapshot propio; una parte que no valida se entrega como no disponible, no vacía. */
+function ownSnapshot(row: StoredSnapshot) {
+  const general = z.array(criterionSchema).safeParse(row.general);
+  const results = z.array(committeeResultSchema).safeParse(row.results);
+  const mandatory = mandatorySchema.safeParse(row.mandatory);
+  return {
+    id: row.id,
+    termId: row.termId,
+    status: row.status,
+    isNew: row.isNew,
+    probation: row.probation,
+    expulsionWarning: row.expulsionWarning,
+    generalTotal: row.generalTotal,
+    generalMax: row.generalMax,
+    computedAt: row.computedAt,
+    frozenAt: row.frozenAt,
+    generalAvailable: general.success,
+    general: general.success ? general.data.map(ownCriterion) : null,
+    resultsAvailable: results.success,
+    results: results.success
+      ? results.data.map((result) => ({
+          committeeId: result.committeeId,
+          transferredIn: result.transferredIn,
+          condition: result.condition,
+          threshold: result.threshold,
+          committeeTotal: result.committeeTotal,
+          committeeMax: result.committeeMax,
+          total: result.total,
+          remaining: result.remaining,
+          margin: result.margin,
+          state: result.state,
+          finalState: result.finalState,
+          criteria: result.criteria.map(ownCriterion),
+        }))
+      : null,
+    mandatoryAvailable: mandatory.success,
+    mandatory: mandatory.success
+      ? {
+          required: mandatory.data.required,
+          attended: mandatory.data.attended,
+          met: mandatory.data.met,
+          missing: mandatory.data.missing,
+          lost: mandatory.data.lost,
+          excused: mandatory.data.excused,
+          induction: mandatory.data.induction,
+        }
+      : null,
   };
 }
 
@@ -106,21 +179,7 @@ export async function collectOwnPermanenceData(personId: string) {
     workGroupLeaderships,
   ] = await Promise.all([
     db
-      .select({
-        id: permanenceSnapshot.id,
-        termId: permanenceSnapshot.termId,
-        status: permanenceSnapshot.status,
-        isNew: permanenceSnapshot.isNew,
-        probation: permanenceSnapshot.probation,
-        expulsionWarning: permanenceSnapshot.expulsionWarning,
-        generalTotal: permanenceSnapshot.generalTotal,
-        generalMax: permanenceSnapshot.generalMax,
-        general: permanenceSnapshot.general,
-        results: permanenceSnapshot.results,
-        mandatory: permanenceSnapshot.mandatory,
-        computedAt: permanenceSnapshot.computedAt,
-        frozenAt: permanenceSnapshot.frozenAt,
-      })
+      .select(SNAPSHOT_COLUMNS)
       .from(permanenceSnapshot)
       .where(eq(permanenceSnapshot.personId, personId))
       .orderBy(desc(permanenceSnapshot.computedAt), desc(permanenceSnapshot.id))
@@ -230,54 +289,7 @@ export async function collectOwnPermanenceData(personId: string) {
       .limit(OWN_DATA_QUERY_LIMIT),
   ]);
   return ownDataCollections({
-    permanenceSnapshots: snapshots.map((row) => {
-      const general = z.array(criterionSchema).safeParse(row.general);
-      const results = z.array(committeeResultSchema).safeParse(row.results);
-      const mandatory = mandatorySchema.safeParse(row.mandatory);
-      return {
-        id: row.id,
-        termId: row.termId,
-        status: row.status,
-        isNew: row.isNew,
-        probation: row.probation,
-        expulsionWarning: row.expulsionWarning,
-        generalTotal: row.generalTotal,
-        generalMax: row.generalMax,
-        computedAt: row.computedAt,
-        frozenAt: row.frozenAt,
-        generalAvailable: general.success,
-        general: general.success ? general.data.map(ownCriterion) : null,
-        resultsAvailable: results.success,
-        results: results.success
-          ? results.data.map((r) => ({
-              committeeId: r.committeeId,
-              transferredIn: r.transferredIn,
-              condition: r.condition,
-              threshold: r.threshold,
-              committeeTotal: r.committeeTotal,
-              committeeMax: r.committeeMax,
-              total: r.total,
-              remaining: r.remaining,
-              margin: r.margin,
-              state: r.state,
-              finalState: r.finalState,
-              criteria: r.criteria.map(ownCriterion),
-            }))
-          : null,
-        mandatoryAvailable: mandatory.success,
-        mandatory: mandatory.success
-          ? {
-              required: mandatory.data.required,
-              attended: mandatory.data.attended,
-              met: mandatory.data.met,
-              missing: mandatory.data.missing,
-              lost: mandatory.data.lost,
-              excused: mandatory.data.excused,
-              induction: mandatory.data.induction,
-            }
-          : null,
-      };
-    }),
+    permanenceSnapshots: snapshots.map(ownSnapshot),
     permanenceDecisions,
     leaderScores,
     manualCredits,

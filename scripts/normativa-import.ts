@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -29,17 +28,18 @@ import {
 import { listPermissionsFor } from "@/modules/identity";
 import { canParticipate, getMemberSummary, lockPersonAnonymization } from "@/modules/people";
 import { getObject, putObject } from "@/shared/adapters/storage";
+import { sha256Hex } from "@/shared/lib/sha256";
 import {
-  matchNormativaDocument,
-  NormativaImportError,
-  type NormativaManifestDocument,
-  normativaContentChecksum,
-  normativaImportIntent,
-  normativaManifestSchema,
+  articlesChecksum,
+  DocumentImportError,
+  documentImportIntent,
+  documentManifestSchema,
+  type ManifestDocument,
+  matchExistingDocument,
 } from "./lib/normativa-import";
 
 // El manifiesto, los PDF y los JSON revisados permanecen fuera del repositorio (ADR-034).
-// No carga .env automáticamente: el operador elige el entorno y sus variables explícitamente.
+// No carga `.env` automáticamente: el operador elige el entorno y sus variables explícitamente.
 // --apply solo carga borradores; --apply --publish solo publica cargas previas idénticas.
 
 const HELP = `Uso: npm run normativa:import -- --input <manifiesto privado> [--actor-id <ADMIN>] [--apply [--publish]]
@@ -60,7 +60,7 @@ interface LocalAsset {
 }
 
 interface LocalDocument {
-  manifest: NormativaManifestDocument;
+  manifest: ManifestDocument;
   filename: string;
   bytes: Buffer;
   json: ArticlesJson;
@@ -73,106 +73,119 @@ interface LocalDocument {
 interface PlannedDocument {
   local: LocalDocument;
   existing: DocumentListRow | undefined;
-  intent: ReturnType<typeof normativaImportIntent>;
-}
-
-function hash(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
+  intent: ReturnType<typeof documentImportIntent>;
 }
 
 async function readBounded(path: string, maxBytes: number): Promise<Buffer> {
   const info = await stat(path);
   if (!info.isFile() || info.size > maxBytes) {
-    throw new NormativaImportError("Un archivo no es regular o supera el tamaño permitido");
+    throw new DocumentImportError("Un archivo no es regular o supera el tamaño permitido");
   }
   const bytes = await readFile(path);
   if (bytes.length > maxBytes)
-    throw new NormativaImportError("Un archivo supera el tamaño permitido");
+    throw new DocumentImportError("Un archivo supera el tamaño permitido");
   return bytes;
 }
 
+async function readPdf(path: string): Promise<Buffer> {
+  const bytes = await readBounded(path, DOCUMENT_MAX_BYTES);
+  if (
+    extname(path).toLowerCase() !== ".pdf" ||
+    bytes.length < DOCUMENT_MIN_BYTES ||
+    bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
+  ) {
+    throw new DocumentImportError("El archivo original no cumple el formato o tamaño de un PDF");
+  }
+  return bytes;
+}
+
+async function readArticles(
+  path: string,
+  pdfSha256: string,
+): Promise<{ json: ArticlesJson; kind: LocalDocument["kind"] }> {
+  const parsed = parseArticlesJson((await readBounded(path, 10 * 1024 * 1024)).toString("utf8"));
+  if (!parsed.ok) throw new DocumentImportError(`JSON de normativa inválido: ${parsed.detail}`);
+  const json = parsed.data;
+  if (json.format !== "oe-normativa/2" || !json.kind || json.sha256 !== pdfSha256) {
+    throw new DocumentImportError(
+      "La importación exige JSON v2 con tipo y SHA256 del PDF original",
+    );
+  }
+  return { json, kind: json.kind };
+}
+
+async function readAsset(path: string, expectedSha256: string): Promise<LocalAsset> {
+  const bytes = await readBounded(path, MEDIA_LIMITS.maxBytes);
+  if (sha256Hex(bytes) !== expectedSha256 || bytes.length < MEDIA_LIMITS.minBytes) {
+    throw new DocumentImportError("Una imagen no coincide con su SHA256 o tamaño permitido");
+  }
+  const { format, width, height } = await sharp(bytes).metadata();
+  if (!format || !["png", "jpeg", "webp"].includes(format) || !width || !height) {
+    throw new DocumentImportError("Una imagen no tiene un formato o dimensiones admitidos");
+  }
+  return {
+    bytes,
+    sha256: expectedSha256,
+    filename: `normativa-${expectedSha256}.${format === "jpeg" ? "jpg" : format}`,
+    contentType: `image/${format}`,
+  };
+}
+
+/** Las imágenes del manifiesto, que deben ser exactamente las que el JSON referencia. */
+async function readAssets(
+  manifestDir: string,
+  manifest: ManifestDocument,
+  json: ArticlesJson,
+): Promise<Map<string, LocalAsset>> {
+  const references = new Set(
+    json.articles.flatMap((article) =>
+      article.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
+    ),
+  );
+  const assets = new Map<string, LocalAsset>();
+  for (const [placeholder, asset] of Object.entries(manifest.assets)) {
+    if (!references.has(placeholder)) {
+      throw new DocumentImportError("El manifiesto incluye una imagen que no aparece en el JSON");
+    }
+    assets.set(placeholder, await readAsset(resolve(manifestDir, asset.path), asset.sha256));
+  }
+  if ([...references].some((reference) => !assets.has(reference))) {
+    throw new DocumentImportError(
+      "Cada imagen del JSON debe tener archivo y SHA256 en el manifiesto",
+    );
+  }
+  return assets;
+}
+
 async function readLocalDocuments(inputPath: string): Promise<LocalDocument[]> {
-  const parsedManifest = normativaManifestSchema.safeParse(
+  const parsedManifest = documentManifestSchema.safeParse(
     JSON.parse((await readBounded(inputPath, 100_000)).toString("utf8")),
   );
   if (!parsedManifest.success)
-    throw new NormativaImportError("El manifiesto no cumple el formato requerido");
-  const base = dirname(inputPath);
+    throw new DocumentImportError("El manifiesto no cumple el formato requerido");
+  const manifestDir = dirname(inputPath);
   const documents: LocalDocument[] = [];
   const identities = new Set<string>();
   for (const manifest of parsedManifest.data.documents) {
-    const pdfPath = resolve(base, manifest.pdf);
-    const bytes = await readBounded(pdfPath, DOCUMENT_MAX_BYTES);
-    if (
-      extname(pdfPath).toLowerCase() !== ".pdf" ||
-      bytes.length < DOCUMENT_MIN_BYTES ||
-      bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
-    ) {
-      throw new NormativaImportError("El archivo original no cumple el formato o tamaño de un PDF");
-    }
-    const parsed = parseArticlesJson(
-      (await readBounded(resolve(base, manifest.json), 10 * 1024 * 1024)).toString("utf8"),
-    );
-    if (!parsed.ok) throw new NormativaImportError(`JSON de normativa inválido: ${parsed.detail}`);
-    const json = parsed.data;
-    const sha256 = hash(bytes);
-    if (json.format !== "oe-normativa/2" || !json.kind || json.sha256 !== sha256) {
-      throw new NormativaImportError(
-        "La importación exige JSON v2 con tipo y SHA256 del PDF original",
-      );
-    }
-    const identity = `${json.kind}:${manifest.version}`;
+    const pdfPath = resolve(manifestDir, manifest.pdf);
+    const bytes = await readPdf(pdfPath);
+    const pdfSha256 = sha256Hex(bytes);
+    const { json, kind } = await readArticles(resolve(manifestDir, manifest.json), pdfSha256);
+    const identity = `${kind}:${manifest.version}`;
     if (identities.has(identity)) {
-      throw new NormativaImportError("El manifiesto repite un tipo y versión de documento");
+      throw new DocumentImportError("El manifiesto repite un tipo y versión de documento");
     }
     identities.add(identity);
-    const references = new Set(
-      json.articles.flatMap((article) =>
-        article.blocks.flatMap((block) => (block.type === "image" ? [block.assetId] : [])),
-      ),
-    );
-    const assets = new Map<string, LocalAsset>();
-    for (const [placeholder, asset] of Object.entries(manifest.assets)) {
-      if (!references.has(placeholder)) {
-        throw new NormativaImportError(
-          "El manifiesto incluye una imagen que no aparece en el JSON",
-        );
-      }
-      const assetBytes = await readBounded(resolve(base, asset.path), MEDIA_LIMITS.maxBytes);
-      if (hash(assetBytes) !== asset.sha256 || assetBytes.length < MEDIA_LIMITS.minBytes) {
-        throw new NormativaImportError("Una imagen no coincide con su SHA256 o tamaño permitido");
-      }
-      const metadata = await sharp(assetBytes).metadata();
-      const format = metadata.format === "jpeg" ? "jpg" : metadata.format;
-      if (
-        !format ||
-        !["png", "jpg", "webp"].includes(format) ||
-        !metadata.width ||
-        !metadata.height
-      ) {
-        throw new NormativaImportError("Una imagen no tiene un formato o dimensiones admitidos");
-      }
-      assets.set(placeholder, {
-        bytes: assetBytes,
-        sha256: asset.sha256,
-        filename: `normativa-${asset.sha256}.${format}`,
-        contentType: metadata.format === "jpeg" ? "image/jpeg" : `image/${format}`,
-      });
-    }
-    if ([...references].some((reference) => !assets.has(reference))) {
-      throw new NormativaImportError(
-        "Cada imagen del JSON debe tener archivo y SHA256 en el manifiesto",
-      );
-    }
+    const assets = await readAssets(manifestDir, manifest, json);
     documents.push({
       manifest,
       filename: basename(pdfPath),
       bytes,
       json,
-      kind: json.kind,
-      sha256,
+      kind,
+      sha256: pdfSha256,
       assets,
-      checksum: normativaContentChecksum(
+      checksum: articlesChecksum(
         json.articles,
         new Map([...assets].map(([key, asset]) => [key, asset.sha256])),
       ),
@@ -206,8 +219,8 @@ async function reusableAsset(asset: LocalAsset): Promise<MediaRow | undefined> {
       (a, b) =>
         Number(b.status === "READY") - Number(a.status === "READY") || a.id.localeCompare(b.id),
     )[0];
-  if (existing && hash(await getObject(existing.objectKey)) !== asset.sha256) {
-    throw new NormativaImportError("La imagen existente en el bucket no coincide con su SHA256");
+  if (existing && sha256Hex(await getObject(existing.objectKey)) !== asset.sha256) {
+    throw new DocumentImportError("La imagen existente en el bucket no coincide con su SHA256");
   }
   return existing;
 }
@@ -215,21 +228,21 @@ async function reusableAsset(asset: LocalAsset): Promise<MediaRow | undefined> {
 async function persistedChecksum(id: string): Promise<string> {
   const detail = await getDocumentWithArticles(id);
   if (!detail)
-    throw new NormativaImportError("El documento dejó de existir durante la verificación");
+    throw new DocumentImportError("El documento dejó de existir durante la verificación");
   const images = new Map<string, string>();
   for (const article of detail.articles) {
     for (const block of article.blocks) {
       if (block.type !== "image" || images.has(block.assetId)) continue;
       const asset = await getMedia(block.assetId);
       if (!asset || asset.visibility !== "PRIVATE" || asset.status !== "READY") {
-        throw new NormativaImportError(
+        throw new DocumentImportError(
           "El documento existente referencia una imagen privada no disponible",
         );
       }
-      images.set(block.assetId, hash(await getObject(asset.objectKey)));
+      images.set(block.assetId, sha256Hex(await getObject(asset.objectKey)));
     }
   }
-  return normativaContentChecksum(detail.articles, images);
+  return articlesChecksum(detail.articles, images);
 }
 
 async function planDocuments(
@@ -239,17 +252,17 @@ async function planDocuments(
   const rows = await readAllDocuments();
   const planned: PlannedDocument[] = [];
   for (const local of locals) {
-    const existing = matchNormativaDocument(
+    const existing = matchExistingDocument(
       { ...local.manifest, kind: local.kind, sha256: local.sha256 },
       rows,
     );
-    if (existing && hash(await getObject(existing.fileKey)) !== local.sha256) {
-      throw new NormativaImportError("El PDF del bucket no coincide con el original revisado");
+    if (existing && sha256Hex(await getObject(existing.fileKey)) !== local.sha256) {
+      throw new DocumentImportError("El PDF del bucket no coincide con el original revisado");
     }
     const identical = existing
       ? Boolean(existing.contentSha256) && (await persistedChecksum(existing.id)) === local.checksum
       : false;
-    const intent = normativaImportIntent(
+    const intent = documentImportIntent(
       existing ? { status: existing.status, identical } : undefined,
       publish,
     );
@@ -265,16 +278,15 @@ async function planDocuments(
 }
 
 async function requireExistingAdmin(id: string): Promise<Actor> {
-  if (!/^[a-z0-9]{10,40}$/.test(id)) throw new NormativaImportError("El ID del ADMIN no es válido");
+  if (!/^[a-z0-9]{10,40}$/.test(id)) throw new DocumentImportError("El ID del ADMIN no es válido");
   const [member, permissions] = await Promise.all([getMemberSummary(id), listPermissionsFor(id)]);
   if (
-    !member?.canSignIn ||
+    !member?.access ||
     !canParticipate(member.membershipStatus) ||
     !permissions.some((permission) => permission.code === "ADMIN")
   ) {
-    throw new NormativaImportError("El actor debe ser un ADMIN existente y habilitado");
+    throw new DocumentImportError("El actor debe ser un ADMIN existente y habilitado");
   }
-  // Un script no tiene request: el ADMIN que lo corre va sin IP.
   return { personId: id, ip: null };
 }
 
@@ -289,7 +301,7 @@ async function resolveAsset(actor: Actor, asset: LocalAsset): Promise<string> {
       visibility: "PRIVATE",
     });
     await putObject(prepared.key, asset.bytes, asset.contentType);
-    // `requireExistingAdmin` ya comprobó al actor: el alcance se declara como tal (ADR-113 regla 5).
+    // `requireExistingAdmin` ya comprobó al actor: el alcance se declara como tal (ADR-113).
     const confirmed = await confirmUploadAs(
       actor,
       { key: prepared.key, filename: asset.filename, visibility: "PRIVATE", purpose: "media" },
@@ -301,9 +313,7 @@ async function resolveAsset(actor: Actor, asset: LocalAsset): Promise<string> {
   await processMedia(id);
   const ready = await getMedia(id);
   if (!ready || ready.status !== "READY" || ready.visibility !== "PRIVATE") {
-    throw new NormativaImportError(
-      "La imagen no terminó de procesarse; la carga se puede reanudar",
-    );
+    throw new DocumentImportError("La imagen no terminó de procesarse; la carga se puede reanudar");
   }
   return id;
 }
@@ -314,7 +324,7 @@ async function applyDocument(actor: Actor, plan: PlannedDocument): Promise<strin
     const id = plan.existing?.id;
     const expectedContentSha256 = plan.existing?.contentSha256;
     if (!id || !expectedContentSha256 || (await persistedChecksum(id)) !== plan.local.checksum) {
-      throw new NormativaImportError("El contenido cambió después de revisarse; no se publicó");
+      throw new DocumentImportError("El contenido cambió después de revisarse; no se publicó");
     }
     await publishDocumentAs(actor, id, expectedContentSha256);
     return id;
@@ -354,7 +364,7 @@ async function applyDocument(actor: Actor, plan: PlannedDocument): Promise<strin
   };
   await replaceArticlesAs(actor, id, json);
   if ((await persistedChecksum(id)) !== local.checksum) {
-    throw new NormativaImportError(
+    throw new DocumentImportError(
       "La lectura posterior a la carga no coincide con el contenido revisado",
     );
   }
@@ -377,7 +387,7 @@ async function main(): Promise<void> {
     return;
   }
   if (!values.input || (values.publish && !values.apply) || (values.apply && !values["actor-id"])) {
-    throw new NormativaImportError(HELP);
+    throw new DocumentImportError(HELP);
   }
   // Todas las comprobaciones de archivos y del lote preceden a la primera escritura.
   const locals = await readLocalDocuments(resolve(values.input));
@@ -402,7 +412,7 @@ try {
   await main();
 } catch (error) {
   process.stderr.write(
-    `${error instanceof NormativaImportError ? error.message : "No se completó la importación; revisá los archivos, las variables y la conexión del entorno elegido"}\n`,
+    `${error instanceof DocumentImportError ? error.message : "No se completó la importación; revisá los archivos, las variables y la conexión del entorno elegido"}\n`,
   );
   process.exitCode = 1;
 } finally {

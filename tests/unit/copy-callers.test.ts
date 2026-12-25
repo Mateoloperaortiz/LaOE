@@ -1,20 +1,35 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { textos } from "@/shared/copy/textos.generated";
+import { copyCatalog } from "@/shared/copy/textos.generated";
+import { groupBy } from "@/shared/lib/group-by";
+import { HAND_WRITTEN, sourceFiles, type TextFile } from "../helpers/ratchet";
 
-// DT-122: el push de la respuesta a una solicitud salió con el marcador crudo porque el texto y el
-// código que lo usa no nombraban igual la variable. `copy-format.test.ts` comprueba que cada marcador
-// tenga una forma que `fillCopy` reconoce; esta prueba mira el otro lado: lee cada llamada `t("T-…",
-// { … })` del código y compara las claves que pasa con los marcadores de ese texto. Una clave que el
-// texto no trae (`decision` para `{decisión}`) o un marcador que la llamada no pasa dejan el marcador
-// a la vista de quien lee.
+// Compara las claves que pasa cada llamada `t("T-…", { … })` con los marcadores de su texto: si no
+// calzan, el marcador queda a la vista de quien lee. La forma de cada marcador la mira
+// `copy-format.test.ts`.
 
-const ROOT = process.cwd();
 const SOURCES = ["src", "scripts"];
 /** La misma forma de marcador que reemplaza `fillCopy`. */
 const MARKER = /\{([a-zA-Zñáéíóú ]+)\}/g;
+
+/**
+ * Las llamadas que piden el texto sin valores porque lo pasan como plantilla, y otro lo llena o lo
+ * muestra con sus llaves. Una llamada nueva de esas entra acá; una fila que sobra también cae.
+ */
+const TEMPLATES: Record<string, readonly string[]> = {
+  "T-208": ["src/modules/comms/domain/event-emails.ts", "src/modules/comms/domain/templates.ts"],
+  "T-359": [
+    "src/app/admin/documentos/page.tsx",
+    "src/app/admin/medios/page.tsx",
+    "src/app/admin/personas/importar/page.tsx",
+    "src/app/app/ajustes/_ui/PersonalData.tsx",
+  ],
+  "T-754": ["src/app/admin/permanencia/grupos/[id]/page.tsx"],
+  "T-845": ["src/app/admin/permanencia/grupos/[id]/page.tsx"],
+  "T-1118": ["src/app/admin/plantillas/[id]/page.tsx", "src/modules/comms/admin.ts"],
+  "T-3595": ["src/modules/crm/jobs.ts"],
+  "T-5000": ["src/app/_lib/poll-labels.ts"],
+};
 
 interface Mismatch {
   where: string;
@@ -25,31 +40,55 @@ interface Mismatch {
   extra: string[];
 }
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".generated.ts") ? [path] : [];
-  });
-}
-
 function markersOf(code: string): Set<string> | null {
-  const entry = (textos as Record<string, { text: string } | undefined>)[code];
+  const entry = (copyCatalog as Record<string, { text: string } | undefined>)[code];
   if (!entry) {
     return null;
   }
   return new Set([...entry.text.matchAll(MARKER)].map(([, name = ""]) => name.trim()));
 }
 
-/** Las llamadas `t("T-…", { … })` del archivo: cuántas hay y cuáles no calzan con su texto. */
-function callsIn(path: string): { checked: number; mismatches: Mismatch[] } {
-  const text = readFileSync(path, "utf8");
+/**
+ * El código y los valores de una llamada `t("T-…", { … })` o `t("T-…")`, o `null` si el nodo no es una
+ * o si los valores llegan en una variable.
+ */
+function copyCall(node: ts.Node): { code: string; values?: ts.ObjectLiteralExpression } | null {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return null;
+  const [code, values] = node.arguments;
+  if (node.expression.text !== "t" || !code || !ts.isStringLiteralLike(code)) return null;
+  if (!values) return { code: code.text };
+  if (!ts.isObjectLiteralExpression(values)) return null;
+  return { code: code.text, values };
+}
+
+/**
+ * Las claves que pasa la llamada. Con un spread o una clave calculada no se sabe qué más pasa
+ * (`open`): solo se miran las de más.
+ */
+function keysOf(values: ts.ObjectLiteralExpression): { keys: Set<string>; open: boolean } {
+  const names = values.properties.flatMap((property) => {
+    if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property))
+      return [];
+    const { name } = property;
+    return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? [name.text] : [];
+  });
+  return { keys: new Set(names), open: names.length < values.properties.length };
+}
+
+interface Calls {
+  /** Cuántas llamadas pasan valores. */
+  checked: number;
+  mismatches: Mismatch[];
+  /** Los textos con marcadores que el archivo pide sin valores. */
+  templates: { code: string; path: string }[];
+}
+
+function callsIn({ path, text }: TextFile): Calls {
   const mismatches: Mismatch[] = [];
+  const templates: Calls["templates"] = [];
   let checked = 0;
   if (!text.includes('"T-')) {
-    return { checked, mismatches };
+    return { checked, mismatches, templates };
   }
   const source = ts.createSourceFile(
     path,
@@ -60,64 +99,40 @@ function callsIn(path: string): { checked: number; mismatches: Mismatch[] } {
   );
   const visit = (node: ts.Node): void => {
     ts.forEachChild(node, visit);
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isIdentifier(node.expression) ||
-      node.expression.text !== "t"
-    ) {
-      return;
-    }
-    const [code, values] = node.arguments;
-    if (
-      !code ||
-      !ts.isStringLiteralLike(code) ||
-      !values ||
-      !ts.isObjectLiteralExpression(values)
-    ) {
-      return;
-    }
-    const markers = markersOf(code.text);
+    const call = copyCall(node);
+    const markers = call && markersOf(call.code);
     if (!markers) {
       return;
     }
-    checked += 1;
-    const keys = new Set<string>();
-    // Con un spread o una clave calculada no se sabe qué más pasa la llamada: solo se miran las de más.
-    let open = false;
-    for (const property of values.properties) {
-      const name = property.name;
-      if (
-        (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) &&
-        name &&
-        (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
-      ) {
-        keys.add(name.text);
-      } else {
-        open = true;
-      }
+    if (!call.values) {
+      if (markers.size > 0) templates.push({ code: call.code, path });
+      return;
     }
+    checked += 1;
+    const { keys, open } = keysOf(call.values);
     const extra = [...keys].filter((key) => !markers.has(key));
     const missing = open ? [] : [...markers].filter((marker) => !keys.has(marker));
     if (extra.length > 0 || missing.length > 0) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-      mismatches.push({
-        where: `${relative(ROOT, path)}:${line + 1}`,
-        code: code.text,
-        missing,
-        extra,
-      });
+      mismatches.push({ where: `${path}:${line + 1}`, code: call.code, missing, extra });
     }
   };
   visit(source);
-  return { checked, mismatches };
+  return { checked, mismatches, templates };
 }
 
 describe("las variables que el código le pasa a cada texto", () => {
-  it("cada llamada a t() pasa los marcadores de su texto, con el mismo nombre", () => {
-    const results = SOURCES.flatMap((dir) => sourceFiles(join(ROOT, dir))).map(callsIn);
+  it("cada llamada a t() pasa los marcadores de su texto, con el mismo nombre, salvo las que lo piden como plantilla", () => {
+    const results = SOURCES.flatMap((dir) => sourceFiles(dir, HAND_WRITTEN)).map(callsIn);
     const checked = results.reduce((sum, result) => sum + result.checked, 0);
     // Si el recorrido deja de encontrar llamadas, la prueba no puede pasar por vacía.
     expect(checked).toBeGreaterThan(200);
     expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    const templates = groupBy(
+      results.flatMap((result) => result.templates),
+      ({ code }) => code,
+      ({ path }) => path,
+    );
+    expect(Object.fromEntries(templates)).toEqual(TEMPLATES);
   });
 });

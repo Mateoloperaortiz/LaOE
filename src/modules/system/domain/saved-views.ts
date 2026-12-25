@@ -1,0 +1,130 @@
+import { and, asc, eq, or } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { onDuplicate } from "@/db/errors";
+import { requireRow, writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext } from "@/db/tx";
+import { t } from "@/shared/copy";
+import { DomainError } from "@/shared/lib/errors";
+import { savedView } from "../schema";
+
+// Vistas guardadas de las tablas de la Operación (ADR-170): propias o compartidas con quienes
+// pueden abrir esa tabla, que vuelve a exigir su permiso. Solo guardan la dirección, nunca filas.
+
+const SAVED_VIEW_NAME_MAX = 60;
+const SAVED_VIEWS_PER_TABLE = 20;
+const TABLE_PATH = /^\/admin(\/[a-z0-9-]+)+$/;
+const QUERY_MAX = 1000;
+
+interface SavedViewRow {
+  id: string;
+  ownerId: string;
+  basePath: string;
+  name: string;
+  query: string;
+  shared: boolean;
+}
+
+type SavedViewInput = Omit<SavedViewRow, "id" | "ownerId">;
+
+/** Las vistas de una tabla que ve una persona: las suyas y las compartidas, por nombre. */
+export async function listSavedViews(personId: string, basePath: string): Promise<SavedViewRow[]> {
+  return getDb()
+    .select({
+      id: savedView.id,
+      ownerId: savedView.ownerId,
+      basePath: savedView.basePath,
+      name: savedView.name,
+      query: savedView.query,
+      shared: savedView.shared,
+    })
+    .from(savedView)
+    .where(
+      and(
+        eq(savedView.basePath, basePath),
+        or(eq(savedView.ownerId, personId), eq(savedView.shared, true)),
+      ),
+    )
+    .orderBy(asc(savedView.name));
+}
+
+/** La dirección que se guarda: sin el registro abierto, la página ni avisos de un momento. */
+export function savedViewQuery(raw: string): string {
+  const params = new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
+  for (const key of ["editar", "nuevo", "guardado", "error", "pagina", "vista", "lote", "ids"]) {
+    params.delete(key);
+  }
+  params.sort();
+  return params.toString();
+}
+
+async function saveView(ctx: CommandContext, input: SavedViewInput): Promise<{ id: string }> {
+  const ownerId = ctx.actor.personId;
+  if (!ownerId) {
+    throw new DomainError(t("T-032"));
+  }
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > SAVED_VIEW_NAME_MAX) {
+    throw new DomainError(t("T-4932"), "name");
+  }
+  if (!TABLE_PATH.test(input.basePath)) {
+    throw new DomainError(t("T-032"));
+  }
+  const query = savedViewQuery(input.query);
+  if (query.length > QUERY_MAX) {
+    throw new DomainError(t("T-4932"), "name");
+  }
+  const ownViews = await ctx.tx
+    .select({ id: savedView.id })
+    .from(savedView)
+    .where(and(eq(savedView.ownerId, ownerId), eq(savedView.basePath, input.basePath)));
+  if (ownViews.length >= SAVED_VIEWS_PER_TABLE) {
+    throw new DomainError(t("T-4933", { n: SAVED_VIEWS_PER_TABLE }), "name");
+  }
+  const values = { basePath: input.basePath, name, query, shared: input.shared };
+  const row = await writtenRow(
+    ctx.tx
+      .insert(savedView)
+      .values({ ...values, ownerId })
+      .returning({ id: savedView.id })
+      .catch(onDuplicate("saved_view_owner_table_name_unique", t("T-4934"), "name")),
+  );
+  await ctx.audit({
+    action: "saved-view.created",
+    entityType: "saved_view",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
+}
+
+/** Solo quien la guardó la borra; una compartida deja de verse para todos. */
+async function deleteSavedView(ctx: CommandContext, id: string): Promise<void> {
+  const ownerId = ctx.actor.personId;
+  if (!ownerId) {
+    throw new DomainError(t("T-032"));
+  }
+  const row = await requireRow(
+    ctx.tx
+      .delete(savedView)
+      .where(and(eq(savedView.id, id), eq(savedView.ownerId, ownerId)))
+      .returning({ id: savedView.id, name: savedView.name, basePath: savedView.basePath }),
+  );
+  await ctx.audit({
+    action: "saved-view.deleted",
+    entityType: "saved_view",
+    entityId: row.id,
+    before: { basePath: row.basePath, name: row.name },
+  });
+}
+
+/** Al anonimizar a una persona se van sus vistas, también las que compartió. */
+export async function deleteSavedViewsOf(personId: string): Promise<number> {
+  const rows = await getDb()
+    .delete(savedView)
+    .where(eq(savedView.ownerId, personId))
+    .returning({ id: savedView.id });
+  return rows.length;
+}
+
+export const saveViewAs = asCommand(saveView);
+export const deleteSavedViewAs = asCommand(deleteSavedView);

@@ -1,0 +1,83 @@
+import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { attendanceChoices, type OccasionListRow } from "@/modules/participation";
+import type { searchMembersByName } from "@/modules/people";
+import { t, tList } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { LabeledField } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { registerAction } from "../actions";
+
+/** En una asamblea se firman todas las listas o solo una. */
+function AttendanceChoice() {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="font-semibold">{t("T-3577")}</span>
+      <select
+        name="attendanceChoice"
+        defaultValue="FULL"
+        aria-describedby="asistencia-ayuda"
+        className={inputClass}
+      >
+        {attendanceChoices().map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function ManualCheckIn({
+  occasion,
+  q,
+  results,
+}: {
+  occasion: OccasionListRow;
+  q: string;
+  results: Awaited<ReturnType<typeof searchMembersByName>>;
+}) {
+  const [title, register] = tList("T-598");
+  const isAssembly = occasion.kind === "ASSEMBLY";
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <h2 className="text-display-md">{title}</h2>
+      <ActionForm
+        key={q}
+        action={`/admin/ocasiones/${occasion.id}`}
+        method="get"
+        className="flex flex-wrap items-end gap-3"
+      >
+        <LabeledField label={t("T-599")}>
+          <input name="q" defaultValue={q} className={inputClass} />
+        </LabeledField>
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
+      </ActionForm>
+      <FoundPeople q={q} people={results}>
+        {(item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
+          >
+            <span className="font-semibold">{item.fullName.trim()}</span>
+            <RecordForm
+              action={registerAction}
+              className="flex flex-wrap items-end gap-3"
+              hidden={{ occasionId: occasion.id, personId: item.id, back: "consola" }}
+            >
+              {isAssembly ? <AttendanceChoice /> : null}
+              <SubmitButton className="boton-primario">{register}</SubmitButton>
+            </RecordForm>
+          </li>
+        )}
+      </FoundPeople>
+      {isAssembly ? (
+        <p id="asistencia-ayuda" className="max-w-prose text-sm text-tinta-suave">
+          {t("T-3587")}
+        </p>
+      ) : null}
+    </section>
+  );
+}

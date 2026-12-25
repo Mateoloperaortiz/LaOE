@@ -1,26 +1,15 @@
 import ts from "typescript";
+import { nodesIn, parse, type TextFile } from "./ts-source";
 
-// Las tres medidas de la base de pruebas que suma `npm run audit:metrics` (spec #244): cuánto del
-// vaciado está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de
-// simultaneidad no usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué
-// archivos les pasa. Una lectura de `tests/` que no es una medida no vive acá: la de las cargas de
-// `src` sin nombre está en `scripts/lib/test-source-loads.ts`.
+// Las medidas de la base de pruebas que suma `npm run audit:metrics`: cuánto del vaciado está
+// escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no usan
+// un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
 
-export interface TextFile {
-  path: string;
-  text: string;
-}
-
-// Las palabras con las que un título nombra una simultaneidad: las de la spec, más «al tiempo» y
-// «simultáne» sin su tilde, que entraron con el trinquete (#301) sin mover la cuenta de ese día.
+// Las palabras con las que un título nombra una simultaneidad.
 const CONCURRENCY =
   /simult[aá]ne|a la vez|al mismo tiempo|al tiempo|concurren|en paralelo|carrera/iu;
 // Una palabra entera: `person_id`, `termId` y `long-term` no nombran a `person` ni a `term`.
 const WORD = /(?<![A-Za-z0-9_-])[a-z][a-z0-9_]*(?![A-Za-z0-9_-])/g;
-
-export function parse(file: TextFile): ts.SourceFile {
-  return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
-}
 
 /** El texto de cada cadena del código, con los tramos fijos de las plantillas; los imports no cuentan. */
 function stringsOf(file: TextFile): string[] {
@@ -91,10 +80,10 @@ export function insertTargets(files: TextFile[]): { path: string; target: string
   ];
   return files.flatMap((file) =>
     patterns
-      .flatMap(([pattern, target]) =>
+      .flatMap(([pattern, targetOf]) =>
         [...file.text.matchAll(pattern)].map((match) => ({
           path: file.path,
-          target: target(match[1] ?? ""),
+          target: targetOf(match[1] ?? ""),
           line: file.text.slice(0, match.index).split("\n").length,
         })),
       )
@@ -118,7 +107,7 @@ function isTestCall(callee: ts.Expression): boolean {
 
 function testTitles(source: ts.SourceFile): string[] {
   const titles: string[] = [];
-  const visit = (node: ts.Node) => {
+  for (const node of nodesIn(source)) {
     if (ts.isCallExpression(node) && isTestCall(node.expression)) {
       const [title] = node.arguments;
       if (title && ts.isStringLiteralLike(title)) {
@@ -127,18 +116,18 @@ function testTitles(source: ts.SourceFile): string[] {
         titles.push(title.getText(source));
       }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  }
   return titles;
 }
 
 // Lo que fuerza un cruce, por el módulo de `tests/helpers` que lo exporta: `warmPool` abre las
-// conexiones antes de lanzar, y los de candados retienen, ponen el orden o le preguntan a PostgreSQL
-// quién hace cola. `deferred`, `backendPid`, `outcome` y el tipo `Held` salen del mismo módulo y no
-// fuerzan nada. Un ayudante nuevo se suma acá: mientras no esté, el archivo que solo lo usa a él cae.
+// conexiones antes de lanzar, `allAtOnce` lo llama y lanza a todos, y los de candados retienen, ponen
+// el orden o le preguntan a PostgreSQL quién hace cola. `deferred`, `backendPid`, `outcome` y el tipo
+// `Held` salen de ese último módulo y no fuerzan nada. Un ayudante nuevo se suma acá: mientras no
+// esté, el archivo que solo lo usa a él cae.
 const CROSSING_HELPERS: [module: RegExp, names: ReadonlySet<string>][] = [
   [/(^|\/)helpers\/pool$/, new Set(["warmPool"])],
+  [/(^|\/)helpers\/crowd$/, new Set(["allAtOnce"])],
   [
     /(^|\/)helpers\/locks$/,
     new Set([
@@ -192,8 +181,8 @@ function callsCrossingHelper(source: ts.SourceFile): boolean {
 
 /**
  * Las pruebas que nombran una simultaneidad en el título y viven en un archivo que no llama a
- * `warmPool` ni a un ayudante de candados, cada una con su archivo. Por archivo y sobre el título,
- * como la midió la spec: ni condena ni absuelve a una prueba, da un techo.
+ * `warmPool` ni a un ayudante de candados. Mira el archivo y el título: ni condena ni absuelve a
+ * una prueba, da un techo.
  */
 export function unguardedConcurrencyTitles(files: TextFile[]): { path: string; title: string }[] {
   return files.flatMap((file) => {

@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { message } from "@/modules/comms/schema";
 import { grantPermissionAs, setOwnPassword } from "@/modules/identity";
@@ -54,23 +54,19 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// La fábrica escribe filas y no llama comandos: «siempre por comandos» quedó descartado (DT-013).
-// Donde hay un comando equivalente, acá se compara lo que deja cada uno (ADR-124 reglas 5 y 6). Si el
-// comando empieza a escribir otra cosa en la fila y la fábrica no lo sigue, la siembra arma un estado
-// que la casa no produce y esta prueba cae.
-
-const db = () => getDb();
+// La fábrica escribe filas y no llama comandos. Donde hay un comando equivalente, acá se compara lo
+// que deja cada uno (ADR-124). Si el comando empieza a escribir otra cosa en la fila y la fábrica no
+// lo sigue, la siembra arma un estado que la casa no produce y esta prueba cae.
 
 const GRANTOR = "quien.concede@eafit.edu.co";
 const BY_COMMAND = "por.comando@eafit.edu.co";
 const BY_FACTORY = "por.fabrica@eafit.edu.co";
 
-/** Los permisos de una persona sin lo que es propio de cada fila: su id, de quién es y cuándo se dio. */
 async function permissionsOf(personId: string) {
   const rows = await db().select().from(permission).where(eq(permission.personId, personId));
-  return rows.map((row) => ({ ...row, id: null, personId: null, grantedAt: null }));
+  return rows.map((row) => without(row, "id", "personId", "grantedAt"));
 }
 
 afterAll(closeDb);
@@ -137,10 +133,9 @@ describe("la fábrica y grantPermission", () => {
   });
 });
 
-/** Las autorizaciones de una persona sin lo que es propio de cada fila: su id, de quién es y cuándo se dio. */
 async function consentsOf(personId: string) {
   const rows = await db().select().from(consent).where(eq(consent.personId, personId));
-  return rows.map((row) => ({ ...row, id: null, personId: null, acceptedAt: null }));
+  return rows.map((row) => without(row, "id", "personId", "acceptedAt"));
 }
 
 describe("la fábrica y recordConsent", () => {
@@ -178,19 +173,16 @@ describe("la fábrica y createTag", () => {
   beforeEach(truncateAll);
 
   it("dejan la misma fila de una etiqueta sin color", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
 
-    const byCommand = await runCommand({ personId: actor, ip: null }, (ctx) =>
+    const byCommand = await runCommand({ personId: actorId, ip: null }, (ctx) =>
       createTag(ctx, { name: "Por comando" }),
     );
     const byFactory = await seedTag("Por fábrica");
 
-    // Sin lo que es propio de cada fila: su id, su nombre y cuándo se creó.
     const rows = await db().select().from(tag);
     const rowOf = (id: string) =>
-      rows
-        .filter((row) => row.id === id)
-        .map((row) => ({ ...row, id: null, name: null, createdAt: null }));
+      rows.filter((row) => row.id === id).map((row) => without(row, "id", "name", "createdAt"));
     expect(rowOf(byCommand.id)).toHaveLength(1);
     expect(rowOf(byFactory)).toEqual(rowOf(byCommand.id));
   });
@@ -214,9 +206,9 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
   };
 
   it("dejan la misma fila de un término", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
 
-    const byCommand = await runCommand({ personId: actor, ip: null }, (ctx) =>
+    const byCommand = await runCommand({ personId: actorId, ip: null }, (ctx) =>
       createTerm(
         ctx,
         termInputSchema.parse({ code: "2024-2", ...conventionalTermDates("2024-2") }),
@@ -224,7 +216,6 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
     );
     const byFactory = await seedTerm("2025-2");
 
-    // Sin lo que es propio de cada uno: su id, su código, sus fechas y cuándo se creó.
     const rows = await db().select().from(term);
     const rowOf = (id: string) =>
       without(
@@ -240,10 +231,10 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
   });
 
   it("dejan la misma fila de un prospecto, salvo el origen: el comando escribe ADMIN y la fábrica, TEST", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
 
     const byCommand = await createPersonAs(
-      { personId: actor, ip: null },
+      { personId: actorId, ip: null },
       { firstName: "Persona", lastName: "Sintética", email: BY_COMMAND, kind: "STUDENT" },
     );
     const byFactory = await seedPerson(BY_FACTORY, { stage: "PROSPECT" });
@@ -262,13 +253,13 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
   });
 
   it("dejan la misma membresía activa; el evento del alta solo lo deja el comando", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const termId = await seedTerm();
     const committeeId = await seedCommittee("paridad");
     const admitted = await seedPerson(BY_COMMAND, { stage: "APPLICANT" });
     const seeded = await seedPerson(BY_FACTORY);
 
-    const byCommand = await admitPersonAs({ personId: actor, ip: null }, admitted, {
+    const byCommand = await admitPersonAs({ personId: actorId, ip: null }, admitted, {
       termId,
       committeeIds: [committeeId],
     });
@@ -286,22 +277,20 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
     contactConsent: false,
   } as const;
 
-  /** La persona sin lo que es propio de cada una: su id, su correo y cuándo se creó o cambió. */
   const personOf = async (personId: string) => {
     const rows = await db().select().from(person).where(eq(person.id, personId));
     return without(rows[0], "id", "email", "createdAt", "updatedAt");
   };
 
   it("dejan la misma membresía de quien salió, con el último semestre y la época del carné que deja la baja (DT-351)", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const termId = await seedTerm();
     const left = await seedMember(BY_COMMAND, { phone: "3000000000" });
     const seeded = await seedPerson(BY_FACTORY, { stage: "ALUMNI" });
 
-    await endMembershipAs({ personId: actor, ip: null }, left, LEAVING);
+    await endMembershipAs({ personId: actorId, ip: null }, left, LEAVING);
     await seedMembership(seeded, termId, "INACTIVE", { endReason: "RESIGNATION" });
 
-    // Además de lo de siempre, sin la hora de la salida.
     const byCommand = await membershipOf(left, "endedAt");
     expect(byCommand).toMatchObject({
       status: "INACTIVE",
@@ -321,13 +310,13 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
   });
 
   it("dejan la misma membresía de quien entró en un semestre anterior y salió en el vigente, si la fábrica recibe aparte el último semestre", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const termId = await seedTerm();
     const entryTermId = await seedTerm("2025-1");
     const left = await seedVeteran(BY_COMMAND);
     const seeded = await seedPerson(BY_FACTORY, { stage: "ALUMNI" });
 
-    await endMembershipAs({ personId: actor, ip: null }, left, LEAVING);
+    await endMembershipAs({ personId: actorId, ip: null }, left, LEAVING);
     await seedMembership(seeded, entryTermId, "INACTIVE", {
       endReason: "RESIGNATION",
       lastTermId: termId,
@@ -343,13 +332,13 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
   });
 
   it("sin decirle el último semestre, la fábrica escribe el de ingreso: es la membresía de una baja que nombra ese semestre como el último", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     await seedTerm();
     const entryTermId = await seedTerm("2025-1");
     const left = await seedVeteran(BY_COMMAND);
     const seeded = await seedPerson(BY_FACTORY, { stage: "ALUMNI" });
 
-    await endMembershipAs({ personId: actor, ip: null }, left, {
+    await endMembershipAs({ personId: actorId, ip: null }, left, {
       ...LEAVING,
       lastTermId: entryTermId,
     });
@@ -378,9 +367,9 @@ describe("la fábrica y los comandos de las cuatro tablas de partida", () => {
       walletEpoch: 1,
     };
     expect(await membershipOf(dated)).toMatchObject({ ...left, endedAt });
-    const now = await membershipOf(undated);
-    expect(now).toMatchObject(left);
-    expect((now.endedAt as Date).getTime()).toBeGreaterThanOrEqual(before);
+    const undatedMembership = await membershipOf(undated);
+    expect(undatedMembership).toMatchObject(left);
+    expect(undatedMembership.endedAt?.getTime()).toBeGreaterThanOrEqual(before);
   });
 
   it("el motivo de salida, el último semestre y la fecha de salida son de una inactiva: con otro estado la fábrica lanza, dice qué hacer y no siembra la membresía (DT-382, DT-397)", async () => {
@@ -452,9 +441,9 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       .where(eq(committeeRoleAssignment.personId, personId))
       .orderBy(asc(committeeRoleAssignment.roleCode));
     return {
-      pertenencia: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
+      membership: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
       // La hora del cierre es propia de cada fila; que el cargo esté cerrado o vivo, no.
-      cargos: roles.map((row) => ({
+      roles: roles.map((row) => ({
         ...without(
           row,
           "id",
@@ -465,7 +454,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
           "endedAt",
           "createdAt",
         ),
-        cerrado: row.endedAt !== null,
+        closed: row.endedAt !== null,
       })),
     };
   }
@@ -484,7 +473,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       principal: "GENERAL",
     },
     {
-      // Con dos cargos directivos, uno tiene que ser codirección (Regl. art. 27; ADR-060 regla 11).
+      // Con dos cargos directivos, uno tiene que ser codirección (Regl. art. 27; ADR-060).
       caso: "un segundo cargo de mayor orden, que no pasa a ser el principal",
       roles: [
         { roleCode: "FINANCIERO", coDirector: false },
@@ -507,7 +496,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     roles,
     principal,
   }) => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const termId = await seedTerm();
     const byCommand = await seedVeteran(BY_COMMAND);
     const byFactory = await seedVeteran(BY_FACTORY);
@@ -517,7 +506,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     await seedCommitteeMembership(byCommand, forCommand, termId);
     const seat = await seedCommitteeMembership(byFactory, forFactory, termId);
 
-    await setCommitteeMembershipsAs({ personId: actor, ip: null }, byCommand, termId, [
+    await setCommitteeMembershipsAs({ personId: actorId, ip: null }, byCommand, termId, [
       { committeeId: forCommand, roles },
     ]);
     for (const role of roles) {
@@ -525,13 +514,13 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     }
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: principal });
-    expect(named.cargos).toHaveLength(roles.length);
+    expect(named.membership).toMatchObject({ roleCode: principal });
+    expect(named.roles).toHaveLength(roles.length);
     expect(await seatOf(byFactory)).toEqual(named);
   });
 
   it("dejan el mismo cargo principal en una pertenencia con un cargo cerrado de menor orden: el cerrado no cuenta (DT-354)", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const termId = await seedTerm();
     const byCommand = await seedVeteran(BY_COMMAND);
     const byFactory = await seedVeteran(BY_FACTORY);
@@ -539,8 +528,8 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     const forFactory = await seedCommittee("paridad-fabrica");
     await seedCommitteeMembership(byCommand, forCommand, termId);
     const seat = await seedCommitteeMembership(byFactory, forFactory, termId);
-    const name = (personId: string, committeeId: string, roleCodes: string[]) =>
-      setCommitteeMembershipsAs({ personId: actor, ip: null }, personId, termId, [
+    const assignRoles = (personId: string, committeeId: string, roleCodes: string[]) =>
+      setCommitteeMembershipsAs({ personId: actorId, ip: null }, personId, termId, [
         { committeeId, roles: roleCodes.map((roleCode) => ({ roleCode, coDirector: false })) },
       ]);
     // El cargo cerrado lo deja el comando por los dos caminos, porque la fábrica no cierra cargos:
@@ -549,18 +538,18 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       [byCommand, forCommand],
       [byFactory, forFactory],
     ] as const) {
-      await name(personId, committeeId, ["LOGISTICA"]);
-      await name(personId, committeeId, []);
+      await assignRoles(personId, committeeId, ["LOGISTICA"]);
+      await assignRoles(personId, committeeId, []);
     }
 
-    await name(byCommand, forCommand, ["GESTION_HUMANA"]);
+    await assignRoles(byCommand, forCommand, ["GESTION_HUMANA"]);
     await seedCommitteeRole(seat, "GESTION_HUMANA");
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: "GESTION_HUMANA" });
-    expect(named.cargos).toMatchObject([
-      { roleCode: "GESTION_HUMANA", cerrado: false },
-      { roleCode: "LOGISTICA", cerrado: true },
+    expect(named.membership).toMatchObject({ roleCode: "GESTION_HUMANA" });
+    expect(named.roles).toMatchObject([
+      { roleCode: "GESTION_HUMANA", closed: false },
+      { roleCode: "LOGISTICA", closed: true },
     ]);
     expect(await seatOf(byFactory)).toEqual(named);
   });
@@ -594,21 +583,18 @@ describe("la fábrica y setOwnPassword", () => {
 
     expect(await setOwn(FIRST, "")).toMatchObject({ ok: true });
     await seedCredential(byFactory, FIRST);
-    const first = {
-      comando: await credentialOf(byCommand),
-      fábrica: await credentialOf(byFactory),
-    };
-    expect(await verifyPassword(first.comando.passwordHash, FIRST)).toBe(true);
-    expect(await verifyPassword(first.fábrica.passwordHash, FIRST)).toBe(true);
+    const commandBefore = await credentialOf(byCommand);
+    const factoryBefore = await credentialOf(byFactory);
+    expect(await verifyPassword(commandBefore.passwordHash, FIRST)).toBe(true);
+    expect(await verifyPassword(factoryBefore.passwordHash, FIRST)).toBe(true);
 
     expect(await setOwn(SECOND, FIRST)).toMatchObject({ ok: true });
     await seedCredential(byFactory, SECOND);
 
-    for (const [who, personId] of [
-      ["comando", byCommand],
-      ["fábrica", byFactory],
+    for (const [who, personId, before] of [
+      ["comando", byCommand, commandBefore],
+      ["fábrica", byFactory, factoryBefore],
     ] as const) {
-      const before = first[who];
       const after = await credentialOf(personId);
       expect(after.id, who).toBe(before.id);
       expect(after.createdAt, who).toEqual(before.createdAt);
@@ -623,14 +609,13 @@ describe("la fábrica y createSegment", () => {
   beforeEach(truncateAll);
 
   it("dejan un segmento sin filtro que se lee igual; el comando escribe además cada filtro con su valor por defecto y quién lo creó", async () => {
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
 
-    const byCommand = await runCommand({ personId: actor, ip: null }, (ctx) =>
+    const byCommand = await runCommand({ personId: actorId, ip: null }, (ctx) =>
       createSegment(ctx, segmentInputSchema.parse({ name: "Por comando" })),
     );
     const byFactory = await seedSegment("Por fábrica");
 
-    // Sin lo que es propio de cada fila: su id, su nombre y cuándo se creó.
     const rows = await db().select().from(segment);
     const rowOf = (id: string) =>
       without(
@@ -642,7 +627,7 @@ describe("la fábrica y createSegment", () => {
       );
     const command = rowOf(byCommand.id);
     const factory = rowOf(byFactory);
-    expect(command).toMatchObject({ createdById: actor, filter: segmentFilterSchema.parse({}) });
+    expect(command).toMatchObject({ createdById: actorId, filter: segmentFilterSchema.parse({}) });
     expect(factory).toEqual({ ...command, createdById: null, filter: {} });
     // Los valores por defecto los pone la lectura, que valida el filtro guardado.
     expect(segmentFilterSchema.parse(factory.filter)).toEqual(command.filter);
@@ -654,11 +639,11 @@ describe("la fábrica y el guardado de un reto", () => {
 
   it("dejan la misma pregunta de una trivia", async () => {
     await seedTerm();
-    const actor = await seedMember(GRANTOR);
+    const actorId = await seedMember(GRANTOR);
     const question = { prompt: "¿Pregunta?", options: ["Sí", "No"], correctIndex: 0 };
     const draft = (title: string, questions: (typeof question)[]) =>
       createChallengeAs(
-        { personId: actor, ip: null },
+        { personId: actorId, ip: null },
         {
           kind: "TRIVIA",
           title,
@@ -678,14 +663,13 @@ describe("la fábrica y el guardado de un reto", () => {
     const byFactory = await draft("Trivia por fábrica", []);
     await seedQuestion(byFactory.id);
 
-    // Sin lo que es propio de cada fila: su id, de qué reto es y cuándo se creó.
     const rows = await db().select().from(challengeQuestion);
-    const of = (challengeId: string) =>
+    const questionsOf = (challengeId: string) =>
       rows
         .filter((row) => row.challengeId === challengeId)
         .map((row) => without(row, "id", "challengeId", "createdAt"));
-    expect(of(byCommand.id)).toHaveLength(1);
-    expect(of(byFactory.id)).toEqual(of(byCommand.id));
+    expect(questionsOf(byCommand.id)).toHaveLength(1);
+    expect(questionsOf(byFactory.id)).toEqual(questionsOf(byCommand.id));
   });
 });
 

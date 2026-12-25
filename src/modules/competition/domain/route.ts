@@ -1,28 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { competitionTeam } from "../schema";
-import { getCompetitionBySlug, listRouteStops } from "./reads";
+import { publicMemo } from "./public-memo";
+import { getCompetitionBySlug } from "./reads";
 import { ROUTE_VERSION, type TeamRoute, teamRouteSchema } from "./route-pure";
+import { listRouteStops } from "./schedule-reads";
 
-// El recorrido público de un equipo (ADR-097). Como la vitrina (ADR-090 regla 3), el proceso guarda
-// el último resultado 3 segundos por equipo y comparte la consulta en curso.
-
-const MEMO_MS = 3000;
-
-interface Entry {
-  at: number;
-  value: Promise<Omit<TeamRoute, "serverNow"> | null>;
-}
-
-const memo = new Map<string, Entry>();
-
-/** Al guardar se suelta lo vencido (ADR-122 regla 10). El slug lo escribe quien pide: sin esto, cada
- *  uno que no existe dejaba una entrada hasta el reinicio. Lo vencido ya no le ahorra nada a nadie. */
-function dropExpired(now: Date): void {
-  for (const [key, entry] of memo) {
-    if (now.getTime() - entry.at >= MEMO_MS) memo.delete(key);
-  }
-}
+const memo = publicMemo<Omit<TeamRoute, "serverNow"> | null>();
 
 async function build(slug: string, number: number): Promise<Omit<TeamRoute, "serverNow"> | null> {
   const row = await getCompetitionBySlug(slug);
@@ -52,22 +36,9 @@ export async function getTeamRoute(
   number: number,
   now = new Date(),
 ): Promise<TeamRoute | null> {
-  const key = `${slug}:${number}`;
-  const cached = memo.get(key);
-  const fresh = cached && now.getTime() - cached.at < MEMO_MS;
-  const entry: Entry = fresh && cached ? cached : { at: now.getTime(), value: build(slug, number) };
-  if (!fresh) {
-    dropExpired(now);
-    memo.set(key, entry);
-    entry.value.catch(() => memo.delete(key));
-  }
-  const body = await entry.value;
+  const body = await memo.read(`${slug}:${number}`, now, () => build(slug, number));
   return body ? teamRouteSchema.parse({ ...body, serverNow: now.toISOString() }) : null;
 }
 
-/** Solo para pruebas: vacía el memo y dice cuántas entradas tenía. */
-export function clearRouteMemo(): number {
-  const held = memo.size;
-  memo.clear();
-  return held;
-}
+/** Solo para pruebas. */
+export const clearRouteMemo = memo.clear;

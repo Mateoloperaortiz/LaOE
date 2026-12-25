@@ -5,9 +5,9 @@ import {
   assemblyStatusFor,
   findCheckIn,
   hostCheckInAs,
-  listApprovedCheckInsForPersonInTerm,
   listAssemblyRepresentation,
-  listExcusedCheckInsForPersonInTerm,
+  listAttendedOccasionIdsForPersonInTerm,
+  listExcusedOccasionIdsForPersonInTerm,
 } from "@/modules/participation";
 import { listEntriesFor } from "@/modules/participation/domain/ledger";
 import { setRepresentativeAs } from "@/modules/people";
@@ -40,7 +40,20 @@ async function fixture() {
   });
   const term = await getTerm(termId);
   if (!term) throw new Error("Falta el término de prueba");
-  return { termId, term, adminId, personId, assembly, admin: { personId: adminId, ip: null } };
+  return {
+    termId,
+    term,
+    personId,
+    assembly,
+    admin: { personId: adminId, ip: null },
+    /** Cada prueba le agrega si es parcial y su toma. */
+    checkIn: {
+      occasionId: assembly.id,
+      personId,
+      personName: "Persona de prueba",
+      source: "ADMIN" as const,
+    },
+  };
 }
 
 describe("asistencia parcial y excusa independiente", () => {
@@ -48,94 +61,90 @@ describe("asistencia parcial y excusa independiente", () => {
   afterAll(closeDb);
 
   it("registra la toma parcial y la muestra sin acreditar la asamblea completa", async () => {
-    const f = await fixture();
-    await hostCheckInAs(f.admin, {
-      occasionId: f.assembly.id,
-      personId: f.personId,
-      personName: "Persona de prueba",
-      source: "ADMIN",
+    const scene = await fixture();
+    await hostCheckInAs(scene.admin, {
+      ...scene.checkIn,
       attendanceExtent: "PARTIAL",
       attendanceList: "SECOND",
     });
 
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "APPROVED",
       attendanceExtent: "PARTIAL",
       attendanceList: "SECOND",
     });
-    expect((await assemblyStatusFor(f.personId, f.term)).compliance).toMatchObject({
+    expect((await assemblyStatusFor(scene.personId, scene.term)).compliance).toMatchObject({
       compliant: false,
       ordinaryAttended: 0,
       attendedTotal: 0,
     });
-    expect(await listApprovedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([]);
-    expect(await listEntriesFor(f.personId, f.termId)).toEqual([]);
+    expect(await listAttendedOccasionIdsForPersonInTerm(scene.personId, scene.termId)).toEqual([]);
+    expect(await listEntriesFor(scene.personId, scene.termId)).toEqual([]);
   });
 
   it("presentar, rechazar y aprobar la excusa conserva la presencia parcial y su toma", async () => {
-    const f = await fixture();
-    await hostCheckInAs(f.admin, {
-      occasionId: f.assembly.id,
-      personId: f.personId,
-      personName: "Persona de prueba",
-      source: "ADMIN",
+    const scene = await fixture();
+    await hostCheckInAs(scene.admin, {
+      ...scene.checkIn,
       attendanceExtent: "PARTIAL",
       attendanceList: "FIRST",
     });
     const payload = {
-      occasionId: f.assembly.id,
+      occasionId: scene.assembly.id,
       cause: "ACADEMIC",
       reason: "Evaluación académica durante la segunda parte",
     };
-    const first = await createRequestAs({ personId: f.personId, ip: null }, "EXCUSE", payload);
+    const first = await createRequestAs({ personId: scene.personId, ip: null }, "EXCUSE", payload);
     expect(
-      (await listRequestsByPerson(f.personId)).find((row) => row.id === first.id)?.status,
+      (await listRequestsByPerson(scene.personId)).find((row) => row.id === first.id)?.status,
     ).toBe("PENDING");
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "APPROVED",
       attendanceExtent: "PARTIAL",
       attendanceList: "FIRST",
     });
-    await decideRequestAs(f.admin, first.id, {
+    await decideRequestAs(scene.admin, first.id, {
       decision: "REJECTED",
       reason: "Falta el soporte académico",
     });
-    expect((await assemblyStatusFor(f.personId, f.term)).compliance.compliant).toBe(false);
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    expect((await assemblyStatusFor(scene.personId, scene.term)).compliance.compliant).toBe(false);
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "APPROVED",
       attendanceExtent: "PARTIAL",
       attendanceList: "FIRST",
     });
 
-    const second = await createRequestAs({ personId: f.personId, ip: null }, "EXCUSE", payload);
-    await decideRequestAs(f.admin, second.id, { decision: "APPROVED" });
+    const second = await createRequestAs({ personId: scene.personId, ip: null }, "EXCUSE", payload);
+    await decideRequestAs(scene.admin, second.id, { decision: "APPROVED" });
     expect(
-      (await listRequestsByPerson(f.personId)).find((row) => row.id === second.id)?.status,
+      (await listRequestsByPerson(scene.personId)).find((row) => row.id === second.id)?.status,
     ).toBe("APPROVED");
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "EXCUSED",
       attendanceExtent: "PARTIAL",
       attendanceList: "FIRST",
     });
-    expect((await assemblyStatusFor(f.personId, f.term)).compliance).toMatchObject({
+    expect((await assemblyStatusFor(scene.personId, scene.term)).compliance).toMatchObject({
       compliant: true,
       ordinaryAttended: 0,
       attendedTotal: 0,
     });
-    expect(await listApprovedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([]);
-    expect(await listExcusedCheckInsForPersonInTerm(f.personId, f.termId)).toEqual([f.assembly.id]);
-    expect(await listEntriesFor(f.personId, f.termId)).toEqual([]);
+    expect(await listAttendedOccasionIdsForPersonInTerm(scene.personId, scene.termId)).toEqual([]);
+    expect(await listExcusedOccasionIdsForPersonInTerm(scene.personId, scene.termId)).toEqual([
+      scene.assembly.id,
+    ]);
+    expect(await listEntriesFor(scene.personId, scene.termId)).toEqual([]);
   });
 
   it("una excusa sin presencia previa no inventa una asistencia completa", async () => {
-    const f = await fixture();
-    const submitted = await createRequestAs({ personId: f.personId, ip: null }, "EXCUSE", {
-      occasionId: f.assembly.id,
+    const scene = await fixture();
+    const submitted = await createRequestAs({ personId: scene.personId, ip: null }, "EXCUSE", {
+      occasionId: scene.assembly.id,
       cause: "WORK",
       reason: "Turno de trabajo durante la asamblea",
     });
-    await decideRequestAs(f.admin, submitted.id, { decision: "APPROVED" });
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    await decideRequestAs(scene.admin, submitted.id, { decision: "APPROVED" });
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "EXCUSED",
       attendanceExtent: null,
       attendanceList: null,
@@ -143,21 +152,16 @@ describe("asistencia parcial y excusa independiente", () => {
   });
 
   it("una asistencia completa sigue sin admitir excusa sobre la misma asamblea", async () => {
-    const f = await fixture();
-    await hostCheckInAs(f.admin, {
-      occasionId: f.assembly.id,
-      personId: f.personId,
-      personName: "Persona de prueba",
-      source: "ADMIN",
-    });
+    const scene = await fixture();
+    await hostCheckInAs(scene.admin, scene.checkIn);
     await expect(
-      createRequestAs({ personId: f.personId, ip: null }, "EXCUSE", {
-        occasionId: f.assembly.id,
+      createRequestAs({ personId: scene.personId, ip: null }, "EXCUSE", {
+        occasionId: scene.assembly.id,
         cause: "WORK",
         reason: "Turno de trabajo",
       }),
     ).rejects.toThrow(t("T-2223"));
-    expect(await findCheckIn(f.assembly.id, f.personId)).toMatchObject({
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toMatchObject({
       status: "APPROVED",
       attendanceExtent: "FULL",
       attendanceList: null,
@@ -165,37 +169,34 @@ describe("asistencia parcial y excusa independiente", () => {
   });
 
   it("una representante parcial no acredita al comité; su excusa aceptada lo deja justificado", async () => {
-    const f = await fixture();
+    const scene = await fixture();
     const committeeId = await seedCommittee("comite-parcial", "Comité de prueba");
-    await seedCommitteeMembership(f.personId, committeeId, f.termId);
-    await setRepresentativeAs(f.admin, {
+    await seedCommitteeMembership(scene.personId, committeeId, scene.termId);
+    await setRepresentativeAs(scene.admin, {
       committeeId,
-      personId: f.personId,
-      termId: f.termId,
+      personId: scene.personId,
+      termId: scene.termId,
       role: "TITULAR",
     });
-    await hostCheckInAs(f.admin, {
-      occasionId: f.assembly.id,
-      personId: f.personId,
-      personName: "Persona de prueba",
-      source: "ADMIN",
+    await hostCheckInAs(scene.admin, {
+      ...scene.checkIn,
       attendanceExtent: "PARTIAL",
       attendanceList: "SECOND",
     });
     await drainOutbox();
-    expect((await listAssemblyRepresentation(f.termId)).get(f.assembly.id)).toMatchObject({
+    expect((await listAssemblyRepresentation(scene.termId)).get(scene.assembly.id)).toMatchObject({
       total: 1,
       represented: 0,
       excused: 0,
     });
-    const submitted = await createRequestAs({ personId: f.personId, ip: null }, "EXCUSE", {
-      occasionId: f.assembly.id,
+    const submitted = await createRequestAs({ personId: scene.personId, ip: null }, "EXCUSE", {
+      occasionId: scene.assembly.id,
       cause: "ACADEMIC",
       reason: "Evaluación académica durante la primera parte",
     });
-    await decideRequestAs(f.admin, submitted.id, { decision: "APPROVED" });
+    await decideRequestAs(scene.admin, submitted.id, { decision: "APPROVED" });
     await drainOutbox();
-    expect((await listAssemblyRepresentation(f.termId)).get(f.assembly.id)).toMatchObject({
+    expect((await listAssemblyRepresentation(scene.termId)).get(scene.assembly.id)).toMatchObject({
       total: 1,
       represented: 0,
       excused: 1,
@@ -203,36 +204,32 @@ describe("asistencia parcial y excusa independiente", () => {
   });
 
   it("rechaza una parcial sin toma y una completa con toma parcial, sin crear un registro", async () => {
-    const f = await fixture();
-    const base = {
-      occasionId: f.assembly.id,
-      personId: f.personId,
-      personName: "Persona de prueba",
-      source: "ADMIN" as const,
-    };
-    await expect(hostCheckInAs(f.admin, { ...base, attendanceExtent: "PARTIAL" })).rejects.toThrow(
-      t("T-3592"),
-    );
+    const scene = await fixture();
     await expect(
-      hostCheckInAs(f.admin, { ...base, attendanceExtent: "FULL", attendanceList: "FIRST" }),
+      hostCheckInAs(scene.admin, { ...scene.checkIn, attendanceExtent: "PARTIAL" }),
+    ).rejects.toThrow(t("T-3592"));
+    await expect(
+      hostCheckInAs(scene.admin, {
+        ...scene.checkIn,
+        attendanceExtent: "FULL",
+        attendanceList: "FIRST",
+      }),
     ).rejects.toThrow(t("T-3593"));
-    expect(await findCheckIn(f.assembly.id, f.personId)).toBeNull();
+    expect(await findCheckIn(scene.assembly.id, scene.personId)).toBeNull();
   });
 
   it("la captura parcial se limita a asambleas y no modifica una actividad", async () => {
-    const f = await fixture();
-    const activity = await seedOccasion(f.termId, { points: 10, status: "CLOSED" });
+    const scene = await fixture();
+    const activity = await seedOccasion(scene.termId, { points: 10, status: "CLOSED" });
     await expect(
-      hostCheckInAs(f.admin, {
+      hostCheckInAs(scene.admin, {
+        ...scene.checkIn,
         occasionId: activity.id,
-        personId: f.personId,
-        personName: "Persona de prueba",
-        source: "ADMIN",
         attendanceExtent: "PARTIAL",
         attendanceList: "FIRST",
       }),
     ).rejects.toThrow(t("T-3591"));
-    expect(await findCheckIn(activity.id, f.personId)).toBeNull();
-    expect(await listEntriesFor(f.personId, f.termId)).toEqual([]);
+    expect(await findCheckIn(activity.id, scene.personId)).toBeNull();
+    expect(await listEntriesFor(scene.personId, scene.termId)).toEqual([]);
   });
 });

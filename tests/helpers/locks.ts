@@ -1,6 +1,8 @@
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { person } from "@/modules/people/schema";
+import { term } from "@/modules/terms/schema";
 
 // Candados retenidos a propósito. Lanzar dos solicitudes a la vez no fija cuál entra primero: la prueba
 // deja una transacción escrita y sin confirmar, le pregunta a PostgreSQL si la otra ya hace cola y
@@ -41,6 +43,32 @@ export async function holdTransaction(take: (tx: Tx) => Promise<unknown>): Promi
   return { pid: await ready.promise, release: () => release.resolve(), done };
 }
 
+/** Retiene la fila de la persona: quien le escriba algo a ella, o que la referencie, se detiene ahí. */
+export function holdPerson(personId: string): Promise<Held> {
+  return holdTransaction((tx) =>
+    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
+  );
+}
+
+/** Cuáles de esas personas puede tomar otra transacción ahora mismo: las retenidas no aparecen. */
+export function freePersons(personIds: string[]): Promise<string[]> {
+  return getDb().transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: person.id })
+      .from(person)
+      .where(inArray(person.id, personIds))
+      .for("update", { skipLocked: true });
+    return rows.map((row) => row.id);
+  });
+}
+
+/** Retiene la fila del término, como la retiene su cierre. */
+export function holdTerm(termId: string): Promise<Held> {
+  return holdTransaction((tx) =>
+    tx.select({ id: term.id }).from(term).where(eq(term.id, termId)).for("update"),
+  );
+}
+
 /** Deja un comando escrito y sin confirmar hasta soltarlo: fija cuál de los dos entra primero. */
 export async function holdCommand(
   actor: Actor,
@@ -57,7 +85,6 @@ export async function holdCommand(
   return { pid: await ready.promise, release: () => release.resolve(), done };
 }
 
-/** Cuántas conexiones esperan un candado de la transacción indicada, según PostgreSQL. */
 export async function waitingOn(pid: number): Promise<number> {
   const result = await getDb().execute<{ n: number }>(sql`
     select count(*)::int as n from pg_stat_activity
@@ -67,9 +94,9 @@ export async function waitingOn(pid: number): Promise<number> {
 }
 
 /**
- * Cuántas de las conexiones que esperan a la transacción indicada ya escribieron en `table`: quien
- * inserta, actualiza o borra retiene `RowExclusiveLock` sobre la tabla hasta confirmar. Dice qué hizo
- * un comando antes de pedir el candado en el que espera, sin tocar `src`.
+ * Cuántas de las conexiones que esperan a `pid` ya escribieron en `table`: quien escribe retiene
+ * `RowExclusiveLock` sobre la tabla hasta confirmar. Dice qué hizo un comando antes del candado en
+ * el que espera.
  */
 export async function waitingWithWritesTo(pid: number, table: string): Promise<number> {
   const result = await getDb().execute<{ n: number }>(sql`
@@ -94,9 +121,29 @@ export async function waitingForLock(): Promise<number> {
   return result.rows[0]?.n ?? 0;
 }
 
+/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
+export function launch<T>(running: Promise<T>): Promise<T> {
+  void running.catch(() => undefined);
+  return running;
+}
+
+/** Espera a que `count` conexiones hagan cola por un candado; `false` si `running` termina antes. */
+export async function queuedForLock(count: number, running: Promise<unknown>): Promise<boolean> {
+  const seen = { over: false, queued: false };
+  const finish = () => {
+    seen.over = true;
+  };
+  void running.then(finish, finish);
+  await until(async () => {
+    seen.queued = !seen.over && (await waitingForLock()) >= count;
+    return seen.over || seen.queued;
+  }, `Ninguna espera llegó a ${count} conexiones en cola por un candado`);
+  return seen.queued;
+}
+
 async function until(check: () => Promise<boolean>, otherwise: string): Promise<void> {
   // Cuenta intentos y no milisegundos: hay pruebas que congelan `Date`.
-  for (let attempt = 0; attempt < 300; attempt += 1) {
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
     if (await check()) {
       return;
     }
@@ -116,21 +163,17 @@ export async function firstThenSecond<A, B>(
   second: () => Promise<B>,
 ): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
   const running: Promise<unknown>[] = [];
-  const launch = <T>(command: () => Promise<T>): Promise<T> => {
-    const promise = command();
-    void promise.catch(() => undefined);
-    running.push(promise);
-    return promise;
-  };
   try {
-    const a = launch(first);
+    const firstRun = launch(first());
+    running.push(firstRun);
     await until(
       async () => (await waitingOn(held.pid)) === 1,
       "El primer comando no llegó a esperar lo retenido",
     );
-    const b = launch(second);
+    const secondRun = launch(second());
+    running.push(secondRun);
     const early: { outcome: string | null } = { outcome: null };
-    void b.then(
+    void secondRun.then(
       () => {
         early.outcome = "ok";
       },
@@ -147,7 +190,7 @@ export async function firstThenSecond<A, B>(
     }
     held.release();
     await held.done;
-    return await Promise.allSettled([a, b]);
+    return await Promise.allSettled([firstRun, secondRun]);
   } finally {
     held.release();
     await Promise.allSettled([held.done, ...running]);
@@ -155,10 +198,8 @@ export async function firstThenSecond<A, B>(
 }
 
 /**
- * Cómo termina `command` mientras `held` sigue retenido: «ok» o el mensaje de su error si no
- * necesitó nada de lo retenido, y «hizo cola» si PostgreSQL lo ve esperándolo. No espera tiempo: cada
- * vuelta es una consulta, y sale cuando el comando termina o cuando hace cola. Quien llama suelta
- * `held` después.
+ * Cómo termina `command` mientras `held` sigue retenido: «ok», el mensaje de su error o «hizo cola»
+ * si PostgreSQL lo ve esperándolo. Antes de volver suelta `held` y espera a los dos.
  */
 export async function whileHeld(held: Held, command: () => Promise<unknown>): Promise<string> {
   const settled: { outcome: string | null } = { outcome: null };
@@ -183,10 +224,7 @@ export async function whileHeld(held: Held, command: () => Promise<unknown>): Pr
   }
 }
 
-/**
- * `whileHeld` y, además, cómo terminó el comando una vez suelto `held`: para la prueba que quiere ver
- * que hizo cola y también con qué respondió después de volver a leer lo que el otro dejó escrito.
- */
+/** `whileHeld` y, además, cómo terminó el comando una vez suelto `held`. */
 export async function heldThenSettled<T>(
   held: Held,
   command: () => Promise<T>,
@@ -195,11 +233,38 @@ export async function heldThenSettled<T>(
   const during = await whileHeld(held, async () => {
     settled.push(...(await Promise.allSettled([command()])));
   });
+  // Si lo retenido no llegó a confirmar, no hubo cruce que mirar: que caiga con su error.
+  await held.done;
   const [after] = settled;
   if (!after) {
     throw new Error("El comando no llegó a terminar");
   }
   return { during, after };
+}
+
+/**
+ * Lanza `command`, espera a que se detenga en lo que `held` retiene, corre `meanwhile` en ese rato y
+ * recién entonces suelta. Devuelve cómo terminó; si no llegó a esperar, falla.
+ */
+export async function queuedWhile<T>(
+  held: Held,
+  command: () => Promise<T>,
+  meanwhile: () => unknown,
+): Promise<PromiseSettledResult<T>> {
+  const running = launch(command());
+  try {
+    await until(
+      async () => (await waitingOn(held.pid)) === 1,
+      "El comando no llegó a esperar lo retenido",
+    );
+    await meanwhile();
+  } finally {
+    held.release();
+    await Promise.allSettled([held.done, running]);
+  }
+  await held.done;
+  const [result] = await Promise.allSettled([running]);
+  return result;
 }
 
 /** «ok» o el mensaje del error, con su causa: el del driver trae ahí lo que dijo PostgreSQL. */
@@ -211,3 +276,6 @@ export function outcome(result: PromiseSettledResult<unknown>): string {
   const cause = error.cause instanceof Error ? ` <- ${error.cause.message}` : "";
   return `${error.message}${cause}`;
 }
+
+export const rejectionsOf = (outcomes: PromiseSettledResult<unknown>[]): unknown[] =>
+  outcomes.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));

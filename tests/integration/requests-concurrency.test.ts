@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { requestDecided, requestWithdrawn } from "@/domain-events/crm";
 import { createRequestAs, decideRequestAs, getRequest, withdrawRequestAs } from "@/modules/crm";
 import { request, task } from "@/modules/crm/schema";
@@ -13,7 +13,6 @@ import {
   membership,
   membershipEvent,
 } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { findTermByCode, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -27,21 +26,21 @@ import {
 } from "../factories";
 import {
   firstThenSecond,
+  heldThenSettled,
   holdCommand,
   holdTransaction,
   outcome,
-  waitingOn,
+  rejectionsOf,
   whileHeld,
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { auditRows, outboxRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// DT-148: decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
-// pendiente. Estas pruebas los llaman a la vez: aprobar un retiro da de baja, así que una segunda
-// decisión que no esperara repetiría la auditoría y el correo, y un retiro de la solicitud que no
-// esperara dejaría a la persona dada de baja con su solicitud «retirada».
-
-const db = () => getDb();
+// Decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
+// pendiente. Aprobar un retiro da de baja: una segunda decisión que no esperara repetiría la
+// auditoría y el correo, y un retiro de la solicitud que no esperara dejaría a la persona dada de
+// baja con su solicitud «retirada».
 
 async function resignation(email: string) {
   const termId = await seedTerm();
@@ -62,18 +61,6 @@ async function reviewer(email: string) {
   return { personId: await seedMember(email), ip: null };
 }
 
-function audits(action: string, entityId: string) {
-  return db()
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.action, action), eq(auditLog.entityId, entityId)));
-}
-
-function events(type: string) {
-  return db().select().from(outbox).where(eq(outbox.eventType, type));
-}
-
-/** Cuántas veces quedó dada de baja la membresía de la persona. */
 async function departures(personId: string) {
   return db()
     .select({ id: membershipEvent.id })
@@ -89,27 +76,24 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
   it("dos aprobaciones a la vez del mismo retiro: vale una y la otra recibe que ya fue decidida", async () => {
     const { personId, requestId } = await resignation("retiro.doble@eafit.edu.co");
     const gh = await reviewer("gh.uno@eafit.edu.co");
-    const otra = await reviewer("gh.dos@eafit.edu.co");
+    const other = await reviewer("gh.dos@eafit.edu.co");
 
     await warmPool();
     const outcomes = await Promise.allSettled([
       decideRequestAs(gh, requestId, { decision: "APPROVED" }),
-      decideRequestAs(otra, requestId, { decision: "APPROVED" }),
+      decideRequestAs(other, requestId, { decision: "APPROVED" }),
     ]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejections = outcomes.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
+    const rejections = rejectionsOf(outcomes);
     expect(rejections).toHaveLength(1);
     // La que esperó el candado de la solicitud ya la encontró decidida.
-    expect(rejections[0]?.reason).toBeInstanceOf(DomainError);
-    expect(rejections[0]?.reason).toMatchObject({ message: t("T-1007") });
-    // La baja, la auditoría y el aviso a la persona salen una sola vez.
+    expect(rejections[0]).toBeInstanceOf(DomainError);
+    expect(rejections[0]).toMatchObject({ message: t("T-1007") });
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
     expect(await departures(personId)).toHaveLength(1);
-    expect(await audits("request.approved", requestId)).toHaveLength(1);
-    expect(await events(requestDecided.type)).toHaveLength(1);
+    expect(await auditRows("request.approved", requestId)).toHaveLength(1);
+    expect(await outboxRows(requestDecided.type)).toHaveLength(1);
   });
 
   it("una aprobación que llega mientras la persona retira su solicitud: espera, recibe que ya no está pendiente y la membresía sigue", async () => {
@@ -137,8 +121,8 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     expect((await getRequest(requestId))?.status).toBe("WITHDRAWN");
     expect(await getMembershipRef(personId)).toMatchObject({ status: "ACTIVE" });
     expect(await departures(personId)).toHaveLength(0);
-    expect(await audits("request.approved", requestId)).toHaveLength(0);
-    expect(await events(requestDecided.type)).toHaveLength(0);
+    expect(await auditRows("request.approved", requestId)).toHaveLength(0);
+    expect(await outboxRows(requestDecided.type)).toHaveLength(0);
   });
 
   it("un retiro de la solicitud que llega mientras GH la aprueba: espera, recibe que ya fue decidida y la baja queda", async () => {
@@ -163,15 +147,14 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     expect(outcome(withdrawn)).toBe(t("T-1007"));
     expect((await getRequest(requestId))?.status).toBe("APPROVED");
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
-    expect(await audits("request.withdrawn", requestId)).toHaveLength(0);
-    expect(await events(requestWithdrawn.type)).toHaveLength(0);
+    expect(await auditRows("request.withdrawn", requestId)).toHaveLength(0);
+    expect(await outboxRows(requestWithdrawn.type)).toHaveLength(0);
   });
 });
 
-// DT-316: aprobar un cambio de comité arma el término siguiente desde los comités vivos de la persona.
-// Los leía antes de abrir su transacción, así que un cambio de sus comités que confirmara entre esa
-// lectura y la escritura quedaba fuera del término siguiente. El candado de la solicitud no lo evita:
-// serializa dos decisiones de la misma solicitud, no la aprobación con quien cambia los comités.
+// Aprobar un cambio de comité arma el término siguiente desde los comités vivos de la persona, y
+// los lee con su fila tomada. El candado de la solicitud no alcanza: serializa dos decisiones de la
+// misma solicitud, no la aprobación con quien cambia los comités.
 describe("aprobar un cambio de comité mientras otro comando cambia los comités de la persona", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
@@ -194,17 +177,12 @@ describe("aprobar un cambio de comité mientras otro comando cambia los comités
       setCommitteeMemberships(ctx, personId, termId, [{ committeeId: pixel }]),
     );
 
-    const approving = decideRequestAs(gh, requestId, { decision: "APPROVED" });
-    void approving.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-    } finally {
-      held.release();
-      await held.done;
-    }
-    const [approved] = await Promise.allSettled([approving]);
+    const { during, after } = await heldThenSettled(held, () =>
+      decideRequestAs(gh, requestId, { decision: "APPROVED" }),
+    );
 
-    expect(approved && outcome(approved)).toBe("ok");
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe("ok");
     const next = await findTermByCode(nextTermCode(currentTermCode()));
     const rows = await db()
       .select({
@@ -232,15 +210,14 @@ describe("aprobar un cambio de comité mientras otro comando cambia los comités
   });
 });
 
-// DT-325: la dirección de un comité cambiaba los cargos de un miembro sin tomar la fila de su
-// membresía, que es lo que toma la aprobación antes de leer los cargos que copia al término siguiente
-// (ADR-121 regla 15). Un cambio de cargos ya escrito y sin confirmar no pasaba al término siguiente.
+// La dirección de un comité cambia los cargos de un miembro con la fila de su membresía tomada, que
+// es lo que toma la aprobación antes de leer los cargos que copia al término siguiente (ADR-121).
 describe("aprobar un cambio de comité mientras la dirección cambia los cargos de la persona", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
   const direction = { isAdmin: true, allCapabilities: true };
-  const logistica = [{ roleCode: "LOGISTICA", coDirector: false }];
+  const logistics = [{ roleCode: "LOGISTICA", coDirector: false }];
 
   async function transfer(email: string) {
     const termId = await seedTerm();
@@ -282,7 +259,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const gh = await reviewer("gh.cargo@eafit.edu.co");
     // La dirección le da Logística en A3: queda escrito y sin confirmar.
     const held = await holdCommand(gh, (ctx) =>
-      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistica }),
+      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     const how = await whileHeld(held, () =>
@@ -312,7 +289,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const [approved, changed] = await firstThenSecond(
       held,
       () => decideRequestAs(gh, f.requestId, { decision: "APPROVED" }),
-      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistica }),
+      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     expect([outcome(approved), outcome(changed)]).toEqual(["ok", "ok"]);

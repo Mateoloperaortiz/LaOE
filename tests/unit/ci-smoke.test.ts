@@ -102,10 +102,15 @@ describe("eventos tardíos y comprobación manual del smoke", () => {
   });
 
   it("un emisor o entorno ajeno no puede suprimir la comprobación", async () => {
-    const result = await readSmokeDeployment("deployment_status", event(), async () => [
-      { ...newer(), creator: { login: "otro" } },
-      { ...newer(), environment: "otro" },
-    ]);
+    const { status } = fixture();
+    const result = await readSmokeDeployment("deployment_status", event(), async (path: string) =>
+      path.startsWith("?")
+        ? [
+            { ...newer(), creator: { login: "otro" } },
+            { ...newer(), environment: "otro" },
+          ]
+        : [status],
+    );
     expect(result).not.toHaveProperty("supersededBy");
   });
 

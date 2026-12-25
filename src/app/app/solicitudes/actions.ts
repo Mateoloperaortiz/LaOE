@@ -2,10 +2,9 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { rejectionMessage } from "@/app/_lib/action";
+import { requireMemberContext } from "@/app/_lib/actor";
+import { formChecked, formIds, formOptional, formText, idSchema } from "@/app/_lib/form";
 import {
   createRequestAs,
   REQUEST_KINDS,
@@ -13,89 +12,81 @@ import {
   type RequestKind,
   withdrawRequestAs,
 } from "@/modules/crm";
-import { getActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import type { RequestActionState } from "./form-state";
+import type { RequestActionState } from "./request-types";
 
-const LOGIN = "/ingresar?next=%2Fapp%2Fsolicitudes";
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
-async function requireOwnActor() {
-  const actor = await getActor();
-  if (!actor) redirect(LOGIN);
-  return await actorContext(actor);
+function requestPayload(kind: RequestKind, formData: FormData) {
+  const reason = formText(formData, "reason");
+  switch (kind) {
+    case "LEAVE":
+      return { reason, until: formOptional(formData, "until") };
+    case "EXCUSE":
+      return {
+        occasionId: formText(formData, "occasionId"),
+        cause: formText(formData, "cause"),
+        reason,
+        evidence: formOptional(formData, "evidence"),
+        lateSubmission: formChecked(formData, "lateSubmission"),
+      };
+    case "RESIGNATION":
+      return {
+        reason,
+        memorialConsent: formChecked(formData, "memorialConsent"),
+        contactConsent: formChecked(formData, "contactConsent"),
+        personalEmail: formOptional(formData, "personalEmail"),
+      };
+    case "TRANSFER":
+      return {
+        reason,
+        leaveCommitteeIds: formIds(formData, "leaveCommitteeIds"),
+        joinCommitteeIds: formIds(formData, "joinCommitteeIds"),
+      };
+  }
 }
+
+const FIELD_MESSAGES: Partial<Record<string, "T-1585" | "T-1586" | "T-1587" | "T-2222">> = {
+  reason: "T-1585",
+  until: "T-1586",
+  personalEmail: "T-1587",
+  occasionId: "T-2222",
+  cause: "T-2222",
+};
 
 export async function createRequestAction(
   _previous: RequestActionState,
   formData: FormData,
 ): Promise<RequestActionState> {
-  const actor = await requireOwnActor();
-  const kind = formText(formData, "kind");
-  if (!(REQUEST_KINDS as readonly string[]).includes(kind)) {
-    return { error: t("T-1581") };
-  }
-  const payload =
-    kind === "LEAVE"
-      ? { reason: formText(formData, "reason"), until: formText(formData, "until") || undefined }
-      : kind === "EXCUSE"
-        ? {
-            occasionId: formText(formData, "occasionId"),
-            cause: formText(formData, "cause"),
-            reason: formText(formData, "reason"),
-            evidence: formText(formData, "evidence") || undefined,
-            lateSubmission: formData.get("lateSubmission") === "on",
-          }
-        : kind === "RESIGNATION"
-          ? {
-              reason: formText(formData, "reason"),
-              memorialConsent: formData.get("memorialConsent") === "on",
-              contactConsent: formData.get("contactConsent") === "on",
-              personalEmail: formText(formData, "personalEmail") || undefined,
-            }
-          : {
-              reason: formText(formData, "reason"),
-              leaveCommitteeIds: formData
-                .getAll("leaveCommitteeIds")
-                .filter((item): item is string => typeof item === "string" && item !== ""),
-              joinCommitteeIds: formData
-                .getAll("joinCommitteeIds")
-                .filter((item): item is string => typeof item === "string" && item !== ""),
-            };
-  const parsed = REQUEST_PAYLOAD_SCHEMAS[kind as RequestKind].safeParse(payload);
+  const actor = await requireMemberContext("/app/solicitudes");
+  const requested = formText(formData, "kind");
+  const kind = REQUEST_KINDS.find((item) => item === requested);
+  if (!kind) return { error: t("T-1581") };
+  const payload = requestPayload(kind, formData);
+  const parsed = REQUEST_PAYLOAD_SCHEMAS[kind].safeParse(payload);
   const fieldErrors: Record<string, string> = {};
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0] ?? "");
-      fieldErrors[field] =
-        field === "reason"
-          ? t("T-1585")
-          : field === "until"
-            ? t("T-1586")
-            : field === "personalEmail"
-              ? t("T-1587")
-              : field === "occasionId" || field === "cause"
-                ? t("T-2222")
-                : t("T-887");
+      fieldErrors[field] = t(FIELD_MESSAGES[field] ?? "T-887");
     }
   }
-  if (kind === "RESIGNATION" && formData.get("confirm") !== "on") {
+  if (kind === "RESIGNATION" && !formChecked(formData, "confirm")) {
     fieldErrors.confirm = t("T-890");
   }
   if (Object.keys(fieldErrors).length > 0) {
     return { error: t("T-1584"), fieldErrors };
   }
   try {
-    await createRequestAs(actor, kind as RequestKind, payload);
+    await createRequestAs(actor, kind, payload);
   } catch (error) {
-    if (error instanceof DomainError) {
-      return {
-        error: error.message,
-        ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),
-      };
-    }
-    throw error;
+    if (!(error instanceof DomainError)) throw error;
+    return {
+      error: error.message,
+      ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),
+      ...(error.field === "lateSubmission"
+        ? { lateOccasionId: formText(formData, "occasionId") }
+        : {}),
+    };
   }
   revalidatePath("/app/solicitudes");
   return { success: true };
@@ -105,14 +96,13 @@ export async function withdrawRequestAction(
   _previous: RequestActionState,
   formData: FormData,
 ): Promise<RequestActionState> {
-  const actor = await requireOwnActor();
+  const actor = await requireMemberContext("/app/solicitudes");
   const requestId = idSchema.safeParse(formData.get("requestId"));
   if (!requestId.success) return { error: t("T-032") };
   try {
     await withdrawRequestAs(actor, requestId.data);
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
-    throw error;
+    return { error: rejectionMessage(error) };
   }
   revalidatePath("/app/solicitudes");
   return { success: true };

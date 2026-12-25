@@ -1,26 +1,32 @@
-import { and, eq } from "drizzle-orm";
+import { createId } from "@paralleldrive/cuid2";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import type { CommandContext } from "@/db/tx";
+import { requireRow, writtenRow } from "@/db/rows";
+import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { formatDate, todayKey } from "@/shared/lib/dates";
+import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { formatMoney } from "@/shared/lib/money";
-import { scopeId } from "@/shared/lib/scope-id";
+import { formatExactMoney } from "@/shared/lib/money";
 import {
+  budgetApproval,
   budgetExpense,
   budgetLine,
   budgetPrerequest,
   budgetTransfer,
-  committeeBudget,
+  type committeeBudget,
   eventApproval,
 } from "../schema";
-import { availableOf, monthKey } from "./budget-pure";
+import { lockCommitteeBudget } from "./budget-lock";
+import { availableOf, type BudgetMovements, committedOf, monthKey } from "./budget-pure";
+import { eventFitsBudget } from "./event-approvals";
 
-// Movimientos del Financiero (ADR-059 regla 3; ADR-060 regla 12): presolicitud mensual, gasto y
-// traslado sobre un presupuesto abierto, sin superar el disponible, ligados al aval del evento cuando
-// lo hay. Nada se edita ni se borra: un error se corrige con un movimiento contrario, con motivo.
+// Movimientos del Financiero sobre un presupuesto abierto (ADR-059, ADR-060). Nada se edita ni se
+// borra: un error se corrige con un movimiento contrario, con motivo.
 
-const money = z.coerce.number().positive().max(1_000_000_000_000);
+type Budget = typeof committeeBudget.$inferSelect;
+
+/** Un monto en pesos, con centavos; el tope es el de `numeric(12,2)`. */
+export const amountInput = z.coerce.number().positive().max(9_999_999_999.99).multipleOf(0.01);
 
 export const prerequestInputSchema = z.object({
   budgetId: z.string().trim().min(1),
@@ -29,67 +35,49 @@ export const prerequestInputSchema = z.object({
   notes: z.string().trim().max(1000).default(""),
 });
 
-export type PrerequestInput = z.input<typeof prerequestInputSchema>;
-
-export const expenseInputSchema = z.object({
+export const purchaseRequestSchema = z.object({
+  requestId: z.cuid2().length(24).default(createId),
   budgetId: z.string().trim().min(1),
   lineId: z.string().trim().min(1),
-  spentOn: z.iso.date(),
-  amount: money,
+  plannedOn: z.iso.date(),
+  amount: amountInput,
   description: z.string().trim().min(2).max(500),
   supplier: z.string().trim().max(200).default(""),
   approvalId: z.string().trim().min(1).optional(),
 });
 
-export type ExpenseInput = z.input<typeof expenseInputSchema>;
-
 export const transferInputSchema = z.object({
   budgetId: z.string().trim().min(1),
   fromLineId: z.string().trim().min(1),
   toLineId: z.string().trim().min(1),
-  amount: money,
+  amount: amountInput,
   reason: z.string().trim().min(2).max(500),
   approvalId: z.string().trim().min(1).optional(),
 });
 
 export type TransferInput = z.input<typeof transferInputSchema>;
 
-/** Desde dónde se registra un movimiento: la página de finanzas de un comité (ADR-122 regla 1). */
+/** Desde dónde se registra un movimiento: la página de finanzas de un comité (ADR-122). */
 export interface MovementScope {
   committeeId: string;
 }
 
 /**
- * El presupuesto abierto del comité de la página, tomado. El alcance es obligatorio (ADR-122
- * regla 1) y va en la consulta: el presupuesto de otro comité responde como uno que no existe, y no
- * se toma.
+ * El presupuesto abierto del comité de la página, tomado. El alcance es obligatorio y va en la
+ * consulta: el presupuesto de otro comité responde como uno que no existe, y no se toma.
  */
 async function openBudgetOf(ctx: CommandContext, budgetId: string, scope: MovementScope) {
-  // Falla cerrado: sin el comité de la página no hay presupuesto sobre el que registrar.
-  const committeeId = scopeId(scope, "committeeId");
-  if (committeeId === null) {
-    throw new DomainError(t("T-032"));
-  }
-  const [budget] = await ctx.tx
-    .select()
-    .from(committeeBudget)
-    .where(and(eq(committeeBudget.id, budgetId), eq(committeeBudget.committeeId, committeeId)))
-    .for("update");
-  if (!budget) {
-    throw new DomainError(t("T-032"));
-  }
-  if (budget.status !== "OPEN") {
-    throw new DomainError(t("T-2204", { año: budget.year }));
-  }
+  const budget = await lockCommitteeBudget(ctx, budgetId, scope);
+  assertOpen(budget);
   return budget;
 }
 
+function assertOpen(budget: Budget) {
+  if (budget.status !== "OPEN") throw new DomainError(t("T-2204", { año: budget.year }));
+}
+
 /** El aval debe estar aprobado y ser del comité del presupuesto (Regl. art. 36 par. 1). */
-async function approvedApproval(
-  ctx: CommandContext,
-  approvalId: string,
-  budget: typeof committeeBudget.$inferSelect,
-) {
+async function approvedEventApproval(ctx: CommandContext, approvalId: string, budget: Budget) {
   const [row] = await ctx.tx
     .select()
     .from(eventApproval)
@@ -99,15 +87,18 @@ async function approvedApproval(
     !row ||
     row.status !== "APPROVED" ||
     row.committeeId !== budget.committeeId ||
-    (row.budgetId !== null && row.budgetId !== budget.id) ||
-    Number(row.eventOn.slice(0, 4)) !== budget.year
+    !eventFitsBudget(row, budget)
   ) {
     throw new DomainError(t("T-2294"), "approvalId");
   }
   return row;
 }
 
-async function movementsOf(ctx: CommandContext, budgetId: string) {
+/**
+ * Rubros, gastos, traslados y lo comprometido por las compras aprobadas sin pago. `paying` es la
+ * compra cuyo pago se registra: lo que ella apartó no cuenta contra su propio pago.
+ */
+async function movementsOf(ctx: CommandContext, budgetId: string, paying?: string) {
   const lines = await ctx.tx.select().from(budgetLine).where(eq(budgetLine.budgetId, budgetId));
   const expenses = await ctx.tx
     .select()
@@ -117,174 +108,161 @@ async function movementsOf(ctx: CommandContext, budgetId: string) {
     .select()
     .from(budgetTransfer)
     .where(eq(budgetTransfer.budgetId, budgetId));
-  return { lines, expenses, transfers };
-}
-
-/** Presolicitud del mes (Est. art. 38.3 y par. 1): una por mes y presupuesto; sin ella no hay gasto. */
-export async function submitPrerequest(
-  ctx: CommandContext,
-  raw: PrerequestInput,
-  scope: MovementScope,
-): Promise<{ id: string }> {
-  const input = prerequestInputSchema.parse(raw);
-  const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  if (Number(input.month.slice(0, 4)) !== budget.year) {
-    throw new DomainError(t("T-2329", { año: budget.year }), "month");
-  }
-  const [existing] = await ctx.tx
-    .select({ id: budgetPrerequest.id })
-    .from(budgetPrerequest)
+  const approved = await ctx.tx
+    .select()
+    .from(budgetApproval)
     .where(
-      and(eq(budgetPrerequest.budgetId, input.budgetId), eq(budgetPrerequest.month, input.month)),
-    )
-    .limit(1);
-  if (existing) {
-    throw new DomainError(t("T-2297", { mes: input.month }), "month");
-  }
-  const values = {
-    budgetId: budget.id,
-    month: input.month,
-    submittedOn: input.submittedOn ?? todayKey(),
-    submittedById: ctx.actor.personId,
-    notes: input.notes,
-  };
-  const [row] = await ctx.tx
-    .insert(budgetPrerequest)
-    .values(values)
-    .returning({ id: budgetPrerequest.id });
-  if (!row) {
-    throw new Error("No se pudo registrar la presolicitud");
-  }
-  await ctx.audit({
-    action: "budget.prerequest",
-    entityType: "committee_budget",
-    entityId: budget.id,
-    after: values,
-  });
-  return row;
+      and(
+        eq(budgetApproval.budgetId, budgetId),
+        eq(budgetApproval.status, "APPROVED"),
+        isNull(budgetApproval.expenseId),
+        isNull(budgetApproval.cancellation),
+      ),
+    );
+  const committed = committedOf(approved.filter((row) => row.id !== paying));
+  return { lines, expenses, transfers, committed };
 }
 
-export async function recordExpense(
-  ctx: CommandContext,
-  raw: ExpenseInput,
-  scope: MovementScope,
-): Promise<{ id: string }> {
-  const input = expenseInputSchema.parse(raw);
-  const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  const month = monthKey(input.spentOn);
-  if (Number(input.spentOn.slice(0, 4)) !== budget.year) {
-    throw new DomainError(t("T-2329", { año: budget.year }), "spentOn");
-  }
-  const [prerequest] = await ctx.tx
-    .select({ id: budgetPrerequest.id })
-    .from(budgetPrerequest)
-    .where(and(eq(budgetPrerequest.budgetId, budget.id), eq(budgetPrerequest.month, month)))
-    .limit(1);
-  if (!prerequest) {
-    throw new DomainError(t("T-2292", { mes: month }), "spentOn");
-  }
-  const { lines, expenses, transfers } = await movementsOf(ctx, budget.id);
-  const line = lines.find((item) => item.id === input.lineId);
-  if (!line) {
-    throw new DomainError(t("T-032"), "lineId");
-  }
-  const available = availableOf(line.id, lines, expenses, transfers, budget.sanctionPercent);
-  if (input.amount > available) {
+function assertAvailable(
+  budget: Budget,
+  line: { id: string; name: string },
+  amount: number,
+  movements: BudgetMovements,
+): void {
+  const available = availableOf(line.id, movements, budget.sanctionPercent);
+  if (amount > available) {
     throw new DomainError(
-      t("T-2196", { rubro: line.name, monto: formatMoney(available) }),
+      t("T-2196", { rubro: line.name, monto: formatExactMoney(available) }),
       "amount",
     );
   }
-  if (input.approvalId) {
-    const approval = await approvedApproval(ctx, input.approvalId, budget);
-    if (!approval.decidedAt || todayKey(approval.decidedAt) > input.spentOn) {
-      throw new DomainError(t("T-2330"), "approvalId");
+}
+
+/** Presolicitud del mes (Est. art. 38.3 y par. 1): una por mes y presupuesto; sin ella no hay gasto. */
+export function submitPrerequestAs(
+  actor: Actor,
+  raw: z.input<typeof prerequestInputSchema>,
+  scope: MovementScope,
+): Promise<{ id: string }> {
+  return runCommand(actor, async (ctx) => {
+    const input = prerequestInputSchema.parse(raw);
+    const budget = await openBudgetOf(ctx, input.budgetId, scope);
+    if (Number(input.month.slice(0, 4)) !== budget.year) {
+      throw new DomainError(t("T-2329", { año: budget.year }), "month");
     }
+    const [existing] = await ctx.tx
+      .select({ id: budgetPrerequest.id })
+      .from(budgetPrerequest)
+      .where(
+        and(eq(budgetPrerequest.budgetId, input.budgetId), eq(budgetPrerequest.month, input.month)),
+      )
+      .limit(1);
+    if (existing) {
+      throw new DomainError(t("T-2297", { mes: input.month }), "month");
+    }
+    const values = {
+      budgetId: budget.id,
+      month: input.month,
+      submittedOn: input.submittedOn ?? todayKey(),
+      submittedById: ctx.actor.personId,
+      notes: input.notes,
+    };
+    const row = await writtenRow(
+      ctx.tx.insert(budgetPrerequest).values(values).returning({ id: budgetPrerequest.id }),
+    );
+    await ctx.audit({
+      action: "budget.prerequest",
+      entityType: "committee_budget",
+      entityId: budget.id,
+      after: values,
+    });
+    return row;
+  });
+}
+
+/** Con el presupuesto ya tomado. `on` es la fecha de la solicitud o la del pago de `paying`. */
+export async function validatePurchase(
+  ctx: CommandContext,
+  budget: Budget,
+  input: Omit<z.output<typeof purchaseRequestSchema>, "requestId" | "budgetId">,
+  on = input.plannedOn,
+  paying?: string,
+) {
+  assertOpen(budget);
+  const month = monthKey(on);
+  if (Number(on.slice(0, 4)) !== budget.year) {
+    throw new DomainError(t("T-2329", { año: budget.year }));
   }
-  const values = {
-    budgetId: budget.id,
+  await requireRow(
+    ctx.tx
+      .select({ id: budgetPrerequest.id })
+      .from(budgetPrerequest)
+      .where(and(eq(budgetPrerequest.budgetId, budget.id), eq(budgetPrerequest.month, month)))
+      .limit(1),
+    t("T-2292", { mes: month }),
+  );
+  const movements = await movementsOf(ctx, budget.id, paying);
+  const line = movements.lines.find((item) => item.id === input.lineId);
+  if (!line) {
+    throw new DomainError(t("T-032"), "lineId");
+  }
+  assertAvailable(budget, line, input.amount, movements);
+  const event = input.approvalId
+    ? await approvedEventApproval(ctx, input.approvalId, budget)
+    : null;
+  if (event && (!event.decidedAt || todayKey(event.decidedAt) > on)) {
+    throw new DomainError(t("T-2330"), "approvalId");
+  }
+  return {
+    kind: "PURCHASE" as const,
     lineId: line.id,
-    approvalId: input.approvalId ?? null,
-    spentOn: input.spentOn,
+    lineName: line.name,
+    plannedOn: input.plannedOn,
     amount: input.amount,
     description: input.description,
     supplier: input.supplier,
-    registeredById: ctx.actor.personId,
+    ...(event && { approvalId: event.id, eventTitle: event.title }),
   };
-  const [row] = await ctx.tx
-    .insert(budgetExpense)
-    .values(values)
-    .returning({ id: budgetExpense.id });
-  if (!row) {
-    throw new Error("No se pudo registrar el gasto");
-  }
-  await ctx.audit({
-    action: "budget.expense",
-    entityType: "committee_budget",
-    entityId: budget.id,
-    after: { ...values, expenseId: row.id },
-  });
-  return row;
 }
 
-export async function recordTransfer(
+export async function validateTransfer(
   ctx: CommandContext,
   raw: TransferInput,
   scope: MovementScope,
-  now = new Date(),
-): Promise<{ id: string }> {
+  now: Date,
+) {
   const input = transferInputSchema.parse(raw);
   if (input.fromLineId === input.toLineId) {
     throw new DomainError(t("T-2293"), "toLineId");
   }
   const budget = await openBudgetOf(ctx, input.budgetId, scope);
-  const { lines, expenses, transfers } = await movementsOf(ctx, budget.id);
-  const from = lines.find((item) => item.id === input.fromLineId);
-  const to = lines.find((item) => item.id === input.toLineId);
+  const movements = await movementsOf(ctx, budget.id);
+  const from = movements.lines.find((item) => item.id === input.fromLineId);
+  const to = movements.lines.find((item) => item.id === input.toLineId);
   if (!from || !to) {
     throw new DomainError(t("T-032"), "fromLineId");
   }
-  const available = availableOf(from.id, lines, expenses, transfers, budget.sanctionPercent);
-  if (input.amount > available) {
-    throw new DomainError(
-      t("T-2196", { rubro: from.name, monto: formatMoney(available) }),
-      "amount",
-    );
-  }
+  assertAvailable(budget, from, input.amount, movements);
   if (!input.approvalId) {
     throw new DomainError(t("T-2294"), "approvalId");
   }
-  {
-    // Las reasignaciones se presentan con el aval y antes del evento (Est. art. 38 par. 2).
-    const approval = await approvedApproval(ctx, input.approvalId, budget);
-    if (approval.eventOn <= todayKey(now)) {
-      throw new DomainError(
-        t("T-2295", { fecha: formatDate(new Date(`${approval.eventOn}T12:00:00Z`)) }),
-        "approvalId",
-      );
-    }
+  const event = await approvedEventApproval(ctx, input.approvalId, budget);
+  if (event.eventOn <= todayKey(now)) {
+    throw new DomainError(t("T-2295", { fecha: formatDay(event.eventOn) }), "approvalId");
   }
-  const values = {
-    budgetId: budget.id,
-    fromLineId: from.id,
-    toLineId: to.id,
-    approvalId: input.approvalId ?? null,
-    amount: input.amount,
-    reason: input.reason,
-    registeredById: ctx.actor.personId,
+  return {
+    budget,
+    proposal: {
+      kind: "TRANSFER" as const,
+      fromLineId: from.id,
+      fromName: from.name,
+      toLineId: to.id,
+      toName: to.name,
+      amount: input.amount,
+      reason: input.reason,
+      approvalId: event.id,
+      eventTitle: event.title,
+      eventOn: event.eventOn,
+    },
   };
-  const [row] = await ctx.tx
-    .insert(budgetTransfer)
-    .values(values)
-    .returning({ id: budgetTransfer.id });
-  if (!row) {
-    throw new Error("No se pudo registrar el traslado");
-  }
-  await ctx.audit({
-    action: "budget.transfer",
-    entityType: "committee_budget",
-    entityId: budget.id,
-    after: { ...values, transferId: row.id },
-  });
-  return row;
 }

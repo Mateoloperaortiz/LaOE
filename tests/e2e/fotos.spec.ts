@@ -1,9 +1,10 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedSyntheticGallery } from "../factories/gallery";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -12,6 +13,10 @@ test.afterEach(async () => {
   await Promise.all(seeded?.keys.map(deleteObject) ?? []);
   seeded = null;
 });
+
+function photoButton(page: Page, n: number) {
+  return page.getByRole("button", { name: t("T-3284", { n }), exact: true });
+}
 
 test("Fotos abre el visor a demanda, conserva foco y pasa a la siguiente tanda", async ({
   page,
@@ -30,14 +35,10 @@ test("Fotos abre el visor a demanda, conserva foco y pasa a la siguiente tanda",
   await expect(albums).toBeFocused();
   await expect(albums).toHaveAttribute("aria-selected", "true");
   await page.getByRole("link", { name: t("T-3285", { album: "Momentos de prueba" }) }).click();
-  await expect(
-    page.getByRole("button", { name: t("T-3284", { n: 48 }), exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: t("T-3284", { n: 49 }), exact: true })).toHaveCount(
-    0,
-  );
+  const last = photoButton(page, 48);
+  await expect(last).toBeVisible();
+  await expect(photoButton(page, 49)).toHaveCount(0);
   expect(largeRequests).toHaveLength(0);
-  const last = page.getByRole("button", { name: t("T-3284", { n: 48 }), exact: true });
   await last.click();
   const viewer = page.getByRole("dialog", { name: t("T-3297"), exact: true });
   await expect(viewer).toBeVisible();
@@ -52,9 +53,7 @@ test("Fotos abre el visor a demanda, conserva foco y pasa a la siguiente tanda",
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
   await expect(last).toBeFocused();
-  await expect(
-    page.getByRole("button", { name: t("T-3284", { n: 50 }), exact: true }),
-  ).toBeVisible();
+  await expect(photoButton(page, 50)).toBeVisible();
   await expect(page.getByRole("button", { name: t("T-3290"), exact: true })).toHaveCount(0);
 });
 
@@ -76,13 +75,9 @@ test("Fotos permite reintentar una tanda fallida con las fotos anteriores conser
   await page.goto("/app/fotos/dias-2026/momentos");
   await page.getByRole("button", { name: t("T-3290"), exact: true }).click();
   await expect(page.getByText(t("T-3292"), { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: t("T-3284", { n: 48 }), exact: true }),
-  ).toBeVisible();
+  await expect(photoButton(page, 48)).toBeVisible();
   await page.getByRole("button", { name: t("T-3293"), exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: t("T-3284", { n: 50 }), exact: true }),
-  ).toBeVisible();
+  await expect(photoButton(page, 50)).toBeVisible();
   await expect(page.getByText(t("T-3292"), { exact: true })).toHaveCount(0);
 });
 
@@ -97,17 +92,15 @@ test("Fotos conserva proporciones y accesibilidad en escritorio y celular", asyn
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/app/fotos");
       await expect(page.getByRole("heading", { name: t("T-3270"), level: 1 })).toBeVisible();
-      await sinViolaciones(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
+      await expectNoViolations(page);
+      await expectNoOverflow(page);
       await page.screenshot({
         path: testInfo.outputPath(`fotos-${width}-${theme}.png`),
         fullPage: true,
       });
     }
     await page.goto("/app/fotos/dias-2026/momentos");
-    const first = page.getByRole("button", { name: t("T-3284", { n: 1 }), exact: true });
+    const first = photoButton(page, 1);
     const photo = first.locator("img");
     await expect(photo).toHaveJSProperty("complete", true);
     const box = await photo.boundingBox();
@@ -115,7 +108,7 @@ test("Fotos conserva proporciones y accesibilidad en escritorio y celular", asyn
     expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(1.5, 2);
     await first.click();
     const viewer = page.getByRole("dialog", { name: t("T-3297"), exact: true });
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     const close = viewer.getByRole("button", { name: t("T-3286"), exact: true });
     await close.focus();
     await page.keyboard.press("Shift+Tab");

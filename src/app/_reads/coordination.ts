@@ -1,0 +1,38 @@
+import "server-only";
+import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
+import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
+import { todayKey } from "@/shared/lib/dates";
+import { APP_TIME_ZONE, addDays, atHourIn, mondayOf, parseDayKey } from "@/shared/lib/dates-pure";
+
+export function requestedWeek(value: string | null | undefined): string {
+  return mondayOf(parseDayKey(value) ?? todayKey());
+}
+
+/** Los cruces de la semana que empieza en `day`: los que faltan por enviar y los enviados. */
+export async function loadConflicts(personId: string, day: string) {
+  const [pairs, reported] = await Promise.all([
+    weeklyScheduleConflicts(personId, day),
+    reportedConflictsFor(personId),
+  ]);
+  const known = new Set(reported.map((item) => item.pairKey));
+  return { open: pairs.filter((pair) => !known.has(pair.pairKey)), reported };
+}
+
+/** Los espacios de la semana que empieza en `day` y las reservas de la persona. */
+export async function loadSpaces(personId: string, day: string) {
+  const [catalog, bookings] = await Promise.all([
+    spaceCatalogFor(
+      personId,
+      atHourIn(APP_TIME_ZONE, day, 0),
+      atHourIn(APP_TIME_ZONE, addDays(day, 7), 0),
+    ),
+    spaceBookingsFor(personId),
+  ]);
+  return {
+    ...catalog,
+    manager: Boolean(catalog.manager),
+    bookings,
+    offered: catalog.spaces.filter((space) => space.active),
+    empty: !catalog.manager && !catalog.sources.length && !bookings.length,
+  };
+}

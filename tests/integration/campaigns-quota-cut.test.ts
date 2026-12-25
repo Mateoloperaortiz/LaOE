@@ -3,12 +3,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
-  createCampaignAs,
-  createTemplate,
   getCampaign,
   liftCampaignQuotaCutAs,
   runCampaignTick,
-  scheduleCampaignAs,
   setMailTransportsForTests,
 } from "@/modules/comms";
 import { campaignRecipient } from "@/modules/comms/schema";
@@ -16,13 +13,17 @@ import { getConfig, setConfig } from "@/modules/system";
 import { auditLog } from "@/modules/system/schema";
 import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
-import { seedMember, seedSegment } from "../factories";
-import { setPerMinute } from "../helpers/campaigns";
+import {
+  scheduleCampaignAt,
+  seedCampaignParts,
+  seedRecipients,
+  setPerMinute,
+} from "../helpers/campaigns";
+import { type MailAccept, mailGate, mailInto, untilHeld } from "../helpers/comms";
 import { truncateAll } from "./db";
 
-// DT-117 (ADR-116 regla 19, que enmienda ADR-115 regla 6): el corte de las campañas guarda la causa del
-// rechazo y dura según cuál. Todo por el tick que exporta `comms`, con el reloj de cada tick inyectado
-// y un Resend de pruebas, sin desbordamiento: es por donde salen hoy las campañas.
+// El corte de las campañas guarda la causa del rechazo y dura según cuál (ADR-116). Resend va sin
+// desbordamiento, que es como salen las campañas.
 
 const KEY = "campaigns.quotaCut";
 /** Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Ya no se escribe. */
@@ -32,8 +33,8 @@ const LEGACY_KEY = "campaigns.quotaExhaustedAt";
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");
 const after = (minutes: number): Date => new Date(NIGHT.getTime() + minutes * 60_000);
 /**
- * La medianoche del proveedor que le sigue a `NIGHT`, y el minuto anterior. Su día va en UTC (ADR-121
- * regla 5): termina a las 19:00 del 10 en Colombia, no a la medianoche de Colombia.
+ * La medianoche del proveedor que le sigue a `NIGHT`, y el minuto anterior. Su día va en UTC
+ * (ADR-121): termina a las 19:00 del 10 en Colombia, no a la medianoche de Colombia.
  */
 const MIDNIGHT = new Date("2031-03-11T00:00:00.000Z");
 const BEFORE_MIDNIGHT = new Date("2031-03-10T23:59:00.000Z");
@@ -43,68 +44,30 @@ const BEFORE_APRIL = new Date("2031-04-01T04:59:00.000Z");
 
 const delivered: MailMessage[] = [];
 
-/** Qué hace el proveedor con cada correo, en orden de llegada: devuelve su id o lo rechaza. */
-type Accept = (mail: MailMessage, call: number) => string | Promise<string>;
-
-function stubResend(accept: Accept = (_mail, call) => `resend_${call}`): void {
-  let calls = 0;
-  setMailTransportsForTests({
-    primary: {
-      name: "resend",
-      async send(mail) {
-        calls += 1;
-        const id = await accept(mail, calls);
-        delivered.push(mail);
-        return { id };
-      },
-    },
-    overflow: null,
-  });
+function stubResend(accept: MailAccept | null = null) {
+  const resend = mailInto(delivered, accept);
+  setMailTransportsForTests({ primary: resend, overflow: null });
+  return resend;
 }
 
 /**
  * Un proveedor que acepta el primer correo, rechaza el segundo con ese error y desde ahí acepta todo:
  * si un lote le pregunta durante el corte, el correo sale y la prueba lo ve.
  */
-function rejectSecondWith(error: QuotaExceededError): { calls: () => number } {
-  let seen = 0;
-  stubResend((_mail, call) => {
-    seen = call;
+function rejectSecondWith(error: QuotaExceededError) {
+  return stubResend((_mail, call) => {
     if (call === 2) {
       throw error;
     }
     return `resend_${call}`;
   });
-  return { calls: () => seen };
 }
 
-const NAMES = ["Ana", "Beto", "Caro", "Dani"];
-
-/** Una campaña a esas personas, programada para `NIGHT`. Devuelve su id y el de cada persona. */
-async function seedCampaign(size: number): Promise<{ id: string; people: string[] }> {
-  const people: string[] = [];
-  for (const firstName of NAMES.slice(0, size)) {
-    people.push(await seedMember(`${firstName.toLowerCase()}@eafit.edu.co`, { firstName }));
-  }
-  const segmentId = await seedSegment();
-  const { id: templateId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createTemplate(ctx, {
-      slug: "novedades",
-      name: "Novedades",
-      subject: "Novedades para {nombre}",
-      body: "Hola **{nombre}**.",
-    }),
-  );
-  const { id } = await createCampaignAs(SYSTEM_ACTOR, {
-    name: "Novedades",
-    templateId,
-    segmentId,
-  });
-  await scheduleCampaignAs(SYSTEM_ACTOR, id, NIGHT);
-  return { id, people };
+async function seedCampaign(size: number) {
+  const people = await seedRecipients(size);
+  return { id: await scheduleCampaignAt(NIGHT, await seedCampaignParts()), people };
 }
 
-/** Destinatarios de la campaña que siguen pendientes y que ningún lote tiene reclamados. */
 async function unclaimedPending(campaignId: string): Promise<number> {
   const rows = await getDb()
     .select({ id: campaignRecipient.id })
@@ -133,7 +96,7 @@ function configAudits() {
 }
 
 // El lote por minuto no se repone a mano al terminar: el vaciado de la prueba siguiente devuelve la
-// configuración a la foto de la migración (ADR-124 regla 3).
+// configuración a la foto de la migración (ADR-124).
 beforeEach(async () => {
   await truncateAll();
   delivered.length = 0;
@@ -158,7 +121,7 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
     // El proveedor ya aceptaría, pero durante el corte no se le pregunta.
     expect(await runCampaignTick(after(1))).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(after(14))).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
 
     expect(await runCampaignTick(after(15))).toEqual({ started: 0, sent: 3 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4, failedCount: 0 });
@@ -180,7 +143,7 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
     const cut = await getConfig(KEY);
 
     expect(await runCampaignTick(after(1))).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
     expect(await runCampaignTick(after(2))).toEqual({ started: 0, sent: 3 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4 });
     expect(cut).toMatchObject({ reason: "BURST", until: after(2).toISOString() });
@@ -197,7 +160,7 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
 
     expect(await runCampaignTick(after(15))).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(BEFORE_MIDNIGHT)).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
 
     expect(await runCampaignTick(MIDNIGHT)).toEqual({ started: 0, sent: 3 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4, failedCount: 0 });
@@ -221,7 +184,7 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
     // Al otro día no prueba un correo más: el cupo del mes no cede con la medianoche.
     expect(await runCampaignTick(MIDNIGHT)).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(BEFORE_APRIL)).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
     expect(await getCampaign(id)).toMatchObject({ status: "SENDING", sentCount: 1 });
 
     expect(await runCampaignTick(APRIL)).toEqual({ started: 0, sent: 3 });
@@ -253,7 +216,7 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
 
     expect(await runCampaignTick(after(15))).toEqual({ started: 0, sent: 0 });
     expect(await runCampaignTick(BEFORE_MIDNIGHT)).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
 
     expect(await runCampaignTick(MIDNIGHT)).toEqual({ started: 0, sent: 3 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4, failedCount: 0 });
@@ -274,18 +237,10 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
   it("un corte no se acorta: la ráfaga de un lote que venía en vuelo no pisa el del cupo del mes", async () => {
     const { id } = await seedCampaign(2);
     await setPerMinute(1);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let arrived: () => void = () => {};
-    const inFlight = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
+    const gate = mailGate();
     stubResend(async (_mail, call) => {
       if (call === 1) {
-        arrived();
-        await held;
+        await gate.hold();
         throw new QuotaExceededError("rate_limit_exceeded: demasiadas solicitudes", "BURST");
       }
       throw new QuotaExceededError("monthly_quota_exceeded: se acabó el cupo del mes", "MONTHLY");
@@ -294,9 +249,9 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
     // El primer lote toma a una persona y queda esperando al proveedor; al segundo le rechazan a la
     // otra por el cupo del mes; recién ahí al primero le llega su rechazo por ráfaga.
     const first = runCampaignTick(NIGHT);
-    await inFlight;
+    await untilHeld(gate, first);
     await runCampaignTick(after(1));
-    release();
+    gate.release();
     await first;
 
     const cut = await getConfig(KEY);
@@ -313,17 +268,9 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
 
   it("tampoco se acorta el que dejó una versión anterior: la ráfaga de un lote en vuelo no lo pisa", async () => {
     const { id } = await seedCampaign(2);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let arrived: () => void = () => {};
-    const inFlight = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
+    const gate = mailGate();
     stubResend(async () => {
-      arrived();
-      await held;
+      await gate.hold();
       throw new QuotaExceededError("rate_limit_exceeded: demasiadas solicitudes", "BURST");
     });
 
@@ -331,9 +278,9 @@ describe("el corte por cuota dura según su causa (ADR-116 regla 19)", () => {
     // durante un despliegue, deja en su clave el corte por el cupo del día. Recién ahí al lote le llega
     // su rechazo por ráfaga, que duraría quince minutos.
     const batch = runCampaignTick(after(1));
-    await inFlight;
+    await untilHeld(gate, batch);
     await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, LEGACY_KEY, NIGHT.toISOString()));
-    release();
+    gate.release();
     await batch;
 
     stubResend();
@@ -364,27 +311,15 @@ describe("a quién detiene el corte por cuota (ADR-116 regla 19)", () => {
     const viaResend: MailMessage[] = [];
     const viaSes: MailMessage[] = [];
     setMailTransportsForTests({
-      primary: {
-        name: "resend",
-        async send(mail) {
-          viaResend.push(mail);
-          return { id: `resend_tarde_${viaResend.length}` };
-        },
-      },
-      overflow: {
-        name: "ses",
-        async send(mail) {
-          viaSes.push(mail);
-          return { id: `ses_${viaSes.length}` };
-        },
-      },
+      primary: mailInto(viaResend),
+      overflow: mailInto(viaSes, null, "ses"),
     });
 
     expect(await runCampaignTick(after(2))).toEqual({ started: 0, sent: 3 });
 
     expect(viaSes).toHaveLength(3);
     expect(viaResend).toEqual([]);
-    expect(resend.calls()).toBe(2);
+    expect(resend.calls).toBe(2);
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 4, failedCount: 0 });
     // El corte de Resend sigue guardado como quedó, hasta abril: no era de quien envió.
     expect(cut).toEqual({
@@ -400,6 +335,8 @@ describe("a quién detiene el corte por cuota (ADR-116 regla 19)", () => {
 describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
   const daily = () =>
     new QuotaExceededError("daily_quota_exceeded: se acabó el cupo de hoy", "DAILY");
+  const liftAsAdmin = (admin: string, now: Date) =>
+    liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, now);
 
   it("el corte con causa queda en su propia clave y la de las versiones anteriores no se toca: volver a una de ellas no pide borrar nada", async () => {
     await seedCampaign(3);
@@ -412,15 +349,14 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
   });
 
   it("levanta también el corte que dejó la versión anterior, sin tocar su fecha", async () => {
-    const { id, people } = await seedCampaign(2);
-    const [admin] = people;
-    if (!admin) throw new Error("seed people");
+    const {
+      id,
+      people: [{ id: admin }],
+    } = await seedCampaign(2);
     await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, LEGACY_KEY, NIGHT.toISOString()));
     expect(await runCampaignTick(after(1))).toEqual({ started: 1, sent: 0 });
 
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(5)),
-    ).toBe(true);
+    expect(await liftAsAdmin(admin, after(5))).toBe(true);
 
     // Lo levanta el corte de la clave nueva, que nace con la hora del de antes y termina ahora.
     expect(await getConfig(LEGACY_KEY)).toBe(NIGHT.toISOString());
@@ -433,15 +369,14 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     expect(await runCampaignTick(after(6))).toEqual({ started: 0, sent: 2 });
     expect(await getCampaign(id)).toMatchObject({ status: "SENT", sentCount: 2 });
     // Y levantarlo otra vez ya no encuentra nada vigente.
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(7)),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, after(7))).toBe(false);
   });
 
   it("lo levanta quien declara el alcance de ADMIN: queda en la auditoría y el lote siguiente sale el mismo día", async () => {
-    const { id, people } = await seedCampaign(3);
-    const [admin] = people;
-    if (!admin) throw new Error("seed people");
+    const {
+      id,
+      people: [{ id: admin }],
+    } = await seedCampaign(3);
     rejectSecondWith(daily());
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 1 });
 
@@ -477,9 +412,9 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     ["con el alcance de un comité", { by: "COMMITTEE" }],
     ["con un alcance que no se reconoce", { by: "admin" }],
   ])("%s no levanta nada", async (_case, scope) => {
-    const { people } = await seedCampaign(3);
-    const [someone] = people;
-    if (!someone) throw new Error("seed people");
+    const {
+      people: [{ id: someone }],
+    } = await seedCampaign(3);
     const provider = rejectSecondWith(daily());
     await runCampaignTick(NIGHT);
     const audits = (await configAudits()).length;
@@ -491,7 +426,7 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
     expect(await getConfig(KEY)).toMatchObject({ reason: "DAILY" });
     expect(await configAudits()).toHaveLength(audits);
     expect(await runCampaignTick(after(6))).toEqual({ started: 0, sent: 0 });
-    expect(provider.calls()).toBe(2);
+    expect(provider.calls).toBe(2);
   });
 
   it("sin una persona que responda por la acción no levanta nada", async () => {
@@ -506,39 +441,35 @@ describe("levantar el corte por cuota (ADR-116 regla 19)", () => {
   });
 
   it("sin corte vigente responde que no había y no escribe nada", async () => {
-    const { people } = await seedCampaign(3);
-    const [admin] = people;
-    if (!admin) throw new Error("seed people");
+    const {
+      people: [{ id: admin }],
+    } = await seedCampaign(3);
 
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, NIGHT),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, NIGHT)).toBe(false);
 
     // Tampoco con uno que ya venció: el de ayer ya no detiene a nadie.
     rejectSecondWith(daily());
     await runCampaignTick(NIGHT);
     const audits = (await configAudits()).length;
-    expect(
-      await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, MIDNIGHT),
-    ).toBe(false);
+    expect(await liftAsAdmin(admin, MIDNIGHT)).toBe(false);
     expect(await getConfig(KEY)).toMatchObject({ reason: "DAILY" });
     expect(await configAudits()).toHaveLength(audits);
   });
 
   it("si el proveedor vuelve a rechazar después de levantarlo, el corte se escribe otra vez", async () => {
-    const { people } = await seedCampaign(4);
-    const [admin] = people;
-    if (!admin) throw new Error("seed people");
-    let open = 1;
+    const {
+      people: [{ id: admin }],
+    } = await seedCampaign(4);
+    let quota = 1;
     stubResend((_mail, call) => {
-      if (open === 0) {
+      if (quota === 0) {
         throw daily();
       }
-      open -= 1;
+      quota -= 1;
       return `resend_${call}`;
     });
     expect(await runCampaignTick(NIGHT)).toEqual({ started: 1, sent: 1 });
-    await liftCampaignQuotaCutAs({ personId: admin, ip: null }, { by: "ADMIN" }, after(5));
+    await liftAsAdmin(admin, after(5));
 
     expect(await runCampaignTick(after(6))).toEqual({ started: 0, sent: 0 });
 

@@ -8,13 +8,13 @@ import {
   committeeRole,
   committeeRoleAssignment,
 } from "../schema";
+import { isBoardSeat } from "./appointment-kinds";
 import { blockedBenefits } from "./benefits";
 import type { HonoraryFacts } from "./honorary-pure";
-import { BOARD_KINDS } from "./inhabilities";
 import { leftOnProbationOf } from "./membership";
 
-// Los hechos de `people` para la elegibilidad a honorario (ADR-060 regla 13); los términos en comités
-// de trabajo los agrega la app desde `permanence`, que no puede importarse desde aquí.
+// Los hechos de `people` para la elegibilidad a honorario (ADR-060); los términos en comités de
+// trabajo los agrega la app desde `permanence`, que no puede importarse desde aquí.
 
 export async function honoraryFacts(
   personId: string,
@@ -51,9 +51,8 @@ export async function honoraryFacts(
   );
   const editions = await listEditionRefs(editionIds);
   const current = await getCurrentTerm();
-  // La prueba guardada al salir a licencia también bloquea, como en el comando (ADR-120 regla 4). Con
-  // semestre vigente ya la cuenta `blockedBenefits` (ADR-123 regla 7) y no se vuelve a leer; sin él
-  // no se le pregunta y se mira aparte (ADR-127 regla 3).
+  // La prueba guardada al salir a licencia también bloquea, como en el comando: con semestre vigente
+  // ya la cuenta `blockedBenefits`; sin él se mira aparte.
   const benefitsBlocked = current
     ? (await blockedBenefits([personId], current.id)).has(personId)
     : await leftOnProbationOf(personId);
@@ -66,14 +65,11 @@ export async function honoraryFacts(
       editionStartsAt: editions.get(id)?.startsAt ?? null,
     })),
     memberTermIds: memberships
-      .filter(
-        (row) =>
-          row.leftAt === null ||
-          row.leftAt >= (termEnds.get(row.termId) ?? new Date(8640000000000000)),
-      )
+      .filter((row) => {
+        const termEnd = termEnds.get(row.termId);
+        return row.leftAt === null || (termEnd !== undefined && row.leftAt >= termEnd);
+      })
       .map((row) => row.termId),
-    boardTermIds: appointments
-      .filter((row) => (BOARD_KINDS as readonly string[]).includes(row.kind))
-      .map((row) => row.termId),
+    boardTermIds: appointments.filter((row) => isBoardSeat(row.kind)).map((row) => row.termId),
   };
 }

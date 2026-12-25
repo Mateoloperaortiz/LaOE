@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -9,22 +9,24 @@ import { findCheckIn, listCheckInsForExport, listCheckInsForPerson } from "@/mod
 import { checkIn } from "@/modules/participation/schema";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { anonymize } from "../helpers/gh";
+import { queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Anonimizar a una persona (ADR-030 regla 4; ADR-114 regla 4): su asistencia se conserva de forma
-// anónima, pero el texto de una excusa lo aportó ella y puede decir de su salud, así que se borra.
-// Lo que escribió GH al rechazar o anular una asistencia no es suyo y se queda.
+// Anonimizar a una persona (ADR-030, ADR-114): su asistencia se conserva de forma anónima, pero el
+// texto de una excusa lo aportó ella y puede decir de su salud, así que se borra. Lo que escribió
+// GH al rechazar o anular una asistencia no es suyo y se queda.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Una ocasión de ayer, ya cerrada: dentro del plazo de tres días hábiles para excusarse. */
-function yesterday(termId: string, title: string) {
+/** Dentro del plazo de tres días hábiles para excusarse. */
+function seedYesterdayOccasion(termId: string, title: string) {
   const startsAt = Date.now() - DAY;
   return seedOccasion(termId, {
     title,
@@ -38,50 +40,24 @@ function yesterday(termId: string, title: string) {
 
 /** El motivo que una excusa aceptada deja escrito fuera de la asistencia: en su auditoría y en su evento. */
 async function excuseTraces(occasionId: string, personId: string) {
-  // La auditoría de la excusa lleva el id de la asistencia (ADR-119 regla 5).
+  // La auditoría de la excusa lleva el id de la asistencia (ADR-119).
   const attendance = await findCheckIn(occasionId, personId);
-  const audits = await getDb()
-    .select({ after: auditLog.after })
-    .from(auditLog)
-    .where(
-      and(eq(auditLog.action, "checkin.excused"), eq(auditLog.entityId, attendance?.id ?? "")),
-    );
-  const events = (
-    await getDb()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "checkin.excused"))
-  ).filter((event) => event.payload.personId === personId);
+  const audits = await auditRows("checkin.excused", attendance?.id ?? "");
+  const events = (await outboxRows("checkin.excused")).filter(
+    (event) => event.payload.personId === personId,
+  );
   return {
     audits: audits.map((row) => (row.after as { reason: unknown }).reason),
     events: events.map((event) => event.payload.reason),
   };
 }
 
-/**
- * Espera a que `count` sesiones de esta base estén en cola por un candado, que es como se sabe que un
- * comando llegó a su punto de espera. Devuelve `false` si `settled` termina antes de hacer cola.
- */
-async function queuedForLock(count: number, settled: Promise<unknown>): Promise<boolean> {
-  let over = false;
-  const finish = () => {
-    over = true;
-  };
-  void settled.then(finish, finish);
-  for (let attempt = 0; attempt < 1000 && !over; attempt += 1) {
-    const result = await getDb().execute<{ waiting: number }>(
-      sql`select count(*)::int as waiting from pg_stat_activity
-          where datname = current_database() and wait_event_type = 'Lock'`,
-    );
-    if ((result.rows[0]?.waiting ?? 0) >= count) {
-      return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  if (!over) {
-    throw new Error(`Ninguna espera llegó a ${count} sesiones en cola por un candado`);
-  }
-  return false;
+async function setup() {
+  const termId = await seedTerm();
+  const gh = await seedMember("gh@eafit.edu.co");
+  const leaving = await seedMember("se-va@eafit.edu.co");
+  const assembly = await seedYesterdayOccasion(termId, "Asamblea de mitad de semestre");
+  return { termId, gh, leaving, asGh: { personId: gh, ip: null }, assembly };
 }
 
 describe("anonimización en participación", () => {
@@ -89,16 +65,11 @@ describe("anonimización en participación", () => {
   afterAll(closeDb);
 
   it("anonimizar a una persona borra el motivo de sus asistencias excusadas y conserva que fueron excusadas", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
+    const { termId, gh, leaving, asGh, assembly } = await setup();
     const staying = await seedMember("se-queda@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
-    const workshop = await yesterday(termId, "Taller de vocería");
-    const fair = await yesterday(termId, "Feria de comités");
+    const workshop = await seedYesterdayOccasion(termId, "Taller de vocería");
+    const fair = await seedYesterdayOccasion(termId, "Feria de comités");
 
-    // Las dos se excusan de la asamblea con una causal médica y GH acepta las dos.
     const excuses = [
       { personId: leaving, reason: "Incapacidad de tres días por una cirugía de rodilla" },
       { personId: staying, reason: "Control con el especialista que no se pudo mover" },
@@ -111,7 +82,7 @@ describe("anonimización en participación", () => {
       });
       await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
     }
-    // Además GH le rechaza una asistencia y le anula otra: esos motivos los escribe GH.
+    // Estos motivos los escribe GH, no la persona.
     const rejected = await seedCheckIn(workshop.id, leaving, "PENDING");
     await decideInOwnOccasion(asGh, {
       checkInId: rejected,
@@ -130,11 +101,9 @@ describe("anonimización en participación", () => {
     expect(before?.reason).toContain(tList("T-2215")[2]);
     expect(before?.reason).toContain("cirugía de rodilla");
 
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
 
-    // La asistencia sigue excusada, con quién y cuándo la decidió, y sin el texto.
     const after = await findCheckIn(assembly.id, leaving);
     expect(after).toMatchObject({
       id: before?.id,
@@ -143,7 +112,6 @@ describe("anonimización en participación", () => {
       decidedById: gh,
       decidedAt: before?.decidedAt,
     });
-    // Es lo que lee GH en el exporte de asistencias: la de quien se queda no cambia.
     const exported = await listCheckInsForExport({
       q: "",
       occasionId: assembly.id,
@@ -164,32 +132,29 @@ describe("anonimización en participación", () => {
     );
 
     // Lo que escribió GH al rechazar y al anular no es texto de la persona: se conserva.
-    const mine = new Map((await listCheckInsForPerson(leaving)).map((row) => [row.id, row]));
-    expect(mine.get(rejected)).toMatchObject({
+    const checkInsById = new Map(
+      (await listCheckInsForPerson(leaving)).map((row) => [row.id, row]),
+    );
+    expect(checkInsById.get(rejected)).toMatchObject({
       status: "REJECTED",
       reason: "No estuvo en el taller",
     });
-    expect(mine.get(cancelled)).toMatchObject({
+    expect(checkInsById.get(cancelled)).toMatchObject({
       status: "CANCELLED",
       reason: "Registro duplicado por error del anfitrión",
     });
-    expect(mine.size).toBe(3);
+    expect(checkInsById.size).toBe(3);
   });
 
   it("un aviso de anonimización repetido no cambia nada más", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {
       occasionId: assembly.id,
       cause: "MEDICAL_APPOINTMENT",
       reason: "Cita de control que no se pudo reprogramar",
     });
     await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
     const first = await findCheckIn(assembly.id, leaving);
     expect(first).toMatchObject({ status: "EXCUSED", reason: null });
@@ -203,23 +168,16 @@ describe("anonimización en participación", () => {
   });
 
   it("una excusa pendiente que se acepta después de anonimizar deja la asistencia excusada sin el motivo, también en la auditoría y en el evento", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {
       occasionId: assembly.id,
       cause: "MEDICAL_LEAVE",
       reason: "Incapacidad de tres días por una cirugía de rodilla",
     });
-    // Se anonimiza con la solicitud todavía pendiente: no hay asistencia que limpiar.
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
     expect(await findCheckIn(assembly.id, leaving)).toBeNull();
 
-    // GH la acepta después: la asistencia queda excusada y el texto no se vuelve a escribir.
     await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
     await drainOutbox();
     expect(await findCheckIn(assembly.id, leaving)).toMatchObject({
@@ -238,11 +196,7 @@ describe("anonimización en participación", () => {
   });
 
   it("una excusa que se acepta mientras se anonimiza a la persona no deja el motivo: la anonimización espera a la aprobación", async () => {
-    const termId = await seedTerm();
-    const gh = await seedMember("gh@eafit.edu.co");
-    const leaving = await seedMember("se-va@eafit.edu.co");
-    const asGh = { personId: gh, ip: null };
-    const assembly = await yesterday(termId, "Asamblea de mitad de semestre");
+    const { gh, leaving, asGh, assembly } = await setup();
     // Ya tenía una asistencia por decidir: aceptar la excusa la actualiza.
     const pending = await seedCheckIn(assembly.id, leaving, "PENDING");
     const created = await createRequestAs({ personId: leaving, ip: null }, "EXCUSE", {

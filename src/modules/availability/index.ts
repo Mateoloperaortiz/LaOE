@@ -1,11 +1,11 @@
-export { exportOwnAvailabilityData } from "./domain/own-data";
+export { collectOwnAvailabilityData } from "./domain/own-data";
 export {
   closeMeetingPollAs,
   createMeetingPollAs,
   getMeetingPollAs,
   saveMeetingAvailabilityAs,
 } from "./domain/polls";
-export { getAvailabilityAs, saveAvailabilityAs } from "./domain/weekly";
+export { getAvailabilityAs, hasWeeklyAvailability, saveAvailabilityAs } from "./domain/weekly";
 export { withdrawAvailabilityAs } from "./domain/withdraw";
 export type {
   AvailabilityComparison,

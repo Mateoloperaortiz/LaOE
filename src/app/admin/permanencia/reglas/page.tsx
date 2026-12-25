@@ -1,185 +1,58 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { listCommitteesForSelection } from "@/modules/people";
 import {
   deviatesFromNominal,
   listTableViews,
   previewImpact,
-  type TableView,
+  tableViewOf,
 } from "@/modules/permanence";
-import { ReglaForm } from "@/modules/permanence/components/ReglaForm";
-import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { Insignia } from "@/shared/brand";
+import { RulesTable } from "@/modules/permanence/components/RulesTable";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
-import { AppLink as Link } from "@/shared/ui/AppLink";
-import { reglaFormLabels, reglaFormValues } from "../_ui/reglas";
-import {
-  applyTemplateAction,
-  commentTableAction,
-  copyPreviousAction,
-  deleteRuleAction,
-  lockAllAction,
-  lockTableAction,
-  saveRuleAction,
-} from "./actions";
-
-// Tablas de permanencia (ADR-036 regla 3): la general de GH y las 27 de comité en una vista, con
-// sumas frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { RuleEditorPanel } from "../../_kit/RuleEditorPanel";
+import { CommentPanel } from "./_ui/CommentPanel";
+import { CommitteeTables } from "./_ui/CommitteeTables";
+import { ImpactPanel } from "./_ui/ImpactPanel";
+import { TableActions } from "./_ui/TableActions";
+import { deleteRuleAction, saveRuleAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-710") };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
-function emptyView(termId: string, committeeId: string | null): TableView {
-  return {
-    termId,
-    scope: committeeId ? "COMMITTEE" : "GENERAL",
-    committeeId,
-    rules: [],
-    sums: { veterans: 0, newcomers: 0 },
-    lockedAt: null,
-    lockedById: null,
-    comment: null,
-    commentedAt: null,
-  };
-}
-
-export default async function ReglasPage({ searchParams }: PageProps<"/admin/permanencia/reglas">) {
+export default async function PermanenceRulesPage({
+  searchParams,
+}: PageProps<"/admin/permanencia/reglas">) {
   await requireAdminActor("/admin/permanencia/reglas");
-  const search = (await searchParams) as Search;
-  const [terms, current, committees] = await Promise.all([
-    listAllTerms(),
-    getCurrentTerm(),
+  const search = await searchParams;
+  const [{ terms, term }, committees] = await Promise.all([
+    resolveTerm(search.termId),
     listCommitteesForSelection(),
   ]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
-  const [
-    nuevoCriterio,
-    copiar,
-    referencia,
-    vistaPrevia,
-    bloquear,
-    desbloquear,
-    comentar,
-    bloquearTodas,
-  ] = tList("T-715");
-  const [tablaGeneral, tablasComite] = tList("T-712");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-710")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-710")} />;
+  const views = await listTableViews(term.id);
+  const viewOf = (id: string | null) => tableViewOf(views, { termId: term.id, committeeId: id });
+
   const slug = single(search.comite);
   const committee = committees.find((item) => item.slug === slug) ?? null;
-  const accion = single(search.accion);
-  const error = single(search.error);
-  const guardado = single(search.guardado) === "1";
-  const referenciaCargada = single(search.referencia);
-  const bloqueadas = single(search.bloqueadas);
-  const views = await listTableViews(term.id);
-  const general = views.find((item) => item.committeeId === null) ?? emptyView(term.id, null);
-  const selected = committee
-    ? (views.find((item) => item.committeeId === committee.id) ?? emptyView(term.id, committee.id))
-    : null;
+  const committeeId = committee?.id ?? null;
+  const view = viewOf(committeeId);
+  const nominal = committee ? term.permanenceCommitteeNominal : term.permanenceGeneralNominal;
   const base = `/admin/permanencia/reglas?termId=${term.id}${committee ? `&comite=${committee.slug}` : ""}`;
-  const focus = selected ?? general;
-  // El editor solo abre un criterio de la tabla que se muestra (ADR-072).
-  const editing =
-    accion === "editar"
-      ? (focus.rules.find((rule) => rule.id === single(search.regla)) ?? null)
-      : null;
-  const preview = accion === "impacto" ? await previewImpact(term.id, focus.committeeId) : null;
-  const labels = reglaFormLabels();
-  const [impactoTitulo, personas, enCamino, enRiesgo, noAlcanza, promedio] = tList("T-737");
-  const hidden = {
+  const fields = {
     termId: term.id,
-    committeeId: focus.committeeId ?? "",
+    committeeId: committeeId ?? "",
     comite: committee?.slug ?? "",
   };
 
-  const acciones = (view: TableView) => (
-    <>
-      <Link
-        href={`${view.committeeId ? `${base}` : base}&accion=nueva`}
-        className="boton-calido min-h-9 px-3 py-1 text-sm"
-      >
-        {nuevoCriterio}
-      </Link>
-      {view.rules.length === 0 ? (
-        <>
-          <ActionForm action={copyPreviousAction}>
-            <AdminFormBody>
-              {Object.entries(hidden).map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {copiar}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-          <ActionForm action={applyTemplateAction}>
-            <AdminFormBody>
-              {Object.entries(hidden).map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {referencia}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-        </>
-      ) : (
-        <Link
-          href={`${base}&accion=impacto`}
-          className="boton-secundario min-h-9 px-3 py-1 text-sm"
-        >
-          {vistaPrevia}
-        </Link>
-      )}
-      {view.committeeId ? (
-        <>
-          <ActionForm action={lockTableAction}>
-            <AdminFormBody>
-              {Object.entries(hidden).map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <input type="hidden" name="locked" value={view.lockedAt ? "0" : "1"} />
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {view.lockedAt ? desbloquear : bloquear}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-          <Link
-            href={`${base}&accion=comentar`}
-            className="boton-secundario min-h-9 px-3 py-1 text-sm"
-          >
-            {comentar}
-          </Link>
-        </>
-      ) : null}
-    </>
-  );
+  const action = single(search.accion);
+  // El editor solo abre un criterio de la tabla que se muestra (ADR-072).
+  const editing =
+    action === "editar"
+      ? (view.rules.find((rule) => rule.id === single(search.regla)) ?? null)
+      : null;
+  const impact = action === "impacto" ? await previewImpact(term.id, committeeId) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -187,214 +60,59 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-710")}</h1>
           <p className="max-w-prose text-tinta-suave">{t("T-711")}</p>
-          {guardado ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {referenciaCargada
-                ? t("T-735", { n: referenciaCargada })
-                : bloqueadas
-                  ? t("T-741", { n: bloqueadas })
-                  : t("T-259")}
-            </output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="box">{doneMessage(search)}</DoneNotice>
+          <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
-          action="/admin/permanencia/reglas"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+        <TermFilter action="/admin/permanencia/reglas" term={term} terms={terms} />
       </header>
 
-      {selected && committee ? (
-        <TablaReglas
-          titulo={t("T-121", { comité: committee.name })}
-          nominal={term.permanenceCommitteeNominal}
-          sums={selected.sums}
-          deviates={deviatesFromNominal(selected.sums.veterans, term.permanenceCommitteeNominal)}
-          rules={selected.rules}
-          lockedAt={selected.lockedAt}
-          comment={selected.comment}
-          editHref={(id) => `${base}&accion=editar&regla=${id}`}
-          deleteAction={deleteRuleAction}
-          deleteHidden={hidden}
-          acciones={acciones(selected)}
-        />
-      ) : (
-        <TablaReglas
-          titulo={tablaGeneral ?? ""}
-          nominal={term.permanenceGeneralNominal}
-          sums={general.sums}
-          deviates={
-            deviatesFromNominal(general.sums.veterans, term.permanenceGeneralNominal) ||
-            deviatesFromNominal(general.sums.newcomers, term.permanenceGeneralNominal)
-          }
-          rules={general.rules}
-          lockedAt={general.lockedAt}
-          comment={general.comment}
-          editHref={(id) => `${base}&accion=editar&regla=${id}`}
-          deleteAction={deleteRuleAction}
-          deleteHidden={hidden}
-          acciones={acciones(general)}
-        />
-      )}
+      <RulesTable
+        title={committee ? t("T-121", { comité: committee.name }) : tList("T-712")[0]}
+        nominal={nominal}
+        sums={view.sums}
+        deviates={
+          deviatesFromNominal(view.sums.veterans, nominal) ||
+          (!committee && deviatesFromNominal(view.sums.newcomers, nominal))
+        }
+        rules={view.rules}
+        lockedAt={view.lockedAt}
+        comment={view.comment}
+        editHref={(id) => `${base}&accion=editar&regla=${id}`}
+        deleteAction={deleteRuleAction}
+        deleteHidden={fields}
+        actions={<TableActions view={view} base={base} fields={fields} />}
+      />
 
-      <section aria-labelledby="tablas-comite" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tablas-comite" className="text-display-md">
-            {tablasComite}
-          </h2>
-          <div className="flex items-center gap-2">
-            {committee ? (
-              <Link
-                href={`/admin/permanencia/reglas?termId=${term.id}`}
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {tablaGeneral}
-              </Link>
-            ) : null}
-            <ActionForm action={lockAllAction}>
-              <AdminFormBody>
-                <input type="hidden" name="termId" value={term.id} />
-                <AdminSubmitButton
-                  type="submit"
-                  className="boton-secundario min-h-9 px-3 py-1 text-sm"
-                >
-                  {bloquearTodas}
-                </AdminSubmitButton>
-              </AdminFormBody>
-            </ActionForm>
-          </div>
-        </div>
-        <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {committees.map((item) => {
-            const view =
-              views.find((v) => v.committeeId === item.id) ?? emptyView(term.id, item.id);
-            const [sinCriterios, abierta] = tList("T-738");
-            const active = committee?.id === item.id;
-            return (
-              <li key={item.id}>
-                <Link
-                  href={`/admin/permanencia/reglas?termId=${term.id}&comite=${item.slug}`}
-                  aria-current={active ? "true" : undefined}
-                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 no-underline ${active ? "border-titulo bg-fondo-suave" : "border-borde bg-fondo"}`}
-                >
-                  <span className="font-semibold">{item.name}</span>
-                  <span className="flex items-center gap-2 text-sm">
-                    <span className="tabular-nums">
-                      {view.sums.veterans} / {term.permanenceCommitteeNominal}
-                    </span>
-                    <Insignia
-                      fondo={view.lockedAt ? "naranja" : view.rules.length === 0 ? "paper" : "sky"}
-                    >
-                      {view.lockedAt
-                        ? (bloquear ?? "")
-                        : view.rules.length === 0
-                          ? (sinCriterios ?? "")
-                          : (abierta ?? "")}
-                    </Insignia>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <CommitteeTables
+        term={term}
+        tables={committees.map((item) => ({ committee: item, view: viewOf(item.id) }))}
+        selectedId={committeeId}
+      />
 
-      {accion === "nueva" || (accion === "editar" && editing) ? (
-        <ResourcePanel
-          title={editing ? editing.label : (nuevoCriterio ?? "")}
+      {action === "nueva" || editing ? (
+        <RuleEditorPanel
+          rule={editing}
+          action={saveRuleAction}
+          hidden={fields}
+          committeeScoped={committee !== null}
           closeHref={base}
-          closeLabel={t("T-291")}
-        >
-          <ReglaForm
-            action={saveRuleAction}
-            values={reglaFormValues(editing)}
-            hidden={{ ...hidden, id: editing?.id ?? "" }}
-            committeeScoped={focus.committeeId !== null}
-            labels={labels}
-            cancelHref={base}
-            error={error || null}
-          />
-        </ResourcePanel>
+          error={single(search.error)}
+        />
       ) : null}
 
-      {accion === "comentar" && committee ? (
-        <ResourcePanel title={comentar ?? ""} closeHref={base} closeLabel={t("T-291")}>
-          <ActionForm action={commentTableAction} className="flex flex-col gap-4">
-            <AdminFormBody>
-              {Object.entries(hidden).map(([name, value]) => (
-                <input key={name} type="hidden" name={name} value={value} />
-              ))}
-              <label htmlFor="comment" className="eyebrow text-xs">
-                {t("T-736")}
-              </label>
-              <textarea
-                id="comment"
-                name="comment"
-                defaultValue={selected?.comment ?? ""}
-                rows={4}
-                className={inputClass}
-              />
-              <div className="flex items-center gap-3">
-                <AdminSubmitButton type="submit" className="boton-calido">
-                  {t("T-253")}
-                </AdminSubmitButton>
-                <Link href={base} className="boton-secundario">
-                  {t("T-254")}
-                </Link>
-              </div>
-            </AdminFormBody>
-          </ActionForm>
-        </ResourcePanel>
+      {action === "comentar" && committee ? (
+        <CommentPanel comment={view.comment} fields={fields} closeHref={base} />
       ) : null}
 
-      {accion === "impacto" && preview ? (
-        <ResourcePanel title={impactoTitulo ?? ""} closeHref={base} closeLabel={t("T-291")}>
-          <dl className="grid grid-cols-2 gap-4">
-            {(
-              [
-                [personas, preview.people],
-                [enCamino, preview.enCamino],
-                [enRiesgo, preview.enRiesgo],
-                [noAlcanza, preview.noAlcanza],
-                [promedio, `${preview.average} %`],
-              ] as Array<[string | undefined, number | string]>
-            ).map(([label, value]) => (
-              <div
-                key={label}
-                className="flex flex-col gap-1 rounded-xl border border-borde bg-fondo p-3"
-              >
-                <dt className="eyebrow text-xs">{label}</dt>
-                <dd className="font-display text-display-md leading-none">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </ResourcePanel>
-      ) : null}
+      {impact ? <ImpactPanel impact={impact} closeHref={base} /> : null}
     </div>
   );
+}
+
+function doneMessage(search: SearchParams): string | null {
+  if (single(search.guardado) !== "1") return null;
+  const loaded = single(search.referencia);
+  if (loaded) return t("T-735", { n: loaded });
+  const locked = single(search.bloqueadas);
+  return locked ? t("T-741", { n: locked }) : t("T-259");
 }

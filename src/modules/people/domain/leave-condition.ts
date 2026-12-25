@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import {
@@ -8,10 +8,11 @@ import {
   membershipEvent,
   membershipTerm,
 } from "../schema";
+import { liveCommitteeMembershipIn } from "./committees";
 
-// La condición con la que alguien sale a licencia (ADR-060 regla 10; ADR-118 regla 8): se congela al
-// salir, se guarda en la membresía y se retoma al volver a activo. Vive aparte de `membership.ts`
-// porque también la lee `benefits.ts`, que `membership.ts` importa.
+// La condición con la que alguien sale a licencia (ADR-060, ADR-118): se congela al salir, se
+// guarda en la membresía y se retoma al volver a activo. Vive aparte de `membership.ts` porque
+// también la lee `benefits.ts`, que `membership.ts` importa.
 
 type MembershipRecord = typeof membership.$inferSelect;
 
@@ -40,9 +41,8 @@ export async function conditionAtDeparture(
     .where(
       and(
         eq(committeeMembership.personId, current.personId),
-        eq(committeeMembership.termId, term.id),
         eq(committeeMembership.transferredIn, true),
-        isNull(committeeMembership.leftAt),
+        liveCommitteeMembershipIn(term.id),
       ),
     );
   for (const transfer of transfers) {
@@ -75,7 +75,6 @@ export async function savedCondition(
   current: MembershipRecord,
 ): Promise<LeaveCondition[]> {
   if (current.leaveCondition !== null) return current.leaveCondition;
-  // Licencias anteriores a la migración: reconstruir desde el término de la salida registrada.
   const [departure] = await exec
     .select({ at: membershipEvent.at })
     .from(membershipEvent)
@@ -94,12 +93,9 @@ export type SavedConditionReader = (
 ) => Promise<LeaveCondition[]>;
 
 /**
- * `savedCondition` para un solo comando: le lee la condición a cada membresía una vez y le devuelve
- * esa misma a quien la vuelva a pedir (ADR-127 regla 3). El paso a honorario la pide para decidir y
- * otra vez para dejarla escrita, y en una licencia anterior a la migración cada pedido era
- * reconstruirla. Vale porque el comando retiene el consultivo del ciclo de membresía y la fila de la
- * membresía, y pide siempre por su transacción: nadie le cambia la condición ni la salida entre un
- * pedido y el otro. Se crea dentro del comando y se va con él: no se guarda ni se comparte.
+ * `savedCondition` para un solo comando: lee la condición de cada membresía una vez (ADR-127). Vale
+ * porque el comando retiene el consultivo del ciclo de membresía y la fila de la membresía: nadie se la
+ * cambia entre un pedido y el otro.
  */
 export function savedConditionOnce(): SavedConditionReader {
   const read = new Map<string, LeaveCondition[]>();
@@ -114,15 +110,13 @@ export function savedConditionOnce(): SavedConditionReader {
 
 /**
  * La prueba con la que alguien salió a licencia sigue siendo prueba mientras no vuelva a activo
- * (ADR-120 regla 4): vive en la condición guardada y no en las filas del término vigente. Cuenta la
- * general y la de cualquier comité, como las filas del término en `blockedBenefits`, que la suma a
- * las suyas (ADR-123 regla 7). `saved` es con qué se lee: si no llega, se lee de la base.
+ * (ADR-120): vive en la condición guardada, la general o la de cualquier comité.
  */
 export async function leftOnProbation(
   exec: Executor,
   current: MembershipRecord,
-  saved: SavedConditionReader = savedCondition,
+  readSavedCondition: SavedConditionReader = savedCondition,
 ): Promise<boolean> {
   if (current.status !== "ON_LEAVE") return false;
-  return (await saved(exec, current)).some((condition) => condition.probation);
+  return (await readSavedCondition(exec, current)).some((condition) => condition.probation);
 }

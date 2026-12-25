@@ -1,0 +1,89 @@
+import { TextField } from "@/app/admin/_kit/fields";
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
+import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
+import type { BoardColumn } from "@/modules/crm";
+import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
+import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { deleteStageAction, moveStageAction, saveStageAction } from "../actions";
+
+export function StagesPanel({
+  pipelineId,
+  stages,
+  error,
+}: {
+  pipelineId: string;
+  stages: readonly BoardColumn[];
+  error: string;
+}) {
+  const [up, down, remove] = tList("T-929");
+  return (
+    <RecordPanel title={t("T-977")} closeHref={`/admin/pipelines/${pipelineId}`} error={error}>
+      <ol className="flex list-none flex-col gap-4 p-0">
+        {stages.map((stage, index) => {
+          const ids = { pipelineId, stageId: stage.id };
+          return (
+            <li key={stage.id} className="flex flex-col gap-2 rounded-xl border border-borde p-3">
+              <RecordForm action={saveStageAction} hidden={ids} className="flex flex-col gap-2">
+                <StageFields stage={stage} />
+                <SubmitButton className="boton-secundario self-start">{t("T-253")}</SubmitButton>
+              </RecordForm>
+              <div className="flex flex-wrap gap-2">
+                {index > 0 ? (
+                  <RecordButton action={moveStageAction} hidden={{ ...ids, direction: "up" }}>
+                    {up}
+                  </RecordButton>
+                ) : null}
+                {index < stages.length - 1 ? (
+                  <RecordButton action={moveStageAction} hidden={{ ...ids, direction: "down" }}>
+                    {down}
+                  </RecordButton>
+                ) : null}
+                <RecordButton action={deleteStageAction} hidden={ids}>
+                  {remove}
+                </RecordButton>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <RecordForm
+        action={saveStageAction}
+        hidden={{ pipelineId }}
+        className="flex flex-col gap-2 rounded-xl border border-borde border-dashed p-3"
+      >
+        <StageFields />
+        <SubmitButton className="boton-calido self-start">{t("T-251")}</SubmitButton>
+      </RecordForm>
+    </RecordPanel>
+  );
+}
+
+function StageFields({ stage }: { stage?: BoardColumn }) {
+  const [name, won, lost] = tList("T-978");
+  return (
+    <>
+      <TextField
+        id={stage ? `e-name-${stage.id}` : "e-new"}
+        label={name}
+        name="name"
+        required
+        defaultValue={stage?.name}
+      />
+      <div className="flex gap-4">
+        <AdminCheckbox
+          id={stage ? `e-won-${stage.id}` : "e-new-won"}
+          name="isWon"
+          label={won}
+          defaultChecked={stage?.isWon ?? false}
+        />
+        <AdminCheckbox
+          id={stage ? `e-lost-${stage.id}` : "e-new-lost"}
+          name="isLost"
+          label={lost}
+          defaultChecked={stage?.isLost ?? false}
+        />
+      </div>
+    </>
+  );
+}

@@ -41,12 +41,12 @@ export async function collectOwnFormsData(personId: string) {
   const formSubmissions = submissions.map(({ fields: rawFields, answers: rawAnswers, ...row }) => {
     const fields = fieldsSchema.safeParse(rawFields);
     const keys = new Set(fields.success ? fields.data.map((field) => field.key) : []);
-    const scalar = (value: unknown) =>
+    const isScalar = (value: unknown) =>
       value === null || ["string", "number", "boolean"].includes(typeof value);
     const answers = Object.fromEntries(
       Object.entries(rawAnswers).filter(
         ([key, value]) =>
-          keys.has(key) && (scalar(value) || (Array.isArray(value) && value.every(scalar))),
+          keys.has(key) && (isScalar(value) || (Array.isArray(value) && value.every(isScalar))),
       ),
     );
     return {

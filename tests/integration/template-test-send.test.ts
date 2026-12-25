@@ -9,22 +9,18 @@ import { createTemplate } from "@/modules/comms/domain/templates";
 import { message } from "@/modules/comms/schema";
 import { auditLog } from "@/modules/system/schema";
 import { seedMember } from "../factories";
+import { formData, settle } from "../helpers/next";
 import { truncateAll } from "./db";
 
-// «Enviarme una prueba» de una plantilla y de una campaña (ADR-038 regla 8) responde con lo que el
-// proveedor contestó (ADR-118 regla 14; DT-227): una prueba rechazada no dice «te la mandamos» ni
-// queda auditada como enviada. Acá van el comando y las dos actions enteras, contra la base.
+// «Enviarme una prueba» de una plantilla y de una campaña (ADR-038) responde con lo que el
+// proveedor contestó (ADR-118): una prueba rechazada no dice «te la mandamos» ni queda auditada
+// como enviada. Acá van el comando y las dos actions enteras, contra la base.
 
 const session = vi.hoisted(() => ({ personId: "" }));
 
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
 vi.mock("@/app/_lib/actor", () => ({
   actorContext: async () => ({ personId: session.personId, ip: null }),
+  requireAdminContext: async () => ({ personId: session.personId, ip: null }),
 }));
 vi.mock("@/modules/identity", async (importOriginal) => {
   const admin = async () => ({
@@ -76,26 +72,10 @@ function sentAudits(templateId: string) {
     .where(and(eq(auditLog.action, "email-template.test-sent"), eq(auditLog.entityId, templateId)));
 }
 
-/** A dónde vuelve la action: la ruta y sus parámetros. */
-async function comesBackTo(action: Promise<unknown>): Promise<URL> {
-  try {
-    await action;
-  } catch (error) {
-    const text = error instanceof Error ? error.message : "";
-    if (text.startsWith("redirect:")) {
-      return new URL(text.slice("redirect:".length), "http://local");
-    }
-    throw error;
-  }
-  throw new Error("la action no redirigió");
-}
-
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    data.set(key, value);
-  }
-  return data;
+async function redirectTarget(action: Promise<unknown>): Promise<URL> {
+  const outcome = String(await settle(action));
+  if (!outcome.startsWith("redirect:")) throw new Error(`la action no redirigió: ${outcome}`);
+  return new URL(outcome.slice("redirect:".length), "http://local");
 }
 
 describe("enviarme una prueba de una plantilla", () => {
@@ -144,17 +124,17 @@ describe("enviarme una prueba de una plantilla", () => {
     const fromTemplate = base === "/admin/plantillas/";
     const send = () =>
       fromTemplate
-        ? sendTestAction(form({ templateId }))
-        : sendTestFromCampaignAction(form({ campaignId: "campanasintetica", templateId }));
+        ? sendTestAction(formData({ templateId }))
+        : sendTestFromCampaignAction(formData({ campaignId: "campanasintetica", templateId }));
     const screen = `${base}${fromTemplate ? templateId : "campanasintetica"}`;
 
     provider("rejects");
-    const rejected = await comesBackTo(send());
+    const rejected = await redirectTarget(send());
     expect(rejected.pathname).toBe(screen);
     expect(Object.fromEntries(rejected.searchParams)).toEqual({ pruebaRechazada: EMAIL });
 
     provider("accepts");
-    const accepted = await comesBackTo(send());
+    const accepted = await redirectTarget(send());
     expect(accepted.pathname).toBe(screen);
     expect(Object.fromEntries(accepted.searchParams)).toEqual({ prueba: EMAIL });
   });

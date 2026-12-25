@@ -1,17 +1,16 @@
 import { Client } from "pg";
 import { assertOwnedDatabase } from "./environment";
 
-/** Dónde vive lo que se restaura y dónde queda su foto. */
 export type SnapshotSchemas = { source: string; baseline: string };
 
 const E2E: SnapshotSchemas = { source: "public", baseline: "e2e_baseline" };
 
-async function withDatabase<T>(work: (client: Client) => Promise<T>): Promise<T> {
+async function withDatabase(work: (client: Client) => Promise<void>): Promise<void> {
   const url = assertOwnedDatabase(process.env.DATABASE_URL ?? "");
   const client = new Client({ connectionString: url.toString() });
   await client.connect();
   try {
-    return await work(client);
+    await work(client);
   } finally {
     await client.end();
   }
@@ -61,15 +60,10 @@ export async function saveSnapshot(
 }
 
 /**
- * Restaura en una transacción; las claves foráneas de la foto ya fueron verificadas al crearla.
- *
- * Borra y vuelve a llenar en vez de truncar (DT-111, ADR-116 regla 21). `TRUNCATE` le crea un
- * archivo nuevo a cada tabla, a su TOAST y a cada índice: 759 por restauración y unos 168.000 por
- * corrida. Cuando Postgres cierra el checkpoint que los recoge, la restauración siguiente no avanza
- * y el escenario agota su tiempo en la preparación. `DELETE` no crea ninguno.
- *
- * Cada secuencia vuelve a donde iba al tomar la foto, sea de una columna o no: `RESTART IDENTITY` la
- * devolvía a su inicio, y la primera alta chocaba con una fila sembrada por esa secuencia.
+ * Borra y vuelve a llenar en vez de truncar (ADR-116): `TRUNCATE` crea archivos nuevos por tabla e
+ * índice, y el checkpoint que los recoge frena la restauración siguiente. Cada secuencia vuelve a
+ * donde iba al tomar la foto: con `RESTART IDENTITY` la primera alta chocaría con una fila
+ * sembrada. Las claves foráneas ya se verificaron al crear la foto.
  */
 export async function restoreSnapshot(
   client: Client,
@@ -112,7 +106,7 @@ export async function restoreSnapshot(
   try {
     // El PostgreSQL local de pruebas usa un superusuario; nunca se cambia la sesión de la app.
     await client.query("SET LOCAL session_replication_role = replica");
-    // El candado que tomaba `TRUNCATE`: espera a quien todavía escribe, y su fila no sobrevive.
+    // El mismo candado que toma `TRUNCATE`: espera a quien todavía escribe, y su fila no sobrevive.
     await client.query(`LOCK TABLE ${tables.join(", ")} IN ACCESS EXCLUSIVE MODE`);
     await client.query(refill.join("\n"));
     // `setval` no crea un archivo nuevo, como sí `ALTER SEQUENCE`, y no se deshace con la

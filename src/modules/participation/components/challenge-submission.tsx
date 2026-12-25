@@ -1,0 +1,64 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
+import type { ChallengeSubmitReply } from "../gamification-types";
+import { type ContentDenial, SUBMIT_DENIAL_COPY } from "./submit-denial-copy";
+
+export type SubmissionProps = {
+  challengeId: string;
+  onSubmit: (input: unknown) => Promise<ChallengeSubmitReply>;
+};
+
+/**
+ * El envío de un reto (ADR-067). El `requestId` se guarda en `sessionStorage` para que un reintento
+ * sea la misma entrega y no una doble; llega vacío hasta que el navegador lo lee.
+ */
+export function useChallengeSubmission(
+  { challengeId, onSubmit }: SubmissionProps,
+  contentCopy: Record<ContentDenial, ClientCopyCode>,
+) {
+  const router = useRouter();
+  const [requestId, setRequestId] = useState("");
+  const [message, setMessage] = useState("");
+  const [reply, setReply] = useState<ChallengeSubmitReply | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const key = `reto:${challengeId}:request`;
+    const id = sessionStorage.getItem(key) || crypto.randomUUID();
+    sessionStorage.setItem(key, id);
+    setRequestId(id);
+  }, [challengeId]);
+
+  function send(content: Record<string, unknown>) {
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const result = await onSubmit({ challengeId, requestId, ...content });
+        setReply(result);
+        if (result.ok) router.refresh();
+        else setMessage(t({ ...SUBMIT_DENIAL_COPY, ...contentCopy }[result.reason]));
+      } catch {
+        // La acción no respondió (ADR-118): no es que falten respuestas.
+        setMessage(t("T-3253"));
+      }
+    });
+  }
+
+  return { ready: !pending && requestId !== "", pending, message, setMessage, reply, send };
+}
+
+export function SubmissionStatus({ pending, message }: { pending: boolean; message: string }) {
+  return (
+    <output className="block min-h-6 text-sm font-semibold" aria-live="polite" aria-atomic="true">
+      {pending ? tList("T-2410")[1] : null}
+      {message ? (
+        <span role="alert" className="inline-block rounded-lg bg-oe-orange px-2 py-1 text-oe-navy">
+          {message}
+        </span>
+      ) : null}
+    </output>
+  );
+}

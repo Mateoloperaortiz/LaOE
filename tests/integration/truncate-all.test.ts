@@ -1,17 +1,17 @@
 import { sql } from "drizzle-orm";
+import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { getConfig } from "@/modules/system";
 import { deferred, heldThenSettled, holdTransaction, waitingOn } from "../helpers/locks";
-import { warmPool } from "../helpers/pool";
+import { onConnections, warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Lo que el vaciado de la base de pruebas deja entre una prueba y la siguiente (spec #244, ADR-124):
-// cada tabla de `public` sin filas y los catálogos de migración como en la foto que tomó la
-// preparación de la suite. Nació como caracterización del vaciado anterior (DT-030 y DT-149 inciso e):
-// las celdas que fijaban que una prueba le heredaba la configuración o un cargo a la siguiente
-// cambiaron con #300 y llevan «DT-149 e» en el título.
+// Lo que el vaciado de la base de pruebas deja entre una prueba y la siguiente (ADR-124): cada
+// tabla de `public` sin filas y los catálogos de migración como en la foto que tomó la preparación
+// de la suite. Las celdas con «DT-149 e» en el título comprueban que una prueba no le herede la
+// configuración ni un cargo a la siguiente.
 
 // Los catálogos que llenan las migraciones y vuelven a su foto. Las migraciones también llenan `page`
 // y `event`, y esas quedan vacías.
@@ -24,8 +24,8 @@ const CATALOGS = [
   "presence_notice_policy",
 ];
 
-// Dónde deja la preparación de la suite la foto de los catálogos (ADR-124 regla 2): escrito acá y no
-// leído del vaciado.
+// Dónde deja la preparación de la suite la foto de los catálogos: escrito acá y no leído del
+// vaciado.
 const BASELINE = "catalog_baseline";
 
 // Los valores de la migración 0030, escritos acá y no leídos del vaciado.
@@ -35,7 +35,7 @@ const GAMIFICATION_AT_MIGRATION = {
   "gamification.defaults": { trivia: 5, presential: 10, evidence: 10, passPercent: 80 },
 };
 
-// Las que ninguna migración siembra (ADR-115 reglas 5 y 6), con un valor cualquiera.
+// Las que ninguna migración siembra (ADR-115), con un valor cualquiera.
 const CAMPAIGNS_UNSEEDED = {
   "campaigns.transactionalReserve": 7,
   "campaigns.quotaCut": { at: "2026-01-01T00:00:00.000Z" },
@@ -46,7 +46,17 @@ const CAMPAIGNS_UNSEEDED = {
 // nueva cuyo CHECK rechace el relleno pone la prueba en rojo con el nombre de la restricción, y se
 // suma acá.
 const DIGITS = "123456789".repeat(9);
+const contractFile = { name: "ejemplo.pdf", digest: "0".repeat(64) };
 const CHECKED: Record<string, Record<string, string>> = {
+  edition_budget: { lines: `'[{"name":"Escenario","cents":100}]'` },
+  marketing_workshop: { year: "2026", attended_on: "'2026-10-10'", workshop: "1" },
+  brand_commitment: { agreement_ref: "'test'", free_rein: "true", status: "'PENDING'" },
+  brand_commitment_update: { kind: "'START'" },
+  gh_review_rubric: { kind: "'SANCTION'", revision: "1", criteria: `'["una regla"]'` },
+  finance_contract: {
+    committee_id: "'x'",
+    files: `'${JSON.stringify({ contract: contractFile, legal: contractFile, coordinator: contractFile })}'`,
+  },
   appointment_election_record: { origin: "'ELECTED'" },
   macroevent_review: { year: "2026", status: "'ENABLED'" },
   macroevent_reactivation: { year: "2027" },
@@ -60,10 +70,13 @@ const CHECKED: Record<string, Record<string, string>> = {
     targets: `'[{"h":0,"s":50,"l":50},{"h":120,"s":50,"l":50},{"h":240,"s":50,"l":50}]'`,
   },
   committee_budget: { year: "2026" },
+  creative_approval: { committee_id: "'x'", digest: `'${"a".repeat(64)}'` },
   competition_extra_jury_score: { scores: "'{5,5,5,5,5}'" },
   competition_point_entry: { result_id: "'x'" },
   competition_rotation: { planned_seconds: "60" },
   document_article: { number: "1" },
+  event_approval_entry: { event_on: "date '2026-01-01'" },
+  follow_up_entry: { committee_id: "'x'", month: "'2026-01'" },
   game2048_run: { seed: "'0123456789abcdef'" },
   gallery_album: { slug: "'album-sintetico'" },
   gallery_collection: { slug: "'coleccion-sintetica'" },
@@ -76,6 +89,11 @@ const CHECKED: Record<string, Record<string, string>> = {
     end_minute: "30",
   },
   occasion: { public_id: "'0123456789'" },
+  push_subscription: {
+    endpoint: "'https://fcm.googleapis.com/fcm/send/relleno-sintetico'",
+    p256dh: "repeat('p', 32)",
+    auth: "repeat('a', 16)",
+  },
   presence_bonus: { streak_weeks: "2", points: "2" },
   panal_word: { word: "'PANAL'" },
   recognition: { committee_id: "'x'", month: "1" },
@@ -119,7 +137,6 @@ async function tablesWithRows(): Promise<string[]> {
   return rows.map((row) => row.name).sort();
 }
 
-/** Las tablas cuyo archivo principal tiene alguna página. */
 async function tablesWithPages(): Promise<string[]> {
   const rows = await query<{ name: string }>(
     `select relname as name from pg_class
@@ -247,7 +264,6 @@ async function writeKey(key: string, value: unknown): Promise<void> {
   });
 }
 
-/** Las filas de los catálogos de un esquema. */
 async function catalogsOf(schema: string): Promise<Record<string, unknown[]>> {
   return Object.fromEntries(
     await Promise.all(CATALOGS.map(async (table) => [table, await rowsOf(table, schema)] as const)),
@@ -272,44 +288,22 @@ async function unchecked(...statements: string[]): Promise<void> {
   });
 }
 
-/**
- * En cada conexión que el pool tiene abierta, cuánto vale un parámetro y cuánto valía al abrirla. Se
- * piden todas antes de devolver ninguna: así responde también la que corrió el último vaciado.
- */
-async function settingOnEveryConnection(name: string) {
-  const pool = getDb().$client;
-  const clients = await Promise.all(Array.from({ length: pool.totalCount }, () => pool.connect()));
-  try {
-    return await Promise.all(
-      clients.map(async (client) => {
-        const { rows } = await client.query<{ now: string; atStart: string }>(
-          'select setting as now, reset_val as "atStart" from pg_settings where name = $1',
-          [name],
-        );
-        return rows[0];
-      }),
+/** Corre `work` en cada conexión que el pool tiene abierta: entra también la que corrió el último vaciado. */
+function onEveryConnection<T>(work: (client: PoolClient) => Promise<T>): Promise<T[]> {
+  return onConnections(getDb().$client.totalCount, work);
+}
+
+/** Cuánto vale un parámetro en cada conexión abierta y cuánto valía al abrirla. */
+function settingOnEveryConnection(name: string) {
+  return onEveryConnection(async (client) => {
+    const { rows } = await client.query<{ now: string; atStart: string }>(
+      'select setting as now, reset_val as "atStart" from pg_settings where name = $1',
+      [name],
     );
-  } finally {
-    for (const client of clients) {
-      client.release();
-    }
-  }
+    return rows[0];
+  });
 }
 
-/** Corre una sentencia en cada conexión que el pool tiene abierta, pidiéndolas todas antes de devolver ninguna. */
-async function onEveryConnection(statement: string): Promise<void> {
-  const pool = getDb().$client;
-  const clients = await Promise.all(Array.from({ length: pool.totalCount }, () => pool.connect()));
-  try {
-    await Promise.all(clients.map((client) => client.query(statement)));
-  } finally {
-    for (const client of clients) {
-      client.release();
-    }
-  }
-}
-
-/** Cuántos interbloqueos lleva contados PostgreSQL en esta base. */
 async function deadlocks(): Promise<number> {
   const [row] = await query<{ n: number }>(
     "select deadlocks::int as n from pg_stat_database where datname = current_database()",
@@ -325,13 +319,9 @@ beforeAll(async () => {
 });
 
 // Si una prueba falla antes de vaciar, lo que dejó no le llega a la que sigue en este archivo.
-afterEach(async () => {
-  await truncateAll();
-});
+afterEach(truncateAll);
 
-afterAll(async () => {
-  await closeDb();
-});
+afterAll(closeDb);
 
 describe("el vaciado de la base entre pruebas", () => {
   it("deja sin filas cada tabla de public, menos los catálogos que llenan las migraciones", async () => {
@@ -548,14 +538,13 @@ describe("el vaciado de la base entre pruebas", () => {
   });
 
   it("vuelve a intentar cuando PostgreSQL lo elige a él para romper un interbloqueo, con la revisión de interbloqueos bajada a 100 ms (ADR-124 regla 7)", async () => {
-    // Con el `deadlock_timeout` de siempre (1 s) esta rama no se alcanza: el plazo de 250 ms del
-    // vaciado vence antes de que PostgreSQL revise el ciclo, y el vaciado suelta con `55P03`. Para
-    // llegar a ella la prueba baja la revisión a 100 ms en las conexiones del pool y la sube en la
-    // transacción que cruza, así el elegido es el vaciado y no ella. Esa transacción retiene `tag` y
-    // pide `app_config` una y otra vez: cada intento del vaciado toma `app_config`, espera `tag` y
-    // cierra el ciclo. La prueba espera a que PostgreSQL cuente un interbloqueo y recién ahí la suelta.
+    // El plazo de 250 ms del vaciado vence antes que el `deadlock_timeout` de siempre (1 s), así
+    // que esta rama no se alcanza sola. La revisión baja a 100 ms en el pool y sube en la
+    // transacción que cruza, para que el elegido sea el vaciado y no ella. Esa transacción retiene
+    // `tag` y pide `app_config` una y otra vez; el vaciado toma `app_config`, espera `tag` y cierra
+    // el ciclo.
     await warmPool();
-    await onEveryConnection("set deadlock_timeout = '100ms'");
+    await onEveryConnection((client) => client.query("set deadlock_timeout = '100ms'"));
     const holding = deferred<void>();
     let crossing = true;
     const crosser = getDb().transaction(async (tx) => {
@@ -583,7 +572,7 @@ describe("el vaciado de la base entre pruebas", () => {
     } finally {
       crossing = false;
       await Promise.allSettled([crosser, emptying]);
-      await onEveryConnection("reset deadlock_timeout");
+      await onEveryConnection((client) => client.query("reset deadlock_timeout"));
     }
 
     await expect(emptying).resolves.toBeUndefined();
@@ -651,13 +640,13 @@ describe("la foto de los catálogos que toma la preparación de la suite", () =>
   });
 
   it("guarda la configuración de las migraciones, con la versión de la política de privacidad en su valor de prueba", async () => {
-    const photographed = await config(BASELINE);
+    const baselineConfig = await config(BASELINE);
 
-    expect(photographed).toMatchObject({
+    expect(baselineConfig).toMatchObject({
       ...GAMIFICATION_AT_MIGRATION,
       "privacy.policyVersion": "prueba-v1",
     });
-    expect(Object.keys(photographed).filter((key) => key in CAMPAIGNS_UNSEEDED)).toEqual([]);
+    expect(Object.keys(baselineConfig).filter((key) => key in CAMPAIGNS_UNSEEDED)).toEqual([]);
     expect(
       await query(
         `select key from "${BASELINE}".app_config where updated_by_id is not null order by 1`,

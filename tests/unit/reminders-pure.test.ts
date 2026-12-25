@@ -5,9 +5,9 @@ import {
 } from "@/modules/participation/domain/reminders-pure";
 import { isoWeek, noticePush } from "@/modules/permanence/domain/notices-push-pure";
 import { t } from "@/shared/copy";
-import { hourIn } from "@/shared/lib/dates";
+import { hourIn } from "@/shared/lib/dates-pure";
 
-// Recordatorios (ADR-038 regla 9) con relojes fijos de Bogotá (UTC-5) y avisos de permanencia (regla 10).
+// Recordatorios (ADR-038) con relojes fijos de Bogotá (UTC-5) y avisos de permanencia.
 
 const TZ = "America/Bogota";
 const HOURS = { today: 7, eve: 18 };
@@ -108,16 +108,17 @@ describe("noticePush", () => {
       url: "/app/permanencia",
       dedupeKey: "notice:t1:p1:MID_TERM:c1",
     });
-    expect(
-      noticePush(
-        {
-          kind: "NO_ALCANZA",
-          committeeId: "c1",
-          values: { n: 10, umbral: 60, m: 5, comité: "c1" },
-        },
-        context,
-      )?.text,
-    ).toBe(t("T-186", { comité: "Pixel" }));
+    for (const [kind, code] of [
+      ["CLOSING_WARNING", "T-185"],
+      ["NO_ALCANZA", "T-186"],
+    ] as const) {
+      const values = { n: 10, umbral: 60, m: 5, comité: "c1" };
+      expect(noticePush({ kind, committeeId: "c1", values }, context)).toEqual({
+        text: t(code, { ...values, comité: "Pixel" }),
+        url: "/app/permanencia",
+        dedupeKey: `notice:t1:p1:${kind}:c1`,
+      });
+    }
     expect(noticePush({ kind: "TERM_CLOSED", values: { término: "2026-2" } }, context)).toEqual({
       text: t("T-187", { término: "2026-2" }),
       url: "/app/permanencia",

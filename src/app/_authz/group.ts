@@ -1,14 +1,15 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { actorContext } from "@/app/_lib/actor";
-import { canOperate, getActor } from "@/modules/identity";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { requireSignedIn } from "@/modules/identity";
+import { canParticipate } from "@/modules/people";
 import { getGroup, listMyGroupRoles, type WorkGroupRow } from "@/modules/permanence";
 
-// Guards de las páginas de permanencia (ADR-036 regla 10): el líder de un grupo lo opera y el
-// evaluador de un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
+// Guards de las páginas de permanencia (ADR-036): el líder de un grupo lo opera y el evaluador de
+// un grupo entra a la bandeja; ambos derivados de los datos, sin permiso técnico.
 
-export interface OperatorContext {
-  actor: { personId: string; ip: string | null };
+interface OperatorContext {
+  actor: CommandActor;
   isAdmin: boolean;
   group: WorkGroupRow;
 }
@@ -18,11 +19,8 @@ export async function requireGroupOperator(
   groupId: string,
   returnTo: string,
 ): Promise<OperatorContext> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
-  if (!canOperate(actor)) redirect("/app");
+  const actor = await requireSignedIn(returnTo);
+  if (!canParticipate(actor.membershipStatus)) redirect("/app");
   const group = await getGroup(groupId);
   if (!group) {
     redirect("/admin");
@@ -37,8 +35,8 @@ export async function requireGroupOperator(
   };
 }
 
-export interface EvaluatorContext {
-  actor: { personId: string; ip: string | null };
+interface EvaluatorContext {
+  actor: CommandActor;
   isAdmin: boolean;
   /** Ids de los grupos que evalúa; null para ADMIN, que ve todos. */
   groupIds: string[] | null;
@@ -49,18 +47,19 @@ export async function requireEvaluator(
   termId: string,
   returnTo: string,
 ): Promise<EvaluatorContext> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
-  if (!canOperate(actor)) redirect("/app");
-  const base = await actorContext(actor);
+  const actor = await requireSignedIn(returnTo);
+  if (!canParticipate(actor.membershipStatus)) redirect("/app");
+  const commandActor = await actorContext(actor);
   if (actor.isAdmin) {
-    return { actor: base, isAdmin: true, groupIds: null };
+    return { actor: commandActor, isAdmin: true, groupIds: null };
   }
   const roles = await listMyGroupRoles(actor.personId, termId);
   if (roles.evaluates.length === 0) {
     redirect("/app");
   }
-  return { actor: base, isAdmin: false, groupIds: roles.evaluates.map((group) => group.id) };
+  return {
+    actor: commandActor,
+    isAdmin: false,
+    groupIds: roles.evaluates.map((group) => group.id),
+  };
 }

@@ -3,19 +3,21 @@ import { getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { listCommitteesByIds, listTermRoster } from "@/modules/people";
+import { listTermRoster } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { splitTitleBody } from "@/shared/copy/render";
-import { formatDate } from "@/shared/lib/dates";
+import { formatDay } from "@/shared/lib/dates";
+import { parseDayKey } from "@/shared/lib/dates-pure";
 import { workGroup, workGroupEvaluator } from "../schema";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import { noticePush } from "./notices-push-pure";
-import { computePerson, noticesFor } from "./permanence-pure";
+import { loadCommitteeNames } from "./names";
+import { type NoticePush, noticePush } from "./notices-push-pure";
+import { computePerson, type Notice, noticesFor } from "./permanence-pure";
 
-// Avisos de permanencia por push (ADR-038 regla 10): el programado `notices` calcula cada día los
-// avisos de cada activo del término vigente (la misma `noticesFor` de Mi OE) y los manda al bus con
-// una clave por persona y aviso; comms descarta lo que ya entregó.
+// El programado `notices` encola cada día, para cada activo, los avisos de Mi OE (`noticesFor`) que
+// también van por push, con una clave por persona y aviso; comms descarta lo que ya entregó
+// (ADR-038).
 
 const BATCH = 100;
 
@@ -28,76 +30,65 @@ async function listEvaluatorIds(termId: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.personId));
 }
 
-export interface NoticesResult {
+function withReadableDate(notice: Notice): Notice {
+  const { fecha } = notice.values;
+  if (typeof fecha !== "string" || !parseDayKey(fecha)) {
+    return notice;
+  }
+  return { ...notice, values: { ...notice.values, fecha: formatDay(fecha) } };
+}
+
+async function enqueuePush(personId: string, push: NoticePush): Promise<void> {
+  const { url, dedupeKey } = push;
+  const { title, body } = splitTitleBody(push.text);
+  await enqueueEvent(
+    getDb(),
+    eventOf(
+      notificationRequested,
+      { kind: "REMINDER", recipients: [{ personId }], title, body, url, dedupeKey },
+      { dedupeKey },
+    ),
+  );
+}
+
+interface NoticesResult {
   people: number;
   enqueued: number;
 }
 
 export async function runNotices(now = new Date()): Promise<NoticesResult> {
   const term = await getCurrentTerm(now);
-  if (!term) {
-    return { people: 0, enqueued: 0 };
-  }
-  const facts = await loadTermFacts(term.id);
+  const facts = term && (await loadTermFacts(term.id));
   if (!facts) {
     return { people: 0, enqueued: 0 };
   }
-  const roster = await listTermRoster(term.id);
+  const termId = facts.term.id;
+  const roster = await listTermRoster(termId);
   const personIds = [
     ...new Set(roster.filter((row) => row.status === "ACTIVE").map((row) => row.personId)),
   ];
-  const committeeNames = new Map(
-    (await listCommitteesByIds([...new Set(roster.map((row) => row.committeeId))])).map((item) => [
-      item.id,
-      item.name,
-    ]),
-  );
-  const evaluators = await listEvaluatorIds(term.id);
+  const committeeName = await loadCommitteeNames(roster.map((row) => row.committeeId));
+  const evaluators = await listEvaluatorIds(termId);
   let enqueued = 0;
   for (let start = 0; start < personIds.length; start += BATCH) {
     const people = await loadPeopleFacts(facts, personIds.slice(start, start + BATCH));
     for (const person of people) {
       const result = computePerson(facts, person, now);
       const isEvaluator = evaluators.has(person.personId);
-      const pending = isEvaluator ? await countPendingFor(person.personId, term.id) : 0;
-      const notices = noticesFor(facts.term, result, facts.config, now, {
-        pendingEvaluations: pending,
-        isEvaluator,
-      });
+      const pendingEvaluations = isEvaluator ? await countPendingFor(person.personId, termId) : 0;
+      const context = { pendingEvaluations, isEvaluator };
+      const notices = noticesFor(facts.term, result, facts.config, now, context);
       for (const notice of notices) {
-        const fecha = notice.values.fecha;
-        const formatted =
-          typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha)
-            ? {
-                ...notice,
-                values: { ...notice.values, fecha: formatDate(new Date(`${fecha}T12:00:00Z`)) },
-              }
-            : notice;
-        const push = noticePush(formatted, {
-          termId: term.id,
+        const push = noticePush(withReadableDate(notice), {
+          termId,
           personId: person.personId,
-          committeeName: notice.committeeId ? (committeeNames.get(notice.committeeId) ?? "") : "",
+          committeeName: committeeName(notice.committeeId),
           now,
         });
         if (!push) {
           continue;
         }
-        const { title, body } = splitTitleBody(push.text);
-        await enqueueEvent(
-          getDb(),
-          eventOf(
-            notificationRequested,
-            {
-              kind: "REMINDER",
-              recipients: [{ personId: person.personId }],
-              title,
-              body,
-              url: push.url,
-              dedupeKey: push.dedupeKey,
-            },
-            { dedupeKey: push.dedupeKey },
-          ),
-        );
+        await enqueuePush(person.personId, push);
         enqueued += 1;
       }
     }

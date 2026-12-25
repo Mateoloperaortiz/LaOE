@@ -1,16 +1,14 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { event } from "@/modules/events/schema";
-import { addMacroeventDirector } from "@/modules/people/domain/appointments";
 import { getMacroeventGovernance } from "@/modules/people/domain/macroevent-governance";
-import { person } from "@/modules/people/schema";
+import { addMacroeventDirector } from "@/modules/people/domain/macroevent-seats";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { seedEdition, seedMember, seedTerm } from "../factories";
-import { sinViolaciones } from "./axe";
+import { macroeventId, seedEdition, seedMember, seedTerm } from "../factories";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -18,21 +16,19 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   page,
   browser,
 }) => {
-  const [macro] = await getDb().select().from(event).where(eq(event.slug, "inventiva"));
-  if (!macro) throw new Error("Falta el evento sintético");
+  const eventId = await macroeventId("inventiva");
   const day = todayKey();
   const year = Number(day.slice(0, 4));
   const termId = await seedTerm();
-  const editionId = await seedEdition(macro.id, "normativa-prueba", "Edición normativa de prueba", {
+  const editionId = await seedEdition(eventId, "normativa-prueba", "Edición normativa de prueba", {
     startsAt: new Date(`${day}T15:00:00Z`),
   });
-  const ids = [];
+  const appointmentIds = [];
   for (const [index, roleCode] of (["GENERAL", "LOGISTICA"] as const).entries()) {
-    const personId = await seedMember(`normativa-cargo-${index}@example.com`);
-    await getDb()
-      .update(person)
-      .set({ firstName: "Integrante", lastName: `normativo ${index}` })
-      .where(eq(person.id, personId));
+    const personId = await seedMember(`normativa-cargo-${index}@example.com`, {
+      firstName: "Integrante",
+      lastName: `normativo ${index}`,
+    });
     const appointment = await runCommand(SYSTEM_ACTOR, (ctx) =>
       addMacroeventDirector(
         ctx,
@@ -40,12 +36,12 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
         { reason: "Aval sintético para la prueba" },
       ),
     );
-    ids.push(appointment.id);
+    appointmentIds.push(appointment.id);
   }
   await page.goto(`/admin/macroeventos/inventiva/normativa?year=${year}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-4800"));
   await expect(page.getByText(t("T-4817", { n: 2 }))).toBeVisible();
-  for (const [index, id] of ids.entries()) {
+  for (const [index, id] of appointmentIds.entries()) {
     const details = page.locator("details").filter({
       has: page.locator("summary").filter({ hasText: `Integrante normativo ${index}` }),
     });
@@ -69,7 +65,7 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
     ]);
     await expect(details.locator("summary")).toContainText("Electo por la Asamblea");
     if (index === 0) {
-      const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+      const anonymous = await openAs(browser, "visitor");
       const headers = request.headers();
       const denied = await anonymous.request.post(request.url(), {
         headers: {
@@ -83,7 +79,6 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
       expect(denied.headers()["x-action-redirect"] ?? denied.headers().location).toContain(
         "/ingresar",
       );
-      await anonymous.close();
       await page.reload();
       await expect(page.locator(`#late-${id}`)).toBeChecked();
       await expect(page.locator(`#permission-${id}`)).toHaveValue(
@@ -104,29 +99,24 @@ test("verifica los cargos y conserva el corte anual desde la ficha de normativa"
   await page.getByLabel(t("T-4832"), { exact: true }).check();
   await page.getByRole("button", { name: t("T-4830"), exact: true }).click();
   await expect(page.getByRole("heading", { name: "Habilitado", exact: true })).toBeVisible();
-  expect((await getMacroeventGovernance(macro.id, year)).review?.electedRoles).toEqual([
+  expect((await getMacroeventGovernance(eventId, year)).review?.electedRoles).toEqual([
     "GENERAL",
     "LOGISTICA",
   ]);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    );
-    await sinViolaciones(page);
+    await expectNoOverflow(page);
+    await expectNoViolations(page);
   }
 });
 
 test("la revisión institucional y sus acciones exigen ADMIN", async ({ page, browser }) => {
   await page.goto("/admin/macroeventos/inventiva/normativa");
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/member.json" });
-  const member = await context.newPage();
+  const member = await openAs(browser, "member");
   await member.goto("/admin/macroeventos/inventiva/normativa");
   await expect(member).toHaveURL(/\/app$/);
-  await context.close();
-  const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const anonymous = await openAs(browser, "visitor");
   const response = await anonymous.request.get(page.url(), { maxRedirects: 0 });
   expect(response.status()).toBe(307);
   expect(response.headers().location).toContain("/ingresar");
-  await anonymous.close();
 });

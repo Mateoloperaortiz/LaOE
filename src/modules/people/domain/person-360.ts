@@ -19,8 +19,6 @@ import {
 } from "./role-history";
 import { listSanctionsForPerson, type SanctionView } from "./sanctions";
 
-// Todo lo que la Persona 360 necesita de `people` en una sola lectura (02-crm.md).
-
 export interface Person360 {
   person: PersonRecord;
   membership: (MembershipRecord & { firstTermCode: string; lastTermCode: string | null }) | null;
@@ -33,7 +31,7 @@ export interface Person360 {
   probation: Array<{
     termId: string;
     termCode: string;
-    /** Comité al que aplica; nulo cuando aplica a todos (ADR-060 regla 2). */
+    /** Comité al que aplica; nulo cuando aplica a todos (ADR-060). */
     committeeId: string | null;
     committeeName: string | null;
     probation: boolean;
@@ -52,7 +50,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     return null;
   }
   const [
-    membershipRows,
+    [membershipRow],
     events,
     committeesByTerm,
     appointments,
@@ -87,7 +85,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     listSanctionsForPerson(id),
   ]);
   const termById = new Map(terms.map((term) => [term.id, term]));
-  const first = membershipRows[0];
+  const startsOn = (termId: string) => termById.get(termId)?.startsOn ?? "";
   const probation = probationRows
     .filter(
       (row) =>
@@ -98,27 +96,20 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
         row.academicVerifiedOn !== null,
     )
     .map((row) => ({
-      termId: row.termId,
+      ...row,
       termCode: termById.get(row.termId)?.code ?? "",
-      committeeId: row.committeeId,
       committeeName: row.committeeId ? (row.committeeName ?? "") : null,
-      probation: row.probation,
-      reportAsVeteran: row.reportAsVeteran,
-      resumedNew: row.resumedNew,
-      resumedTransfer: row.resumedTransfer,
-      reason: row.reason,
-      academicVerifiedOn: row.academicVerifiedOn,
-      startsOn: termById.get(row.termId)?.startsOn ?? "",
     }))
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-    .map(({ startsOn: _startsOn, ...row }) => row);
+    .sort((a, b) => startsOn(a.termId).localeCompare(startsOn(b.termId)));
   return {
     person: who,
-    membership: first
+    membership: membershipRow
       ? {
-          ...first,
-          firstTermCode: termById.get(first.firstTermId)?.code ?? "",
-          lastTermCode: first.lastTermId ? (termById.get(first.lastTermId)?.code ?? null) : null,
+          ...membershipRow,
+          firstTermCode: termById.get(membershipRow.firstTermId)?.code ?? "",
+          lastTermCode: membershipRow.lastTermId
+            ? (termById.get(membershipRow.lastTermId)?.code ?? null)
+            : null,
         }
       : null,
     events,
@@ -131,8 +122,5 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
   };
 }
 
-/**
- * La Persona 360 de un request: el título de la pantalla y la pantalla la piden cada uno por su lado
- * y dentro de un render comparten la lectura (ADR-121 regla 11). Fuera de un render, cada llamada lee.
- */
+/** El título de la pantalla y la pantalla la piden por separado y comparten la lectura (ADR-121). */
 export const getPerson360 = cache(loadPerson360);

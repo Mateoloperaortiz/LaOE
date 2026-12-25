@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
+import { personNames } from "@/app/_lib/person-names";
+import { RecordLink } from "@/app/admin/_kit/RecordLink";
+import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
+import { listCommitteesForSelection } from "@/modules/people";
+import { listCapMembers, listCompanions } from "@/modules/permanence";
+import { getCurrentTerm } from "@/modules/terms";
+import { tList } from "@/shared/copy";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { Button } from "@/shared/ui/Button";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { EmptyState } from "@/shared/ui/States";
+import { WorkTable } from "@/shared/ui/WorkTable";
+import { personName } from "./_ui/person-name";
+import { assignCompanionAction } from "./actions";
+
+// La Presidencia asigna el acompañante de cada comité entre quienes están en el CAP; la bitácora la
+// leen la Presidencia y el CAP (ADR-197).
+
+const [heading, intro, noCompanion, assign, templates] = tList("T-5130");
+export const metadata: Metadata = { title: heading };
+
+export default async function Page({ searchParams }: PageProps<"/admin/cap">) {
+  const roles = await requireAdminAreaRoles("/admin/cap");
+  if (!roles.readsCapLog) redirect("/admin");
+  const query = await searchParams;
+  const term = await getCurrentTerm();
+  if (!term) redirect("/admin");
+  const presidency = holdsPresidency(roles);
+  const [committees, companions, members] = await Promise.all([
+    listCommitteesForSelection(),
+    listCompanions(term.id),
+    listCapMembers(term.id),
+  ]);
+  const names = await personNames([...companions.values(), ...members]);
+
+  const columns = tList("T-5131");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <ScreenHeader title={heading} description={intro} />
+      <ResultBanner query={query} />
+      <p className="flex flex-wrap gap-4 text-sm">
+        <Link href="/admin/cap/ediciones">{tList("T-5135")[0]}</Link>
+        {presidency ? <Link href="/admin/cap/plantillas">{templates}</Link> : null}
+      </p>
+      <WorkTable
+        caption={heading}
+        columns={[
+          { key: "comite", label: columns[0] },
+          { key: "acompanante", label: columns[1] },
+        ]}
+        rows={committees.map((committee) => ({
+          id: committee.id,
+          cells: {
+            comite: <RecordLink href={`/admin/cap/${committee.slug}`}>{committee.name}</RecordLink>,
+            acompanante: presidency ? (
+              <form action={assignCompanionAction} className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="committeeId" value={committee.id} />
+                <label className="sr-only" htmlFor={`acompanante-${committee.id}`}>
+                  {`${columns[1]}: ${committee.name}`}
+                </label>
+                <select
+                  id={`acompanante-${committee.id}`}
+                  name="personId"
+                  defaultValue={companions.get(committee.id) ?? ""}
+                  className="px-2"
+                >
+                  <option value="">{noCompanion}</option>
+                  {members.map((personId) => (
+                    <option key={personId} value={personId}>
+                      {personName(names, personId)}
+                    </option>
+                  ))}
+                </select>
+                <Button type="submit" variant="secondary" area="operation">
+                  {assign}
+                </Button>
+              </form>
+            ) : (
+              personName(names, companions.get(committee.id))
+            ),
+          },
+        }))}
+        empty={<EmptyState title={columns[2]} />}
+      />
+    </div>
+  );
+}

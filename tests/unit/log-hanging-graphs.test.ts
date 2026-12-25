@@ -3,16 +3,9 @@ import { serializeError } from "@/shared/lib/error-sanitizer";
 import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs } from "../helpers/logs";
 
-// DT-399, ADR-129 regla 5: lo que sale de recortar un objeto que cuelga de un error no depende del
-// camino por el que se llega a él. Las formas escritas a mano viven en `log-error-shapes.test.ts`, y
-// ninguna vio la regresión de `f4c099f4`: el objeto que solo nombra a uno de más arriba se guardaba
-// como llegó, y por otro camino salía con el valor de una consulta. Acá los grafos los arma un
-// generador con semilla fija, la misma serie en cada corrida: objetos, listas, errores y errores de
-// consulta en sitios al azar, con aristas al azar que cierran ciclos y repiten un nodo por varios
-// caminos, todo colgado de un error que se registra.
-//
-// No arma lo que la regla 5 deja en «Lo que queda»: la causa cuyo `message` no es un texto, el error
-// bajo una clave de la línea que no es `err` ni lo que escribe un `toJSON`.
+// El recorte de un objeto que cuelga de un error no depende del camino por el que se llega a él
+// (ADR-129). Acá los grafos los arma un generador con semilla fija; las formas escritas a mano y lo
+// que el recorte no alcanza están en `log-error-shapes.test.ts`.
 
 const { error } = untyped;
 
@@ -20,11 +13,9 @@ const { error } = untyped;
 const GRAPHS = 300;
 
 /**
- * Lo más que puede tardar un grafo en escribirse por las dos formas. Es holgado: la serie entera tarda
- * unos 300 ms y el grafo más lento unos 100, uno de los 13 con los que el serializador de pino lanza
- * antes del recorte y el `err` sale `[oculto]` entero, igual que salía antes de DT-399. Está para el
- * recorrido que no termina, no para el que se pone lento: con grafos de este tamaño, quitar lo ya
- * recortado no llega al tope, y lo que cae es la cuenta de lecturas de la otra prueba.
+ * Lo más que puede tardar un grafo en escribirse por las dos formas. Es holgado (el más lento tarda
+ * unos 100 ms): está para el recorrido que no termina, no para el que se pone lento, que cae en la
+ * cuenta de lecturas de la otra prueba.
  */
 const TIME_LIMIT_MS = 2_000;
 
@@ -65,7 +56,7 @@ function seeded(seed: number): () => number {
   return () => {
     state = (state + 0x6d2b79f5) | 0;
     let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed);
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
@@ -135,25 +126,23 @@ function graphOf(seed: number): Graph {
   // o hacen que un nodo se nombre a sí mismo.
   const extra = size + below(size * 2);
   for (let count = 0; count < extra; count += 1) {
-    link(nodes[below(size)] as object, nodes[below(size)] as object);
+    link(pick(nodes), pick(nodes));
   }
 
   const root = Object.assign(new Error("fuera"), { first: nodes[0] });
   // El error trae además uno o dos nodos directo, y a veces un nodo lo nombra a él.
   for (let count = below(3); count > 0; count -= 1) {
-    link(root, nodes[below(size)] as object);
+    link(root, pick(nodes));
   }
   if (random() < 0.3) {
-    link(nodes[below(size)] as object, root);
+    link(pick(nodes), root);
   }
   return { root, reads };
 }
 
 describe("grafos generados que cuelgan de un error registrado (DT-399)", () => {
-  // Trescientos grafos por dos formas de registrar: unos 300 ms en total. El límite de cada prueba, un
-  // minuto, deja lugar a que varios grafos lleguen a su tope y la lista de los que fallan salga entera.
-  // Medido al escribirla: sobre el saneo de `f4c099f4` el valor sale en 142 de los 300 grafos, y sin lo
-  // ya recortado 197 leen un mismo objeto más de una vez, hasta 574.
+  // El límite de cada prueba, un minuto, deja lugar a que varios grafos lleguen a su tope y la lista de
+  // los que fallan salga entera.
   it("cada grafo se escribe por las dos formas de registrar un error, a tiempo y sin el valor de la consulta en ninguna parte de la línea", async () => {
     const failures: string[] = [];
 

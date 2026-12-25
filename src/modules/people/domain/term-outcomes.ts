@@ -1,34 +1,56 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { committeeMembershipChanged, membershipTermChanged } from "@/domain-events/people";
-import { t } from "@/shared/copy";
+import { membershipTermChanged } from "@/domain-events/people";
 import { todayKey } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
-import { committeeMembership, membershipTerm } from "../schema";
+import { membershipTerm } from "../schema";
 import { closeCommitteeMembership } from "./committee-membership-closing";
-import { liveCommitteesPayload } from "./committee-memberships";
+import { emitCommitteesChanged, findCommitteeMembership } from "./committee-memberships";
 
-// Resultados del cierre de permanencia sobre la persona (ADR-036 regla 9): la condición de prueba
-// para el término siguiente y la salida de un comité. Los ejecuta el job `permanence.apply-decisions`
-// con el actor que confirmó la decisión; `permanence` no escribe estas tablas. La condición también la
-// fija ADMIN desde la Persona 360 con motivo (ADR-056).
+// La prueba del término siguiente y la salida de un comité (ADR-036). El trabajo de
+// `permanence.closed` las escribe con estos comandos, a nombre de quien confirmó la decisión:
+// `permanence` no escribe estas tablas. ADMIN también fija la prueba desde la Persona 360, con
+// motivo (ADR-056).
 
 export const probationInputSchema = z.object({
   probation: z.boolean(),
   reason: z.string().trim().min(2).max(500),
-  /** Comité al que aplica la condición; sin comité, a todos los de la persona (ADR-060 regla 2). */
+  /** Comité al que aplica la condición; sin comité, a todos los de la persona (ADR-060). */
   committeeId: z.string().trim().min(1).nullable().default(null),
   /** La mesa de un comité nuevo o reactivado se reporta como activa aunque sea nueva (Est. art. 5 par. 1). */
   reportAsVeteran: z.boolean().default(false),
   resumedNew: z.boolean().optional(),
   resumedTransfer: z.boolean().optional(),
-  /** Constancia de la verificación académica del término, solo en el ámbito general (ADR-060 regla 13). */
+  /** Constancia de la verificación académica del término, solo en el ámbito general. */
   academicVerified: z.boolean().optional(),
 });
 
 export type ProbationInput = z.input<typeof probationInputSchema>;
+
+type MembershipTermRow = typeof membershipTerm.$inferSelect;
+
+function mergeCondition(input: ProbationInput, existing: MembershipTermRow | undefined) {
+  return {
+    probation: input.probation,
+    reportAsVeteran: input.reportAsVeteran ?? false,
+    resumedNew: input.resumedNew ?? existing?.resumedNew ?? false,
+    resumedTransfer: input.resumedTransfer ?? existing?.resumedTransfer ?? false,
+  };
+}
+
+/** La constancia académica del ámbito general: volver a marcarla conserva la fecha y a quien la dejó. */
+function academicRecord(
+  verified: boolean,
+  existing: MembershipTermRow | undefined,
+  actorId: string | null,
+) {
+  return {
+    academicVerifiedOn: verified ? (existing?.academicVerifiedOn ?? todayKey()) : null,
+    academicVerifiedById: verified ? (existing?.academicVerifiedById ?? actorId) : null,
+  };
+}
 
 /**
  * Fija (upsert) la condición de la persona en un término, para todos sus comités o solo para uno;
@@ -54,36 +76,23 @@ export async function setProbation(
           : isNull(membershipTerm.committeeId),
       ),
     );
-  const reportAsVeteran = input.reportAsVeteran ?? false;
-  const resumedNew = input.resumedNew ?? existing?.resumedNew ?? false;
-  const resumedTransfer = input.resumedTransfer ?? existing?.resumedTransfer ?? false;
+  const condition = mergeCondition(input, existing);
   const academic =
     committeeId === null && input.academicVerified !== undefined
-      ? {
-          academicVerifiedOn: input.academicVerified
-            ? (existing?.academicVerifiedOn ?? todayKey())
-            : null,
-          academicVerifiedById: input.academicVerified
-            ? (existing?.academicVerifiedById ?? ctx.actor.personId)
-            : null,
-        }
-      : {};
+      ? academicRecord(input.academicVerified, existing, ctx.actor.personId)
+      : null;
   if (
-    existing?.probation === input.probation &&
+    existing?.probation === condition.probation &&
     existing.reason === input.reason &&
-    existing.reportAsVeteran === reportAsVeteran &&
-    existing.resumedNew === resumedNew &&
-    existing.resumedTransfer === resumedTransfer &&
-    (academic.academicVerifiedOn === undefined ||
-      academic.academicVerifiedOn === existing.academicVerifiedOn)
+    existing.reportAsVeteran === condition.reportAsVeteran &&
+    existing.resumedNew === condition.resumedNew &&
+    existing.resumedTransfer === condition.resumedTransfer &&
+    (!academic || academic.academicVerifiedOn === existing.academicVerifiedOn)
   ) {
     return;
   }
   const values = {
-    probation: input.probation,
-    reportAsVeteran,
-    resumedNew,
-    resumedTransfer,
+    ...condition,
     reason: input.reason || null,
     decidedById: ctx.actor.personId,
     ...academic,
@@ -113,14 +122,14 @@ export async function setProbation(
       personId,
       termId,
       committeeId,
-      probation: input.probation,
-      reportAsVeteran,
+      probation: values.probation,
+      reportAsVeteran: values.reportAsVeteran,
       reason: values.reason,
     }),
   );
 }
 
-/** Estampa `leftAt` en la pertenencia viva de la persona en ese comité y término; idempotente. */
+/** Idempotente: si ya salió, no hace nada. */
 export async function leaveCommittee(
   ctx: CommandContext,
   personId: string,
@@ -129,24 +138,13 @@ export async function leaveCommittee(
   reason: string,
   now = new Date(),
 ): Promise<void> {
-  const [row] = await ctx.tx
-    .select()
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, personId),
-        eq(committeeMembership.committeeId, committeeId),
-        eq(committeeMembership.termId, termId),
-      ),
-    );
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = requireFound(
+    await findCommitteeMembership(ctx.tx, { personId, committeeId, termId }),
+  );
   if (row.leftAt !== null) {
     return;
   }
   await closeCommitteeMembership(ctx, row, now);
-  const live = await liveCommitteesPayload(ctx.tx, personId, termId);
   await ctx.audit({
     action: "committee-membership.left",
     entityType: "person",
@@ -154,12 +152,5 @@ export async function leaveCommittee(
     before: { committeeId, leftAt: null },
     after: { committeeId, termId, leftAt: now.toISOString(), reason },
   });
-  await ctx.emit(
-    eventOf(committeeMembershipChanged, {
-      actorId: ctx.actor.personId,
-      personId,
-      termId,
-      committees: live,
-    }),
-  );
+  await emitCommitteesChanged(ctx, personId, termId);
 }

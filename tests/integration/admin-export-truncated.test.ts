@@ -1,10 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { closeDb, getDb } from "@/db/client";
-import { badgeDefinition, checkIn } from "@/modules/participation/schema";
-import { auditLog } from "@/modules/system/schema";
+import { checkIn } from "@/modules/participation/schema";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import {
@@ -16,57 +14,17 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
+import { exportAudits, requestExport } from "../helpers/admin-export";
+import { signInAdmin } from "../helpers/admin-sign-in";
+import { badgeIdOf } from "../helpers/challenge-reads";
 import { truncateAll } from "./db";
 
-// Un exporte tiene un tope de filas (ADR-118 regla 13; DT-222). Lo que pasa del tope no viaja, y el
-// archivo y la auditoría lo dicen: la última fila avisa cuántas van de cuántas, y `export.csv` guarda
-// las filas exportadas y el total real. El exporte completo, por lotes, es otro trabajo.
+// Lo que pasa del tope de filas no viaja, y lo dicen la última fila del archivo y la auditoría
+// (ADR-118).
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-// La ruta arma el actor del comando con la IP del request (ADR-082 regla 2): fuera de Next, las
-// cabeceras son estas.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la ruta
-// y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV (DT-384).
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-}));
-
-/** Una sesión de ADMIN con el paso de seguridad recién hecho. */
-function adminSession(personId: string) {
-  return {
-    personId,
-    email: "admin.recorte@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(Date.now() - 60_000),
-  };
-}
-
-function requestExport(key: string, query: string): Promise<Response> {
-  return exportCsv(new Request(`http://localhost/api/export/${key}?${query}`), {
-    params: Promise.resolve({ tipo: key }),
-  });
-}
-
-function exportAudits(key: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, after: auditLog.after })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "export.csv"), eq(auditLog.entityId, key)));
-}
-
-/** `count` movimientos de un punto para esa persona en ese término, cada uno un segundo más viejo. */
+/** Cada movimiento va un segundo más viejo que el anterior. */
 async function seedPointEntries(personId: string, termId: string, count: number): Promise<void> {
   await getDb().execute(sql`
     insert into point_entry (id, person_id, term_id, kind, points, reason, created_at)
@@ -85,11 +43,10 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
   afterAll(() => closeDb());
 
   it("el libro de puntos que pasa del tope lo dice en la última fila y audita lo exportado y el total real", async () => {
-    const adminId = await seedMember("admin.recorte@eafit.edu.co");
+    const adminId = await signInAdmin("admin.recorte@eafit.edu.co");
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, EXPORT_ROW_LIMIT + 1);
-    session.getActor.mockResolvedValue(adminSession(adminId));
 
     const response = await requestExport("ledger", `termId=${termId}`);
 
@@ -106,11 +63,10 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
   }, 60_000);
 
   it("el que cabe entero no lleva aviso y audita las dos cifras iguales", async () => {
-    const adminId = await seedMember("admin.recorte@eafit.edu.co");
+    const adminId = await signInAdmin("admin.recorte@eafit.edu.co");
     const personId = await seedMember("puntos.recorte@eafit.edu.co");
     const termId = await seedTerm();
     await seedPointEntries(personId, termId, 3);
-    session.getActor.mockResolvedValue(adminSession(adminId));
 
     const response = await requestExport("ledger", `termId=${termId}`);
 
@@ -158,14 +114,11 @@ describe("exporte de un recurso del admin con más filas que el tope", () => {
     const adminId = await seedMember("admin.recorte@eafit.edu.co");
     const termId = await seedTerm();
     const challengeId = await seedChallenge(termId, { kind: "EVIDENCE", passPercent: null });
-    const [badge] = await getDb()
-      .select({ id: badgeDefinition.id })
-      .from(badgeDefinition)
-      .where(eq(badgeDefinition.code, "EN_PARCHE_1"));
+    const badgeId = await badgeIdOf("EN_PARCHE_1");
     for (const who of ["uno", "dos", "tres"]) {
       const personId = await seedMember(`${who}@eafit.edu.co`);
       await seedParticipation(challengeId, personId, { status: "COMPLETED" });
-      await seedAchievement(personId, badge?.id ?? "", termId, {
+      await seedAchievement(personId, badgeId, termId, {
         sourceKind: "CHECKIN",
         sourceRef: `recorte-${who}`,
         historical: true,

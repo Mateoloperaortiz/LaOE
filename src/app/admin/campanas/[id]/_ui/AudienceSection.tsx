@@ -1,0 +1,100 @@
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
+import type { estimateAudience } from "@/modules/comms";
+import { t, tList } from "@/shared/copy";
+import { utcToBogotaInput } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { LabeledControl } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { CampaignCard } from "../../_ui/CampaignCard";
+import { scheduleAction, sendNowAction, sendTestFromCampaignAction } from "../actions";
+import type { Campaign } from "./CampaignSummary";
+
+function ScheduleForm({ campaign }: { campaign: Campaign }) {
+  const [fieldLabel, submitLabel] = tList("T-1129");
+  const inOneHour = new Date(Date.now() + 60 * 60_000);
+  return (
+    <RecordForm
+      action={scheduleAction}
+      className="flex flex-wrap items-end gap-3"
+      hidden={{ campaignId: campaign.id }}
+    >
+      <LabeledControl id="scheduledAt" label={fieldLabel}>
+        <input
+          id="scheduledAt"
+          name="scheduledAt"
+          type="datetime-local"
+          required
+          defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
+          className={inputClass}
+        />
+      </LabeledControl>
+      <SubmitButton className="boton-secundario">{submitLabel}</SubmitButton>
+    </RecordForm>
+  );
+}
+
+function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: number }) {
+  return (
+    <RecordForm
+      action={sendNowAction}
+      className="flex basis-full flex-col gap-3 rounded-lg border border-borde bg-fondo-suave p-4"
+      hidden={{ campaignId: campaign.id }}
+    >
+      <p className="max-w-prose">
+        {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <SubmitButton className="boton-calido" disabled={eligible === 0}>
+          {t("T-1130")}
+        </SubmitButton>
+        <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">
+          {t("T-254")}
+        </Link>
+      </div>
+    </RecordForm>
+  );
+}
+
+export function AudienceSection({
+  campaign,
+  estimate,
+  confirming,
+}: {
+  campaign: Campaign;
+  estimate: Awaited<ReturnType<typeof estimateAudience>>;
+  confirming: boolean;
+}) {
+  return (
+    <CampaignCard id="audiencia" title={t("T-1176")} color="amarillo">
+      <p className="max-w-prose font-semibold">
+        {t("T-1128", {
+          n: estimate.eligible,
+          m: estimate.segment,
+          a: estimate.noEmail,
+          b: estimate.optedOut,
+          c: estimate.noConsent,
+        })}
+      </p>
+      {estimate.eligible === 0 ? (
+        <p className="max-w-prose text-sm text-tinta-suave">{t("T-1138")}</p>
+      ) : null}
+      <div className="flex flex-wrap items-end gap-4 border-t border-borde pt-4">
+        <ScheduleForm campaign={campaign} />
+        {confirming ? (
+          <ConfirmSend campaign={campaign} eligible={estimate.eligible} />
+        ) : (
+          <Link href={`/admin/campanas/${campaign.id}?accion=enviar`} className="boton-calido">
+            {t("T-1130")}
+          </Link>
+        )}
+        <RecordButton
+          action={sendTestFromCampaignAction}
+          hidden={{ campaignId: campaign.id, templateId: campaign.templateId }}
+        >
+          {t("T-1120")}
+        </RecordButton>
+      </div>
+    </CampaignCard>
+  );
+}

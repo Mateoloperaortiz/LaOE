@@ -1,49 +1,36 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import {
-  deliverNotification,
-  listSubscriptionsFor,
-  saveSubscriptionAs,
-  setPushSenderForTests,
-} from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
+import { deliverNotification, listSubscriptionsFor, setPushSenderForTests } from "@/modules/comms";
 import { seedMember } from "../factories";
+import { DEVICE_KEYS, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { messagesOf } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Lo que queda de un push que el servicio rechaza (ADR-118 regla 25). Antes, un 401 por una clave
-// VAPID mala y un 500 del servicio dejaban la misma frase en el registro del mensaje, y el handler
-// escribía una línea de información «… entregado» con `sent: 0`. El envío va simulado con lo que
-// devuelve el adaptador; el bus, el outbox, el handler y el logger son los de verdad.
+// Un push que el servicio rechaza (ADR-118) deja el código con que respondió en el registro del
+// mensaje, y una advertencia en lugar de la línea «entregada».
 
 type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 
-const KEYS = { p256dh: "p".repeat(32), auth: "a".repeat(16) };
 const DELIVERED = "notificación entregada";
 const NOT_DELIVERED = "push sin entregar";
 
-const db = () => getDb();
-const device = (name: string) => `https://fcm.googleapis.com/fcm/send/credencial-${name}`;
+const device = (name: string) => fcmEndpoint(`credencial-${name}`);
 const subscribe = (personId: string, name: string) =>
-  saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: device(name), keys: KEYS },
-    "Chrome/140 Android",
-  );
+  subscribeDevice(personId, device(name), "Chrome/140 Android");
 
-function request(personIds: string[], dedupeKey = "announcement:rechazo"): NotificationRequested {
+function request(personIds: string[]): NotificationRequested {
   return {
     kind: "ANNOUNCEMENT",
     recipients: personIds.map((personId) => ({ personId })),
     title: "Anuncio nuevo",
     body: "Primera línea",
     url: "/cartelera/x",
-    dedupeKey,
+    dedupeKey: "announcement:rechazo",
   };
 }
 
@@ -59,11 +46,10 @@ const rejectedWith =
 const accepted: PushSender = async () => ({ ok: true, statusCode: 201 });
 
 async function messageOf(personId: string) {
-  const [row] = await db().select().from(message).where(eq(message.personId, personId));
+  const [row] = await messagesOf(personId);
   return row;
 }
 
-/** Entrega el aviso por el outbox, como en producción, y devuelve lo que quedó en el registro. */
 async function deliverThroughOutbox(personIds: string[], retryable = false): Promise<LoggedLine[]> {
   await enqueueEvent(db(), eventOf(notificationRequested, request(personIds)));
   const { result, lines } = await captureLogs(() =>
@@ -78,8 +64,8 @@ async function deliverThroughOutbox(personIds: string[], retryable = false): Pro
 function expectNoDevice(lines: LoggedLine[]): void {
   for (const { line } of lines) {
     expect(line).not.toContain("credencial-");
-    expect(line).not.toContain(KEYS.p256dh);
-    expect(line).not.toContain(KEYS.auth);
+    expect(line).not.toContain(DEVICE_KEYS.p256dh);
+    expect(line).not.toContain(DEVICE_KEYS.auth);
   }
 }
 

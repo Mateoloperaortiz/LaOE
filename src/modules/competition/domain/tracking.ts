@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getPeopleByIds } from "@/modules/people";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   competitionBase,
   competitionMatchup,
@@ -12,19 +13,16 @@ import {
 } from "../schema";
 import type { Day } from "./schedule-pure";
 import type { BaseKind } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 import {
   type BaseState,
   type DelayRow,
   delayRanking,
   rotationChecklist,
   type TrackingBase,
-  type TrackingMatchup,
-  type TrackingRotation,
 } from "./tracking-pure";
 
-// Lecturas del seguimiento del registro de resultados (ADR-105). Solo leen: el panel de la operación
-// ve qué bases ya registraron, qué se debe y quién se demora más, con el líder y el calificador de cada
-// base solo por nombre; el líder ve qué rotación cerrada quedó sin su resultado.
+// El líder y el calificador de cada base salen solo por nombre (ADR-105).
 
 export interface TrackerBase {
   id: string;
@@ -36,15 +34,9 @@ export interface TrackerBase {
   graders: string[];
 }
 
-export interface TrackerTeam {
-  number: number;
-  name: string;
-}
-
 export interface RecordingTracker {
   /** La jornada de la tabla de demoras. */
   day: Day;
-  /** La rotación en curso, si hay, con su lista. */
   current: {
     rotation: { id: string; day: Day; number: number };
     recorded: number;
@@ -56,22 +48,17 @@ export interface RecordingTracker {
     matchupId: string;
     rotation: { day: Day; number: number };
     base: TrackerBase;
-    teamA: TrackerTeam;
-    teamB: TrackerTeam;
+    teamA: TeamName;
+    teamB: TeamName;
   }>;
   /** Rotaciones de la jornada que ya empezaron. */
   playedRotations: number;
   ranking: Array<DelayRow & { base: TrackerBase }>;
 }
 
-/** El seguimiento de una competencia. `requestedDay` elige la jornada de la tabla; sin ella, la de la
- *  rotación en curso o, si no hay, la de la última que empezó. */
-export async function getRecordingTracker(
-  competitionId: string,
-  requestedDay: Day | null = null,
-): Promise<RecordingTracker> {
+async function readTrackerRows(competitionId: string) {
   const db = getDb();
-  const [rotationRows, baseRows, staffRows, supportRows, teamRows] = await Promise.all([
+  const [rotations, bases, judges, graders, teams] = await Promise.all([
     db
       .select({
         id: competitionRotation.id,
@@ -119,12 +106,8 @@ export async function getRecordingTracker(
       .from(competitionTeam)
       .where(eq(competitionTeam.competitionId, competitionId)),
   ]);
-  const rotations: TrackingRotation[] = rotationRows.map((row) => ({
-    ...row,
-    day: row.day as Day,
-  }));
   const started = rotations.filter((rotation) => rotation.status !== "PENDING");
-  const matchupRows = started.length
+  const matchups = started.length
     ? await db
         .select({
           id: competitionMatchup.id,
@@ -143,7 +126,7 @@ export async function getRecordingTracker(
         )
     : [];
   // Todas las filas, también las reemplazadas: el primer registro cuenta aunque se haya corregido.
-  const resultRows = matchupRows.length
+  const results = matchups.length
     ? await db
         .select({
           matchupId: competitionResult.matchupId,
@@ -155,69 +138,107 @@ export async function getRecordingTracker(
         .where(
           inArray(
             competitionResult.matchupId,
-            matchupRows.map((row) => row.id),
+            matchups.map((row) => row.id),
           ),
         )
         .orderBy(asc(competitionResult.createdAt), asc(competitionResult.id))
     : [];
-  const people = await getPeopleByIds([
-    ...new Set([...staffRows, ...supportRows].map((row) => row.personId)),
-  ]);
-  const namesBy = (rows: Array<{ baseId: string | null; personId: string }>) => {
-    const names = new Map<string, string[]>();
-    for (const row of rows) {
-      if (!row.baseId) continue;
-      names.set(row.baseId, [
-        ...(names.get(row.baseId) ?? []),
-        people.get(row.personId)?.fullName ?? "",
-      ]);
-    }
-    return names;
-  };
-  const judgeNames = namesBy(staffRows);
-  const graderNames = namesBy(supportRows);
-  const judgeIds = new Map<string, string[]>();
-  for (const row of staffRows) {
-    if (row.baseId) judgeIds.set(row.baseId, [...(judgeIds.get(row.baseId) ?? []), row.personId]);
-  }
-  const bases = new Map<string, TrackerBase>(
-    baseRows.map((row) => [
+  return { rotations, started, bases, judges, graders, teams, matchups, results };
+}
+
+type TrackerRows = Awaited<ReturnType<typeof readTrackerRows>>;
+
+async function trackerBases({
+  bases,
+  judges,
+  graders,
+}: TrackerRows): Promise<Map<string, TrackerBase>> {
+  const people = await getPeopleByIds([...judges, ...graders].map((row) => row.personId));
+  const namesByBase = (rows: ReadonlyArray<{ baseId: string | null; personId: string }>) =>
+    groupBy(
+      rows,
+      (row) => row.baseId ?? "",
+      (row) => people.get(row.personId)?.fullName ?? "",
+    );
+  const judgeNames = namesByBase(judges);
+  const graderNames = namesByBase(graders);
+  return new Map(
+    bases.map((row) => [
       row.id,
       {
         ...row,
-        day: row.day as Day,
         judges: judgeNames.get(row.id) ?? [],
         graders: graderNames.get(row.id) ?? [],
       },
     ]),
   );
+}
+
+function trackingMatchups({ matchups, results }: TrackerRows) {
+  const firstResults = new Map<string, TrackerRows["results"][number]>();
+  const recorded = new Set<string>();
+  for (const row of results) {
+    if (!firstResults.has(row.matchupId)) firstResults.set(row.matchupId, row);
+    if (row.supersededAt === null) recorded.add(row.matchupId);
+  }
+  return matchups.map((matchup) => ({
+    ...matchup,
+    recorded: recorded.has(matchup.id),
+    firstRecordedAt: firstResults.get(matchup.id)?.createdAt ?? null,
+    firstRecordedById: firstResults.get(matchup.id)?.recordedById ?? null,
+  }));
+}
+
+function listDebts(
+  { rotations, teams }: TrackerRows,
+  matchups: ReturnType<typeof trackingMatchups>,
+  baseOf: (id: string) => TrackerBase,
+): RecordingTracker["debts"] {
+  const rotationById = new Map(rotations.map((rotation) => [rotation.id, rotation]));
+  const teamById = new Map(teams.map((team) => [team.id, team]));
+  return matchups
+    .flatMap((row) => {
+      const rotation = rotationById.get(row.rotationId);
+      if (rotation?.status !== "CLOSED" || row.recorded) return [];
+      return [
+        {
+          matchupId: row.id,
+          rotation: { day: rotation.day, number: rotation.number },
+          base: baseOf(row.baseId),
+          teamA: numberAndName(teamById.get(row.teamAId)),
+          teamB: numberAndName(teamById.get(row.teamBId)),
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        a.rotation.day - b.rotation.day ||
+        a.rotation.number - b.rotation.number ||
+        a.base.orderIndex - b.base.orderIndex,
+    );
+}
+
+/** El seguimiento de una competencia. `requestedDay` elige la jornada de la tabla; sin ella, la de la
+ *  rotación en curso o, si no hay, la de la última que empezó. */
+export async function getRecordingTracker(
+  competitionId: string,
+  requestedDay: Day | null = null,
+): Promise<RecordingTracker> {
+  const rows = await readTrackerRows(competitionId);
+  const { rotations, started } = rows;
+  const bases = await trackerBases(rows);
+  const matchups = trackingMatchups(rows);
+  const judgeIds = groupBy(
+    rows.judges,
+    (row) => row.baseId ?? "",
+    (row) => row.personId,
+  );
   const trackingBases = new Map<string, TrackingBase & { day: Day }>(
-    [...bases.values()].map((base) => [
-      base.id,
-      {
-        id: base.id,
-        day: base.day,
-        orderIndex: base.orderIndex,
-        judgeIds: judgeIds.get(base.id) ?? [],
-      },
+    [...bases].map(([id, { day, orderIndex }]) => [
+      id,
+      { id, day, orderIndex, judgeIds: judgeIds.get(id) ?? [] },
     ]),
   );
-  const first = new Map<string, { at: Date; by: string | null }>();
-  const current = new Set<string>();
-  for (const row of resultRows) {
-    if (!first.has(row.matchupId))
-      first.set(row.matchupId, { at: row.createdAt, by: row.recordedById });
-    if (row.supersededAt === null) current.add(row.matchupId);
-  }
-  const matchups: TrackingMatchup[] = matchupRows.map((row) => ({
-    id: row.id,
-    rotationId: row.rotationId,
-    baseId: row.baseId,
-    startedAt: row.startedAt,
-    recorded: current.has(row.id),
-    firstRecordedAt: first.get(row.id)?.at ?? null,
-    firstRecordedById: first.get(row.id)?.by ?? null,
-  }));
   const baseOf = (id: string): TrackerBase =>
     bases.get(id) ?? {
       id,
@@ -229,92 +250,30 @@ export async function getRecordingTracker(
       graders: [],
     };
 
-  const active = rotations.find((rotation) => rotation.status === "ACTIVE") ?? null;
-  const latest = started.at(-1) ?? null;
-  const day: Day = requestedDay ?? active?.day ?? latest?.day ?? 1;
-
-  let currentView: RecordingTracker["current"] = null;
+  const active = rotations.find((rotation) => rotation.status === "ACTIVE");
+  const day: Day = requestedDay ?? active?.day ?? started.at(-1)?.day ?? 1;
+  let current: RecordingTracker["current"] = null;
   if (active) {
     const checklist = rotationChecklist(active, matchups, trackingBases);
-    currentView = {
+    current = {
       rotation: { id: active.id, day: active.day, number: active.number },
       recorded: checklist.recorded,
       total: checklist.total,
-      rows: checklist.rows.map((row) => ({
-        matchupId: row.matchupId,
-        base: baseOf(row.baseId),
-        state: row.state,
+      rows: checklist.rows.map(({ matchupId, baseId, state }) => ({
+        matchupId,
+        base: baseOf(baseId),
+        state,
       })),
     };
   }
-
-  const rotationById = new Map(rotations.map((rotation) => [rotation.id, rotation]));
-  const teamById = new Map(teamRows.map((team) => [team.id, team]));
-  const teamOf = (id: string): TrackerTeam => ({
-    number: teamById.get(id)?.number ?? 0,
-    name: teamById.get(id)?.name ?? "",
-  });
-  const debts = matchupRows
-    .filter((row) => rotationById.get(row.rotationId)?.status === "CLOSED" && !current.has(row.id))
-    .map((row) => {
-      const rotation = rotationById.get(row.rotationId);
-      return {
-        matchupId: row.id,
-        rotation: { day: rotation?.day ?? 1, number: rotation?.number ?? 0 },
-        base: baseOf(row.baseId),
-        teamA: teamOf(row.teamAId),
-        teamB: teamOf(row.teamBId),
-      };
-    })
-    .sort(
-      (a, b) =>
-        a.rotation.day - b.rotation.day ||
-        a.rotation.number - b.rotation.number ||
-        a.base.orderIndex - b.base.orderIndex,
-    );
-
   return {
     day,
-    current: currentView,
-    debts,
+    current,
+    debts: listDebts(rows, matchups, baseOf),
     playedRotations: started.filter((rotation) => rotation.day === day).length,
     ranking: delayRanking(day, rotations, matchups, trackingBases).map((row) => ({
       ...row,
       base: baseOf(row.baseId),
     })),
   };
-}
-
-/** Las rotaciones cerradas que quedaron sin el resultado de unas bases, para el aviso del líder
- *  (ADR-105, regla 5). Las bases salen de las filas de juez de quien mira. */
-export async function listJudgeDebts(
-  baseIds: string[],
-): Promise<Array<{ matchupId: string; day: Day; number: number; baseName: string }>> {
-  if (baseIds.length === 0) return [];
-  const rows = await getDb()
-    .select({
-      matchupId: competitionMatchup.id,
-      day: competitionRotation.day,
-      number: competitionRotation.number,
-      baseName: competitionBase.name,
-    })
-    .from(competitionMatchup)
-    .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
-    .innerJoin(competitionBase, eq(competitionBase.id, competitionMatchup.baseId))
-    .leftJoin(
-      competitionResult,
-      and(
-        eq(competitionResult.matchupId, competitionMatchup.id),
-        isNull(competitionResult.supersededAt),
-      ),
-    )
-    .where(
-      and(
-        inArray(competitionMatchup.baseId, baseIds),
-        eq(competitionRotation.status, "CLOSED"),
-        isNull(competitionResult.id),
-      ),
-    )
-    .orderBy(asc(competitionRotation.day), asc(competitionRotation.number));
-  return rows.map((row) => ({ ...row, day: row.day as Day }));
 }

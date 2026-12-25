@@ -1,9 +1,11 @@
 import { expect } from "@playwright/test";
+import { adminNavGroups } from "@/app/admin/_kit/nav";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { checkAdminResponsive } from "./admin-responsive-check";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -30,7 +32,7 @@ test("navegación agrupada, destino único y panel accesible", async ({ page }) 
   await opener.click();
   const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
   await expect(panel).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(opener).toBeFocused();
@@ -53,33 +55,33 @@ test("todos los destinos administrativos funcionan en móvil", async ({ page }) 
   const hrefs = await page
     .locator(".admin-sidebar nav a")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") as string));
+  // El inventario solo lo ve quien lo maneja, ni siquiera ADMIN.
+  const destinations = adminNavGroups()
+    .flatMap((group) => group.items.map((item) => item.href))
+    .filter((href) => href !== "/admin/inventario");
+  expect(hrefs).toEqual(expect.arrayContaining(destinations));
   await page.setViewportSize({ width: 390, height: 844 });
   for (const href of hrefs) {
     const response = await page.goto(href);
     expect(response?.status(), href).toBeLessThan(400);
     await expect(page.getByRole("heading", { level: 1 }), href).toHaveCount(1);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      href,
-    ).toBe(true);
-    await sinViolaciones(page);
+    await expectNoOverflow(page, href);
+    await expectNoViolations(page);
   }
 });
 
 test("el texto al 200 % conserva controles y contenido", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin/comites?nuevo=1");
-  await expect(page.getByRole("dialog", { name: copyPattern("T-251") })).toBeVisible();
+  const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
+  await expect(panel).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
+  await expectNoOverflow(page);
   await panel.getByLabel(t("T-273"), { exact: true }).fill("Lectura ampliada");
   await panel.getByRole("button", { name: t("T-253"), exact: true }).scrollIntoViewIfNeeded();
   await expect(panel.getByRole("button", { name: t("T-253"), exact: true })).toBeInViewport();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: testInfo.outputPath("texto-200.png") });
 });

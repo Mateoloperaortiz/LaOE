@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendPush } from "@/shared/adapters/pusher";
+import { withCode } from "../helpers/log-fixtures";
 
-// Lo que el adaptador de push devuelve cuando el servicio rechaza un envío (ADR-118 regla 25). La
-// librería rechaza toda respuesta que no sea 2xx con el mismo mensaje, «Received unexpected response
-// code», y deja el código en una propiedad del error: el adaptador lo descartaba, y un 401 de una
-// clave VAPID mala quedaba igual que un 500 del servicio. El error es el de la librería de verdad.
+// La librería rechaza toda respuesta que no sea 2xx con el mismo mensaje y deja el código en una
+// propiedad del error: sin él, un 401 de una clave VAPID mala se confunde con un 500 del servicio
+// (ADR-118).
 
 const webPush = vi.hoisted(() => ({ setVapidDetails: vi.fn(), sendNotification: vi.fn() }));
 vi.mock("web-push", () => ({ default: webPush }));
@@ -59,9 +59,7 @@ describe("el adaptador de push cuando el servicio rechaza", () => {
   });
 
   it("un servicio que no respondió vuelve sin código, con el motivo de la red", async () => {
-    webPush.sendNotification.mockRejectedValue(
-      Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
-    );
+    webPush.sendNotification.mockRejectedValue(withCode("socket hang up", "ECONNRESET"));
     expect(await sendPush(subscription, payload)).toEqual({
       ok: false,
       gone: false,

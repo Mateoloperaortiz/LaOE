@@ -1,11 +1,10 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { personImported } from "@/domain-events/people";
 import {
   applyRosterImportAs,
-  createRosterPreviewAs,
   discardRosterImportAs,
   getRosterPreview,
   type RosterColumn,
@@ -24,14 +23,13 @@ import { auditLog, importJob, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { currentTermCode, seedCommittee, seedMember, seedTerm } from "../factories";
+import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { auditRows } from "../helpers/records";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
+import { db, truncateAll } from "./db";
 
-// Una importación del roster sale de la vista previa una sola vez (ADR-113 regla 7) y los permisos de
-// líder se registran sobre la importación ya aplicada (ADR-114 regla 7), por la interfaz pública de
-// `people`.
-
-const HEADER = "NOMBRE;APELLIDO;CORREO;CELULAR;PREGRADO;COMITES;ENTRADA A LA OE;ESTADO;CARGO";
 const ANA = "prueba.ana@eafit.edu.co";
 const JUAN = "prueba.juan@eafit.edu.co";
 
@@ -54,32 +52,20 @@ const SWAPPED: Array<RosterColumn | null> = [
   "role",
 ];
 
-const db = () => getDb();
-
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+type Admin = { personId: string; ip: null };
 
 function row(firstName: string, email: string): string {
   return `${firstName};Sintética;${email};;Derecho;A3;${currentTermCode()};Activo;`;
 }
 
-/** Un admin, el comité del archivo y una vista previa con esas filas. */
-async function previewOf(
-  lines: string[],
-): Promise<{ admin: { personId: string; ip: null }; jobId: string }> {
+async function previewOf(lines: string[]): Promise<{ admin: Admin; jobId: string }> {
   const termId = await seedTerm();
   await seedCommittee("a3");
   const admin = { personId: await seedMember("admin.importa@eafit.edu.co"), ip: null };
-  const bytes = new TextEncoder().encode(`${[HEADER, ...lines].join("\r\n")}\r\n`);
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "roster.csv",
-    contentType: "text/csv",
-    bytes,
-    termId,
-  });
+  const { jobId } = await previewRoster(admin.personId, termId, rosterCsv(lines));
   return { admin, jobId };
 }
 
-/** Lo que una aplicación deja por fila: su auditoría y su evento. */
 async function importedBy(jobId: string): Promise<{ audits: number; events: number }> {
   const [audits] = await db()
     .select({ n: count() })
@@ -96,29 +82,19 @@ async function importedBy(jobId: string): Promise<{ audits: number; events: numb
   return { audits: audits?.n ?? 0, events: events?.n ?? 0 };
 }
 
-async function statusOf(jobId: string): Promise<string | undefined> {
-  return (await getRosterPreview(jobId))?.status;
-}
-
-/** Cuántas veces se reescribió el trabajo: cada escritura deja su auditoría. */
+/** Cada escritura del trabajo deja su auditoría. */
 async function rewritesOf(jobId: string): Promise<number> {
-  const [found] = await db()
-    .select({ n: count() })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "import.updated"), eq(auditLog.entityId, jobId)));
-  return found?.n ?? 0;
+  return (await auditRows("import.updated", jobId)).length;
 }
 
-/** Cómo quedó todo tras unas llamadas: quién se rechazó y con qué texto, el estado y lo aplicado. */
 async function outcomeOf(jobId: string, results: PromiseSettledResult<unknown>[]) {
   return {
     rejected: rejections(results),
-    status: await statusOf(jobId),
+    status: (await getRosterPreview(jobId))?.status,
     ...(await importedBy(jobId)),
   };
 }
 
-/** El texto de cada rechazo; uno que no es de dominio se nombra para que la prueba lo muestre. */
 function rejections(results: PromiseSettledResult<unknown>[]): string[] {
   return results.flatMap((result) => {
     if (result.status === "fulfilled") return [];
@@ -130,67 +106,24 @@ function rejections(results: PromiseSettledResult<unknown>[]): string[] {
   });
 }
 
-/** Conexiones ya abiertas, para que las dos transacciones corran de verdad a la vez. */
-async function warmUp(jobId: string): Promise<void> {
-  await Promise.all([getRosterPreview(jobId), getRosterPreview(jobId)]);
-}
-
-function settled<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> {
-  return Promise.allSettled([promise]).then(([result]) => result);
-}
-
-/** Otra transacción retiene la fila que bloquea `lock` hasta que se suelte. */
-async function hold(
-  lock: (tx: Tx) => Promise<unknown>,
-): Promise<{ pid: number; release: () => Promise<void> }> {
-  let ready: (pid: number) => void = () => {};
-  let release: () => void = () => {};
-  const taken = new Promise<number>((resolve) => {
-    ready = resolve;
-  });
-  const freed = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const done = db().transaction(async (tx) => {
-    await lock(tx);
-    const result = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-    ready(result.rows[0]?.pid ?? 0);
-    await freed;
-  });
-  return {
-    pid: await taken,
-    release: async () => {
-      release();
-      await done;
-    },
-  };
-}
-
 /**
- * Retiene la fila de una persona: la aplicación que llegue a esa fila se queda ahí, a medias y con el
- * trabajo ya tomado, hasta que se suelte.
+ * Lanza `late` con la aplicación a medias: se detiene en la fila de Ana, que la prueba retiene, ya con
+ * el trabajo tomado, y sigue cuando `late` hace cola detrás de ella.
  */
-function holdPerson(email: string) {
-  return hold((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.email, email)).for("update"),
+async function whileApplying(admin: Admin, jobId: string, late: () => Promise<void>) {
+  const held = await holdTransaction((tx) =>
+    tx.select({ id: person.id }).from(person).where(eq(person.email, ANA)).for("update"),
   );
+  return firstThenSecond(held, () => applyRosterImportAs(admin, jobId), late);
 }
 
-/** Retiene el trabajo: quien lo quiera tomar hace fila detrás, en el orden en que llegó. */
-function holdJob(jobId: string) {
-  return hold((tx) =>
-    tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
-  );
+async function applyTwice(admin: Admin, jobId: string) {
+  await warmPool();
+  return Promise.allSettled([applyRosterImportAs(admin, jobId), applyRosterImportAs(admin, jobId)]);
 }
 
-/** Evidencia de PostgreSQL de quién espera detrás de una transacción: se espera un hecho, no un tiempo. */
-async function blockedBy(pid: number): Promise<number[]> {
-  const result = await db().execute<{ pid: number }>(sql`
-    select pid from pg_stat_activity
-    where datname = current_database() and ${pid} = any(pg_blocking_pids(pid))
-  `);
-  return result.rows.map((found) => found.pid);
-}
+/** Vale una sola de las dos: las dos filas del archivo se auditan y se emiten una vez. */
+const ONE_APPLIED = { rejected: [t("T-3210")], status: "APPLIED", audits: 2, events: 2 };
 
 afterAll(() => closeDb());
 
@@ -213,20 +146,9 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
   it("dos aplicaciones a la vez: una aplica y la otra se rechaza, sin repetir auditoría ni evento por fila", async () => {
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA), row("Juan", JUAN)]);
-    await warmUp(jobId);
+    const results = await applyTwice(admin, jobId);
 
-    await warmPool();
-    const results = await Promise.allSettled([
-      applyRosterImportAs(admin, jobId),
-      applyRosterImportAs(admin, jobId),
-    ]);
-
-    expect(await outcomeOf(jobId, results)).toEqual({
-      rejected: [t("T-3210")],
-      status: "APPLIED",
-      audits: 2,
-      events: 2,
-    });
+    expect(await outcomeOf(jobId, results)).toEqual(ONE_APPLIED);
     expect(results.find((result) => result.status === "fulfilled")).toMatchObject({
       value: { created: 1, updated: 1, unchanged: 0, skipped: 0 },
     });
@@ -234,20 +156,9 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
 
   it("dos aplicaciones a la vez con solo personas nuevas: la que pierde recibe el error de dominio", async () => {
     const { admin, jobId } = await previewOf([row("Ana", ANA), row("Juan", JUAN)]);
-    await warmUp(jobId);
+    const results = await applyTwice(admin, jobId);
 
-    await warmPool();
-    const results = await Promise.allSettled([
-      applyRosterImportAs(admin, jobId),
-      applyRosterImportAs(admin, jobId),
-    ]);
-
-    expect(await outcomeOf(jobId, results)).toEqual({
-      rejected: [t("T-3210")],
-      status: "APPLIED",
-      audits: 2,
-      events: 2,
-    });
+    expect(await outcomeOf(jobId, results)).toEqual(ONE_APPLIED);
     expect(results.find((result) => result.status === "fulfilled")).toMatchObject({
       value: { created: 2, updated: 0 },
     });
@@ -269,26 +180,11 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
   it("descartar una importación que se está aplicando espera y se rechaza: queda aplicada", async () => {
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    const held = await holdPerson(ANA);
-    const applying = settled(applyRosterImportAs(admin, jobId));
-    let discarding: Promise<PromiseSettledResult<void>> | undefined;
-    try {
-      // La aplicación ya va a medias: espera la fila de Ana detrás de quien la retiene.
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-      const [applyingPid = 0] = await blockedBy(held.pid);
-      let over = false;
-      discarding = settled(discardRosterImportAs(admin, jobId)).finally(() => {
-        over = true;
-      });
-      // El descarte termina o se queda esperando detrás de la aplicación.
-      await expect
-        .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
-        .toBe(true);
-    } finally {
-      await held.release();
-    }
+    const [applied, discarding] = await whileApplying(admin, jobId, () =>
+      discardRosterImportAs(admin, jobId),
+    );
 
-    expect(await outcomeOf(jobId, [await applying, await discarding])).toEqual({
+    expect(await outcomeOf(jobId, [applied, discarding])).toEqual({
       rejected: [t("T-3210")],
       status: "APPLIED",
       audits: 1,
@@ -299,7 +195,6 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
   it("descartar y aplicar a la vez: vale una sola y el estado es el de la que valió", async () => {
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    await warmUp(jobId);
 
     await warmPool();
     const [applying, discarding] = await Promise.allSettled([
@@ -350,27 +245,11 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
     const reviewed = await getRosterPreview(jobId);
-    const held = await holdPerson(ANA);
-    const applying = settled(applyRosterImportAs(admin, jobId));
-    let remapping: Promise<PromiseSettledResult<void>> | undefined;
-    try {
-      // La aplicación ya va a medias: espera la fila de Ana detrás de quien la retiene.
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-      const [applyingPid = 0] = await blockedBy(held.pid);
-      let over = false;
-      remapping = settled(remapRosterPreviewAs(admin, jobId, SWAPPED)).finally(() => {
-        over = true;
-      });
-      // El cambio de columnas termina o se queda esperando detrás de la aplicación.
-      await expect
-        .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
-        .toBe(true);
-    } finally {
-      await held.release();
-    }
+    const [applied, remapping] = await whileApplying(admin, jobId, () =>
+      remapRosterPreviewAs(admin, jobId, SWAPPED),
+    );
 
-    const applied = await applying;
-    expect(rejections([applied, await remapping])).toEqual([t("T-3210")]);
+    expect(rejections([applied, remapping])).toEqual([t("T-3210")]);
     const after = await getRosterPreview(jobId);
     expect(after).toMatchObject({ status: "APPLIED", mapping: reviewed?.mapping });
     expect(after?.summary).toEqual({
@@ -381,22 +260,18 @@ describe("una importación del roster se aplica o se descarta una sola vez", () 
 
   it("aplica con las columnas del trabajo que toma: un cambio que confirma justo antes es el que vale", async () => {
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    const held = await holdJob(jobId);
-    let remapping: Promise<PromiseSettledResult<void>> | undefined;
-    let applying: Promise<PromiseSettledResult<unknown>> | undefined;
-    try {
-      // El cambio de columnas llega primero y hace fila detrás de quien retiene el trabajo.
-      remapping = settled(remapRosterPreviewAs(admin, jobId, SWAPPED));
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-      const [remappingPid = 0] = await blockedBy(held.pid);
-      // La aplicación lee el trabajo, todavía con las columnas de antes, y queda detrás del cambio.
-      applying = settled(applyRosterImportAs(admin, jobId));
-      await expect.poll(async () => blockedBy(remappingPid), { timeout: 10_000 }).toHaveLength(1);
-    } finally {
-      await held.release();
-    }
+    const held = await holdTransaction((tx) =>
+      tx.select({ id: importJob.id }).from(importJob).where(eq(importJob.id, jobId)).for("update"),
+    );
+    // El cambio de columnas llega primero y hace fila detrás de quien retiene el trabajo. La
+    // aplicación lo lee, todavía con las columnas de antes, y queda detrás del cambio.
+    const results = await firstThenSecond(
+      held,
+      () => remapRosterPreviewAs(admin, jobId, SWAPPED),
+      () => applyRosterImportAs(admin, jobId),
+    );
 
-    expect(rejections([await remapping, await applying])).toEqual([]);
+    expect(rejections(results)).toEqual([]);
     const applied = await getRosterPreview(jobId);
     expect(applied).toMatchObject({ status: "APPLIED", mapping: SWAPPED });
     // Las columnas cruzadas dicen que el nombre viene de APELLIDO: eso es lo que quedó en la persona.
@@ -437,27 +312,11 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
   it("registrarlos mientras la importación se está aplicando espera a que cierre y conserva el resumen de lo aplicado", async () => {
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
-    const held = await holdPerson(ANA);
-    const applying = settled(applyRosterImportAs(admin, jobId));
-    let recording: Promise<PromiseSettledResult<void>> | undefined;
-    try {
-      // La aplicación ya va a medias: espera la fila de Ana detrás de quien la retiene.
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
-      const [applyingPid = 0] = await blockedBy(held.pid);
-      let over = false;
-      recording = settled(recordLeaderGrantsAs(admin, jobId, GRANTS)).finally(() => {
-        over = true;
-      });
-      // El registro termina o se queda esperando detrás de la aplicación.
-      await expect
-        .poll(async () => over || (await blockedBy(applyingPid)).length > 0, { timeout: 10_000 })
-        .toBe(true);
-    } finally {
-      await held.release();
-    }
+    const [applied, recording] = await whileApplying(admin, jobId, () =>
+      recordLeaderGrantsAs(admin, jobId, GRANTS),
+    );
 
-    const applied = await applying;
-    expect(rejections([applied, await recording])).toEqual([]);
+    expect(rejections([applied, recording])).toEqual([]);
     const after = await getRosterPreview(jobId);
     expect(after?.status).toBe("APPLIED");
     // El resumen es el que dejó la aplicación más los permisos, no el de la vista previa que había
@@ -519,7 +378,6 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
     await seedMember(ANA);
     const { admin, jobId } = await previewOf([row("Ana", ANA)]);
     const applied = await applyRosterImportAs(admin, jobId);
-    await warmUp(jobId);
     const each = Array.from({ length: 8 }, (_, index) => ({
       granted: [`Persona ${index} · A3`],
       failed: [`Persona ${index} · A3: motivo de prueba`],
@@ -539,8 +397,7 @@ describe("los permisos de líder se registran sobre la importación ya aplicada"
   });
 });
 
-// Una importación se toma por su tipo (ADR-116 regla 12, enmienda a ADR-113 y ADR-114 regla 7): para
-// el roster, un trabajo que no es del roster no existe, esté en el estado que esté.
+// Una importación se toma por su tipo, esté en el estado que esté (ADR-116).
 
 describe("una importación que no es del roster no existe para el roster", () => {
   beforeEach(truncateAll);
@@ -579,7 +436,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
     expect(await getImportJob(jobId)).toEqual(before);
     expect(await rewritesOf(jobId)).toBe(rewrites);
 
-    // Ocho a la vez responden lo mismo y ninguno escribe.
     const together = await Promise.allSettled(
       Array.from({ length: 8 }, () => recordLeaderGrantsAs(admin, jobId, GRANTS)),
     );
@@ -622,8 +478,7 @@ describe("una importación que no es del roster no existe para el roster", () =>
   });
 
   it("tomar una importación sin decir su tipo no compila, y con un tipo que no es el suyo no se toma", async () => {
-    const applied = await attendanceJob("APPLIED");
-    const admin = applied.admin;
+    const { admin, ...applied } = await attendanceJob("APPLIED");
     const { id: previewId } = await runCommand(admin, (ctx) =>
       createImportJob(ctx, {
         type: "GHPOINTS_ATTENDANCE",
@@ -651,7 +506,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
     );
     await expect(forgottenPreview).rejects.toMatchObject(missing);
 
-    // El tipo del roster, uno que no existe y lo que no es un tipo: ninguno toma el trabajo.
     const notItsType = [
       "ROSTER",
       "GHPOINTS",
@@ -665,7 +519,6 @@ describe("una importación que no es del roster no existe para el roster", () =>
       await expect(takePreview(type)).rejects.toMatchObject(missing);
     }
 
-    // Con su tipo sí se toma, cada uno en su estado.
     await expect(takeApplied("GHPOINTS_ATTENDANCE")).resolves.toMatchObject({
       id: applied.jobId,
       type: "GHPOINTS_ATTENDANCE",

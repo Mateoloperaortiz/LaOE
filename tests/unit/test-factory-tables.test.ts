@@ -1,44 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { insertTargets, looseInserts } from "../../scripts/lib/test-suite-metrics";
-import { countByKey, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
+import { countByKey, databaseTestFiles, expectReasonedOnce, sourceFiles } from "../helpers/ratchet";
 
-// La siembra de las pruebas pasa por la fábrica de `tests/factories`, que comparten integración y
-// E2E (DT-013, ADR-124 reglas 5 y 6). Una fila escrita a mano en una prueba puede armar un estado que
-// ningún comando deja, y la prueba queda en verde sobre algo imposible. Por eso esta prueba lee el
-// código: fuera de la fábrica no admite un `.insert(` ni un `insert into` que no esté en su lista de
-// excepciones.
-//
-// `EXCEPTIONS` es para el estado que ningún comando produce y que la prueba arma a propósito, y para
-// la escritura que no es siembra. Cada una lleva su razón. No hay otra lista ni un techo: la de
-// pendientes, que guardaba lo que faltaba mudar, quedó vacía y salió (#305). Un insert nuevo pasa por
-// la fábrica o entra acá con su razón escrita.
-//
-// Lee todo `tests/` menos la fábrica, que es la que escribe, y las unitarias, que no tocan la base y
-// traen insert de muestra en sus cadenas.
-//
-// La lista iguala la fila «Insert sueltos» de `npm run audit:metrics`. El destino es el nombre que
-// el archivo le pasa a `.insert(`, o `into` y lo que sigue a `insert into` en un SQL crudo: una tabla
-// importada con otro nombre figura con ese nombre, y un SQL que arma el nombre, con `<…>`.
+// La siembra pasa por `tests/factories` (ADR-124): una fila escrita a mano puede armar un estado
+// que ningún comando deja, y la prueba queda en verde sobre algo imposible. `EXCEPTIONS` es para el
+// estado que se arma a propósito y para la escritura que no es siembra.
 
 const FACTORY_TABLES = ["person", "permission", "membership", "term"];
 const SUITES = ["tests/integration", "tests/e2e"];
-const NOT_SEEDING_DIRS = ["tests/factories/", "tests/unit/"];
 
 interface Exception {
   path: string;
   /** La tabla que recibe `.insert(`, o `into` y el nombre que sigue a `insert into`. */
   target: string;
-  /** Cuántos insert sueltos de ese destino quedan en el archivo. */
   inserts: number;
-  /** Por qué no pasan por la fábrica, en una frase. */
   reason: string;
 }
 
 const PROBE_SCHEMA =
   "Son filas del esquema de sondeo que la prueba crea para ejercitar la foto y la restauración de la E2E: no son tablas de la casa y la fábrica no las conoce.";
 
-// Antes de sumar uno acá, sembralo con la fábrica: la lista es para el estado que ningún comando
-// produce y que la prueba arma a propósito, y para la escritura que no es siembra.
+// Antes de sumar uno acá, sembralo con la fábrica.
 const EXCEPTIONS: Exception[] = [
   {
     path: "tests/e2e/committee-podium.spec.ts",
@@ -81,13 +63,6 @@ const EXCEPTIONS: Exception[] = [
     inserts: 1,
     reason:
       "Son la reserva y el corte del cupo como los deja otro proceso: van directo a la base, sin pasar por `setConfig`, para que la caché de configuración de este proceso no se entere, que es lo que la prueba mira.",
-  },
-  {
-    path: "tests/integration/crm.test.ts",
-    target: "interaction",
-    inserts: 1,
-    reason:
-      "Es la segunda interacción con la misma referencia, que la prueba escribe para afirmar que el índice de la línea de tiempo la descarta.",
   },
   {
     path: "tests/integration/dashboard.test.ts",
@@ -153,13 +128,6 @@ const EXCEPTIONS: Exception[] = [
     inserts: 1,
     reason:
       "Es un logro retirado que todavía ocupa su posición destacada, como quedaban antes de la migración 0032, que la prueba vuelve a correr para verla soltar esa posición: retirar un logro hoy ya la suelta.",
-  },
-  {
-    path: "tests/integration/gamification-regressions.test.ts",
-    target: "challengeEvidenceFile",
-    inserts: 1,
-    reason:
-      "Es una evidencia lista que todavía sirve el archivo original, como quedaban antes de la migración 0032, que la prueba vuelve a correr para verla devolverla a la cola: hoy una evidencia solo queda lista después de procesada.",
   },
   {
     path: "tests/integration/gamification-rewards.test.ts",
@@ -255,7 +223,7 @@ const EXCEPTIONS: Exception[] = [
   {
     path: "tests/integration/permanence-facts.test.ts",
     target: "permanenceDecision",
-    inserts: 7,
+    inserts: 2,
     reason:
       "Son las decisiones que la prueba escribe una por una para ver chocar la repetida de un comité y la de la persona con sus índices únicos, y las que espera ver rechazadas por `permanence_decision_reason_when_changed`, `permanence_decision_person_scope` y `permanence_decision_proposal_reason_range`: las que entran están para que las demás choquen o para fijar los bordes del rango, con un motivo de la propuesta que `confirmDecisions` nunca escribiría.",
   },
@@ -366,18 +334,10 @@ const EXCEPTIONS: Exception[] = [
   },
 ];
 
-/** Todo `tests/` menos la fábrica y las unitarias: donde un insert suelto es siembra a mano. */
-function seedingSources() {
-  return sourceFiles("tests").filter(
-    ({ path }) => !NOT_SEEDING_DIRS.some((dir) => path.startsWith(dir)),
-  );
-}
-
 const named = (path: string, target: string) => `${path} › ${target}`;
 
-/** Cuántos insert sueltos de cada destino hay de verdad en cada archivo. */
 function looseInsertCounts(): Record<string, number> {
-  return countByKey(insertTargets(seedingSources()), ({ path, target }) => named(path, target));
+  return countByKey(insertTargets(databaseTestFiles()), ({ path, target }) => named(path, target));
 }
 
 describe("la siembra de las pruebas", () => {

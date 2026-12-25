@@ -1,26 +1,16 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  isNotNull,
-  notExists,
-  or,
-} from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, notExists, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText, filterBy } from "@/db/filters";
+import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
-import { getPeopleByIds, searchPeople } from "@/modules/people";
+import { getPeopleByIds, personContactOf, searchPeople } from "@/modules/people";
 import { campaign, message, pushDelivery } from "../schema";
 
-// Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
-// que escribe cada envío (ADR-038 regla 2: una fila por persona y notificación).
+// Una fila por persona y notificación (ADR-038).
 
-export type MessageKind = (typeof message.$inferSelect)["kind"];
-export type MessageChannel = (typeof message.$inferSelect)["channel"];
-export type MessageStatus = (typeof message.$inferSelect)["status"];
+type MessageKind = (typeof message.$inferSelect)["kind"];
+type MessageChannel = (typeof message.$inferSelect)["channel"];
+type MessageStatus = (typeof message.$inferSelect)["status"];
 
 export interface MessageView {
   id: string;
@@ -34,23 +24,26 @@ export interface MessageView {
   createdAt: Date;
 }
 
-export async function listMessagesFor(personId: string, limit = 100): Promise<MessageView[]> {
+/** Lo que la propia persona ve de cada mensaje. */
+export const messageViewColumns = {
+  id: message.id,
+  channel: message.channel,
+  kind: message.kind,
+  subject: message.subject,
+  status: message.status,
+  provider: message.provider,
+  campaignId: message.campaignId,
+  sentAt: message.sentAt,
+  createdAt: message.createdAt,
+};
+
+export async function listMessagesFor(personId: string): Promise<MessageView[]> {
   return getDb()
-    .select({
-      id: message.id,
-      channel: message.channel,
-      kind: message.kind,
-      subject: message.subject,
-      status: message.status,
-      provider: message.provider,
-      campaignId: message.campaignId,
-      sentAt: message.sentAt,
-      createdAt: message.createdAt,
-    })
+    .select(messageViewColumns)
     .from(message)
     .where(eq(message.personId, personId))
     .orderBy(desc(message.createdAt))
-    .limit(limit);
+    .limit(100);
 }
 
 export interface MessageInsert {
@@ -68,8 +61,8 @@ export interface MessageInsert {
 }
 
 /**
- * Registra un envío; con `dedupeKey` no duplica la fila de esa persona (devuelve null si ya existía).
- * `exec` es la transacción de quien retiene a la persona mientras registra (ADR-120 regla 8).
+ * Registra un envío; con `dedupeKey` no duplica la fila de esa persona (devuelve null si ya
+ * existía). `exec` es la transacción de quien retiene a la persona mientras registra (ADR-120).
  */
 export async function recordMessage(
   input: MessageInsert,
@@ -77,19 +70,7 @@ export async function recordMessage(
 ): Promise<string | null> {
   const rows = await exec
     .insert(message)
-    .values({
-      personId: input.personId,
-      channel: input.channel,
-      kind: input.kind,
-      subject: input.subject,
-      status: input.status,
-      provider: input.provider,
-      providerId: input.providerId ?? null,
-      error: input.error ?? null,
-      dedupeKey: input.dedupeKey ?? null,
-      campaignId: input.campaignId ?? null,
-      sentAt: input.sentAt ?? null,
-    })
+    .values(input)
     .onConflictDoNothing()
     .returning({ id: message.id });
   return rows[0]?.id ?? null;
@@ -104,7 +85,6 @@ export interface RecordedMessage {
   sentAt: Date | null;
 }
 
-/** El mensaje que ya quedó registrado para esa persona con esa clave, si existe. */
 export async function findRecordedMessage(
   personId: string,
   dedupeKey: string,
@@ -171,17 +151,10 @@ export async function listAlreadyNotified(
 
 /** Alcance acumulado del aviso, incluso cuando el intento actual solo retoma parte de sus dispositivos. */
 export async function countSentNotifications(dedupeKey: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(message)
-    .where(
-      and(
-        eq(message.channel, "PUSH"),
-        eq(message.dedupeKey, dedupeKey),
-        eq(message.status, "SENT"),
-      ),
-    );
-  return row?.n ?? 0;
+  return getDb().$count(
+    message,
+    and(eq(message.channel, "PUSH"), eq(message.dedupeKey, dedupeKey), eq(message.status, "SENT")),
+  );
 }
 
 /** Al anonimizar (ADR-030): los mensajes no son historia institucional. */
@@ -193,37 +166,24 @@ export async function deleteMessagesFor(personId: string): Promise<number> {
   return rows.length;
 }
 
-// Registro de mensajes del admin (ADR-038 regla 11): cada envío con su persona, canal, tipo y campaña.
-
-export interface MessageAdminRow {
-  id: string;
+export interface MessageAdminRow extends MessageView {
   personId: string;
   personName: string;
   email: string;
-  channel: MessageChannel;
-  kind: MessageKind;
-  subject: string;
-  status: MessageStatus;
-  provider: string;
   error: string | null;
-  campaignId: string | null;
   campaignName: string | null;
-  sentAt: Date | null;
-  createdAt: Date;
 }
 
-export interface MessageListParams {
+interface MessageListParams extends PageRequest {
   q: string;
   channel?: string | undefined;
   kind?: string | undefined;
   status?: string | undefined;
   campaignId?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-const CHANNELS = ["EMAIL", "PUSH"] as const;
-const KINDS = [
+// Sin WORDLE ni GAMER_STREAK, que /admin/mensajes sí ofrece: hoy filtrar por ellos no filtra nada.
+const FILTERABLE_KINDS = [
   "TRANSACTIONAL",
   "ANNOUNCEMENT",
   "POINTS",
@@ -231,68 +191,44 @@ const KINDS = [
   "SURVEY",
   "CAMPAIGN",
 ] as const;
-const STATUSES = ["SENT", "FAILED"] as const;
 
-function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
-  return value !== undefined && (list as readonly string[]).includes(value);
-}
-
-export async function listMessages(
-  params: MessageListParams,
-): Promise<{ rows: MessageAdminRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
-    const matches = await searchPeople(params.q, 50);
-    const ids = matches.map((item) => item.id);
-    const bySubject = ilike(message.subject, `%${params.q}%`);
-    conditions.push(ids.length > 0 ? or(bySubject, inArray(message.personId, ids)) : bySubject);
-  }
-  if (isOneOf(CHANNELS, params.channel)) {
-    conditions.push(eq(message.channel, params.channel));
-  }
-  if (isOneOf(KINDS, params.kind)) {
-    conditions.push(eq(message.kind, params.kind));
-  }
-  if (isOneOf(STATUSES, params.status)) {
-    conditions.push(eq(message.status, params.status));
-  }
-  if (params.campaignId) {
-    conditions.push(eq(message.campaignId, params.campaignId));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+export async function listMessages(params: MessageListParams): Promise<Page<MessageAdminRow>> {
+  // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
+  const matches = params.q ? await searchPeople(params.q, 50) : [];
+  const ids = matches.map((item) => item.id);
+  const kind = FILTERABLE_KINDS.find((item) => item === params.kind);
+  const where = and(
+    or(
+      containsText(params.q, message.subject),
+      ids.length > 0 ? inArray(message.personId, ids) : undefined,
+    ),
+    filterBy(message.channel, params.channel),
+    filterBy(message.kind, kind),
+    filterBy(message.status, params.status),
+    filterBy(message.campaignId, params.campaignId),
+  );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({
-        id: message.id,
+        ...messageViewColumns,
         personId: message.personId,
-        channel: message.channel,
-        kind: message.kind,
-        subject: message.subject,
-        status: message.status,
-        provider: message.provider,
         error: message.error,
-        campaignId: message.campaignId,
         campaignName: campaign.name,
-        sentAt: message.sentAt,
-        createdAt: message.createdAt,
       })
       .from(message)
       .leftJoin(campaign, eq(campaign.id, message.campaignId))
       .where(where)
-      .orderBy(desc(message.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(message).where(where),
-  ]);
-  const people = await getPeopleByIds([...new Set(rows.map((row) => row.personId))]);
+      .orderBy(desc(message.createdAt)),
+    db.$count(message, where),
+  );
+  const people = await getPeopleByIds(rows.map((row) => row.personId));
   return {
     rows: rows.map((row) => ({
       ...row,
-      personName: people.get(row.personId)?.fullName.trim() ?? "",
-      email: people.get(row.personId)?.email ?? "",
+      ...personContactOf(people, row.personId),
     })),
-    total: total?.n ?? 0,
+    total,
   };
 }

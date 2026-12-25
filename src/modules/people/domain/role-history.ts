@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { listAllTerms } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { type AppointmentView, appointmentLabel } from "./appointments";
+import { assignedRoleLabel, MEMBER_ROLE } from "./committee-direction-pure";
 
 /** Presentación del cargo: no cambia su tipo, sus permisos ni la acreditación institucional. */
 export interface RoleHistoryEntry {
@@ -34,11 +35,9 @@ export function appointmentHistoryEntry(
   let label = appointmentLabel(item);
   if (item.kind === "MACROEVENT_DIRECTOR") {
     scope = item.editionLabel ?? t("T-2266");
-    label = item.roleLabel
-      ? item.coDirector
-        ? t("T-2401", { cargo: item.roleLabel })
-        : item.roleLabel
-      : label;
+    if (item.roleLabel) {
+      label = item.coDirector ? t("T-2401", { cargo: item.roleLabel }) : item.roleLabel;
+    }
   } else if (item.kind === "OTHER") {
     scope = item.committeeName ?? t("T-2395");
     // Algunos títulos históricos ya contienen «cargo · ámbito». Solo se separa su presentación:
@@ -61,8 +60,7 @@ export function appointmentHistoryEntry(
 
 /** Incluye cargos cerrados, que no aparecen en la lectura del roster vigente. */
 export async function listCommitteeRoleHistory(personId: string): Promise<RoleHistoryEntry[]> {
-  const terms = await listAllTerms();
-  const termsById = new Map(terms.map((term) => [term.id, term.code]));
+  const termCodes = await termCodesById();
   const rows = await getDb()
     .select({
       id: committeeRoleAssignment.id,
@@ -83,14 +81,14 @@ export async function listCommitteeRoleHistory(personId: string): Promise<RoleHi
     )
     .where(eq(committeeRoleAssignment.personId, personId));
   return rows
-    .filter((row) => row.roleCode !== "MIEMBRO")
+    .filter((row) => row.roleCode !== MEMBER_ROLE)
     .map((row) => ({
       id: `committee-role:${row.id}`,
       appointmentId: null,
       termId: row.termId,
-      termCode: termsById.get(row.termId) ?? "",
+      termCode: termCodes.get(row.termId) ?? "",
       scope: row.scope,
-      label: row.coDirector ? t("T-2144", { cargo: row.label }) : row.label,
+      label: assignedRoleLabel(row.label, row.coDirector),
       endedAt: row.endedAt ?? row.leftAt,
     }));
 }
@@ -104,38 +102,32 @@ export function partitionRoleHistory(
   const past: RoleHistoryEntry[] = [];
   const upcoming: RoleHistoryEntry[] = [];
   for (const entry of entries) {
-    if (membershipLive && currentTerm && !entry.endedAt) {
-      if (entry.termId === currentTerm.id) {
-        current.push(entry);
-        continue;
-      }
-      if (entry.termCode > currentTerm.code) {
-        upcoming.push(entry);
-        continue;
-      }
+    const live = membershipLive && currentTerm && !entry.endedAt;
+    if (live && entry.termId === currentTerm.id) {
+      current.push(entry);
+    } else if (live && entry.termCode > currentTerm.code) {
+      upcoming.push(entry);
+    } else {
+      past.push(entry);
     }
-    past.push(entry);
   }
   return { current, past, upcoming };
 }
 
 export function groupRoleHistory(entries: readonly RoleHistoryEntry[]) {
-  const semesters = new Map<
-    string,
-    { termCode: string; scopes: Map<string, RoleHistoryEntry[]> }
-  >();
+  const terms = new Map<string, { termCode: string; scopes: Map<string, RoleHistoryEntry[]> }>();
   for (const entry of entries) {
-    const semester = semesters.get(entry.termId) ?? { termCode: entry.termCode, scopes: new Map() };
-    const roles = semester.scopes.get(entry.scope) ?? [];
+    const term = terms.get(entry.termId) ?? { termCode: entry.termCode, scopes: new Map() };
+    const roles = term.scopes.get(entry.scope) ?? [];
     roles.push(entry);
-    semester.scopes.set(entry.scope, roles);
-    semesters.set(entry.termId, semester);
+    term.scopes.set(entry.scope, roles);
+    terms.set(entry.termId, term);
   }
-  return [...semesters]
-    .map(([termId, semester]) => ({
+  return [...terms]
+    .map(([termId, term]) => ({
       termId,
-      termCode: semester.termCode,
-      scopes: [...semester.scopes]
+      termCode: term.termCode,
+      scopes: [...term.scopes]
         .sort(([a], [b]) => a.localeCompare(b, "es"))
         .map(([scope, items]) => ({
           scope,

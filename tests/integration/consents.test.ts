@@ -2,47 +2,33 @@ import { count } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { recordConsentAs, revokeConsentAs } from "@/modules/people";
 import {
   addAppointment,
   listAppointments,
   removeAppointment,
 } from "@/modules/people/domain/appointments";
-import {
-  hasLiveConsent,
-  listConsents,
-  recordConsent,
-  revokeConsent,
-} from "@/modules/people/domain/consents";
+import { hasLiveConsent, listConsents } from "@/modules/people/domain/consents";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-describe("consentimientos", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(() => closeDb());
 
+describe("consentimientos", () => {
   it("un consentimiento vivo por propósito, con versión de la política, historial y eventos", async () => {
     const personId = await seedMember("consiente@eafit.edu.co");
-    const first = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-    );
-    const again = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "ADMIN" }),
-    );
+    const first = await recordConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO", "SELF");
+    const again = await recordConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO", "ADMIN");
     expect(first.created).toBe(true);
     expect(again).toEqual({ id: first.id, created: false });
     expect(await hasLiveConsent(personId, "DIRECTORY_PHOTO")).toBe(true);
     expect(await hasLiveConsent(personId, "MEMORIAL")).toBe(false);
 
-    expect(
-      await runCommand(SYSTEM_ACTOR, (ctx) => revokeConsent(ctx, personId, "DIRECTORY_PHOTO")),
-    ).toBe(true);
-    expect(
-      await runCommand(SYSTEM_ACTOR, (ctx) => revokeConsent(ctx, personId, "DIRECTORY_PHOTO")),
-    ).toBe(false);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-    );
+    expect(await revokeConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO")).toBe(true);
+    expect(await revokeConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO")).toBe(false);
+    await recordConsentAs(SYSTEM_ACTOR, personId, "DIRECTORY_PHOTO", "SELF");
     const states = await listConsents(personId);
     const photo = states.find((item) => item.purpose === "DIRECTORY_PHOTO");
     expect(photo?.live?.policyVersion).toBe("prueba-v1");
@@ -57,8 +43,6 @@ describe("consentimientos", () => {
 });
 
 describe("cargos de junta y de GH", () => {
-  beforeEach(truncateAll);
-
   it("se agregan y se quitan con historia por término", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("junta@eafit.edu.co");

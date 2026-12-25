@@ -1,0 +1,19 @@
+import { RiskBadge } from "@/app/_ui/event-approval";
+import type { EventApprovalDetail } from "@/modules/finance";
+import { tList } from "@/shared/copy";
+import { Fact } from "../../_kit/facts";
+
+export function DecisionFacts({ approval }: { approval: EventApprovalDetail }) {
+  const [risk, why] = tList("T-5103");
+  return (
+    <>
+      {approval.decisionNote ? (
+        <Fact label={tList("T-5085")[6]}>{approval.decisionNote}</Fact>
+      ) : null}
+      <Fact label={risk}>
+        <RiskBadge level={approval.riskLevel} />
+      </Fact>
+      {approval.riskJustification ? <Fact label={why}>{approval.riskJustification}</Fact> : null}
+    </>
+  );
+}

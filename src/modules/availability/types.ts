@@ -16,7 +16,6 @@ export interface AvailabilitySaveState {
   revision: string | 0;
   slots: number[];
   message?: string;
-  withdrawn?: boolean;
 }
 
 export interface PollActionState {

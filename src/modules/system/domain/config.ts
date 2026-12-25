@@ -1,21 +1,21 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { appConfig } from "../schema";
 
-// Configuración del sistema (03-modelo-de-datos.md, AppConfig): claves conocidas con su esquema,
-// leídas con una caché corta y escritas por comando auditado.
+// Claves conocidas con su esquema, leídas con una caché corta y escritas por comando auditado.
 
-/** El corte por cuota de las campañas con su causa (ADR-116 regla 19). */
 const quotaCutSchema = z.object({
   provider: z.string().min(1),
-  reason: z.enum(["BURST", "DAILY", "MONTHLY"]),
+  reason: z.enum(QUOTA_REASONS),
   at: z.string().datetime({ offset: true }),
   until: z.string().datetime({ offset: true }),
 });
 
-export const CONFIG = {
+const CONFIG = {
   "committees.min": z.number().int().min(1),
   "committees.max": z.number().int().min(1),
   "assemblies.requiredOrdinary": z.number().int().min(0),
@@ -26,7 +26,7 @@ export const CONFIG = {
   "permanence.threshold.new": z.number().min(0).max(100),
   "permanence.threshold.probation": z.number().min(0).max(100),
   "permanence.threshold.transfer": z.number().min(0).max(100),
-  // ADR-060 regla 1: banda de prueba por condición (Est. art. 7.5, 8.3, 11.4 y 11.5).
+  // ADR-060: banda de prueba por condición (Est. art. 7.5, 8.3, 11.4 y 11.5).
   "permanence.probationMargins": z.object({
     active: z.number().min(0),
     new: z.number().min(0),
@@ -40,7 +40,7 @@ export const CONFIG = {
     probation: z.literal(0),
     transfer: z.literal(0),
   }),
-  // Fase 4 (ADR-036): ventana de evaluación antes del fin del término y días del aviso de cierre.
+  // ADR-036: ventana de evaluación antes del fin del término y días del aviso de cierre.
   "permanence.evaluationWindowDays": z.number().int().min(0),
   "permanence.warningDays": z.number().int().min(0),
   "privacy.policyVersion": z.string().min(1),
@@ -55,7 +55,6 @@ export const CONFIG = {
         .nullable(),
     }),
   ),
-  // Fase 3 (ADR-035): cortes de nivel de GH Points, ventana de check-in por defecto y cierre automático.
   "points.levels": z.array(z.number().int().min(0)).min(1),
   "presenceStreak.launchedAt": z.string().datetime({ offset: true }),
   "checkin.defaultWindow": z.object({
@@ -63,15 +62,11 @@ export const CONFIG = {
     closesMinutesAfter: z.number().int().min(0),
   }),
   "occasions.autoCloseHours": z.number().int().min(1),
-  // Fase 6 (ADR-038): lotes de campañas, horas de los recordatorios y encuesta tras la ocasión.
   "campaigns.perMinute": z.number().int().min(1).max(200),
-  // ADR-115 reglas 5 y 6: correos del cupo diario del proveedor que una campaña no toca, y el corte que
-  // deja un rechazo por cuota. Ninguna se siembra: sin fila, el margen es un tercio del cupo y no hay
-  // corte. El corte guarda el proveedor, la causa, la hora del lote que lo recibió y hasta cuándo dura
-  // (ADR-116 regla 19), en `campaigns.quotaCut`. `campaigns.quotaExhaustedAt` es donde lo dejaban las
-  // versiones anteriores, como una fecha sola: ya no se escribe y se lee como un corte de Resend por el
-  // cupo del día. Admite también la forma con causa porque el ciclo 5 la escribió ahí antes de
-  // publicarse, en bases de desarrollo.
+  // ADR-115: `transactionalReserve` son los correos del cupo diario que una campaña no toca;
+  // `quotaCut`, el corte que deja un rechazo por cuota (ADR-116). Ninguna se siembra: sin fila, el
+  // margen es un tercio del cupo y no hay corte. `quotaExhaustedAt` solo se lee, como un corte de
+  // Resend por el cupo del día; admite la forma con causa porque quedó en bases de desarrollo.
   "campaigns.transactionalReserve": z.number().int().min(0),
   "campaigns.quotaCut": quotaCutSchema,
   "campaigns.quotaExhaustedAt": z.union([z.string().datetime({ offset: true }), quotaCutSchema]),
@@ -90,7 +85,6 @@ export const CONFIG = {
       message: z.string(),
     })
     .nullable(),
-  // ADR-067: bandera, topes y valores por defecto de retos y boosters.
   "gamification.enabled": z.boolean(),
   "gamification.launch": z.object({ at: z.string().datetime({ offset: true }).nullable() }),
   "gamification.caps": z.object({
@@ -134,9 +128,8 @@ export async function getConfig<K extends ConfigKey>(key: K): Promise<ConfigValu
 }
 
 /**
- * El valor como está en la base en este momento, sin la caché (ADR-116 regla 20): para la pantalla
- * que opera una clave, que tiene que mostrar lo que otro proceso acaba de escribir. No guarda lo que
- * lee: quien decide con la clave sigue leyendo con `getConfig`.
+ * El valor como está en la base, sin la caché: para la pantalla que opera una clave. No guarda lo
+ * que lee: quien decide con la clave lee con `getConfig`.
  */
 export function readConfigNow<K extends ConfigKey>(key: K): Promise<ConfigValue<K> | null> {
   return readConfig(getDb(), key);
@@ -155,10 +148,9 @@ export async function requireConfig<K extends ConfigKey>(
 }
 
 /**
- * La lectura obligatoria desde un comando, por la conexión de su transacción (ADR-115 regla 9). Con la
- * transacción abierta no se le pide otra conexión al pool: una ráfaga con más comandos que conexiones
- * las tiene todas tomadas, cada comando espera una más y ninguno la suelta. No pasa por la caché, ni
- * para leer ni para guardar: lo que ve una transacción puede no estar confirmado (ADR-113 regla 9).
+ * La lectura obligatoria desde un comando, por la conexión de su transacción: pedirle otra al pool
+ * con la transacción abierta puede trabarlo en una ráfaga (ADR-115). No pasa por la caché: lo que
+ * ve una transacción puede no estar confirmado.
  */
 export async function requireConfigIn<K extends ConfigKey>(
   ctx: CommandContext,
@@ -192,95 +184,80 @@ export async function setConfig<K extends ConfigKey>(
     after: parsed,
   });
   // Adelanta la invalidación, pero no alcanza: hasta el commit la base sigue mostrando el valor anterior
-  // y otra lectura lo vuelve a guardar. La que vale es la de `writeConfig`.
+  // y otra lectura lo vuelve a guardar. La que vale es la de `changeConfig`, al terminar el comando.
   cache.delete(key);
 }
 
 /**
- * Cambia una clave en su propio comando y suelta su entrada de la caché cuando la transacción ya terminó
- * (ADR-113 regla 9): una lectura que cayó antes del commit no deja el valor anterior guardado. Suelta
- * la entrada también si el comando falla: de más solo cuesta una lectura.
+ * Corre un cambio de una clave en su propio comando y suelta su entrada de la caché al terminar,
+ * también si falla: una lectura que cayó antes del commit no deja guardado el valor anterior.
  */
-export async function writeConfig<K extends ConfigKey>(
+async function changeConfig<Result>(
+  actor: Actor,
+  key: ConfigKey,
+  command: (ctx: CommandContext) => Promise<Result>,
+): Promise<Result> {
+  try {
+    return await runCommand(actor, command);
+  } finally {
+    cache.delete(key);
+  }
+}
+
+export function setConfigAs<K extends ConfigKey>(
   actor: Actor,
   key: K,
   value: ConfigValue<K>,
 ): Promise<void> {
-  try {
-    await runCommand(actor, (ctx) => setConfig(ctx, key, value));
-  } finally {
-    cache.delete(key);
-  }
+  return changeConfig(actor, key, (ctx) => setConfig(ctx, key, value));
 }
 
 /** Las claves que no se siembran y cuyo valor por defecto lo pone el código cuando no hay fila. */
-export type ResettableConfigKey = "campaigns.transactionalReserve";
+type ResettableConfigKey = "campaigns.transactionalReserve";
 
 /**
- * Quita la fila de una clave que no se siembra, en su propio comando: vuelve a regir su valor por
- * defecto (ADR-116 regla 20). Queda en la auditoría como un cambio más, con el valor que tenía y nada
- * después. Sin fila no escribe y responde `false`. Suelta la caché igual que `writeConfig`.
+ * Quita la fila de una clave que no se siembra: vuelve a regir su valor por defecto, y la auditoría
+ * guarda el que tenía. Sin fila no escribe y responde `false`.
  */
-export async function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boolean> {
-  try {
-    return await runCommand(actor, async (ctx) => {
-      const [before] = await ctx.tx
-        .delete(appConfig)
-        .where(eq(appConfig.key, key))
-        .returning({ value: appConfig.value });
-      if (!before) {
-        return false;
-      }
-      await ctx.audit({
-        action: "config.updated",
-        entityType: "app_config",
-        entityId: key,
-        before: before.value,
-        after: null,
-      });
-      return true;
+export function resetConfig(actor: Actor, key: ResettableConfigKey): Promise<boolean> {
+  return changeConfig(actor, key, async (ctx) => {
+    const [before] = await ctx.tx
+      .delete(appConfig)
+      .where(eq(appConfig.key, key))
+      .returning({ value: appConfig.value });
+    if (!before) {
+      return false;
+    }
+    await ctx.audit({
+      action: "config.updated",
+      entityType: "app_config",
+      entityId: key,
+      before: before.value,
+      after: null,
     });
-  } finally {
-    cache.delete(key);
-  }
+    return true;
+  });
 }
 
 /**
- * Cambia una clave según el valor que tiene, en su propio comando (ADR-115 regla 6). Lo lee por la
- * conexión del comando y bajo un candado por clave, que dura lo que la transacción: dos cambios a la vez
- * deciden uno después del otro, también cuando la clave todavía no tiene fila. `next` devuelve el valor
- * nuevo, o `undefined` para dejarla como está. Suelta la caché igual que `writeConfig`.
+ * Cambia una clave según el valor que tiene, bajo un candado por clave que vale también sin fila.
+ * `next` devuelve el valor nuevo, o `undefined` para dejarla como está.
  */
-export async function reviseConfig<K extends ConfigKey>(
+export function reviseConfig<K extends ConfigKey>(
   actor: Actor,
   key: K,
   next: (current: ConfigValue<K> | null) => ConfigValue<K> | undefined,
 ): Promise<void> {
-  try {
-    await runCommand(actor, async (ctx) => {
-      await ctx.tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`config:${key}`}, 0))`,
-      );
-      const value = next(await readConfig(ctx.tx, key));
-      if (value !== undefined) {
-        await setConfig(ctx, key, value);
-      }
-    });
-  } finally {
-    cache.delete(key);
-  }
+  return changeConfig(actor, key, async (ctx) => {
+    await advisoryLock(ctx.tx, `config:${key}`);
+    const value = next(await readConfig(ctx.tx, key));
+    if (value !== undefined) {
+      await setConfig(ctx, key, value);
+    }
+  });
 }
 
 /** Invalida la lectura tras un comando compuesto o al restaurar la base de pruebas. */
 export function clearConfigCache(): void {
   cache.clear();
-}
-
-/** Wrapper de comando para src/app (que no abre transacciones): setConfig auditado. */
-export function setConfigAs<K extends ConfigKey>(
-  actor: Actor & { personId: string },
-  key: K,
-  value: ConfigValue<K>,
-): Promise<void> {
-  return writeConfig(actor, key, value);
 }

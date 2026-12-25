@@ -1,21 +1,23 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { eq, sql } from "drizzle-orm";
+import { getDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { setGamificationEnabledAs } from "@/modules/participation";
 import { adjustPointsAs } from "@/modules/participation/domain/commands";
 import { creditGame } from "@/modules/participation/domain/ledger";
 import { membership, person } from "@/modules/people/schema";
 import { lockOpenTermPoints } from "@/modules/terms";
+import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
-import { seedMembership, seedPerson, seedWordleGame } from "../factories";
-import { sinViolaciones } from "./axe";
+import { seedMember, seedWordleGame } from "../factories";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
+import { expectNoOverflow } from "./overflow";
+import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(closeDb);
 
 async function seedGamerCredits(personId: string, termId: string, days: number, answer = "PRUEB") {
   const today = dateKeyIn(APP_TIME_ZONE, new Date());
@@ -45,11 +47,10 @@ async function seedPodiumPeer(
   answer: string,
   longName = false,
 ) {
-  const personId = await seedPerson(`podio-${suffix}@example.test`, {
+  const personId = await seedMember(`podio-${suffix}@example.test`, {
     firstName: longName ? "Persona sintética con nombre compuesto extenso" : `Persona ${suffix}`,
     lastName: "de prueba del podio",
   });
-  await seedMembership(personId, termId);
   await seedGamerCredits(personId, termId, days, answer);
 }
 
@@ -60,6 +61,12 @@ async function seedGamerHistory() {
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(eq(person.email, E2E_MEMBER_EMAIL));
   if (!member) throw new Error("Falta la identidad sintética de miembro");
+  // La racha no cruza de semestre: en sus dos primeros días, el término empieza antes para que quepa.
+  const firstDay = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), -2);
+  await getDb()
+    .update(term)
+    .set({ startsOn: sql`least(${term.startsOn}, ${firstDay}::date)` })
+    .where(eq(term.id, member.termId));
   await seedGamerCredits(member.personId, member.termId, 3);
   await adjustPointsAs(
     { personId: member.personId, ip: null },
@@ -93,18 +100,14 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expect(
     page.getByRole("region", { name: t("T-3400"), exact: true }).getByText("18", { exact: true }),
   ).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: ".impeccable/review/podio-gamer/uno-mobile.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.goto("/app/gh-points");
   await expect(page.getByRole("heading", { name: t("T-081", { n: 20 }) })).toBeVisible();
@@ -112,7 +115,7 @@ test("la historia del semestre vive en gamer, muestra sus hitos y conserva GH se
   await expect(page.getByRole("heading", { name: t("T-3440") })).toBeVisible();
   await page.getByText(t("T-3435"), { exact: true }).click();
   await expect(page.getByText(t("T-3436", { n: 25 }), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("las rachas esperan el lanzamiento y siguen activas después de apagar los retos", async ({
@@ -132,12 +135,8 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   await page.screenshot({
     path: ".impeccable/review/podio-gamer/preparado-mobile.png",
     fullPage: true,
@@ -145,9 +144,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
   await page.goto("/app/gh-points");
   await expect(page.getByText(t("T-3462"), { exact: true })).toBeVisible();
   await expect(page.getByText(t("T-3449"), { exact: true })).toHaveCount(0);
-
-  const context = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
-  const admin = await context.newPage();
+  const admin = await openAs(browser, "admin");
   await admin.goto("/admin/gamificacion/limites");
   await expect(admin.getByText(t("T-3464"), { exact: true })).toBeVisible();
   await expect(admin.getByText(t("T-3463"), { exact: true })).toBeVisible();
@@ -167,7 +164,7 @@ test("las rachas esperan el lanzamiento y siguen activas después de apagar los 
   await page.goto("/app/gh-points");
   await expect(page.getByText(t("T-3462"), { exact: true })).toHaveCount(0);
   await expect(page.getByText(t("T-3449"), { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 async function capturePodium(
@@ -179,12 +176,8 @@ async function capturePodium(
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   await page.evaluate(() => window.scrollTo(0, 0));
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: `.impeccable/review/podio-gamer/${name}.png`, fullPage: true });
   if (name === "tres-1280-light" || name === "tres-360-light") {
     await page
@@ -218,9 +211,8 @@ test("el podio conserva puestos reales, todos los empatados visibles y la clasif
   await expect(positions.nth(1)).toHaveAccessibleName(t("T-3407", { n: 2 }));
   await expect(positions.nth(2)).toHaveAccessibleName(t("T-3407", { n: 3 }));
   await expect(podium.locator('[aria-current="true"]')).toHaveCount(1);
-  const schemes: ("light" | "dark")[] = ["light", "dark"];
   for (const width of [1280, 360]) {
-    for (const scheme of schemes) {
+    for (const scheme of ["light", "dark"] as const) {
       await capturePodium(page, `tres-${width}-${scheme}`, width, scheme);
     }
   }

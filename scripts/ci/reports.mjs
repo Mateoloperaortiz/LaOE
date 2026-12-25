@@ -14,14 +14,21 @@ export function verifyVitestReport(report) {
   return { cases: report.numTotalTests, files: report.testResults.length };
 }
 
-/** Cada runner de integración ejecuta exactamente los archivos de su partición; ninguno se pierde. */
-export function verifyIntegrationReports(reports, partitions, fileOf) {
-  assert(Array.isArray(partitions) && partitions.length > 0, "Falta el reparto de integración");
+function verifyPartitionCount(reports, partitions, { missing, family }) {
+  assert(Array.isArray(partitions) && partitions.length > 0, missing);
   assert.equal(
     reports.length,
     partitions.length,
-    `Se necesitan los ${partitions.length} informes de integración`,
+    `Se necesitan los ${partitions.length} informes ${family}`,
   );
+}
+
+/** Cada runner de integración ejecuta exactamente los archivos de su partición; ninguno se pierde. */
+export function verifyIntegrationReports(reports, partitions, fileOf) {
+  verifyPartitionCount(reports, partitions, {
+    missing: "Falta el reparto de integración",
+    family: "de integración",
+  });
   const seen = new Set();
   const shards = [];
   let cases = 0;
@@ -46,7 +53,7 @@ export function verifyIntegrationReports(reports, partitions, fileOf) {
   return { cases, files: seen.size, shards };
 }
 
-function cases(report) {
+function casesByKey(report) {
   assert.deepEqual(report.errors, [], "El informe contiene errores globales");
   const result = new Map();
   function visit(suites) {
@@ -70,56 +77,64 @@ function cases(report) {
   return result;
 }
 
+function verifyE2eRun({ config, stats }, shard) {
+  assert.equal(config?.workers, 1, "Cada partición exige un worker");
+  assert.equal(config.forbidOnly, true, "CI debe rechazar pruebas enfocadas");
+  assert.equal(config.shard ?? null, null, "El reparto por archivo no admite --shard");
+  for (const status of ["unexpected", "skipped", "flaky"]) {
+    assert.equal(stats?.[status], 0, `La partición ${shard} tiene casos ${status}`);
+  }
+}
+
+function passedResult(key, test) {
+  assert.equal(test.expectedStatus, "passed", `Se esperaba un fallo en ${key}`);
+  assert.equal(test.status, "expected", `Estado final incorrecto en ${key}`);
+  assert.equal(test.results?.length, 1, `Falta el resultado o hubo reintentos en ${key}`);
+  const [result] = test.results;
+  assert.equal(result.status, "passed", `Falló ${key}`);
+  assert.equal(result.retry, 0, `Hubo un reintento en ${key}`);
+  assert.deepEqual(result.errors, [], `Errores en ${key}`);
+  assert(Number.isFinite(result.duration) && result.duration >= 0, `Duración inválida: ${key}`);
+  return result;
+}
+
+const outboxChecked = (test, result) =>
+  [...(test.annotations ?? []), ...(result.annotations ?? [])].some(
+    (item) => item.type === "outbox" && item.description === "sin fallos",
+  );
+
 /** Compara inventario y ejecución; cada runner corre exactamente los archivos de su partición. */
 export function verifyE2eReports(inventory, reports, partitions) {
-  const expected = cases(inventory);
+  const expected = casesByKey(inventory);
   const setups = new Set(
     [...expected].filter(([, item]) => item.test.projectName === "setup").map(([key]) => key),
   );
   assert(setups.size > 0 && expected.size > setups.size, "Faltan autenticación o escenarios");
-  assert(Array.isArray(partitions) && partitions.length > 0, "Falta el reparto de particiones");
-  assert.equal(
-    reports.length,
-    partitions.length,
-    `Se necesitan los ${partitions.length} informes E2E`,
-  );
+  verifyPartitionCount(reports, partitions, {
+    missing: "Falta el reparto de particiones",
+    family: "E2E",
+  });
   const seenScenarios = new Set();
   const durations = [];
   const shards = [];
   for (const [index, report] of reports.entries()) {
     const shard = index + 1;
-    const { config, stats } = report;
-    assert.equal(config?.workers, 1, "Cada partición exige un worker");
-    assert.equal(config.forbidOnly, true, "CI debe rechazar pruebas enfocadas");
-    assert.equal(config.shard ?? null, null, "El reparto por archivo no admite --shard");
-    for (const status of ["unexpected", "skipped", "flaky"]) {
-      assert.equal(stats?.[status], 0, `La partición ${shard} tiene casos ${status}`);
-    }
-    const actual = cases(report);
+    verifyE2eRun(report, shard);
+    const { stats } = report;
+    const actual = casesByKey(report);
     assert.equal(stats.expected, actual.size, "El conteo del informe no coincide con sus casos");
     const actualSetups = new Set();
     const files = new Set();
     for (const [key, { spec, test }] of actual) {
       assert(expected.has(key), `Caso ajeno al inventario: ${key}`);
-      assert.equal(test.expectedStatus, "passed", `Se esperaba un fallo en ${key}`);
-      assert.equal(test.status, "expected", `Estado final incorrecto en ${key}`);
-      assert.equal(test.results?.length, 1, `Falta el resultado o hubo reintentos en ${key}`);
-      const result = test.results[0];
-      assert.equal(result.status, "passed", `Falló ${key}`);
-      assert.equal(result.retry, 0, `Hubo un reintento en ${key}`);
-      assert.deepEqual(result.errors, [], `Errores en ${key}`);
-      assert(Number.isFinite(result.duration) && result.duration >= 0, `Duración inválida: ${key}`);
+      const result = passedResult(key, test);
       if (setups.has(key)) {
         actualSetups.add(key);
       } else {
         assert(!seenScenarios.has(key), `Escenario repetido entre particiones: ${key}`);
         seenScenarios.add(key);
         files.add(spec.file);
-        const annotations = [...(test.annotations ?? []), ...(result.annotations ?? [])];
-        assert(
-          annotations.some((item) => item.type === "outbox" && item.description === "sin fallos"),
-          `Falta la comprobación final del outbox en ${key}`,
-        );
+        assert(outboxChecked(test, result), `Falta la comprobación final del outbox en ${key}`);
       }
       durations.push({ id: key, file: spec.file, title: spec.title, durationMs: result.duration });
     }

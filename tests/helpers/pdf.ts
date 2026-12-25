@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 // Un PDF mínimo escrito a mano (sin dependencias) con texto en Helvetica: sirve para las pruebas de
 // normativa y para ensayar el extractor. Solo ASCII: la codificación de fuentes queda fuera de alcance.
@@ -7,7 +7,7 @@ function escapePdf(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-/** Construye un PDF de `pages.length` páginas; cada página es una lista de líneas. */
+/** Cada página es una lista de líneas. */
 export function minimalPdf(pages: string[][]): Buffer {
   const objects: string[] = [];
   const add = (body: string) => {
@@ -46,8 +46,7 @@ export function minimalPdf(pages: string[][]): Buffer {
   return Buffer.from(out, "latin1");
 }
 
-/** Dos páginas con un capítulo y tres artículos, como un estatuto sintético. */
-export function sampleNormativaPdf(): Buffer {
+export function sampleDocumentPdf(): Buffer {
   return minimalPdf([
     [
       "ESTATUTOS DE PRUEBA DE LA ORGANIZACION ESTUDIANTIL",
@@ -70,7 +69,7 @@ export function sampleNormativaPdf(): Buffer {
   ]);
 }
 
-/** El JSON del extractor para el PDF de ejemplo, tal como lo cargaria el admin. */
+/** El JSON que el admin cargaría para `sampleDocumentPdf`. */
 export function sampleArticlesJson(): string {
   return JSON.stringify({
     format: "oe-normativa/1",
@@ -109,8 +108,7 @@ export function sampleArticlesJson(): string {
   });
 }
 
-/** Corpus v2 completamente sintético, con presentación, tabla, organigrama y anexo. */
-export function sampleNormativaV2Pdf(): Buffer {
+export function sampleDocumentV2Pdf(): Buffer {
   return minimalPdf([
     [
       "ESTATUTOS SINTETICOS PARA VERIFICACION",
@@ -145,12 +143,12 @@ export function sampleNormativaV2Pdf(): Buffer {
 export const SAMPLE_LONG_ARTICLE_TITLE =
   "ASAMBLEA Y PARTICIPACIÓN ESTUDIANTIL EN LAS DECISIONES DE LA ORGANIZACIÓN DE PRUEBA DURANTE EL SEMESTRE ACADÉMICO";
 
-export function sampleNormativaV2Json(assetId: string): string {
+export function sampleDocumentV2Json(assetId: string): string {
   return JSON.stringify({
     format: "oe-normativa/2",
     kind: "ESTATUTOS",
     source: "estatutos-v2-prueba.pdf",
-    sha256: createHash("sha256").update(sampleNormativaV2Pdf()).digest("hex"),
+    sha256: sha256Hex(sampleDocumentV2Pdf()),
     pages: 2,
     units: [
       {

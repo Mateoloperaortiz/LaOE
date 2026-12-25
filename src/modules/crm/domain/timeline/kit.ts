@@ -1,27 +1,28 @@
 import type { DomainEventDefinition, EventPayload } from "@/domain-events/define";
+import type { BOOSTER_KINDS } from "@/modules/participation";
+import { type CopyLabels, type CopyValues, fillCopy } from "@/shared/copy/format";
 import type { InteractionKind } from "../../schema";
 
-// Piezas de la línea de tiempo (02-crm.md, ADR-084). Una regla dice cómo se cuenta UN tipo de evento: su
-// contrato y una función que recibe el payload ya tipado. Sin I/O: los nombres de términos, comités y
-// cargos llegan por `lookup` y los textos por `labels` (T-458 y catálogos).
+// Una regla dice cómo se cuenta un tipo de evento: su contrato y una función que recibe el payload
+// ya tipado (ADR-084). Sin I/O: los nombres llegan por `lookup` y los textos por `labels`.
 
 export interface TimelineLabels {
   /** Los dieciséis textos de T-458, en orden. */
   texts: string[];
-  /** Los textos de participación de T-667, en orden (fase 3). */
+  /** Los textos de participación de T-667, en orden. */
   participationTexts: string[];
-  partialAttendanceText?: string;
+  partialAttendanceText: string;
   /** El nombre de cada tipo de booster de T-2451, por valor (ADR-067); los usa booster.granted. */
-  boosterNames?: Readonly<Record<string, string>>;
-  /** Los textos de permanencia de T-832, en orden (fase 4; los dos últimos, ADR-056). */
+  boosterNames: CopyLabels<(typeof BOOSTER_KINDS)[number]>;
+  /** Los textos de permanencia de T-832, en orden. */
   permanenceTexts: string[];
-  /** Los textos de admisión, aliados y contactos de T-1046, en orden (fase 5). */
+  /** Los textos de admisión, aliados y contactos de T-1046, en orden. */
   crmTexts: string[];
   /** El pedido de retiro de un comité por su dirección, T-2171 (ADR-058). */
   directionTexts: string[];
-  /** Sanción registrada y revocada, T-2234, y los tipos de T-2229 (ADR-060 regla 6). */
-  sanctionTexts?: string[];
-  sanctionKinds?: Record<string, string>;
+  /** Sanción registrada y revocada, T-2234, y los tipos de T-2229 (ADR-060). */
+  sanctionTexts: string[];
+  sanctionKinds: Record<string, string>;
   /** Las etapas de la persona de T-1047, en el orden del modelo. */
   stages: Record<string, string>;
   /** Los estados de una solicitud de T-876, en el orden del modelo. */
@@ -45,7 +46,7 @@ export interface TimelineLookup {
 
 export interface TimelineEntry {
   personId: string | null;
-  /** Sujeto alternativo desde la fase 5: una organización (notas y tarjetas de patrocinio). */
+  /** Sujeto alternativo: una organización (notas y tarjetas de patrocinio). */
   organizationId: string | null;
   actorId: string | null;
   kind: InteractionKind;
@@ -53,21 +54,21 @@ export interface TimelineEntry {
   metadata: Record<string, unknown>;
 }
 
-/** Lo que decide una regla; el sujeto, el actor y el tipo del evento los pone `summarize`. */
+/** Lo que decide una regla; el sujeto, el actor y el tipo del evento los pone `entryFor`. */
 export interface TimelineDraft {
   kind: InteractionKind;
   summary: string;
   metadata?: Record<string, unknown>;
 }
 
-export interface TimelineTools {
+interface TimelineTools {
   labels: TimelineLabels;
   lookup: TimelineLookup;
 }
 
 export interface TimelineRule {
   readonly definition: DomainEventDefinition;
-  /** `payload` ya pasó por el contrato: lo valida `onEvent` en el job y `summarizeEvent` en las pruebas. */
+  /** `payload` ya pasó por el contrato: lo valida `onEvent`. */
   draft(payload: unknown, tools: TimelineTools): TimelineDraft | null;
 }
 
@@ -82,15 +83,12 @@ export function rule<Definition extends DomainEventDefinition>(
   };
 }
 
-export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(
-    /\{([a-zA-Zñáéíóú ]+)\}/g,
-    (match, key: string) => values[key.trim()] ?? match,
-  );
-}
-
 export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key;
+}
+
+export function textAt(texts: readonly string[], index: number, values: CopyValues = {}): string {
+  return fillCopy(texts[index] ?? "", values);
 }
 
 /** El sujeto y el actor se leen igual en todos los eventos; no todos traen los tres campos. */

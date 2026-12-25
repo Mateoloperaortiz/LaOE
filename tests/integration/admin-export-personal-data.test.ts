@@ -1,68 +1,32 @@
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { listResources } from "@/app/admin/_kit/registry";
-import { GET as exportCsv } from "@/app/api/export/[tipo]/route";
 import { GET as exportOwnData } from "@/app/api/mis-datos/route";
 import { closeDb, getDb } from "@/db/client";
-import { callsResource } from "@/modules/crm/admin";
-import { occasionKindLabel } from "@/modules/participation/admin";
+import { occasionKindLabel } from "@/modules/participation";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import type { AnyResource } from "@/shared/admin-kit/types";
 import { seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
+import { exportAudits, requestExport } from "../helpers/admin-export";
+import { IP } from "../helpers/admin-session";
+import { session } from "../helpers/current-actor";
+import { redirectTarget } from "../helpers/redirects";
 import { truncateAll } from "./db";
 
-// Un exporte con datos personales pide paso de seguridad reciente y deja su fila de auditoría
-// (ADR-014). Las dos guardas de la ruta dependen de que el recurso esté marcado: acá se prueba la ruta
-// con el registro de verdad y se recorre el registro para que ningún recurso se quede sin la marca.
-
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
-const IP = "203.0.113.7";
+// Las dos guardas de la ruta, el paso de seguridad reciente y la fila de auditoría (ADR-014),
+// dependen de que el recurso esté marcado. Se recorre el registro de verdad para que ninguno se
+// quede sin la marca.
 
 // La ruta arma el actor del comando con la IP del request, que sale de las cabeceras del proxy.
-vi.mock("next/headers", () => ({
-  headers: async () =>
-    new Headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9, 10.0.0.1" }),
-}));
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next: de él la ruta
-// y los recursos solo usan lo que va nombrado acá, de los contratos y del CSV (DT-384).
-vi.mock("@/shared/admin-kit", async () => {
-  const { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters } = await import(
-    "@/shared/admin-kit/types"
-  );
-  const { toCsv } = await import("@/shared/admin-kit/csv");
-  return { EXPORT_ROW_LIMIT, MULTI_SEPARATOR, resolveFilters, toCsv };
-});
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const MINUTE = 60_000;
 
-/** Una sesión de ADMIN cuyo último paso de seguridad fue hace `minutes` minutos. */
 function adminSession(personId: string, minutes: number) {
-  return {
-    personId,
-    email: "admin.exportes@eafit.edu.co",
-    membershipStatus: "ACTIVE",
-    isAdmin: true,
-    permissions: [{ code: "ADMIN", committeeId: null }],
-    otpVerifiedAt: new Date(Date.now() - minutes * MINUTE),
-  };
-}
-
-function requestExport(key: string): Promise<Response> {
-  return exportCsv(new Request(`http://localhost/api/export/${key}`), {
-    params: Promise.resolve({ tipo: key }),
-  });
-}
-
-function exportAudits(key: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, after: auditLog.after })
-    .from(auditLog)
-    .where(and(eq(auditLog.action, "export.csv"), eq(auditLog.entityId, key)));
+  return adminActor(personId, { otpVerifiedAt: new Date(Date.now() - minutes * MINUTE) });
 }
 
 describe("exportes del admin con nombres de personas", () => {
@@ -75,12 +39,12 @@ describe("exportes del admin con nombres de personas", () => {
     ["gamer-rankings", "/admin/gamer-rankings"],
   ])("el exporte de %s sin paso de seguridad reciente manda al paso y no entrega ni registra nada", async (key, screen) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 16));
+    session.actor = adminSession(adminId, 16);
 
     const response = await requestExport(key);
 
     expect(response.status).toBe(302);
-    const location = new URL(response.headers.get("location") ?? "http://sin-destino.invalid");
+    const location = redirectTarget(response);
     expect(location.pathname).toBe("/ingresar/paso");
     expect(location.searchParams.get("next")).toBe(`${screen}?descarga=1`);
     expect(await exportAudits(key)).toEqual([]);
@@ -92,7 +56,7 @@ describe("exportes del admin con nombres de personas", () => {
     "gamer-rankings",
   ])("el exporte de %s con paso de seguridad reciente entrega el CSV y deja su fila de auditoría", async (key) => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport(key);
 
@@ -102,8 +66,7 @@ describe("exportes del admin con nombres de personas", () => {
   });
 });
 
-// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082 regla 2): el
-// CSV de un recurso del admin y el paquete de «Mis datos».
+// La fila que dice quién se llevó datos personales dice también desde dónde (ADR-082).
 describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
@@ -117,7 +80,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("el CSV de un recurso con datos personales queda auditado con la IP del request", async () => {
     const adminId = await seedMember("admin.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue(adminSession(adminId, 1));
+    session.actor = adminSession(adminId, 1);
 
     const response = await requestExport("tareas");
 
@@ -129,7 +92,7 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
 
   it("«Mis datos» queda auditado a nombre de la propia persona y con la IP del request", async () => {
     const personId = await seedMember("miembro.exportes@eafit.edu.co");
-    session.getActor.mockResolvedValue({ ...adminSession(personId, 1), isAdmin: false });
+    session.actor = { ...adminSession(personId, 1), isAdmin: false };
 
     const response = await exportOwnData();
 
@@ -141,17 +104,10 @@ describe("la auditoría de un exporte lleva la IP de quien lo pidió", () => {
   });
 });
 
-// «Columna de persona»: lo que `exportRow` lee de la fila y que, por cómo se llama, es de una persona.
-//  - `email`, o lo que termina en `Email`.
-//  - Lo que termina en `Name` o en `Names`, salvo los nombres de cosas de `THING_NAMES`.
-//  - `name` a secas, el nombre de lo que el recurso lista: es el de una persona (rankings, asambleas)
-//    salvo en los recursos de `LISTS_THINGS`, que listan cosas.
-//  - Las demás columnas de `person` que dicen algo de ella, por su nombre exacto: `PERSON_FIELDS`
-//    (ADR-120 regla 7). Documento, celular, fecha de nacimiento e identificador externo no se llaman
-//    nombre ni correo.
-// Las listas son explícitas y la regla falla cerrado: un `…Name` nuevo, o el `name` de un recurso
-// nuevo, cuenta como nombre de persona hasta que alguien lo clasifique acá, y una columna nueva de
-// `person` no pasa hasta que alguien diga si es un dato de la persona.
+// «Columna de persona», por cómo se llama: lo que termina en `email`, `Name` o `Names` salvo
+// `THING_NAMES`, `name` salvo en los recursos de `LISTS_THINGS`, y las columnas de `PERSON_FIELDS`
+// (ADR-120). Falla cerrado: un `…Name` nuevo cuenta como nombre de persona, y una columna nueva de
+// `person` no pasa, hasta que alguien los clasifique acá.
 const THING_NAMES = new Set([
   "committeeName",
   "eventName",
@@ -178,6 +134,7 @@ const LISTS_THINGS = new Set([
 const PERSON_FIELDS = new Set([
   "anonymizedAt",
   "birthDate",
+  "cardUid",
   "deletionRequestedAt",
   "documentNumber",
   "documentType",
@@ -194,6 +151,8 @@ const GENERIC_PERSON_COLUMNS = new Set([
   "id",
   "kind",
   "legacyId",
+  // La preferencia de la capa social (ADR-175): no identifica a nadie ni sale en ningún exporte.
+  "socialVisible",
   "source",
   "stage",
   "updatedAt",
@@ -211,9 +170,9 @@ function isPersonColumn(resourceKey: string, path: string): boolean {
 type Exportable = Pick<AnyResource, "key" | "personalData" | "exportRow">;
 
 /**
- * Una fila sonda. Anota cada ruta que se le lee, también adentro de un objeto (`person.fullName`) o de
- * los elementos de una lista (`members.map((member) => member.fullName)`), y aguanta lo que un exporte
- * le hace a un campo: llamarlo, recorrerlo o pegarlo. En las rutas de `absent` responde `undefined`.
+ * Una fila sonda: anota cada ruta que se le lee, también adentro de un objeto o de una lista, y
+ * aguanta que el exporte llame, recorra o pegue un campo. En las rutas de `absent` responde
+ * `undefined`.
  */
 function probe(path: string[], absent: ReadonlySet<string>, read: Set<string>): unknown {
   return new Proxy(() => {}, {
@@ -241,11 +200,9 @@ function probe(path: string[], absent: ReadonlySet<string>, read: Set<string>): 
 }
 
 /**
- * Lo que la sonda alcanza a leer al correr el exporte, por cualquiera de sus ramas. Una sonda siempre
- * es verdadera, así que sola no llega al `row.name` de `row.anonymized ? … : row.name` ni al segundo de
- * `row.firstName ?? row.personName`: cada ruta que aparece se vuelve a correr ausente, junto con las
- * ausencias que la destaparon. A la rama que depende del valor de un campo no llega nunca
- * (`row.kind === "PERSON" ? row.name : …`): eso lo cubre el texto, en `pathsReadByExport`.
+ * Una sonda siempre es verdadera y no llega sola al segundo de `row.firstName ?? row.personName`:
+ * cada ruta que aparece se vuelve a correr ausente, junto con las ausencias que la destaparon. La
+ * rama que depende del valor de un campo la cubre el texto, en `pathsReadByExport`.
  */
 function pathsProbed(resource: Exportable): string[] {
   const seen = new Set<string>();
@@ -328,12 +285,10 @@ interface RowText {
 }
 
 /**
- * Lo que dice de su fila el texto de una función, lo corra o no la sonda (ADR-123 regla 14). Lee el
- * texto que Vitest ejecuta, sin los prefijos que les pone a los imports. Falla cerrado: si no reconoce
- * cómo la función llama a su fila, lanza; y la fila nombrada sin un campo detrás (pasada a otra
- * función, copiada con `...`, desarmada, o leída con una clave calculada) cuenta como entregada entera.
- * De lo que pasa adentro de otra función este texto no dice nada: por eso anota cada función suelta
- * que llama, reciba un campo, una variable o nada.
+ * Lo que dice de su fila el texto de una función, la corra o no la sonda (ADR-123), sin los
+ * prefijos que Vitest les pone a los imports. Falla cerrado: lanza si no reconoce cómo la función
+ * llama a su fila, y la fila nombrada sin un campo detrás cuenta como entregada entera. No ve qué
+ * pasa adentro de otra función: por eso anota cada función suelta que llama.
  */
 function rowText(reader: RowReader): RowText {
   const source = Function.prototype.toString
@@ -375,7 +330,6 @@ function rowText(reader: RowReader): RowText {
   return { paths: [...paths], loose: [...loose], calls: [...calls], rest };
 }
 
-/** Cuántas veces el texto le entrega la fila entera a `reader`, llamándola por su nombre. */
 function handoversTo(text: RowText, reader: RowReader): number {
   if (reader.name === "") {
     throw new Error("Una función a la que se le entrega la fila tiene que tener nombre");
@@ -388,19 +342,17 @@ function handoversTo(text: RowText, reader: RowReader): number {
 }
 
 /**
- * Todo lo que el exporte lee de la fila: lo que la sonda alcanza y lo que nombra su texto, que es como
- * se ve la rama que depende del valor de un campo (DT-303, ADR-123 regla 14). Del texto salen las rutas
- * escritas desde la fila; como `*.campo`, lo que se lee de otra cosa y la sonda no vio leer con ese
- * nombre; y, como `función()`, cada función suelta que llama: lo que esa función lee de un campo que
- * recibe no está en este texto, así que la llamada pasa por lo revisado como una ruta más. Va también
- * el texto de las funciones de `handedTo`, que reciben la fila entera y no se cuentan como llamada.
+ * Lo que la sonda alcanza más lo que nombra el texto, que es como se ve la rama que depende del
+ * valor de un campo. `*.campo` es lo que se lee de algo que no es la fila y la sonda no vio leer
+ * con ese nombre; `función()`, cada función suelta que llama. De las de `handedTo`, que reciben la
+ * fila entera, se lee el texto igual y no se cuentan como llamada.
  */
 function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): string[] {
   const probed = pathsProbed(resource);
   const seenByName = new Set(probed.map((path) => path.slice(path.lastIndexOf(".") + 1)));
   const readers = handedTo[resource.key] ?? [];
   const declared = (name: string) => readers.some((reader) => reader.name === name);
-  const named = [resource.exportRow as RowReader, ...readers]
+  const named = [resource.exportRow, ...readers]
     .map(rowText)
     .flatMap((text) => [
       ...text.paths,
@@ -413,12 +365,11 @@ function pathsReadByExport(resource: Exportable, handedTo: RowHandedTo = {}): st
 }
 
 /**
- * Lo que no cuadra entre a quién le entrega la fila un exporte y lo declarado en `handedTo`: lo que
- * pasa adentro de otra función no está en el texto del exporte, así que no pasa hasta que alguien
- * declare esa función y su texto se lea igual.
+ * Lo que pasa adentro de otra función no está en el texto del exporte: no pasa hasta que alguien la
+ * declare en `handedTo` y su texto se lea igual.
  */
 function handoverDrift(resource: Exportable, readers: readonly RowReader[]): string[] {
-  const own = rowText(resource.exportRow as RowReader);
+  const own = rowText(resource.exportRow);
   const whole = own.rest.split(WHOLE_ROW).length - 1;
   const calls = readers.map((reader) => handoversTo(own, reader));
   const declared = calls.reduce((sum, count) => sum + count, 0);
@@ -435,7 +386,6 @@ function handoverDrift(resource: Exportable, readers: readonly RowReader[]): str
   ];
 }
 
-/** Por cada recurso sin la marca que exporta una columna de persona, su clave y esas columnas. */
 function unmarkedPersonColumns(
   resources: readonly Exportable[],
   handedTo: RowHandedTo = {},
@@ -451,21 +401,18 @@ function unmarkedPersonColumns(
 }
 
 /**
- * Lo que lee el exporte de cada recurso que declara que no lleva datos personales, revisado ruta por
- * ruta (ADR-120 regla 7). `isPersonColumn` reconoce un dato de persona por cómo se llama: no ve el
- * nombre de alguien bajo `title` o `label`. Por eso la lista es exacta y falla cerrado: una ruta nueva,
- * o un recurso nuevo con `false`, no pasa hasta que alguien lea ese exporte, confirme que no entrega
- * nada de una persona y lo sume acá. Va también lo que el exporte le hace al campo
- * (`createdAt.toISOString`), que es como la sonda lo anota, y con `*.` lo que el texto del exporte lee
- * de algo que no es la fila y la sonda no vio leer con ese nombre (`*.key`, de `field.key`; ADR-123
- * regla 14). Y con `()` cada función suelta que el exporte llama (`parseFields()`): lo que esa función
- * hace con el campo que recibe no está en el texto del exporte, así que sumarla acá es haberla leído.
- * Hoy son cinco y ninguna lee nada de una persona: cuatro cambian un código por su etiqueta y
- * `parseFields` valida la definición de los campos de un formulario. Si lo que se suma es de una
- * persona, lo que corresponde es marcar el recurso con `personalData: true`, no esta lista.
+ * Lo que lee el exporte de cada recurso con `personalData: false`, revisado ruta por ruta:
+ * `isPersonColumn` no ve el nombre de alguien bajo `title` o `label` (ADR-120). Antes de sumar una
+ * ruta o una función (`parseFields()`, ADR-123) hay que leerla y confirmar que no entrega nada de
+ * una persona; si lo entrega, se marca el recurso con `personalData: true`.
  */
 const REVIEWED_PATHS: Record<string, readonly string[]> = {
   alias: ["createdAt", "createdAt.toISOString", "occasionTitle", "path"],
+  // Metas colectivas y recompensas (ADR-177): ninguna ruta dice quién.
+  "metas-colectivas": ["committeeId", "endsOn", "metric", "startsOn", "target", "title"],
+  recompensas: ["points", "termId", "title"],
+  // Oportunidades de los aliados (ADR-186): de una organización, nunca de una persona.
+  oportunidades: ["audience", "closesOn", "kind", "organizationName", "status", "title"],
   campanas: [
     "campaignStatusLabel()",
     "failedCount",
@@ -510,7 +457,6 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
     "closesAt",
     "closesAt.toISOString",
     "entries",
-    "groupId",
     "groupName",
     "opensAt",
     "opensAt.toISOString",
@@ -611,20 +557,13 @@ const REVIEWED_PATHS: Record<string, readonly string[]> = {
 };
 
 /**
- * Las funciones a las que el exporte de un recurso sin la marca le entrega la fila entera, leídas a
- * mano igual que sus rutas (ADR-123 regla 14). Lo que una de ellas lee de la fila se suma a lo que lee
- * el exporte, por su texto: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es una asamblea.
+ * Leídas a mano, igual que las rutas: `occasionKindLabel` lee `assemblyKind` solo si la ocasión es
+ * una asamblea.
  */
 const ROW_HANDED_TO: RowHandedTo = {
-  convocatorias: [callsResource.exportRow as RowReader],
-  ocasiones: [occasionKindLabel as RowReader],
+  ocasiones: [occasionKindLabel],
 };
 
-/**
- * Lo que no coincide entre lo revisado y lo que hoy leen los exportes de los recursos sin la marca:
- * rutas que nadie revisó, rutas revisadas que ya no se leen y revisiones de un recurso que ya no está
- * entre los que declaran `false`.
- */
 function reviewDrift(
   resources: readonly Exportable[],
   reviewed: Record<string, readonly string[]>,
@@ -656,6 +595,7 @@ function reviewDrift(
 }
 
 interface ProbedRow {
+  id: string;
   name: string;
   anonymized: boolean;
   alias: string | null;
@@ -675,12 +615,9 @@ interface ProbedRow {
   [field: string]: unknown;
 }
 
-/**
- * Un recurso de mentira que se declara sin datos personales: su clave y lo que su exporte lee de la
- * fila. La marca es obligatoria (ADR-119 regla 9), así que «sin marca» ya solo puede ser un `false`.
- */
+/** La marca es obligatoria (ADR-119): «sin marca» solo puede ser un `false`. */
 function unmarked(key: string, exportRow: (row: ProbedRow) => Record<string, string>): Exportable {
-  return { key, personalData: false, exportRow: exportRow as unknown as Exportable["exportRow"] };
+  return { key, personalData: false, exportRow };
 }
 
 // El recurso que no dice si lleva datos personales no compila. `npm run typecheck` sostiene esta
@@ -697,7 +634,7 @@ describe("marca de datos personales en el registro del admin", () => {
 
   it("cada recurso del registro declara si lleva datos personales, con sí o con no", () => {
     // El compilador ya lo exige; esto mira el registro armado, que borra el tipo de cada fila con un
-    // cast y compone recursos con `...` (cartelera, ediciones, convocatorias).
+    // cast y compone recursos con `...` (cartelera, ediciones).
     const undecided = [...listResources(), undeclared]
       .filter((resource) => typeof resource.personalData !== "boolean")
       .map((resource) => resource.key);
@@ -711,6 +648,7 @@ describe("marca de datos personales en el registro del admin", () => {
     expect(marked.map((resource) => resource.key).sort()).toEqual([
       "asambleas",
       "check-ins",
+      "entregas-de-recompensas",
       "gamer-rankings",
       "grupos",
       "horario-preferencial",
@@ -718,6 +656,8 @@ describe("marca de datos personales en el registro del admin", () => {
       "insignias",
       "ledger",
       "mensajes",
+      // Padrinos (ADR-185): el nombre del nuevo y el de su padrino.
+      "padrinos",
       "permanencia",
       "permisos",
       "personas",
@@ -726,7 +666,7 @@ describe("marca de datos personales en el registro del admin", () => {
       "retos",
       "tareas",
     ]);
-    // La junta declara que no lleva datos personales (ADR-036 regla 12: agregados sin nombres).
+    // La junta declara que no lleva datos personales (ADR-036: agregados sin nombres).
     expect(listResources().find((resource) => resource.key === "junta")?.personalData).toBe(false);
   });
 
@@ -753,7 +693,6 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-275, ADR-120 regla 7: los datos de `person` que no se llaman nombre ni correo.
   it("el recorrido ve también el documento, el celular, la fecha de nacimiento y el identificador externo de una persona", () => {
     const found = unmarkedPersonColumns([
       unmarked("con-documento", (row) => ({
@@ -791,6 +730,7 @@ describe("marca de datos personales en el registro del admin", () => {
     expect(personal.sort()).toEqual([
       "anonymizedAt",
       "birthDate",
+      "cardUid",
       "deletionRequestedAt",
       "documentNumber",
       "documentType",
@@ -837,7 +777,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-303, ADR-123 regla 14: la sonda no sabe qué valores probar, así que sola no llega a la rama que
+  // ADR-123: la sonda no sabe qué valores probar, así que sola no llega a la rama que
   // depende del valor de un campo. El texto del exporte sí nombra esa lectura.
   it("una lectura que depende del valor de un campo se ve: el texto del exporte la nombra aunque la sonda no llegue a esa rama", () => {
     const hidden = unmarked("con-valor", (row) => ({
@@ -899,14 +839,14 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte que entrega la fila entera no pasa hasta que alguien declare a quién, y lo que esa función lee cuenta como suyo", () => {
-    const quien = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
-    const copia = (row: ProbedRow) => ({ ...row });
+    const who = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
+    const copy = (row: ProbedRow) => ({ ...row });
     const field = "phone";
     const resources = [
-      unmarked("entrega", (row) => ({ quien: quien(row) })),
-      unmarked("entrega-declarada", (row) => ({ quien: quien(row) })),
+      unmarked("entrega", (row) => ({ quien: who(row) })),
+      unmarked("entrega-declarada", (row) => ({ quien: who(row) })),
       unmarked("entrega-a-dos", (row) => ({
-        quien: quien(row),
+        quien: who(row),
         cuantos: String(Object.keys(row).length),
       })),
       unmarked("clave-calculada", (row) => ({ valor: String(row[field]) })),
@@ -915,21 +855,21 @@ describe("marca de datos personales en el registro del admin", () => {
         return { titulo: title };
       }),
       unmarked("ya-no-entrega", (row) => ({ titulo: row.title })),
-      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copia(row)) })),
-      { ...unmarked("ya-marcado", (row) => ({ quien: quien(row) })), personalData: true },
+      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copy(row)) })),
+      { ...unmarked("ya-marcado", (row) => ({ quien: who(row) })), personalData: true },
     ];
     const handedTo = {
-      "entrega-declarada": [quien as RowReader],
-      "entrega-a-dos": [quien as RowReader],
-      "ya-no-entrega": [quien as RowReader],
-      "entrega-en-cadena": [copia as RowReader],
-      "ya-marcado": [quien as RowReader],
+      "entrega-declarada": [who],
+      "entrega-a-dos": [who],
+      "ya-no-entrega": [who],
+      "entrega-en-cadena": [copy],
+      "ya-marcado": [who],
     };
     const drift = reviewDrift(
       resources,
       {
         // Con la fila entera no alcanza con revisar la llamada: hay que declarar la función.
-        entrega: ["kind", "quien()", "slug"],
+        entrega: ["kind", "who()", "slug"],
         "entrega-declarada": ["kind", "name", "slug"],
         "entrega-a-dos": ["*.keys", "*.length", "String()", "kind", "name", "slug"],
         "clave-calculada": ["String()", "phone"],
@@ -945,8 +885,8 @@ describe("marca de datos personales en el registro del admin", () => {
       "entrega-a-dos: entrega la fila entera y nadie declaró a quién",
       "clave-calculada: entrega la fila entera y nadie declaró a quién",
       "desarmada: entrega la fila entera y nadie declaró a quién",
-      "ya-no-entrega: ya no le entrega la fila a quien",
-      "entrega-en-cadena: copia entrega la fila a su vez, y hasta ahí no se sigue",
+      "ya-no-entrega: ya no le entrega la fila a who",
+      "entrega-en-cadena: copy entrega la fila a su vez, y hasta ahí no se sigue",
       "ya-marcado: declara a quién le entrega la fila, y no es un recurso sin datos personales",
     ]);
     // Declarada la función, la lectura que hace por un valor sale como dato de persona del recurso. Lo
@@ -959,13 +899,13 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // Revisión de #292: lo que lee una función que recibe un campo de la fila no está en el texto del
+  // Lo que lee una función que recibe un campo de la fila no está en el texto del
   // exporte, y detrás de un valor tampoco lo alcanza la sonda. La llamada sí está en el texto.
   it("un exporte que le pasa un campo de la fila a otra función no pasa hasta que alguien revise esa llamada, vaya el campo detrás de un valor, en una lista o por una variable", () => {
     const fullNameOf = (who: { fullName: string }) => who.fullName;
     const namesOf = (who: Array<{ fullName: string }>) =>
       who.map((member) => member.fullName).join(", ");
-    const kindOf = occasionKindLabel as unknown as (who: object) => string;
+    const kindOf = occasionKindLabel as (who: object) => string;
     const resources = [
       unmarked("campo-entregado", (row) => ({
         quien: row.kind === "PERSON" ? fullNameOf(row.person) : String(row.slug),
@@ -1018,7 +958,7 @@ describe("marca de datos personales en el registro del admin", () => {
     ]);
   });
 
-  // DT-346: lo que la lectura por texto no alcanza. Cerrarlo es invertir este caso.
+  // Lo que la lectura por texto no alcanza: cerrarlo es invertir este caso.
   it("de una función que el exporte pasa por referencia, sin llamarla, se ve solo lo que la sonda alcanza al correrla (DT-346)", () => {
     const labelOf = (who: { kind?: string; fullName: string; label: string }) =>
       who.kind === "PERSON" ? who.fullName : who.label;
@@ -1038,19 +978,17 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte cuyo texto no deja ver cómo llama a su fila no pasa", () => {
-    const sinTexto = unmarked(
+    const withoutText = unmarked(
       "sin-texto",
       ((row: ProbedRow) => ({ titulo: row.title })).bind(null),
     );
-    const desarmado = {
+    const unassembled = {
       key: "desarmado",
       personalData: false,
-      exportRow: (({ title }: ProbedRow) => ({
-        titulo: title,
-      })) as unknown as Exportable["exportRow"],
+      exportRow: ({ title }: ProbedRow) => ({ titulo: title }),
     };
 
-    expect(() => reviewDrift([sinTexto], {})).toThrow(/no deja leer cómo llama a su fila/);
-    expect(() => unmarkedPersonColumns([desarmado])).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => reviewDrift([withoutText], {})).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => unmarkedPersonColumns([unassembled])).toThrow(/no deja leer cómo llama a su fila/);
   });
 });

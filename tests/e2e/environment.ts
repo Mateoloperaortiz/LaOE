@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { LOCAL_HOSTS } from "@/shared/lib/local-hosts";
 import walletCredentials from "../fixtures/wallet/toy-credentials.json" with { type: "json" };
-
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function localDatabaseUrl(base: string): URL {
   const url = new URL(base);
@@ -46,7 +45,7 @@ export function createE2eEnvironment(
     JOBS_ENABLED: "false",
     LOG_LEVEL: "warn",
     PUBLIC_INDEXING: "false",
-    // DÍAS en local (ADR-090 y ADR-096): la vitrina y el hub de capitanes aceptan estos orígenes,
+    // DÍAS en local (ADR-090, ADR-096): la vitrina y el hub de capitanes aceptan estos orígenes,
     // igual que staging, sin depender del .env de quien corre las pruebas.
     PUBLIC_API_ORIGINS: "http://localhost:3100,http://localhost:3101",
     VAPID_PUBLIC_KEY: "",

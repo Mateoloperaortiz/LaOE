@@ -1,12 +1,12 @@
-import { listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
+import { canParticipate, listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 
-// Quién recibe cada aviso (ADR-038 reglas 6 y 7): comms resuelve la audiencia con lecturas de people.
-// Quien está en licencia conserva consulta de Mi OE, pero sigue excluido del push; los anonimizados también.
+// Quien está en licencia conserva la consulta de Mi OE, pero queda fuera del push; los anonimizados
+// también (ADR-038).
 
 /** Activos y honorarios: la audiencia de un anuncio general, una convocatoria o un recordatorio general. */
 export async function membersAudience(): Promise<string[]> {
-  const refs = await listActiveMemberRefs(true);
+  const refs = await listActiveMemberRefs({ includeHonorary: true });
   return refs.filter((item) => !item.anonymized).map((item) => item.personId);
 }
 
@@ -19,10 +19,7 @@ export async function committeeAudience(committeeId: string): Promise<string[]> 
   const rows = await listTermCommitteeMembers(term.id);
   return rows
     .filter(
-      (row) =>
-        row.committeeId === committeeId &&
-        row.leftAt === null &&
-        (row.status === "ACTIVE" || row.status === "HONORARY"),
+      (row) => row.committeeId === committeeId && row.leftAt === null && canParticipate(row.status),
     )
     .map((row) => row.personId);
 }

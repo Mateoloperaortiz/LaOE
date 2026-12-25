@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
+import { closeDb } from "@/db/client";
 import { eventOf } from "@/domain-events/define";
 import { evidenceProcess } from "@/domain-events/participation";
 import { personAnonymized } from "@/domain-events/people";
@@ -24,7 +23,6 @@ import {
   challengeParticipation,
   reward,
 } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { outbox } from "@/modules/system/schema";
 import { deleteObject, getObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
@@ -36,18 +34,21 @@ import {
   seedParticipation,
   seedTerm,
 } from "../factories";
+import { enableGamification } from "../helpers/gamification";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { deliver, drainOutbox } from "../helpers/outbox";
+import { db, truncateAll } from "./db";
 
-// Evidencias (ADR-067 regla 6): validación de subida, verificación de objetos, re-encode a WebP
-// sin metadatos y entrega prefirmada solo al autor o a un ADMIN.
-
-const db = () => getDb();
 const errors = tList("T-2430");
 
+const domainError = (message: string) => (error: unknown) =>
+  error instanceof DomainError && error.message === message;
+
+/** Los objetos que cada prueba deja en el bucket: se borran al final del archivo. */
+const keys: string[] = [];
+
 /** JPEG sintético de más de 5 KB con un EXIF marcador. */
-async function syntheticImage(): Promise<Buffer> {
+function syntheticImage(): Promise<Buffer> {
   return sharp({
     create: {
       width: 200,
@@ -73,28 +74,41 @@ function syntheticSvg(): Buffer {
   );
 }
 
-/** PNG de un solo color: pesa poco en el bucket y ocupa `width × height` píxeles al decodificarse. */
-async function flatImage(width: number, height: number, format: "png" | "jpeg"): Promise<Buffer> {
+/** Imagen de un solo color: pesa poco en el bucket y ocupa `width × height` píxeles al decodificarse. */
+function flatImage(width: number, height: number, format: "png" | "jpeg"): Promise<Buffer> {
   return sharp({ create: { width, height, channels: 3, background: { r: 10, g: 120, b: 200 } } })
     [format]()
     .toBuffer();
 }
 
+/** Sube al bucket una imagen de esa persona, con la clave que lleva una subida de verdad. */
+async function uploadEvidence(
+  personId: string,
+  fileName: string,
+  bytes: Buffer,
+  contentType = "image/jpeg",
+): Promise<string> {
+  const key = evidenceKey(personId, contentType, fileName);
+  keys.push(key);
+  await putObject(key, bytes, contentType);
+  return key;
+}
+
 /**
- * La entrega de una misión con una imagen ya subida, por el comando del miembro, y su job por el
- * outbox: el camino de producción. Devuelve cómo quedó todo al llegar el outbox al reposo.
+ * El camino de producción: la entrega por el comando del miembro y su job por el outbox. Devuelve
+ * cómo quedó todo al llegar el outbox al reposo.
  */
-async function submitAndProcess(
-  input: { email: string; fileName: string; bytes: Buffer; declaredType: string },
-  keys: string[],
-) {
+async function submitAndProcess(input: {
+  email: string;
+  fileName: string;
+  bytes: Buffer;
+  declaredType: string;
+}) {
   const termId = await seedTerm();
   const personId = await seedMember(input.email);
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
-  const key = evidenceKey(personId, input.declaredType, input.fileName);
-  keys.push(key);
-  await putObject(key, input.bytes, input.declaredType);
+  const key = await uploadEvidence(personId, input.fileName, input.bytes, input.declaredType);
   const sent = await submitEvidenceAs(
     { personId, ip: null },
     { challengeId, requestId: randomUUID(), text: "Relato sintético de la misión.", keys: [key] },
@@ -121,22 +135,18 @@ async function submitAndProcess(
   return { personId, file, participation, rewards, jobs };
 }
 
-/** Un miembro con los retos prendidos, una misión de evidencia abierta y una imagen ya subida. */
-async function uploadedForMission(email: string, fileName: string, keys: string[]) {
+async function uploadedForMission(email: string, fileName: string) {
   const termId = await seedTerm();
   const personId = await seedMember(email);
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
-  const key = evidenceKey(personId, "image/jpeg", fileName);
-  keys.push(key);
-  await putObject(key, await syntheticImage(), "image/jpeg");
+  const key = await uploadEvidence(personId, fileName, await syntheticImage());
   const submission = {
     challengeId,
     requestId: randomUUID(),
     text: "Relato sintético de la misión.",
     keys: [key],
   };
-  // La IP es nula: la prueba llama al comando sin una solicitud de por medio.
   return { actor: { personId, ip: null }, key, submission };
 }
 
@@ -147,11 +157,17 @@ async function seedEvidenceFile(personId: string, key: string, contentType = "im
   return seedChallengeEvidenceFile(participationId, key, { contentType });
 }
 
+async function evidenceFile(fileId: string) {
+  const [file] = await db()
+    .select()
+    .from(challengeEvidenceFile)
+    .where(eq(challengeEvidenceFile.id, fileId));
+  return file;
+}
+
 describe("evidencias de retos", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
-  const keys: string[] = [];
-
   afterAll(async () => {
     await Promise.all(keys.map((key) => deleteObject(key).catch(() => undefined)));
   });
@@ -160,47 +176,40 @@ describe("evidencias de retos", () => {
     const personId = await seedMember("evidencia.tipo@eafit.edu.co");
     await expect(
       prepareEvidenceUpload({ contentType: "application/pdf", byteSize: 10_000 }, { personId }),
-    ).rejects.toSatisfy((error) => error instanceof DomainError && error.message === errors[0]);
+    ).rejects.toSatisfy(domainError(errors[0]));
     await expect(
       prepareEvidenceUpload({ contentType: "image/png", byteSize: 100 }, { personId }),
-    ).rejects.toSatisfy((error) => error instanceof DomainError && error.message === t("T-3264"));
+    ).rejects.toSatisfy(domainError(t("T-3264")));
     await expect(
       prepareEvidenceUpload(
         { contentType: "image/png", byteSize: EVIDENCE_MAX_BYTES + 1 },
         { personId },
       ),
-    ).rejects.toSatisfy((error) => error instanceof DomainError && error.message === errors[1]);
+    ).rejects.toSatisfy(domainError(errors[1]));
   });
 
   it("un objeto propio de menos de 5 KB se rechaza diciendo que pesa poco, y se borra", async () => {
     const personId = await seedMember("evidencia.liviana@eafit.edu.co");
-    const key = evidenceKey(personId, "image/png", "archivolivianoprueba");
-    keys.push(key);
-    await putObject(key, await flatImage(40, 40, "png"), "image/png");
+    const image = await flatImage(40, 40, "png");
+    const key = await uploadEvidence(personId, "archivolivianoprueba", image, "image/png");
     await expect(verifyEvidenceObjects(personId, [key])).rejects.toSatisfy(
-      (error) => error instanceof DomainError && error.message === t("T-3264"),
+      domainError(t("T-3264")),
     );
     expect(await headObject(key)).toBeNull();
   });
 
   it("un objeto propio de más de 5 MB se rechaza diciendo que pesa de más, y se borra", async () => {
     const personId = await seedMember("evidencia.pesada@eafit.edu.co");
-    const key = evidenceKey(personId, "image/png", "archivopesadoprueba");
-    keys.push(key);
-    await putObject(key, Buffer.alloc(EVIDENCE_MAX_BYTES + 1, 7), "image/png");
-    await expect(verifyEvidenceObjects(personId, [key])).rejects.toSatisfy(
-      (error) => error instanceof DomainError && error.message === errors[1],
-    );
+    const image = Buffer.alloc(EVIDENCE_MAX_BYTES + 1, 7);
+    const key = await uploadEvidence(personId, "archivopesadoprueba", image, "image/png");
+    await expect(verifyEvidenceObjects(personId, [key])).rejects.toSatisfy(domainError(errors[1]));
     expect(await headObject(key)).toBeNull();
   });
 
   it("verifica objetos del propio miembro y rechaza claves ajenas", async () => {
     const personId = await seedMember("evidencia.propia@eafit.edu.co");
     const otherId = await seedMember("evidencia.ajena@eafit.edu.co");
-    const bytes = await syntheticImage();
-    const key = evidenceKey(personId, "image/jpeg", "archivo1prueba");
-    keys.push(key);
-    await putObject(key, bytes, "image/jpeg");
+    const key = await uploadEvidence(personId, "archivo1prueba", await syntheticImage());
 
     const verified = await verifyEvidenceObjects(personId, [key, key]);
     expect(verified).toHaveLength(1);
@@ -208,7 +217,7 @@ describe("evidencias de retos", () => {
 
     const foreign = evidenceKey(otherId, "image/jpeg", "archivo2prueba");
     await expect(verifyEvidenceObjects(personId, [foreign])).rejects.toSatisfy(
-      (error) => error instanceof DomainError && error.message === errors[0],
+      domainError(errors[0]),
     );
     await expect(
       verifyEvidenceObjects(personId, [key, "evidence/no-existe/x.jpg"]),
@@ -217,9 +226,7 @@ describe("evidencias de retos", () => {
 
   it("quitar de la lista una imagen subida la borra del bucket, y quitarla dos veces no falla", async () => {
     const personId = await seedMember("evidencia.quitada@eafit.edu.co");
-    const key = evidenceKey(personId, "image/jpeg", "archivoquitadoprueba");
-    keys.push(key);
-    await putObject(key, await syntheticImage(), "image/jpeg");
+    const key = await uploadEvidence(personId, "archivoquitadoprueba", await syntheticImage());
 
     expect(await discardEvidenceUploadAs({ personId, ip: null }, { key })).toBe("DISCARDED");
     expect(await headObject(key)).toBeNull();
@@ -229,10 +236,9 @@ describe("evidencias de retos", () => {
   it("nadie borra la imagen de otra persona, una ya procesada ni una clave que no es de evidencia", async () => {
     const personId = await seedMember("evidencia.intrusa@eafit.edu.co");
     const otherId = await seedMember("evidencia.duena@eafit.edu.co");
-    const foreign = evidenceKey(otherId, "image/jpeg", "archivoajenoprueba");
+    const foreign = await uploadEvidence(otherId, "archivoajenoprueba", await syntheticImage());
     const processed = processedEvidenceKey("archivoprocesadoprueba");
-    keys.push(foreign, processed);
-    await putObject(foreign, await syntheticImage(), "image/jpeg");
+    keys.push(processed);
     await putObject(processed, await syntheticImage(), "image/webp");
 
     const refused = [
@@ -245,7 +251,7 @@ describe("evidencias de retos", () => {
     ];
     for (const key of refused) {
       await expect(discardEvidenceUploadAs({ personId, ip: null }, { key })).rejects.toSatisfy(
-        (error) => error instanceof DomainError && error.message === errors[0],
+        domainError(errors[0]),
       );
     }
     expect(await headObject(foreign)).not.toBeNull();
@@ -256,7 +262,6 @@ describe("evidencias de retos", () => {
     const { actor, key, submission } = await uploadedForMission(
       "evidencia.usada@eafit.edu.co",
       "archivousadoprueba",
-      keys,
     );
     expect((await submitEvidenceAs(actor, submission)).ok).toBe(true);
 
@@ -268,7 +273,6 @@ describe("evidencias de retos", () => {
     const { actor, key, submission } = await uploadedForMission(
       "evidencia.carrera1@eafit.edu.co",
       "archivocarrera1prueba",
-      keys,
     );
     const held = await holdTransaction((tx) => lockEvidenceUploads(tx, actor.personId));
     const [discarded, sent] = await firstThenSecond(
@@ -289,7 +293,6 @@ describe("evidencias de retos", () => {
     const { actor, key, submission } = await uploadedForMission(
       "evidencia.carrera2@eafit.edu.co",
       "archivocarrera2prueba",
-      keys,
     );
     const held = await holdTransaction((tx) => lockEvidenceUploads(tx, actor.personId));
     const [sent, discarded] = await firstThenSecond(
@@ -309,19 +312,12 @@ describe("evidencias de retos", () => {
 
   it("procesa la imagen a WebP sin metadatos y marca READY", async () => {
     const personId = await seedMember("evidencia.procesa@eafit.edu.co");
-    const bytes = await syntheticImage();
-    const key = evidenceKey(personId, "image/jpeg", "archivo3prueba");
-    keys.push(key, key.replace(/\.jpg$/, ".webp"));
-    await putObject(key, bytes, "image/jpeg");
+    const key = await uploadEvidence(personId, "archivo3prueba", await syntheticImage());
     const fileId = await seedEvidenceFile(personId, key);
     keys.push(processedEvidenceKey(fileId));
 
-    const outcome = await processEvidenceFile(fileId);
-    expect(outcome).toBe("ready");
-    const [file] = await db()
-      .select()
-      .from(challengeEvidenceFile)
-      .where(eq(challengeEvidenceFile.id, fileId));
+    expect(await processEvidenceFile(fileId)).toBe("ready");
+    const file = await evidenceFile(fileId);
     expect(file?.status).toBe("READY");
     expect(file?.objectKey).toBe(key);
     expect(file?.contentType).toBe("image/webp");
@@ -330,22 +326,16 @@ describe("evidencias de retos", () => {
     const meta = await sharp(processed).metadata();
     expect(meta.format).toBe("webp");
     expect(meta.exif).toBeUndefined();
-    // El original se borró y la segunda corrida no repite trabajo.
     expect(await processEvidenceFile(fileId)).toBe("skipped");
   });
 
   it("marca FAILED una imagen indecodificable sin reintentar", async () => {
     const personId = await seedMember("evidencia.falla@eafit.edu.co");
-    const key = evidenceKey(personId, "image/jpeg", "archivo4prueba");
-    keys.push(key);
-    await putObject(key, Buffer.alloc(10_000, 7), "image/jpeg");
+    const key = await uploadEvidence(personId, "archivo4prueba", Buffer.alloc(10_000, 7));
     const fileId = await seedEvidenceFile(personId, key);
     keys.push(processedEvidenceKey(fileId));
     expect(await processEvidenceFile(fileId)).toBe("failed");
-    const [file] = await db()
-      .select()
-      .from(challengeEvidenceFile)
-      .where(eq(challengeEvidenceFile.id, fileId));
+    const file = await evidenceFile(fileId);
     expect(file?.status).toBe("FAILED");
     expect(file?.error).toBeTruthy();
   });
@@ -355,27 +345,20 @@ describe("evidencias de retos", () => {
     const key = evidenceKey(personId, "image/jpeg", "archivo5prueba");
     const fileId = await seedEvidenceFile(personId, key, "image/gif");
     expect(await processEvidenceFile(fileId)).toBe("failed");
-    const [file] = await db()
-      .select()
-      .from(challengeEvidenceFile)
-      .where(eq(challengeEvidenceFile.id, fileId));
+    const file = await evidenceFile(fileId);
     expect(file).toMatchObject({ status: "FAILED", error: tList("T-3207")[1] });
   });
 
   it("una evidencia que declara ser PNG y es otra cosa queda fallida con su motivo", async () => {
-    const { personId, file, participation, rewards, jobs } = await submitAndProcess(
-      {
-        email: "evidencia.disfraz@eafit.edu.co",
-        fileName: "archivo7prueba",
-        bytes: syntheticSvg(),
-        declaredType: "image/png",
-      },
-      keys,
-    );
+    const { personId, file, participation, rewards, jobs } = await submitAndProcess({
+      email: "evidencia.disfraz@eafit.edu.co",
+      fileName: "archivo7prueba",
+      bytes: syntheticSvg(),
+      declaredType: "image/png",
+    });
 
     expect(file.status).toBe("FAILED");
     expect(file.error).toBe(tList("T-3207")[1]);
-    // No hay resultado que servir: ni objeto protegido ni redirección.
     expect(await headObject(processedEvidenceKey(file.id))).toBeNull();
     expect(await resolveEvidenceRedirect(file.id, { personId, isAdmin: true })).toEqual({
       status: 404,
@@ -392,15 +375,12 @@ describe("evidencias de retos", () => {
 
   it("una evidencia de más píxeles que el tope queda fallida sin codificarse", async () => {
     // 40.008.000 píxeles en 0,5 MB: pasa el HEAD de tipo y tamaño de la entrega.
-    const { file, participation, rewards, jobs } = await submitAndProcess(
-      {
-        email: "evidencia.enorme@eafit.edu.co",
-        fileName: "archivo8prueba",
-        bytes: await flatImage(8000, 5001, "png"),
-        declaredType: "image/png",
-      },
-      keys,
-    );
+    const { file, participation, rewards, jobs } = await submitAndProcess({
+      email: "evidencia.enorme@eafit.edu.co",
+      fileName: "archivo8prueba",
+      bytes: await flatImage(8000, 5001, "png"),
+      declaredType: "image/png",
+    });
 
     expect(file.status).toBe("FAILED");
     expect(file.error).toBe(tList("T-3207")[2]);
@@ -413,15 +393,12 @@ describe("evidencias de retos", () => {
   });
 
   it("una evidencia válida más grande que el lado máximo se guarda reducida", async () => {
-    const { file } = await submitAndProcess(
-      {
-        email: "evidencia.grande@eafit.edu.co",
-        fileName: "archivo9prueba",
-        bytes: await flatImage(3900, 2600, "jpeg"),
-        declaredType: "image/jpeg",
-      },
-      keys,
-    );
+    const { file } = await submitAndProcess({
+      email: "evidencia.grande@eafit.edu.co",
+      fileName: "archivo9prueba",
+      bytes: await flatImage(3900, 2600, "jpeg"),
+      declaredType: "image/jpeg",
+    });
 
     expect(file.status).toBe("READY");
     const meta = await sharp(await getObject(processedEvidenceKey(file.id))).metadata();
@@ -434,10 +411,7 @@ describe("evidencias de retos", () => {
   it("entrega 404 en PENDING, 403 a otra persona y 302 al autor y al admin", async () => {
     const personId = await seedMember("evidencia.autor@eafit.edu.co");
     const otherId = await seedMember("evidencia.otra@eafit.edu.co");
-    const bytes = await syntheticImage();
-    const key = evidenceKey(personId, "image/jpeg", "archivo5prueba");
-    keys.push(key, key.replace(/\.jpg$/, ".webp"));
-    await putObject(key, bytes, "image/jpeg");
+    const key = await uploadEvidence(personId, "archivo5prueba", await syntheticImage());
     const fileId = await seedEvidenceFile(personId, key);
     keys.push(processedEvidenceKey(fileId));
 
@@ -467,27 +441,32 @@ describe("evidencias de retos", () => {
       evidenceText: "Relato de prueba.",
     });
     const bytes = await syntheticImage();
-    const key = evidenceKey(personId, "image/jpeg", "archivo6prueba");
-    keys.push(key);
-    await putObject(key, bytes, "image/jpeg");
-    await seedChallengeEvidenceFile(participationId, key, { byteSize: bytes.length });
+    const key = await uploadEvidence(personId, "archivo6prueba", bytes);
+    const fileId = await seedChallengeEvidenceFile(participationId, key, {
+      byteSize: bytes.length,
+      status: "READY",
+    });
+    // Procesada, pero con el original todavía sin borrar: los dos objetos existen.
+    const processedKey = processedEvidenceKey(fileId);
+    keys.push(processedKey);
+    await putObject(processedKey, bytes, "image/webp");
     expect(await headObject(key)).not.toBeNull();
+    expect(await headObject(processedKey)).not.toBeNull();
 
-    await enqueueEvent(db(), eventOf(personAnonymized, { actorId: null, personId }));
-    await drainOutbox();
+    await deliver(eventOf(personAnonymized, { actorId: null, personId }));
 
     expect(
       await db()
         .select()
         .from(challengeEvidenceFile)
-        .where(inArray(challengeEvidenceFile.participationId, [participationId])),
+        .where(eq(challengeEvidenceFile.participationId, participationId)),
     ).toEqual([]);
-    const [entrega] = await db()
+    const [participation] = await db()
       .select({ evidenceText: challengeParticipation.evidenceText })
       .from(challengeParticipation)
       .where(eq(challengeParticipation.id, participationId));
-    expect(entrega?.evidenceText).toBeNull();
-    // El objeto salió del bucket (deleteObject): headObject ya no lo encuentra.
+    expect(participation?.evidenceText).toBeNull();
     expect(await headObject(key)).toBeNull();
+    expect(await headObject(processedKey)).toBeNull();
   });
 });

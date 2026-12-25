@@ -1,25 +1,18 @@
 import { randomBytes } from "node:crypto";
-import { sql } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Client, Pool } from "pg";
+import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { connectionFailure, failureAt, house, PRIVATE_VALUE } from "../helpers/broken-db";
 
-// Cuatro rechazos de PostgreSQL a una conexión que ya se autenticó, provocados contra el servidor de
-// las pruebas y registrados como lo hacen el poller y el programador (DT-307 inciso d, ADR-120 regla
-// 10): un rol en su tope de conexiones, una base en el suyo, una base que no acepta conexiones y un
-// rol sin permiso de conectar. `tests/unit/log-connection-failure.test.ts` los prueba con el mensaje
-// escrito a mano; acá el mensaje lo escribe el servidor, y cada caso lo compara letra por letra.
-//
-// Los roles y las bases son del clúster entero, que en local comparten otros worktrees y el
-// desarrollo: los de acá son sintéticos, con un nombre único por corrida, y esta prueba los crea y
-// los borra. A un rol o a una base que ya exista no se le cambia nada, y la configuración del
-// servidor no se toca. Si el proceso muere antes del `afterAll` quedan en el clúster sin chocar con
-// otra corrida: se reconocen por `sintetic` y `c15` en el nombre.
+// Rechazos de PostgreSQL a una conexión ya autenticada, provocados contra el servidor de las
+// pruebas (ADR-120); `tests/unit/log-connection-failure.test.ts` los prueba con el mensaje escrito
+// a mano. Los roles y las bases son del clúster entero, que otros worktrees comparten: los de acá
+// llevan un nombre único por corrida y la prueba los borra. Si el proceso muere antes del
+// `afterAll` quedan sin chocar con otra corrida, y se reconocen por `sintetic` y `c15` en el
+// nombre.
 
 const RUN = `c15_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
 const PASSWORD = "clave-sintetica";
-const VALUE = "valor.privado@eafit.edu.co";
 const SQL = "select $1::text";
 
 const ROLES = {
@@ -52,9 +45,9 @@ const DROP = [
 ];
 
 /**
- * Cada rechazo: con qué rol y a qué base va la conexión, y el SQLSTATE y el mensaje de PostgreSQL.
  * `hiddenByCode` dice si el recorte oculta lo que el mensaje cita con solo mirar su código
- * (`QUOTES_A_VALUE`, `src/shared/lib/error-sanitizer.ts`) o si depende de que la conexión configurada lo nombre.
+ * (`QUOTES_A_VALUE`, `src/shared/lib/error-sanitizer.ts`) o si depende de que la conexión
+ * configurada lo nombre.
  */
 const REFUSALS = [
   {
@@ -107,15 +100,15 @@ async function withClient<T>(
 }
 
 /**
- * Antes de crear nada: si quien entra por `connectionString` no puede crear roles y bases, lo dice
- * acá, y no con el «permission denied» que respondería PostgreSQL a mitad de la preparación.
+ * Falla antes de crear nada si quien entra no puede crear roles y bases, y no a mitad de la
+ * preparación con el «permission denied» de PostgreSQL.
  */
 async function assertCanCreateRolesAndDatabases(connectionString: string): Promise<void> {
   const can = await withClient(connectionString, async (client) => {
     const { rows } = await client.query<{ can: boolean }>(
       "select rolsuper or (rolcreaterole and rolcreatedb) as can from pg_roles where rolname = current_user",
     );
-    return rows[0]?.can === true;
+    return rows[0]?.can;
   });
   if (!can) {
     throw new Error(
@@ -137,28 +130,7 @@ async function remaining(connectionString: string): Promise<string[]> {
   });
 }
 
-async function failureOf(
-  db: Pick<NodePgDatabase, "execute" | "transaction">,
-  how: "consulta" | "transacción",
-): Promise<Error> {
-  try {
-    if (how === "consulta") {
-      await db.execute(sql`select ${VALUE}::text`);
-    } else {
-      await db.transaction(async (tx) => {
-        await tx.execute(sql`select 1`);
-      });
-    }
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
-  }
-  throw new Error("la conexión abrió y no debía");
-}
-
 describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor", () => {
-  const house = globalThis as typeof globalThis & { __casaDigitalDb?: unknown };
   // La de las pruebas, leída antes de que un caso apunte la casa a otra parte.
   const testDatabase = process.env.DATABASE_URL ?? "";
   let original: unknown;
@@ -236,12 +208,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       const { getDb, closeDb, logger, withoutQueryValues, captureLogs } = await freshHouse(
         connectionOf(role, database),
       );
-      let error: Error;
-      try {
-        error = await failureOf(getDb(), how);
-      } finally {
-        await closeDb();
-      }
+      const error = await connectionFailure(getDb(), how).finally(closeDb);
       expect(error instanceof DrizzleQueryError).toBe(how === "consulta");
       // El error de verdad, con la redacción del servidor: es lo que el registro tiene que limpiar.
       expect(how === "consulta" ? error.cause : error).toMatchObject({ code, message });
@@ -254,7 +221,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
 
       expect(lines).toHaveLength(2);
       for (const { line, record } of lines) {
-        for (const written of [role, database, VALUE]) {
+        for (const written of [role, database, PRIVATE_VALUE]) {
           expect(line).not.toContain(written);
         }
         const err = record.err as Record<string, unknown>;
@@ -266,9 +233,9 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
           expect(err.query).toBe(SQL);
         }
       }
-      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119 regla 16).
+      // Lo que el poller guarda en `outbox.last_error` pasa por el mismo recorte (ADR-119).
       const stored = withoutQueryValues(error, error.message);
-      for (const written of [role, database, VALUE]) {
+      for (const written of [role, database, PRIVATE_VALUE]) {
         expect(stored).not.toContain(written);
       }
       if (how === "transacción") {
@@ -277,11 +244,9 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
     });
   });
 
-  // Arriba la conexión configurada nombra al rol y a la base, y de ahí sale que no se vean: eso se
-  // quita de cualquier mensaje. Sin ese nombre queda lo que el recorte reconoce por el código, y el
-  // 42501 y el 55000 no entran porque citan también una tabla o una secuencia, que sirven para
-  // depurar. Es el límite que anota DT-307 en su inciso (f), dicho con los errores del servidor: hoy
-  // el único pool es el de la casa, y su conexión es la configurada.
+  // Si la conexión configurada no nombra al rol ni a la base, solo se quita lo que el recorte
+  // reconoce por el código. El 42501 y el 55000 no entran porque citan también una tabla o una
+  // secuencia, que sirven para depurar. Es un límite aceptado: el único pool es el de la casa.
   describe("por un pool que no es el de la casa, con una conexión que la configurada no nombra", () => {
     it.each(
       REFUSALS,
@@ -293,16 +258,7 @@ describe("un rechazo de PostgreSQL a la conexión, provocado contra el servidor"
       hiddenByCode,
     }) => {
       const { logger, withoutQueryValues, captureLogs } = await freshHouse();
-      const pool = new Pool({
-        connectionString: connectionOf(role, database),
-        connectionTimeoutMillis: 5_000,
-      });
-      let error: Error;
-      try {
-        error = await failureOf(drizzle({ client: pool }), "transacción");
-      } finally {
-        await pool.end();
-      }
+      const error = await failureAt(connectionOf(role, database), "transacción");
 
       const { lines } = await captureLogs(async () => {
         logger.error({ err: error }, "falló");

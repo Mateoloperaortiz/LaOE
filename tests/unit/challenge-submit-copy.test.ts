@@ -2,35 +2,36 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { t } from "@/shared/copy";
 
-// Qué texto pinta el envío de un reto cuando la acción no responde (ADR-118 regla 21). Las unitarias no
-// montan componentes: se lee qué código de copy pone el `catch` del envío.
+// Las unitarias no montan componentes: se lee en el código qué texto pone el `catch` del envío, que
+// los dos formularios comparten (ADR-118).
 
 const COMPONENTS = ["Trivia.tsx", "EvidenceUploader.tsx"].map(
   (name) => `src/modules/participation/components/${name}`,
 );
 
-function submitCatchCopy(path: string): string | undefined {
-  const source = readFileSync(path, "utf8");
-  return /await onSubmit\([\s\S]*?\} catch \{\s*(?:\/\/[^\n]*\s*)*setMessage\(t\("(T-\d+)"\)\);/.exec(
-    source,
-  )?.[1];
-}
+const SUBMISSION = "src/modules/participation/components/challenge-submission.tsx";
 
 describe("envío de un reto sin respuesta", () => {
   it("trivia y evidencia avisan que no hubo confirmación, no que faltan respuestas", () => {
+    const code =
+      /await onSubmit\([\s\S]*?\} catch \{\s*(?:\/\/[^\n]*\s*)*setMessage\(t\("(T-\d+)"\)\);/.exec(
+        readFileSync(SUBMISSION, "utf8"),
+      )?.[1];
+    expect(code).toBe("T-3253");
     for (const path of COMPONENTS) {
-      expect(submitCatchCopy(path), path).toBe("T-3253");
+      expect(readFileSync(path, "utf8"), path).toContain("useChallengeSubmission(");
     }
   });
 });
 
-// Los textos propios de la evidencia (ADR-122 regla 16): su formulario no tiene preguntas, así que
-// ninguno de sus rechazos pinta el de la trivia.
+// Los textos propios de la evidencia (ADR-122): su formulario no tiene preguntas, así que ninguno
+// de sus rechazos pinta el de la trivia.
 
 const EVIDENCE = "src/modules/participation/components/EvidenceUploader.tsx";
+const DENIALS = "src/modules/participation/components/submit-denial-copy.ts";
 
-function denialCopy(reason: string): string | undefined {
-  return new RegExp(`\\b${reason}: "(T-\\d+)"`).exec(readFileSync(EVIDENCE, "utf8"))?.[1];
+function denialCopy(path: string, reason: string): string | undefined {
+  return new RegExp(`\\b${reason}: "(T-\\d+)"`).exec(readFileSync(path, "utf8"))?.[1];
 }
 
 describe("textos del envío de una evidencia", () => {
@@ -48,8 +49,8 @@ describe("textos del envío de una evidencia", () => {
   });
 
   it("lo que la casa no acepta por su contenido y el reintento con otro contenido tienen cada uno su texto", () => {
-    expect(denialCopy("INVALID_INPUT")).toBe("T-3262");
-    expect(denialCopy("INCOMPLETE")).toBe("T-3262");
-    expect(denialCopy("REQUEST_CONFLICT")).toBe("T-2444");
+    expect(denialCopy(EVIDENCE, "INVALID_INPUT")).toBe("T-3262");
+    expect(denialCopy(EVIDENCE, "INCOMPLETE")).toBe("T-3262");
+    expect(denialCopy(DENIALS, "REQUEST_CONFLICT")).toBe("T-2444");
   });
 });

@@ -1,93 +1,89 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, ViewTransition } from "react";
 import { LogoOE } from "@/shared/brand";
 import { t } from "@/shared/copy/client";
+import { isUnder } from "@/shared/lib/internal-path";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
-import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
-import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
+import { NewBarWelcome } from "./NewBarWelcome";
 
-type Destination = { href: string; label: string };
-// El layout de servidor entrega cada pestaña con su icono ya renderizado (ADR-076 regla 5): el
-// relleno marca la pestaña activa, como señal adicional al color.
-type Tab = Destination & { icon: ReactNode; iconActive: ReactNode };
-type Group = { label: string; items: Destination[] };
+// Desde 1024 px la barra va arriba; por debajo, abajo, al alcance del pulgar (ADR-160). El layout
+// de servidor entrega cada pestaña con sus iconos ya renderizados (ADR-076).
+
+export type Tab = {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  iconActive: ReactNode;
+  /** Otras rutas que cuentan como esta pestaña: «Yo» y sus destinos, «Asistencia» y el carnet. */
+  also?: string[];
+  central?: boolean;
+};
+
+// El navegador puede dejar un campo enfocado parcialmente detrás de la barra fija.
+// Al tabular se respeta el espacio reservado por scroll-padding y el control real de un archivo.
+function keepFocusVisible({ target }: FocusEvent<HTMLElement>) {
+  if (!target.matches(":focus-visible")) return;
+  const control = target.closest<HTMLElement>("label:has(input[type=file].sr-only)") ?? target;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || target.id === "member-content") return;
+    const rect = control.getBoundingClientRect();
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement);
+    const top = parseFloat(scrollPaddingTop);
+    const bottom = window.innerHeight - parseFloat(scrollPaddingBottom);
+    if (rect.height <= bottom - top && (rect.top < top || rect.bottom > bottom)) {
+      control.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  });
+}
 
 export function MemberShell({
   children,
-  primary,
-  groups,
+  tabs,
   theme,
-  account,
   canAccessAdmin,
+  welcome,
 }: {
   children: ReactNode;
-  primary: Tab[];
-  groups: Group[];
+  tabs: Tab[];
   theme: ReactNode;
-  account: ReactNode;
   canAccessAdmin: boolean;
+  welcome: { title: string; text: string; button: string };
 }) {
   const pathname = usePathname();
-  const drawer = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const active = (href: string) =>
-    href === "/app" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-  useEffect(() => {
-    if (pathname) drawer.current?.close();
-  }, [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
+  const isActive = (tab: Tab) =>
+    tab.href === "/app"
+      ? pathname === "/app" || tab.also?.some((href) => isUnder(pathname, href))
+      : [tab.href, ...(tab.also ?? [])].some((href) => isUnder(pathname, href));
+  // Cada pestaña es un lugar: al cambiar de pestaña el contenido se funde. La clave es la pestaña y
+  // no la ruta, así que entrar más hondo en la misma pestaña, refrescar tras una acción o cambiar
+  // un filtro no anima nada.
+  const section = tabs.find(isActive)?.href ?? pathname;
   return (
-    <div className="member-shell">
+    <div className="member-shell fondo-sobrio" data-capa="funcional">
       <a className="member-skip-link" href="#member-content">
         {t("T-035")}
       </a>
       <header className="member-topbar">
         <div className="member-topbar-inner">
           <Link href="/app" className="member-brand" aria-label={t("T-1660")}>
-            <LogoOE height={44} />
+            <LogoOE height={46} />
             <span>{t("T-1660")}</span>
           </Link>
           <nav className="member-primary-nav" aria-label={t("T-1663")}>
-            {primary.map((item) => (
+            {tabs.map((tab) => (
               <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active(item.href) ? "page" : undefined}
+                key={tab.href}
+                href={tab.href}
+                aria-current={isActive(tab) ? "page" : undefined}
+                data-central={tab.central ? "true" : undefined}
               >
-                {active(item.href) ? item.iconActive : item.icon}
-                <span>{item.label}</span>
+                <span className="member-tab-icon">{isActive(tab) ? tab.iconActive : tab.icon}</span>
+                <span>{tab.label}</span>
               </Link>
             ))}
-            <button
-              ref={trigger}
-              type="button"
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              aria-controls="member-menu"
-              className={
-                groups.some((group) => group.items.some((item) => active(item.href)))
-                  ? "member-menu-current"
-                  : undefined
-              }
-              onClick={() => {
-                drawer.current?.showModal();
-                setOpen(true);
-              }}
-            >
-              <Menu2Icon size={22} />
-              <span>{t("T-1662")}</span>
-            </button>
           </nav>
           <div className="member-utilities">
             {canAccessAdmin ? <AreaSwitch to="admin" /> : null}
@@ -95,69 +91,24 @@ export function MemberShell({
           </div>
         </div>
       </header>
-      <main id="member-content" tabIndex={-1} className="member-content">
-        {children}
-      </main>
-      <dialog
-        id="member-menu"
-        ref={drawer}
-        className="member-menu"
-        aria-labelledby="member-menu-title"
-        onClose={() => {
-          setOpen(false);
-          trigger.current?.focus({ preventScroll: true });
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Tab") return;
-          const elements = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>(
-              "a[href], button:not([disabled]), [tabindex='0']",
-            ),
-          ).filter((element) => element.getClientRects().length > 0);
-          const first = elements[0];
-          const last = elements.at(-1);
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
+      <main
+        onFocusCapture={keepFocusVisible}
+        id="member-content"
+        tabIndex={-1}
+        className="member-content"
       >
-        <header className="member-menu-header">
-          <h2 id="member-menu-title">{t("T-1660")}</h2>
-          <button
-            type="button"
-            className="boton-secundario"
-            onClick={() => drawer.current?.close()}
-          >
-            {t("T-291")}
-          </button>
-        </header>
-        <nav aria-label={t("T-1683")}>
-          {groups.map((group) => (
-            <section key={group.label}>
-              <h3>{group.label}</h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active(item.href) ? "page" : undefined}
-                      onClick={() => drawer.current?.close()}
-                    >
-                      {item.label}
-                      <ArrowUpRightIcon />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </nav>
-        <footer className="member-menu-footer">{account}</footer>
-      </dialog>
+        <ViewTransition
+          key={section}
+          name="mi-oe-contenido"
+          share="mi-oe"
+          enter="mi-oe"
+          exit="mi-oe"
+          default="none"
+        >
+          <div>{children}</div>
+        </ViewTransition>
+        {pathname === "/app" ? <NewBarWelcome {...welcome} /> : null}
+      </main>
     </div>
   );
 }

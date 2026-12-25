@@ -1,27 +1,24 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { grantPermissionAs } from "@/modules/identity";
 import { consumeAccessGrant } from "@/modules/identity/domain/access-grant";
 import { findPasswordHash } from "@/modules/identity/domain/password";
 import { verifyPassword } from "@/modules/identity/domain/pure";
 import { accessGrant } from "@/modules/identity/schema";
-import { auditLog } from "@/modules/system/schema";
 import { BootstrapAccessError, bootstrapAccess } from "../../scripts/lib/bootstrap-access";
 import { seedCredential, seedMembership, seedPerson, seedTerm } from "../factories";
-import { truncateAll } from "./db";
+import { auditRows, writtenRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Arranque del acceso (ADR-051, regla 16): el único camino de vuelta cuando nadie puede entrar.
-
-const db = () => getDb();
+// Arranque del acceso (ADR-051): el único camino de vuelta cuando nadie puede entrar.
 
 async function seedMember(
   email: string,
   status: "ACTIVE" | "INACTIVE" = "ACTIVE",
 ): Promise<string> {
   const termId = await seedTerm("2026-2", { startsOn: "2026-07-13", endsOn: "2026-12-05" });
-  // Quien salió queda exalumno, como lo deja la baja (DT-351).
+  // Quien salió queda exalumno, como lo deja la baja.
   const personId = await seedPerson(email, {
     firstName: "Junta",
     ...(status === "INACTIVE" ? { stage: "ALUMNI" as const } : {}),
@@ -42,13 +39,13 @@ describe("bootstrapAccess", () => {
     expect(result.personId).toBe(personId);
     expect(result.url).toContain("/activar/");
     const token = result.url.split("/activar/")[1] ?? "";
-    const usado = await consumeAccessGrant({
+    const used = await consumeAccessGrant({
       token,
       password: "caracol de tinta 91",
       ip: null,
       userAgent: null,
     });
-    expect(usado.ok).toBe(true);
+    expect(used.ok).toBe(true);
     expect(await findPasswordHash(personId)).not.toBeNull();
   });
 
@@ -59,8 +56,8 @@ describe("bootstrapAccess", () => {
     const result = await bootstrapAccess({ email: "arranque@eafit.edu.co", kind: "RECOVERY" });
 
     expect(result.personId).toBe(personId);
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila).toMatchObject({ personId, issuedById: null, kind: "RECOVERY" });
+    const [row] = await db().select().from(accessGrant);
+    expect(row).toMatchObject({ personId, issuedById: null, kind: "RECOVERY" });
   });
 
   it("queda auditado como emisión del sistema, sin emisor", async () => {
@@ -68,14 +65,11 @@ describe("bootstrapAccess", () => {
 
     await bootstrapAccess({ email: "arranque@eafit.edu.co" });
 
-    const [auditoria] = await db()
-      .select({ action: auditLog.action, actorId: auditLog.actorId })
-      .from(auditLog)
-      .where(eq(auditLog.action, "access-grant.issued"));
-    expect(auditoria?.actorId).toBeNull();
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila?.issuedById).toBeNull();
-    expect(fila?.kind).toBe("ACTIVATION");
+    const [audit] = await auditRows("access-grant.issued");
+    expect(audit?.actorId).toBeNull();
+    const [row] = await db().select().from(accessGrant);
+    expect(row?.issuedById).toBeNull();
+    expect(row?.kind).toBe("ACTIVATION");
   });
 
   it("acepta RECOVERY para quien ya tiene contraseña", async () => {
@@ -86,8 +80,8 @@ describe("bootstrapAccess", () => {
     const result = await bootstrapAccess({ email: "arranque@eafit.edu.co", kind: "RECOVERY" });
 
     expect(result.url).toContain("/activar/");
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila?.kind).toBe("RECOVERY");
+    const [row] = await db().select().from(accessGrant);
+    expect(row?.kind).toBe("RECOVERY");
     expect(
       await consumeAccessGrant({
         token: result.url.split("/activar/")[1] ?? "",
@@ -103,6 +97,7 @@ describe("bootstrapAccess", () => {
 
   it("rechaza un correo que no puede entrar y no deja rastro", async () => {
     await seedMember("retirada@eafit.edu.co", "INACTIVE");
+    const before = await writtenRows();
 
     await expect(bootstrapAccess({ email: "retirada@eafit.edu.co" })).rejects.toThrow(
       BootstrapAccessError,
@@ -111,12 +106,13 @@ describe("bootstrapAccess", () => {
       BootstrapAccessError,
     );
     expect(await db().select().from(accessGrant)).toEqual([]);
+    expect(await writtenRows()).toEqual(before);
   });
 
   it("rechaza una entrada mal formada sin decir por qué en detalle", async () => {
-    await expect(bootstrapAccess({ email: "no-es-un-correo" })).rejects.toThrow(
-      BootstrapAccessError,
-    );
-    await expect(bootstrapAccess({})).rejects.toThrow(BootstrapAccessError);
+    // Contra un error y no contra una cadena: así el mensaje tiene que ser ese completo, sin nada más.
+    const usage = new BootstrapAccessError("Uso: --email <correo institucional> [--kind RECOVERY]");
+    await expect(bootstrapAccess({ email: "no-es-un-correo" })).rejects.toThrow(usage);
+    await expect(bootstrapAccess({})).rejects.toThrow(usage);
   });
 });

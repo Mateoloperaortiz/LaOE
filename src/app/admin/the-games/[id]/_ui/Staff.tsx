@@ -1,0 +1,271 @@
+import type { ReactNode } from "react";
+import { SelectField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
+import {
+  type BaseRow,
+  DAYS,
+  type Day,
+  STAFF_SHEET_ROLES,
+  type StaffRow,
+  SUPPORT_ROLES,
+  type SupportRow,
+} from "@/modules/competition";
+import { ImportStaff } from "@/modules/competition/components/ImportStaff";
+import { t, tLabels, tList } from "@/shared/copy";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { importStaffAction } from "../actions";
+import { OperationForm, type PanelContext, RemoveSubmit, Section, Submit } from "./shared";
+
+// El apoyo de cada base sale, por jornada, de la hoja del GAP; los líderes también, aunque uno se
+// puede asignar a mano (ADR-101).
+
+type StaffTables = {
+  staff: StaffRow[];
+  support: SupportRow[];
+  bases: BaseRow[];
+  /** Los líderes que ya eligieron contraseña. */
+  withPassword: ReadonlySet<string>;
+};
+
+function RemovablePerson({
+  context,
+  name,
+  operation,
+  hidden,
+  badge,
+}: {
+  context: PanelContext;
+  name: string;
+  operation: "remove-staff" | "remove-support";
+  hidden: Record<string, string>;
+  badge?: string | null;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-2">
+      <span>{name}</span>
+      {badge ? (
+        <span className="rounded-full bg-oe-yellow-soft px-2 py-0.5 text-xs font-semibold text-oe-navy">
+          {badge}
+        </span>
+      ) : null}
+      <OperationForm context={context} operation={operation} hidden={hidden}>
+        <RemoveSubmit name={name} />
+      </OperationForm>
+    </li>
+  );
+}
+
+function Role({ label, children }: { label: string; children: ReactNode[] }) {
+  return (
+    <div className="contents">
+      <dt className="text-sm text-tinta-suave">{label}</dt>
+      <dd className="m-0">
+        {children.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">{children}</ul>
+        ) : (
+          <span className="text-tinta-suave">{t("T-3159")}</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function BaseCrew({
+  context,
+  base,
+  leaders,
+  helpers,
+  withPassword,
+}: {
+  context: PanelContext;
+  base: BaseRow;
+  leaders: StaffRow[];
+  helpers: SupportRow[];
+  withPassword: ReadonlySet<string>;
+}) {
+  const labels = tLabels("T-3155", STAFF_SHEET_ROLES);
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <p className="font-semibold">
+        {base.name}
+        {base.location ? (
+          <span className="font-normal text-tinta-suave"> · {base.location}</span>
+        ) : null}
+      </p>
+      <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-[8rem_1fr]">
+        <Role label={labels.LEADER}>
+          {leaders
+            .filter((row) => row.baseId === base.id)
+            .map((row) => (
+              <RemovablePerson
+                key={row.id}
+                context={context}
+                name={row.fullName}
+                operation="remove-staff"
+                hidden={{ staffId: row.id }}
+                badge={withPassword.has(row.personId) ? null : t("T-3156")}
+              />
+            ))}
+        </Role>
+        {SUPPORT_ROLES.map((role) => (
+          <Role key={role} label={labels[role]}>
+            {helpers
+              .filter((row) => row.baseId === base.id && row.role === role)
+              .map((row) => (
+                <RemovablePerson
+                  key={row.id}
+                  context={context}
+                  name={row.fullName}
+                  operation="remove-support"
+                  hidden={{ supportId: row.id }}
+                />
+              ))}
+          </Role>
+        ))}
+      </dl>
+    </li>
+  );
+}
+
+/** Una jornada sin nadie asignado no se pinta. */
+function DayStaff({
+  context,
+  day,
+  tables: { staff, support, bases, withPassword },
+  isAdmin,
+}: {
+  context: PanelContext;
+  day: Day;
+  tables: StaffTables;
+  isAdmin: boolean;
+}) {
+  const days = tList("T-3048");
+  const dayBases = bases.filter((item) => item.day === day);
+  const baseIds = new Set(dayBases.map((item) => item.id));
+  const leaders = staff.filter(
+    (row) => row.role === "JUDGE" && row.baseId !== null && baseIds.has(row.baseId),
+  );
+  const helpers = support.filter((row) => baseIds.has(row.baseId));
+  if (leaders.length === 0 && helpers.length === 0) return null;
+  const withoutPassword = new Set(
+    leaders.filter((row) => !withPassword.has(row.personId)).map((row) => row.personId),
+  ).size;
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="font-semibold">
+        {t("T-2825", { dia: day })} · {days[day - 1]}
+      </h3>
+      <p className="text-sm text-tinta-suave">
+        {t("T-3160", {
+          lideres: leaders.length,
+          sinClave: withoutPassword,
+          apoyo: helpers.length,
+        })}
+        {isAdmin && withoutPassword > 0 ? (
+          <>
+            {" · "}
+            <Link href="/admin/personas/activacion" className="underline">
+              {t("T-3157")}
+            </Link>
+          </>
+        ) : null}
+      </p>
+      <ol className="m-0 flex list-none flex-col divide-y divide-borde p-0">
+        {dayBases.map((base) => (
+          <BaseCrew
+            key={base.id}
+            context={context}
+            base={base}
+            leaders={leaders}
+            helpers={helpers}
+            withPassword={withPassword}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function Staff({
+  context,
+  tables,
+  members,
+  canImport,
+  isAdmin,
+}: {
+  context: PanelContext;
+  tables: StaffTables;
+  members: Array<{ personId: string; fullName: string }>;
+  /** ADMIN o la Dirección cargan la hoja del GAP. */
+  canImport: boolean;
+  isAdmin: boolean;
+}) {
+  const { staff, support, bases } = tables;
+  const [operator, judge] = tList("T-2827");
+  const [person, role, base] = tList("T-2829");
+  const operators = staff.filter((row) => row.role === "OPERATOR");
+  return (
+    <Section title={tList("T-2805")[3]}>
+      {canImport ? (
+        <ImportStaff competitionId={context.competitionId} action={importStaffAction} />
+      ) : null}
+      {staff.length === 0 && support.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-2887")}</p>
+      ) : null}
+      {operators.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-semibold">{t("T-3154")}</h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {operators.map((row) => (
+              <RemovablePerson
+                key={row.id}
+                context={context}
+                name={row.fullName}
+                operation="remove-staff"
+                hidden={{ staffId: row.id }}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {DAYS.map((day) => (
+        <DayStaff key={day} context={context} day={day} tables={tables} isAdmin={isAdmin} />
+      ))}
+      <OperationForm
+        context={context}
+        operation="assign-staff"
+        className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_1fr_auto]"
+      >
+        <SelectField
+          id="staff-person"
+          label={person}
+          name="personId"
+          required
+          blank="—"
+          options={memberOptions(members)}
+        />
+        <SelectField
+          id="staff-role"
+          label={role}
+          name="role"
+          defaultValue="JUDGE"
+          options={[
+            { value: "JUDGE", label: judge },
+            { value: "OPERATOR", label: operator },
+          ]}
+        />
+        <SelectField
+          id="staff-base"
+          label={base}
+          name="baseId"
+          blank="—"
+          options={bases.map((item) => ({
+            value: item.id,
+            label: `${t("T-2825", { dia: item.day })} · ${item.name}`,
+          }))}
+        />
+        <Submit variant="primario">{t("T-2828")}</Submit>
+      </OperationForm>
+    </Section>
+  );
+}

@@ -40,8 +40,8 @@ describe("infraestructura por entorno (ADR-039)", () => {
     expect(web.networking?.customDomains).toEqual(
       environment === "production" ? { "oeeafit.com": { port: 8080 } } : undefined,
     );
-    // El prefijo vacío neutraliza el NPM_CONFIG_PRODUCTION que Railpack deja en la imagen: npm
-    // deja de advertir por la clave obsoleta y esa línea ya no entra a los registros como error.
+    // El prefijo vacío neutraliza el NPM_CONFIG_PRODUCTION que Railpack deja en la imagen: con esa
+    // clave obsoleta npm advierte, y la línea entra a los registros como error.
     expect(web.deploy?.preDeployCommand).toEqual(["NPM_CONFIG_PRODUCTION= npm run db:release"]);
     expect(web.deploy?.startCommand).toEqual("NPM_CONFIG_PRODUCTION= npm run start");
     expect(web.variables?.DATABASE_URL).toEqual({
@@ -63,6 +63,7 @@ describe("infraestructura por entorno (ADR-039)", () => {
       "GOOGLE_WALLET_ISSUER_ID",
       "GOOGLE_WALLET_SA_EMAIL",
       "GOOGLE_WALLET_SA_KEY_BASE64",
+      "GOOGLE_CALENDAR_JUNTA_ID",
     ])
       expect(web.variables?.[key]).toEqual({ type: "preserve" });
     expect(Object.keys(web.variables ?? {}).some((name) => name.startsWith("AWS_"))).toBe(false);

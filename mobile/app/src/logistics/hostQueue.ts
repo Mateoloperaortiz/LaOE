@@ -1,0 +1,81 @@
+import { withLock } from "../withLock.ts";
+
+export type Entry = { token: string; at: number };
+export type ScanResult = { ok: boolean; message: string };
+export type QueueStore = {
+  read: () => Promise<Entry[]>;
+  write: (entries: Entry[]) => Promise<void>;
+};
+export const MAX_PENDING = 300;
+export const RETRY_DELAYS = [3000, 6000, 12000, 30000];
+export function looksLikeCarnet(value: string) {
+  return (
+    /^oe1\.[a-z0-9]{10,40}\.\d{1,12}\.[A-Za-z0-9_-]{43}$/.test(value) ||
+    /^oe2\.[A-Za-z0-9_-]{32,64}$/.test(value)
+  );
+}
+
+// Cada cambio lee la última lista guardada. Otro componente puede reabrir la ocasión mientras termina
+// una escritura anterior, así que el candado es por cuenta y ocasión (`id`), no por componente.
+export function enqueue(id: string, store: QueueStore, token: string, at: number) {
+  return withLock(id, async () => {
+    const list = await store.read();
+    if (list.some((e) => e.token === token))
+      return { count: list.length, full: false, existing: true };
+    if (list.length >= MAX_PENDING) return { count: list.length, full: true };
+    await store.write([...list, { token, at }]);
+    return { count: list.length + 1, full: false };
+  });
+}
+/** La lectura debe sobrevivir a salir del lector incluso si se pierde la primera respuesta. */
+export async function submitHostScan(
+  id: string,
+  store: QueueStore,
+  token: string,
+  at: number,
+  signal: AbortSignal,
+  send: (queued: boolean) => Promise<ScanResult>,
+) {
+  const staged = await enqueue(id, store, token, at);
+  if (staged.full) return { kind: "full" as const, count: staged.count };
+  return withLock(id, async () => {
+    const list = await store.read();
+    if (!list.some((e) => e.token === token))
+      return { kind: "flushed" as const, count: list.length };
+    if (signal.aborted) return { kind: "queued" as const, count: list.length };
+    let result: ScanResult;
+    try {
+      result = await send(!!staged.existing);
+    } catch (error) {
+      return { kind: "queued" as const, count: list.length, error };
+    }
+    const rest = list.filter((e) => e.token !== token);
+    await store.write(rest);
+    return { kind: "result" as const, count: rest.length, result };
+  });
+}
+export async function flushQueue(
+  id: string,
+  store: QueueStore,
+  send: (token: string) => Promise<ScanResult>,
+  signal: AbortSignal,
+  notify: (result: ScanResult, at: number) => void,
+) {
+  let count = 0;
+  while (!signal.aborted) {
+    // El envío va dentro del candado: dos pantallas montadas no mandan la misma lectura.
+    const didSend = await withLock(id, async () => {
+      const list = await store.read();
+      const entry = list[0];
+      if (signal.aborted || !entry) return false;
+      const result = await send(entry.token);
+      // Con respuesta de la casa se guarda aunque la persona ya haya salido de la pantalla.
+      await store.write(list.slice(1));
+      if (!signal.aborted) notify(result, entry.at);
+      return true;
+    });
+    if (!didSend) break;
+    count++;
+  }
+  return count;
+}

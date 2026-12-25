@@ -1,8 +1,11 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { filterBy } from "@/db/filters";
+import { advisoryLock } from "@/db/locks";
+import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
+import { asCommand, type CommandContext, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permissionGranted, permissionRevoked } from "@/domain-events/identity";
 import {
@@ -14,16 +17,19 @@ import {
 } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { permission } from "../schema";
+import { permission, permissionCode } from "../schema";
 import { deleteAccessGrantsFor, lockAccessGrantsOf } from "./access-grant";
+import type { ActorPermission } from "./actor";
 import { normalizeEmail } from "./pure";
 
-// Permisos técnicos (ADR-011): ADMIN, líder de comité y junta. Se conceden con step-up y quedan auditados.
+// Permisos técnicos (ADR-011): se conceden con step-up y quedan auditados.
+
+export const PERMISSION_CODES = permissionCode.enumValues;
 
 export const permissionInputSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
-    code: z.enum(["ADMIN", "COMMITTEE_LEADER", "BOARD"]),
+    code: z.enum(PERMISSION_CODES),
     committeeId: z.string().trim().min(1).optional(),
   })
   .refine((input) => (input.code === "COMMITTEE_LEADER") === (input.committeeId !== undefined), {
@@ -38,7 +44,7 @@ export interface PermissionRow {
   personId: string;
   personName: string;
   personEmail: string;
-  code: "ADMIN" | "COMMITTEE_LEADER" | "BOARD";
+  code: ActorPermission["code"];
   committeeId: string | null;
   committeeName: string | null;
   grantedById: string | null;
@@ -46,65 +52,50 @@ export interface PermissionRow {
   grantedAt: Date;
 }
 
-export interface PermissionListParams {
+interface PermissionListParams extends PageRequest {
   q: string;
   code?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listPermissions(
-  params: PermissionListParams,
-): Promise<{ rows: PermissionRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    const people = await searchPeople(params.q, 50);
-    if (people.length === 0) {
-      return { rows: [], total: 0 };
-    }
-    conditions.push(
-      inArray(
-        permission.personId,
-        people.map((item) => item.id),
-      ),
-    );
+export async function listPermissions(params: PermissionListParams): Promise<Page<PermissionRow>> {
+  const matches = params.q ? (await searchPeople(params.q, 50)).map((item) => item.id) : undefined;
+  if (matches?.length === 0) {
+    return { rows: [], total: 0 };
   }
-  if (params.code === "ADMIN" || params.code === "COMMITTEE_LEADER" || params.code === "BOARD") {
-    conditions.push(eq(permission.code, params.code));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    matches && inArray(permission.personId, matches),
+    filterBy(permission.code, params.code),
+  );
   const db = getDb();
-  const [rows, [total], committees] = await Promise.all([
-    db
-      .select()
-      .from(permission)
-      .where(where)
-      .orderBy(desc(permission.grantedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(permission).where(where),
+  const [{ rows, total }, committees] = await Promise.all([
+    readPage(
+      params,
+      db.select().from(permission).where(where).orderBy(desc(permission.grantedAt)),
+      db.$count(permission, where),
+    ),
     listAllCommittees(),
   ]);
-  const people = await getPeopleByIds([
-    ...rows.map((row) => row.personId),
-    ...rows.flatMap((row) => (row.grantedById ? [row.grantedById] : [])),
-  ]);
+  return { total, rows: await describePermissions(rows, committees) };
+}
+
+async function describePermissions(
+  rows: (typeof permission.$inferSelect)[],
+  committees: { id: string; name: string }[],
+): Promise<PermissionRow[]> {
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.personId, row.grantedById]));
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  return {
-    total: total?.n ?? 0,
-    rows: rows.map((row) => ({
-      id: row.id,
-      personId: row.personId,
-      personName: people.get(row.personId)?.fullName ?? "",
-      personEmail: people.get(row.personId)?.email ?? "",
-      code: row.code,
-      committeeId: row.committeeId,
-      committeeName: row.committeeId ? (committeeNames.get(row.committeeId) ?? null) : null,
-      grantedById: row.grantedById,
-      grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
-      grantedAt: row.grantedAt,
-    })),
-  };
+  return rows.map((row) => ({
+    id: row.id,
+    personId: row.personId,
+    personName: people.get(row.personId)?.fullName ?? "",
+    personEmail: people.get(row.personId)?.email ?? "",
+    code: row.code,
+    committeeId: row.committeeId,
+    committeeName: row.committeeId ? (committeeNames.get(row.committeeId) ?? null) : null,
+    grantedById: row.grantedById,
+    grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
+    grantedAt: row.grantedAt,
+  }));
 }
 
 export async function getPermission(id: string): Promise<PermissionRow | null> {
@@ -112,65 +103,49 @@ export async function getPermission(id: string): Promise<PermissionRow | null> {
   if (!row) {
     return null;
   }
-  const people = await getPeopleByIds([
-    row.personId,
-    ...(row.grantedById ? [row.grantedById] : []),
-  ]);
-  const committees = await listAllCommittees();
-  return {
-    id: row.id,
-    personId: row.personId,
-    personName: people.get(row.personId)?.fullName ?? "",
-    personEmail: people.get(row.personId)?.email ?? "",
-    code: row.code,
-    committeeId: row.committeeId,
-    committeeName: row.committeeId
-      ? (committees.find((item) => item.id === row.committeeId)?.name ?? null)
-      : null,
-    grantedById: row.grantedById,
-    grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
-    grantedAt: row.grantedAt,
-  };
+  const [described] = await describePermissions([row], await listAllCommittees());
+  return described ?? null;
 }
 
 export async function grantPermission(
   ctx: CommandContext,
   input: PermissionInput,
 ): Promise<{ id: string }> {
-  const member = await findMemberByEmail(normalizeEmail(input.email));
-  if (!member) {
-    throw new DomainError(t("T-267"), "email");
-  }
-  // De a uno con la emisión de un enlace para esta persona (ADR-119 regla 17).
+  const member = requireFound(
+    await findMemberByEmail(normalizeEmail(input.email)),
+    t("T-267"),
+    "email",
+  );
+  const committeeId = input.committeeId ?? null;
+  // De a uno con la emisión de un enlace para esta persona (ADR-119).
   await lockAccessGrantsOf(ctx.tx, member.id);
   try {
-    const [row] = await ctx.tx
-      .insert(permission)
-      .values({
-        personId: member.id,
-        code: input.code,
-        committeeId: input.committeeId ?? null,
-        grantedById: ctx.actor.personId,
-      })
-      .returning({ id: permission.id });
-    if (!row) {
-      throw new Error("No se pudo otorgar el permiso");
-    }
-    // Un enlace emitido antes pasó la regla de privilegio sin este permiso (ADR-113 regla 1): deja
-    // de servir en la misma transacción que lo concede.
+    const row = await writtenRow(
+      ctx.tx
+        .insert(permission)
+        .values({
+          personId: member.id,
+          code: input.code,
+          committeeId,
+          grantedById: ctx.actor.personId,
+        })
+        .returning({ id: permission.id }),
+    );
+    // Un enlace emitido antes pasó la regla de privilegio sin este permiso (ADR-113): deja de
+    // servir en la misma transacción que lo concede.
     await deleteAccessGrantsFor(ctx.tx, member.id);
     await ctx.audit({
       action: "permission.granted",
       entityType: "permission",
       entityId: row.id,
-      after: { personId: member.id, code: input.code, committeeId: input.committeeId ?? null },
+      after: { personId: member.id, code: input.code, committeeId },
     });
     await ctx.emit(
       eventOf(permissionGranted, {
         actorId: ctx.actor.personId,
         personId: member.id,
         code: input.code,
-        committeeId: input.committeeId ?? null,
+        committeeId,
       }),
     );
     return row;
@@ -183,23 +158,16 @@ export async function grantPermission(
 }
 
 /** Para las acciones de página (src/app) que otorgan un permiso fuera del kit: abre su transacción. */
-export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => grantPermission(ctx, input));
-}
+export const grantPermissionAs = asCommand(grantPermission);
 
 /**
- * Cuántos ADMIN hay, contados con las revocaciones de ADMIN de a una (ADR-122 regla 5). «No se puede
- * retirar el último» es contar y después borrar: sin un candado común, dos revocaciones de dos ADMIN
- * distintos contaban dos cada una y borraban las dos. El consultivo se toma al final, después del
- * `wallet-member` de quien pierde el permiso, y quien lo tiene no toma después ningún otro candado.
+ * Cuántos ADMIN hay, con las revocaciones de ADMIN de a una (ADR-122): sin un candado común, dos
+ * revocaciones simultáneas contarían dos cada una y borrarían las dos. El consultivo se toma al
+ * final, después del `wallet-member` de quien pierde el permiso, y nada se bloquea después de él.
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
-  const [admins] = await tx
-    .select({ n: count() })
-    .from(permission)
-    .where(eq(permission.code, "ADMIN"));
-  return admins?.n ?? 0;
+  await advisoryLock(tx, "permission:last-admin");
+  return tx.$count(permission, eq(permission.code, "ADMIN"));
 }
 
 /** No se puede retirar el último ADMIN (05-acceso.md). */
@@ -211,10 +179,9 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (!found) {
     return;
   }
-  // El consultivo del ciclo de membresía de quien pierde el permiso, que la emisión de un enlace toma
-  // para quien emite antes de leer sus permisos (ADR-122 regla 5): la emisión que llega espera y
-  // decide sin este permiso, y esta espera a una emisión que va en vuelo. La fila se vuelve a leer
-  // con el candado tomado: otra revocación o la baja pudieron borrarla mientras tanto.
+  // La emisión de un enlace toma este mismo candado antes de leer los permisos de quien emite: la
+  // que llega espera y decide sin este permiso. La fila se vuelve a leer con él tomado, porque otra
+  // revocación o la baja pudieron borrarla.
   await lockMembershipCycle(ctx.tx, found.personId);
   const [row] = await ctx.tx.select().from(permission).where(eq(permission.id, id));
   if (!row) {
@@ -223,11 +190,18 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (row.code === "ADMIN" && (await countAdminsToRevoke(ctx.tx)) <= 1) {
     throw new DomainError(t("T-266"));
   }
-  await ctx.tx.delete(permission).where(eq(permission.id, id));
+  await deletePermission(ctx, row);
+}
+
+async function deletePermission(
+  ctx: CommandContext,
+  row: typeof permission.$inferSelect,
+): Promise<void> {
+  await ctx.tx.delete(permission).where(eq(permission.id, row.id));
   await ctx.audit({
     action: "permission.revoked",
     entityType: "permission",
-    entityId: id,
+    entityId: row.id,
     before: row,
   });
   await ctx.emit(
@@ -256,21 +230,7 @@ export async function revokeAllPermissionsFor(
       keptLastAdmin = true;
       continue;
     }
-    await ctx.tx.delete(permission).where(eq(permission.id, row.id));
-    await ctx.audit({
-      action: "permission.revoked",
-      entityType: "permission",
-      entityId: row.id,
-      before: row,
-    });
-    await ctx.emit(
-      eventOf(permissionRevoked, {
-        actorId: ctx.actor.personId,
-        personId,
-        code: row.code,
-        committeeId: row.committeeId,
-      }),
-    );
+    await deletePermission(ctx, row);
     revoked += 1;
   }
   return { revoked, keptLastAdmin };

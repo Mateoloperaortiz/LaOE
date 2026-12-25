@@ -1,6 +1,14 @@
-// API pública del módulo people.
-
-export { canParticipate } from "./domain/access-pure";
+export {
+  belongsToday,
+  canParticipate,
+  MEMBERSHIP_STATUSES,
+  type MembershipStatus,
+  membershipStatusLabel,
+  participatesToday,
+  SIGN_IN_STATUSES,
+  type SignInAccess,
+  signInAccess,
+} from "./domain/access-pure";
 export {
   type AdmitInput,
   admitInputSchema,
@@ -10,19 +18,56 @@ export {
 export { listAlumniByYear } from "./domain/alumni";
 export {
   APPOINTMENT_KINDS,
-  type AppointmentLabelInput,
+  BOARD_SEATS,
+  type BoardSeat,
+  isBoardSeat,
+} from "./domain/appointment-kinds";
+export {
   appointmentInputSchema,
   appointmentLabel,
   BOARD_APPOINTMENT_KINDS,
-  isMacroeventDirector,
-  listDirectedEditionIds,
-  listMacroeventBoard,
-  listMacroeventRoles,
-  MACROEVENT_ROLE_CODES,
-  requireEditionTerm,
 } from "./domain/appointments";
 export { listAvailabilityCommittees, listAvailabilityPeople } from "./domain/availability";
-export { assertBenefitsAvailable } from "./domain/benefits";
+export { assertBenefitsAvailable, assertNotSuspended } from "./domain/benefits";
+export {
+  BOARD_DECISIONS,
+  type BoardDecision,
+  boardApprovalLabel,
+  boardSeatLabel,
+  isPresidency,
+  notifyApproval,
+  notifySeat,
+  readBoardDecision,
+  requireApprovalAuthority,
+} from "./domain/board-approval";
+export {
+  type BoardEventRow,
+  boardCalendarStatus,
+  calendarAreaSeat,
+  cancelBoardEventAs,
+  createBoardEventAs,
+  getBoardEvent,
+  listBoardEventsBetween,
+  updateBoardEventAs,
+} from "./domain/board-calendar";
+export {
+  BOARD_CALENDAR_AREAS,
+  type BoardCalendarArea,
+} from "./domain/board-calendar-pure";
+export {
+  currentSeatAuthority,
+  currentSeatDeciders,
+  seatAuthorityInTerm,
+  seatDeciders,
+  seatsDecidedBy,
+} from "./domain/board-seats";
+export {
+  type CandidacyApprovalView,
+  decideCandidacyAs,
+  myCandidacies,
+  pendingCandidacies,
+  requestCandidacyAs,
+} from "./domain/candidacies";
 export {
   areasFor,
   COMMITTEE_AREA_KEYS,
@@ -38,6 +83,7 @@ export {
   anonymizePersonAs,
   changeMembershipStatusAs,
   createPersonAs,
+  decideSanctionAs,
   endMembershipAs,
   leaveCommitteeAs,
   reactivateMembershipAs,
@@ -59,42 +105,56 @@ export {
   updatePersonAs,
 } from "./domain/commands";
 export {
-  type EligibleMember,
   listCommitteesMissingRequiredRoles,
   listMyCommitteeCapabilities,
+  listScopeDirectorIds,
+  type MissingRequiredRoles,
+} from "./domain/committee-capabilities";
+export {
   type RosterActorContext,
   removalRequestSchema,
   rosterChangeSchema,
-  searchEligibleMembers,
 } from "./domain/committee-direction";
-export { committeeRolesLabel, type RoleView } from "./domain/committee-direction-pure";
+export {
+  assignedRoleLabel,
+  committeeRolesLabel,
+  MEMBER_ROLE,
+  type RoleView,
+} from "./domain/committee-direction-pure";
 export {
   type CommitteeMembershipInput,
-  type CommitteeRoleRow,
+  type CurrentCommittees,
   committeeMembershipInputSchema,
-  getMyMembership,
-  getMyMembershipForUpdate,
-  listCommitteeRoles,
-  type MyMembership as MyMembershipView,
+  committeeMembershipTitle,
+  getCurrentCommittees,
+  getCurrentCommitteesForUpdate,
+  listCommitteeMembershipsByTerm,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
 export {
   type CommitteeRef,
+  type CommitteeStatus,
   committeeProfileSchema,
   createCommittee,
   getPublishedCommittee,
+  isCommitteeSlug,
   listAllCommittees,
   listCommitteesByIds,
   listCommitteesForSelection,
   listLiveCommitteeIds,
   listPublishedCommittees,
+  type PublicCommittee,
   searchCommittees,
 } from "./domain/committees";
 export {
   CONSENT_PURPOSES,
+  type ConsentState,
+  consentText,
   hasLiveConsent,
+  isSelfManagedPurpose,
   listConsents,
   listLiveConsentHolders,
+  OPTIONAL_PURPOSES,
   recordConsent,
   SELF_MANAGED_PURPOSES,
 } from "./domain/consents";
@@ -107,12 +167,30 @@ export {
   listInternalRoster,
   type RosterMember,
 } from "./domain/directory";
+export {
+  type GhReviewRubric,
+  getGhReviewRubric,
+  ghRubricInput,
+  saveGhReviewRubricAs,
+} from "./domain/gh-review";
+export {
+  listCommitteeHandover,
+  listHandoverDocsFor,
+  saveHandoverAs,
+  verifyHandoverAs,
+} from "./domain/handover";
 export { honoraryFacts } from "./domain/honorary";
 export {
   type HonoraryEligibility,
   honoraryEligibility,
 } from "./domain/honorary-pure";
 export { leaveUntilError, leaveWindow } from "./domain/leave-pure";
+export {
+  type LogisticsSourceView,
+  listLogisticsSources,
+  resolveLogisticsSource,
+  setLogisticsDirectorAs,
+} from "./domain/logistics";
 export {
   decideMacroeventReactivationAs,
   getMacroeventGovernance,
@@ -121,19 +199,43 @@ export {
   reviewMacroeventAs,
 } from "./domain/macroevent-governance";
 export {
+  electionChecksFor,
   electionRecordSchema,
+  GOVERNANCE_YEARS,
+  governanceYearSchema,
   MACROEVENT_ORIGINS,
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
 } from "./domain/macroevent-governance-pure";
+export {
+  isEditionOfficer,
+  isMacroeventDirector,
+  listDirectedEditionIds,
+  listMacroeventBoard,
+  listMacroeventRoles,
+  listMyMacroeventSeats,
+  MACROEVENT_ROLE_CODES,
+  myEditionOffices,
+  requireEditionOfficer,
+  requireEditionTerm,
+} from "./domain/macroevent-seats";
+export { listMarketingDirectors, marketingParticipants } from "./domain/marketing-directors";
+export {
+  type EligibleMember,
+  searchCommitteeMembers,
+  searchEligibleMembers,
+} from "./domain/member-search";
 export {
   changeMembershipStatus,
   changeStatusSchema,
   endMembership,
   endMembershipSchema,
   listExpiredLeaves,
+  MEMBERSHIP_END_REASONS,
   reactivateSchema,
 } from "./domain/membership";
+export { onMembershipEnded, purgeIfMembershipEnded } from "./domain/membership-ended";
+export { type MentorshipPerson, mentorshipsFor } from "./domain/mentorship";
 export {
   collectPersonalData,
   ownContactSchema,
@@ -146,24 +248,21 @@ export {
   getMembershipRef,
   getPeopleByIds,
   getPresenceMembershipHistory,
+  isOperative,
   listActiveMemberRefs,
-  listAppointmentsForTerm,
-  listCommitteeIdsForPersonInTerm,
   listMailingRefs,
+  listMemberAgendaScopes,
   listMemberRefsByStatus,
   listMembershipPersonIds,
   listMembershipStatuses,
-  listSignInMemberIds,
-  listTermCommitteeMembers,
-  listTermRoster,
+  type MembershipRef,
   searchMembersByName,
   searchPeople,
-  type TermRosterRow,
 } from "./domain/people-reads";
 export { getPerson360, type Person360 } from "./domain/person-360";
+export { personContactOf, personNameOf } from "./domain/person-names";
 export {
   DOCUMENT_TYPE_CODES,
-  formatBirthDate,
   normalizePhone,
 } from "./domain/person-pure";
 export {
@@ -171,17 +270,13 @@ export {
   findOrCreatePersonFromForm,
   getPersonRecord,
   lockPersonAnonymization,
+  PERSON_STAGES,
   personInputSchema,
 } from "./domain/persons";
 export {
-  findEligibleMemberByEmail,
-  getMemberSummary,
-  type MembershipStatus,
-  SIGN_IN_STATUSES,
-} from "./domain/reads";
-export {
   listLiveDirectionForTerm,
   listRepresentatives,
+  REPRESENTATIVE_ROLES,
   type RepresentativeView,
 } from "./domain/representatives";
 export {
@@ -189,19 +284,22 @@ export {
   partitionRoleHistory,
   type RoleHistoryEntry,
 } from "./domain/role-history";
+export { type CommitteeRoleRow, listCommitteeRoles } from "./domain/roles";
 export {
   applyRosterImportAs,
-  createRosterPreviewAs,
   discardRosterImportAs,
+  recordLeaderGrantsAs,
+} from "./domain/roster-apply";
+export { ROSTER_MAX_BYTES } from "./domain/roster-file";
+export { HEADER_ALIASES, ROSTER_COLUMNS, type RosterColumn } from "./domain/roster-file-pure";
+export {
+  createRosterPreviewAs,
   getRosterPreview,
   type PreviewRow,
   type RosterPreview,
-  recordLeaderGrantsAs,
   remapRosterPreviewAs,
   rosterColumnCountSchema,
-} from "./domain/roster";
-export { ROSTER_MAX_BYTES } from "./domain/roster-file";
-export { HEADER_ALIASES, ROSTER_COLUMNS, type RosterColumn } from "./domain/roster-pure";
+} from "./domain/roster-preview";
 export {
   COMMITTEE_SANCTION_KINDS,
   SANCTION_KINDS,
@@ -209,7 +307,10 @@ export {
 } from "./domain/sanction-pure";
 export {
   listExpulsionWarnings,
+  listPendingSanctions,
   listSanctionsForPerson,
+  listSanctionsOfTerm,
+  type SanctionListRow,
   type SanctionView,
   sanctionInputSchema,
   sanctionStateFor,
@@ -219,13 +320,33 @@ export {
   getSegment,
   listAllSegments,
 } from "./domain/segments";
+export {
+  findEligibleMemberByEmail,
+  getMemberSummary,
+  listSignInMemberIds,
+} from "./domain/sign-in-members";
+export {
+  committeeMembersAmong,
+  getSocialVisible,
+  listCommitteeMates,
+  setSocialVisibleAs,
+  socialVisibleIds,
+} from "./domain/social";
 export { markApplicant } from "./domain/stage";
 export { addPersonTags, listAllTags, listPersonTags, type TagRow } from "./domain/tags";
+export {
+  listAppointmentsForTerm,
+  listCommitteeIdsForPersonInTerm,
+  listTermCommitteeMembers,
+  listTermRoster,
+  type TermCommitteeMember,
+  type TermRosterRow,
+} from "./domain/term-members";
 export { probationInputSchema } from "./domain/term-outcomes";
 export {
   getWalletMemberState,
   lockMembershipCycle,
   lockMembershipCycles,
-  purgeIfMembershipEnded,
   type WalletMemberState,
 } from "./domain/wallet-member";
+export type { SeatAuthority } from "./schema";

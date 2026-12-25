@@ -35,18 +35,16 @@ import {
   termCommitteeScore,
 } from "@/modules/participation/domain/ledger-pure";
 import {
+  type AssemblyKind,
   canOpenOccasion,
   canTransitionOccasion,
   defaultWindow,
   isAutoCloseDue,
   isShortNotice,
+  type OccasionStatus,
   windowState,
 } from "@/modules/participation/domain/occasion-pure";
-import {
-  isPublicId,
-  newPublicId,
-  PUBLIC_ID_ALPHABET,
-} from "@/modules/participation/domain/public-id-pure";
+import { newPublicId, PUBLIC_ID_ALPHABET } from "@/modules/participation/domain/public-id-pure";
 import {
   newRotatingSecret,
   rotatingCodeAt,
@@ -55,6 +53,7 @@ import {
 } from "@/modules/participation/domain/rotating-code-pure";
 import { eligibleByCommittee } from "@/modules/participation/domain/scores";
 import { midpointDay } from "@/shared/lib/dates-pure";
+import { isPublicId } from "@/shared/lib/occasion-public-id";
 
 describe("publicId", () => {
   it("genera diez caracteres del alfabeto sin ambiguos y valida el formato", () => {
@@ -130,28 +129,12 @@ describe("ocasión", () => {
     expect(canOpenOccasion({ isAdmin: false }, { points: 0 })).toBe(true);
     expect(canOpenOccasion({ isAdmin: false }, { points: 10 })).toBe(false);
     expect(canOpenOccasion({ isAdmin: true }, { points: 10 })).toBe(true);
-    const closesAt = new Date("2026-09-04T20:00:00Z");
-    expect(
-      isAutoCloseDue(
-        { status: "OPEN", checkInClosesAt: closesAt },
-        new Date("2026-09-05T19:59:00Z"),
-        24,
-      ),
-    ).toBe(false);
-    expect(
-      isAutoCloseDue(
-        { status: "OPEN", checkInClosesAt: closesAt },
-        new Date("2026-09-05T20:00:00Z"),
-        24,
-      ),
-    ).toBe(true);
-    expect(
-      isAutoCloseDue(
-        { status: "CLOSED", checkInClosesAt: closesAt },
-        new Date("2026-09-06T20:00:00Z"),
-        24,
-      ),
-    ).toBe(false);
+    const checkInClosesAt = new Date("2026-09-04T20:00:00Z");
+    const isDue = (status: OccasionStatus, now: string) =>
+      isAutoCloseDue({ status, checkInClosesAt }, new Date(now), 24);
+    expect(isDue("OPEN", "2026-09-05T19:59:00Z")).toBe(false);
+    expect(isDue("OPEN", "2026-09-05T20:00:00Z")).toBe(true);
+    expect(isDue("CLOSED", "2026-09-06T20:00:00Z")).toBe(false);
   });
 });
 
@@ -193,12 +176,12 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   const during = new Date("2026-03-10T16:00:00Z");
   const after = new Date("2026-03-10T17:00:01Z");
 
-  const nueva = { status: "ACTIVE", firstTermId: TERM } as const;
-  const veterana = { status: "ACTIVE", firstTermId: "termino-anterior" } as const;
-  const honoraria = { status: "HONORARY", firstTermId: "termino-anterior" } as const;
-  const enLicencia = { status: "ON_LEAVE", firstTermId: TERM } as const;
-  const deBaja = { status: "INACTIVE", firstTermId: TERM } as const;
-  const deBajaVeterana = { status: "INACTIVE", firstTermId: "termino-anterior" } as const;
+  const newcomer = { status: "ACTIVE", firstTermId: TERM } as const;
+  const veteran = { status: "ACTIVE", firstTermId: "termino-anterior" } as const;
+  const honorary = { status: "HONORARY", firstTermId: "termino-anterior" } as const;
+  const onLeave = { status: "ON_LEAVE", firstTermId: TERM } as const;
+  const departed = { status: "INACTIVE", firstTermId: TERM } as const;
+  const departedVeteran = { status: "INACTIVE", firstTermId: "termino-anterior" } as const;
 
   type Over = Partial<Omit<SelfCheckInFacts, "occasion">> & {
     occasion?: Partial<SelfCheckInFacts["occasion"]>;
@@ -208,7 +191,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   function facts(over: Over = {}): SelfCheckInFacts {
     return {
       termClosed: false,
-      membership: nueva,
+      membership: newcomer,
       now: during,
       ...over,
       occasion: {
@@ -224,10 +207,10 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
 
   it.each<[string, Over, ReturnType<typeof selfCheckInEligibilityDenial>]>([
     ["una activa se registra", {}, null],
-    ["una honoraria se registra", { membership: honoraria }, null],
+    ["una honoraria se registra", { membership: honorary }, null],
     [
       "una veterana se registra si la ocasión no es solo para nuevos",
-      { membership: veterana },
+      { membership: veteran },
       null,
     ],
     [
@@ -243,12 +226,12 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
     ["antes de la ventana", { now: before }, "NOT_OPEN_YET"],
     ["después de la ventana", { now: after }, "WINDOW_CLOSED"],
     ["la ventana cierra en su hora exacta", { now: closesAt }, "WINDOW_CLOSED"],
-    ["una persona en licencia", { membership: enLicencia }, "NOT_ELIGIBLE"],
-    ["una persona de baja", { membership: deBaja }, "NOT_ELIGIBLE"],
+    ["una persona en licencia", { membership: onLeave }, "NOT_ELIGIBLE"],
+    ["una persona de baja", { membership: departed }, "NOT_ELIGIBLE"],
     ["quien no tiene membresía", { membership: null }, "NOT_ELIGIBLE"],
     [
       "una veterana en una ocasión solo para nuevos",
-      { membership: veterana, occasion: { newMembersOnly: true } },
+      { membership: veteran, occasion: { newMembersOnly: true } },
       "NEW_MEMBERS_ONLY",
     ],
   ])("un motivo por caso: %s", (_title, over, expected) => {
@@ -262,10 +245,10 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
       "CANCELLED",
     ],
     ["el término antes que la ventana", { termClosed: true, now: after }, "TERM_CLOSED"],
-    ["la ventana antes que la membresía", { now: before, membership: deBaja }, "NOT_OPEN_YET"],
+    ["la ventana antes que la membresía", { now: before, membership: departed }, "NOT_OPEN_YET"],
     [
       "la membresía antes que solo nuevos",
-      { membership: deBajaVeterana, occasion: { newMembersOnly: true } },
+      { membership: departedVeteran, occasion: { newMembersOnly: true } },
       "NOT_ELIGIBLE",
     ],
     [
@@ -279,7 +262,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
         occasion: { status: "DRAFT", newMembersOnly: true },
         termClosed: true,
         now: after,
-        membership: deBajaVeterana,
+        membership: departedVeteran,
       },
       "DRAFT",
     ],
@@ -290,7 +273,7 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   it("con el término cerrado siempre hay motivo: el comando no escribe sin tomarlo", () => {
     for (const status of ["OPEN", "DRAFT", "CLOSED", "CANCELLED"] as const) {
       for (const now of [before, during, after]) {
-        for (const membership of [nueva, veterana, honoraria, enLicencia, deBaja, null]) {
+        for (const membership of [newcomer, veteran, honorary, onLeave, departed, null]) {
           for (const newMembersOnly of [true, false]) {
             const denial = selfCheckInEligibilityDenial(
               facts({ termClosed: true, now, membership, occasion: { status, newMembersOnly } }),
@@ -303,7 +286,6 @@ describe("registro propio: por qué no procede (ADR-120 regla 17)", () => {
   });
 
   it("falla cerrado ante un valor que no reconoce", () => {
-    // Un estado de ocasión o de membresía que el tipo todavía no conoce no abre el registro.
     expect(closedToSelf("OPEN")).toBeNull();
     expect(closedToSelf("ARCHIVED" as never)).toBe("ARCHIVED");
     expect(selfCheckInEligibilityDenial(facts({ occasion: { status: "ARCHIVED" as never } }))).toBe(
@@ -363,56 +345,23 @@ describe("elegibles del score", () => {
     const startsAt = new Date("2026-08-20T18:00:00Z");
     const before = new Date("2026-08-01T05:00:00Z");
     const after = new Date("2026-09-01T05:00:00Z");
+    type RosterMember = Parameters<typeof eligibleByCommittee>[0][number];
+    const member = (personId: string, overrides: Partial<RosterMember> = {}): RosterMember => ({
+      personId,
+      committeeId: "c1",
+      status: "ACTIVE",
+      joinedAt: before,
+      leftAt: null,
+      ...overrides,
+    });
     const roster = [
-      {
-        personId: "p1",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: null,
-        leftAt: null,
-      },
-      {
-        personId: "p2",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: null,
-      },
-      {
-        personId: "p3",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: after,
-        leftAt: null,
-      },
-      {
-        personId: "p4",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: before,
-      },
-      {
-        personId: "p5",
-        committeeId: "c1",
-        status: "ACTIVE" as const,
-        joinedAt: before,
-        leftAt: after,
-      },
-      {
-        personId: "p6",
-        committeeId: "c1",
-        status: "ON_LEAVE" as const,
-        joinedAt: before,
-        leftAt: null,
-      },
-      {
-        personId: "p7",
-        committeeId: "c2",
-        status: "ACTIVE" as const,
-        joinedAt: after,
-        leftAt: null,
-      },
+      member("p1", { joinedAt: null }),
+      member("p2"),
+      member("p3", { joinedAt: after }),
+      member("p4", { leftAt: before }),
+      member("p5", { leftAt: after }),
+      member("p6", { status: "ON_LEAVE" }),
+      member("p7", { committeeId: "c2", joinedAt: after }),
     ];
     const eligible = eligibleByCommittee(roster, startsAt);
     expect([...(eligible.get("c1") ?? [])].sort()).toEqual(["p1", "p2", "p5"]);
@@ -546,6 +495,7 @@ describe("asambleas", () => {
       requiredOrdinary,
       requiresBoardElection,
       requiresRunoff,
+      requiredRunoffs: requiresRunoff ? 1 : 0,
       adjusted: true,
       reason: null,
     });
@@ -635,7 +585,7 @@ describe("excusa válida aceptada (ADR-060 regla 5)", () => {
 });
 
 describe("representación de los comités en la asamblea (ADR-060 regla 7)", () => {
-  it("sube la escalera del Reglamento (art. 64) con cada falta sin excusa y admite dos con excusa", () => {
+  it("sube la escalera del Reglamento (art. 65) con cada falta sin excusa y admite dos con excusa", () => {
     expect(representationLadder(0)).toBe(0);
     expect(representationLadder(1)).toBe(1);
     expect(representationLadder(2)).toBe(2);
@@ -712,10 +662,11 @@ describe("viabilidad del comité (ADR-060 regla 8)", () => {
 });
 
 describe("requisito de asambleas del término", () => {
-  type Kind = "ORDINARY" | "BOARD_ELECTION" | "RUNOFF" | null;
-  type Status = "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
   const term = { requiredOrdinaryAssemblies: 1 };
-  const occasion = (assemblyKind: Kind, status: Status = "OPEN") => ({ assemblyKind, status });
+  const occasion = (assemblyKind: AssemblyKind | null, status: OccasionStatus = "OPEN") => ({
+    assemblyKind,
+    status,
+  });
 
   it("sin asambleas especiales exige solo las ordinarias del término", () => {
     expect(

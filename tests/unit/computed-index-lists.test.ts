@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { GameStatus } from "@/app/_reads/games";
 import type { Day } from "@/modules/competition/domain/schedule-pure";
 import { representationLadder } from "@/modules/participation/domain/committee-assembly";
 import { levelCutoffsForTerm, levelFor } from "@/modules/participation/domain/ledger-pure";
@@ -10,15 +11,10 @@ import type { ProposalReason } from "@/modules/permanence/domain/permanence-pure
 import { type CopyCode, tList } from "@/shared/copy";
 import { COMPUTED_INDEX_READS, type ComputedIndexRead } from "./computed-index-lists.table";
 
-// DT-369: dieciocho lecturas de `src` llevan de subíndice de una lista del catálogo de textos un
-// número que calcula el dominio. No son la etiqueta de un valor de un enum, y nada comparaba el largo
-// de la lista con el rango de ese número: si The Games gana una jornada y T-3048 no, la pantalla
-// muestra el número en vez del nombre del día sin que nada falle. Acá va una fila por lista, con
-// cuántas piezas pide y de dónde sale ese número (ADR-128 regla 8). Las lecturas viven en
-// `computed-index-lists.table.ts`, que comparte la regla de `tests/unit/label-positions.test.ts`.
-//
-// Ninguna fila lee la lista: la prueba se la pasa, entera y sin su última pieza, y con esa segunda
-// tiene que caer el caso. Así una fila no puede pasar por comparar la lista consigo misma.
+// Una fila por lista que se lee con un número calculado: los tipos no comparan el largo de la lista
+// con el rango de ese número (ADR-128). Ninguna fila saca sus piezas de la lista misma, porque
+// pasaría siempre. La prueba se la da entera y sin su última pieza, y con esa segunda tiene que
+// caer.
 
 const ROOT = process.cwd();
 const sourceOf = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -32,12 +28,15 @@ function writtenIn(path: string, pattern: RegExp): string {
   return found;
 }
 
+const numbersIn = (path: string, pattern: RegExp) =>
+  [...sourceOf(path).matchAll(pattern)].map(([, found]) => Number(found));
+
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
 const distinct = (numbers: readonly number[]) => [...new Set(numbers)].sort((a, b) => a - b);
 
-// Las jornadas de The Games y los motivos del cierre son tipos: un valor nuevo no compila hasta
-// sumarlo acá, y entonces su fila pide una pieza más.
+// Las jornadas de The Games, los motivos del cierre y el estado de un juego son tipos: un valor nuevo
+// no compila hasta sumarlo acá, y entonces su fila pide una pieza más.
 const DAYS = Object.keys({ 1: true, 2: true } satisfies Record<Day, true>).map(Number);
 const PROPOSAL_REASONS = Object.keys({
   0: true,
@@ -47,6 +46,10 @@ const PROPOSAL_REASONS = Object.keys({
   4: true,
   5: true,
 } satisfies Record<ProposalReason, true>).map(Number);
+const GAME_STATES = Object.keys({ 0: true, 1: true, 2: true } satisfies Record<
+  GameStatus,
+  true
+>).map(Number);
 
 // El escalón y el rango del Panal los da una función, y acá se la llama: de tres faltas en adelante
 // el escalón es el último, y con un máximo de 100 cada porcentaje de corte es un puntaje.
@@ -64,9 +67,9 @@ const BADGE_LEVELS = writtenIn(
   .map(Number);
 const BADGE_POSITIONS = range(BADGE_LEVELS[0] ?? 0, BADGE_LEVELS[1] ?? 0).map((level) => level - 1);
 
-const COLLECTION_PAGE = "src/app/app/gh-points/coleccion/page.tsx";
+const BADGE_CONDITIONS_FILE = "src/app/_lib/point-labels.ts";
 const BADGE_CONDITION_LISTS = [
-  ...writtenIn(COLLECTION_PAGE, /const FAMILY_CONDITIONS[^=]*=\s*\{([^}]*)\}/).matchAll(
+  ...writtenIn(BADGE_CONDITIONS_FILE, /const FAMILY_CONDITIONS[^=]*=\s*\{([^}]*)\}/).matchAll(
     /"(T-\d+)"/g,
   ),
 ].map(([, code]) => code);
@@ -89,17 +92,12 @@ const LEVEL_POSITIONS = distinct(
   ),
 );
 
-const GAME_STATES = writtenIn("src/app/app/juegos/page.tsx", /type Estado = ([\d |]+);/)
-  .split("|")
-  .map(Number);
+const IMPORT_PAGE = "src/app/admin/personas/importar/page.tsx";
+const IMPORT_STEPS = distinct(numbersIn(IMPORT_PAGE, /\bstep: (\d+)/g));
 
 const ROSTER = "src/modules/people/domain/roster-pure.ts";
-const ASSIGNMENT_ERRORS = distinct(
-  [...sourceOf(ROSTER).matchAll(/return \{ bySlug, error: (\d+) \}/g)].map(([, n]) => Number(n)),
-);
-const WRITTEN_ROSTER_ERRORS = [...sourceOf(ROSTER).matchAll(/\btext\((\d+)/g)].map(([, n]) =>
-  Number(n),
-);
+const ASSIGNMENT_ERRORS = distinct(numbersIn(ROSTER, /return \{ bySlug, error: (\d+) \}/g));
+const WRITTEN_ROSTER_ERRORS = numbersIn(ROSTER, /\berrorText\((\d+)/g);
 
 /** Con qué mira la prueba el rango del número. */
 type Seen =
@@ -114,10 +112,8 @@ interface ListRow {
   code: CopyCode;
   /** Qué número la lee. */
   number: string;
-  /** De dónde sale ese número. */
   source: string;
   seen: Seen;
-  /** Cuántas piezas pide. */
   pieces: number;
   /** Las posiciones que ese número puede pedir. */
   positions: readonly number[];
@@ -189,10 +185,18 @@ const LISTS: ListRow[] = [
   {
     code: "T-2623",
     number: "el estado de un juego de la biblioteca",
-    source: "el tipo `Estado`, que es de `src/app/app/juegos/page.tsx` y no se puede importar",
-    seen: "text",
+    source: "el tipo `GameStatus` de `src/app/_reads/games.ts`",
+    seen: "type",
     pieces: GAME_STATES.length,
     positions: GAME_STATES,
+  },
+  {
+    code: "T-1487",
+    number: "el paso de la importación del roster",
+    source: `los \`step: n\` que escribe \`${IMPORT_PAGE}\``,
+    seen: "text",
+    pieces: IMPORT_STEPS.length,
+    positions: IMPORT_STEPS,
   },
   {
     code: "T-165",
@@ -301,7 +305,9 @@ describe("cada lectura con un subíndice calculado nombra su lista, y cada lista
   });
 
   it("la lectura del nivel de una insignia nombra cada lista de condiciones que su página escribe", () => {
-    const read = COMPUTED_INDEX_READS.find((entry) => entry.path === COLLECTION_PAGE);
+    const read = COMPUTED_INDEX_READS.find(
+      (entry) => entry.path === BADGE_CONDITIONS_FILE && entry.lists.includes("T-2475"),
+    );
     expect(read?.lists).toEqual(BADGE_CONDITION_LISTS);
   });
 

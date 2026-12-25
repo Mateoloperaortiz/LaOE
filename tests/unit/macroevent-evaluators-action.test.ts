@@ -1,22 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { withQuery } from "@/app/_lib/search";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({ configure: vi.fn(), members: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
-  assertAdmin: vi.fn(),
 }));
 vi.mock("@/modules/events", () => ({
-  listMacroevents: async () => [{ id: "event-sintetico", slug: "inventiva" }],
-  getMacroeventEdition: vi.fn(),
+  MACROEVENT_SLUGS: ["inventiva"],
+  getMacroevent: async () => ({ id: "event-sintetico", slug: "inventiva" }),
+  getEditionRef: vi.fn(),
 }));
 vi.mock("@/modules/terms", () => ({
   getTerm: async () => ({ id: "term-sintetico", permanenceClosedAt: null }),
@@ -45,12 +41,12 @@ vi.mock("@/modules/permanence", async () => {
 });
 
 function configureForm() {
-  const form = new FormData();
-  form.set("slug", "inventiva");
-  form.set("termId", "term-sintetico");
-  form.set("area", "equipo");
-  form.set("operation", "configure");
-  return form;
+  return formData({
+    slug: "inventiva",
+    termId: "term-sintetico",
+    area: "equipo",
+    operation: "configure",
+  });
 }
 
 beforeEach(() => {
@@ -74,7 +70,7 @@ describe("evaluadores enviados al macroevento", () => {
       return getAll(name);
     });
     await expect(macroeventAction(form)).rejects.toThrow(
-      `redirect:/admin/macroeventos/inventiva?termId=term-sintetico&area=equipo&error=${encodeURIComponent(t("T-260"))}`,
+      `redirect:${withQuery("/admin/macroeventos/inventiva?termId=term-sintetico&area=equipo", { error: t("T-260") })}`,
     );
     expect(state.configure).not.toHaveBeenCalled();
     expect(state.members).not.toHaveBeenCalled();

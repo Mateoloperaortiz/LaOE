@@ -1,11 +1,10 @@
-import { createHash } from "node:crypto";
-import { cleanTeamName, teamKey } from "./schedule-import-pure";
+import { sha256Hex } from "@/shared/lib/sha256";
+import type { competitionSupport } from "../schema";
 import type { Day } from "./schedule-pure";
+import { cellWords, cleanCell, namedBases, trimCells } from "./sheet-pure";
 
-// El personal de una jornada desde la hoja del GAP de la OE (ADR-101): tres columnas, Persona, Base y
-// Función, pegadas desde la hoja de cálculo. La base va solo en la fila del líder y vale para las
-// filas de abajo. Aquí se lee lo pegado, se resuelve cada base dentro de la jornada y cada nombre
-// entre los miembros, y se calcula qué entra, qué sale y qué sigue. Entra la jornada completa o nada.
+// La hoja del GAP trae Persona, Base y Función (ADR-101). La base va solo en la fila del líder y
+// vale para las filas de abajo. Entra la jornada completa o nada.
 
 export const MAX_STAFF_TEXT = 30_000;
 
@@ -14,10 +13,15 @@ const SECOND_DAY_OFFSET = 15;
 const MAX_SUGGESTIONS = 3;
 const SUGGESTION_THRESHOLD = 0.5;
 
-export const STAFF_SHEET_ROLES = ["LEADER", "GRADER", "OVERSEER", "VAR"] as const;
+/** Las funciones de apoyo, en el orden en que se muestran. */
+export const SUPPORT_ROLES = [
+  "GRADER",
+  "OVERSEER",
+  "VAR",
+] as const satisfies readonly (typeof competitionSupport.$inferSelect)["role"][];
+export const STAFF_SHEET_ROLES = ["LEADER", ...SUPPORT_ROLES] as const;
 /** El líder queda como `JUDGE` en `competition_staff`; los demás, como apoyo de la base. */
 export type StaffSheetRole = (typeof STAFF_SHEET_ROLES)[number];
-export type SupportRole = Exclude<StaffSheetRole, "LEADER">;
 
 export type StaffSheetProblem =
   | { kind: "COLUMNS"; line: number }
@@ -35,14 +39,14 @@ export type StaffSheetProblem =
 
 export interface StaffBase {
   id: string;
-  day: number;
+  day: Day;
   orderIndex: number;
   name: string;
 }
 
 /** Un miembro con el estado de su membresía: el líder tiene que ser `ACTIVE` u `HONORARY`; el apoyo
  *  puede estar además `ON_LEAVE` (ADR-102). */
-export interface StaffMember {
+interface StaffMember {
   id: string;
   fullName: string;
   status: string;
@@ -55,7 +59,7 @@ export interface StaffDirectory {
   byEmail: ReadonlyMap<string, StaffMember>;
 }
 
-export type MatchKind = "EXACT" | "PARTIAL" | "EMAIL";
+type MatchKind = "EXACT" | "PARTIAL" | "EMAIL";
 
 export interface ParsedStaffRow {
   line: number;
@@ -70,12 +74,14 @@ export interface ParsedStaffRow {
 }
 
 /** Quién puede ser líder: tiene que poder entrar a registrar (ADR-051). */
-const LEADER_STATUSES = new Set(["ACTIVE", "HONORARY"]);
+const LEADER_STATUS_SET = new Set(["ACTIVE", "HONORARY"]);
 /** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba (ADR-102). */
 export const SUPPORT_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
-const SUPPORT = new Set<string>(SUPPORT_STATUSES);
+const SUPPORT_STATUS_SET = new Set<string>(SUPPORT_STATUSES);
 
-// --- Lectura del texto ---------------------------------------------------------------------------
+export function canHoldStaffRole(role: StaffSheetRole, status: string): boolean {
+  return (role === "LEADER" ? LEADER_STATUS_SET : SUPPORT_STATUS_SET).has(status);
+}
 
 type Separator = "\t" | ";" | ",";
 
@@ -141,23 +147,13 @@ function detectSeparator(text: string): Separator {
   return best;
 }
 
-/** Las filas con contenido, sin las celdas vacías del final (la hoja las agrega al copiar de más). */
 export function splitStaffText(text: string): Array<{ line: number; cells: string[] }> {
   return rowsWith(text, detectSeparator(text))
-    .map((row) => {
-      const cells = row.cells.map((cell) => cell.replace(/\s+/g, " ").trim());
-      while (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
-      return { line: row.line, cells };
-    })
+    .map(({ line, cells }) => ({
+      line,
+      cells: trimCells(cells.map((cell) => cell.replace(/\s+/g, " ").trim())),
+    }))
     .filter((row) => row.cells.length > 0);
-}
-
-// --- Funciones y bases ---------------------------------------------------------------------------
-
-function words(value: string): string {
-  return teamKey(value)
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 const ROLE_ALIASES: Record<string, StaffSheetRole> = {
@@ -175,57 +171,31 @@ const ROLE_ALIASES: Record<string, StaffSheetRole> = {
   var: "VAR",
 };
 
-/** La función de una celda: líder de base, calificador, veedor o VAR, con tildes, plurales y
- *  espacios como vengan. */
 export function parseStaffRole(cell: string): StaffSheetRole | undefined {
-  return ROLE_ALIASES[words(cell)];
+  return ROLE_ALIASES[cellWords(cell)];
 }
 
 /** El número de una celda de base: «7» o «Base 7». */
 function baseNumber(cell: string): number | undefined {
-  const match = /^(?:base\s*)?(\d{1,2})$/i.exec(cleanTeamName(cell));
+  const match = /^(?:base\s*)?(\d{1,2})$/i.exec(cleanCell(cell));
   return match?.[1] ? Number(match[1]) : undefined;
 }
 
-/** Las bases de una jornada que se llaman «Base N», sin números repetidos. */
-function namedBases(bases: readonly StaffBase[]): Map<number, StaffBase> {
-  const named = bases.flatMap((base) => {
-    const match = /^base\s+(\d+)(?:$|\s)/i.exec(base.name.trim());
-    return match?.[1] ? [{ number: Number(match[1]), base }] : [];
-  });
-  return new Map(
-    named
-      .filter((item) => named.filter((other) => other.number === item.number).length === 1)
-      .map((item) => [item.number, item.base]),
-  );
-}
+type DayBaseMatch = { kind: "OK"; base: StaffBase } | { kind: "OTHER_DAY" } | { kind: "MISSING" };
 
-export type DayBaseMatch =
-  | { kind: "OK"; base: StaffBase }
-  | { kind: "OTHER_DAY" }
-  | { kind: "MISSING" };
-
-/**
- * La base número `n` de la jornada: primero la que se llama «Base N» y si no, la del puesto N. El
- * viernes también vale la numeración de las fichas, del 16 al 30 (el puesto N − 15). Un número que
- * solo existe en la otra jornada se reporta aparte, para que pegar el jueves en el viernes no pase.
- */
+/** La base número `n` de la jornada: la que se llama «Base N» y si no, la del puesto N; el viernes, la
+ *  del puesto N − 15, porque las fichas numeran del 16 al 30. Un número que solo existe en la otra
+ *  jornada se reporta aparte, para que pegar el jueves en el viernes no pase. */
 export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number): DayBaseMatch {
-  const inDay = (which: number) => bases.filter((base) => base.day === which);
-  const byPosition = (which: number, position: number) =>
-    inDay(which).find((base) => base.orderIndex + 1 === position);
-  const found =
-    day === 1
-      ? (namedBases(inDay(1)).get(n) ?? byPosition(1, n))
-      : (namedBases(inDay(2)).get(n) ??
-        (n > SECOND_DAY_OFFSET ? byPosition(2, n - SECOND_DAY_OFFSET) : undefined));
-  if (found) return { kind: "OK", base: found };
-  const other =
-    day === 1
-      ? n > SECOND_DAY_OFFSET &&
-        (namedBases(inDay(2)).has(n) || byPosition(2, n - SECOND_DAY_OFFSET) !== undefined)
-      : namedBases(inDay(1)).has(n) || byPosition(1, n) !== undefined;
-  return other ? { kind: "OTHER_DAY" } : { kind: "MISSING" };
+  const find = (which: Day) => {
+    const own = bases.filter((base) => base.day === which);
+    const position = which === 1 ? n : n - SECOND_DAY_OFFSET;
+    return namedBases(own).get(n) ?? own.find((base) => base.orderIndex + 1 === position);
+  };
+  const base = find(day);
+  if (base) return { kind: "OK", base };
+  const elsewhere = day === 1 ? n > SECOND_DAY_OFFSET && find(2) : find(1);
+  return { kind: elsewhere ? "OTHER_DAY" : "MISSING" };
 }
 
 /** Una celda con tabuladores escondidos que la hoja copia sin comillas corre la fila: el nombre queda
@@ -234,7 +204,7 @@ export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number)
 function realign(cells: readonly string[]): readonly string[] {
   if (cells.length <= 3) return cells;
   const [person = "", ...rest] = cells;
-  const role = rest[rest.length - 1] ?? "";
+  const role = rest.at(-1) ?? "";
   if (person === "" || !parseStaffRole(role)) return cells;
   const filled = rest.filter((cell) => cell !== "");
   if (filled.length === 1) return [person, "", role];
@@ -243,11 +213,8 @@ function realign(cells: readonly string[]): readonly string[] {
   return cells;
 }
 
-// --- Personas ------------------------------------------------------------------------------------
-
-/** Las palabras de un nombre para comparar: sin mayúsculas, tildes, signos ni espacios de más. */
-export function nameWords(value: string): string[] {
-  return words(value).split(" ").filter(Boolean);
+function nameWords(value: string): string[] {
+  return cellWords(value).split(" ").filter(Boolean);
 }
 
 /** Si `short` aparece en orden dentro de `long`, palabra por palabra; una letra suelta de `short`
@@ -277,9 +244,8 @@ function partialMatch(sheet: readonly string[], member: readonly string[]): bool
 }
 
 function bigrams(value: string): string[] {
-  const text = value.replace(/\s+/g, " ");
-  return Array.from({ length: Math.max(text.length - 1, 0) }, (_, index) =>
-    text.slice(index, index + 2),
+  return Array.from({ length: Math.max(value.length - 1, 0) }, (_, index) =>
+    value.slice(index, index + 2),
   );
 }
 
@@ -303,7 +269,7 @@ function likeness(a: readonly string[], b: readonly string[]): number {
   return Math.max(dice(bigrams(a.join(" ")), bigrams(b.join(" "))), dice(a, b));
 }
 
-export type PersonMatch =
+type PersonMatch =
   | { kind: MatchKind; member: StaffMember }
   | { kind: "NOT_FOUND"; suggestions: string[] }
   | { kind: "AMBIGUOUS"; options: string[] }
@@ -312,11 +278,11 @@ export type PersonMatch =
 /** La persona de una celda: por correo institucional, por su nombre exacto o por una coincidencia
  *  parcial única. Si no, sugiere hasta tres nombres parecidos. */
 export function resolvePerson(cell: string, directory: StaffDirectory): PersonMatch {
-  const value = cleanTeamName(cell);
+  const value = cleanCell(cell);
   if (value.includes("@")) {
     const member = directory.byEmail.get(value.toLowerCase());
     if (!member) return { kind: "NOT_FOUND", suggestions: [] };
-    if (!SUPPORT.has(member.status)) return { kind: "INACTIVE", name: member.fullName };
+    if (!SUPPORT_STATUS_SET.has(member.status)) return { kind: "INACTIVE", name: member.fullName };
     return { kind: "EMAIL", member };
   }
   const sheet = nameWords(value);
@@ -347,25 +313,56 @@ export function resolvePerson(cell: string, directory: StaffDirectory): PersonMa
   return { kind: "NOT_FOUND", suggestions };
 }
 
-// --- La hoja -------------------------------------------------------------------------------------
-
 /** La primera fila puede ser el encabezado («Persona», «Base», «Función»); si se copió desde más
  *  arriba, lo de antes del encabezado (el título de la hoja) no cuenta. */
 function headerIndex(rows: ReadonlyArray<{ cells: string[] }>): number {
-  const within = rows.slice(0, 5);
-  return within.findIndex(
-    (row) =>
-      ["persona", "nombre"].includes(words(row.cells[0] ?? "")) &&
-      ["funcion", "rol"].includes(words(row.cells[2] ?? "")),
-  );
+  return rows
+    .slice(0, 5)
+    .findIndex(
+      (row) =>
+        ["persona", "nombre"].includes(cellWords(row.cells[0] ?? "")) &&
+        ["funcion", "rol"].includes(cellWords(row.cells[2] ?? "")),
+    );
 }
 
-/**
- * Lee la hoja pegada de una jornada. Devuelve las filas resueltas o, si algo no cuadra, todos los
- * problemas con su línea. Se saltan el encabezado, las filas sin persona y las de totales («64»,
- * «TOTAL PERSONAS»); una fila sin persona con otra cosa en la base («COLCHONCITO») corta la base que
- * venía bajando.
- */
+/** Una fila con el número de su base: propio o el que venía bajando. */
+function readStaffRow(
+  line: number,
+  cells: { person: string; role: string; base: number },
+  day: Day,
+  bases: readonly StaffBase[],
+  directory: StaffDirectory,
+): ParsedStaffRow | StaffSheetProblem {
+  const { person, base } = cells;
+  const role = parseStaffRole(cells.role);
+  if (!role) return { kind: "ROLE", line, role: cleanCell(cells.role) };
+  const found = resolveDayBase(bases, day, base);
+  if (found.kind === "OTHER_DAY") return { kind: "BASE_OTHER_DAY", line, base };
+  if (found.kind === "MISSING") return { kind: "BASE", line, base: String(base) };
+  const match = resolvePerson(person, directory);
+  switch (match.kind) {
+    case "NOT_FOUND":
+    case "AMBIGUOUS":
+      return { line, name: person, ...match };
+    case "INACTIVE":
+      return { kind: "INACTIVE", line, name: match.name };
+  }
+  const { member } = match;
+  if (!canHoldStaffRole(role, member.status)) {
+    return { kind: "LEADER_ON_LEAVE", line, name: member.fullName };
+  }
+  return {
+    line,
+    baseId: found.base.id,
+    role,
+    personId: member.id,
+    sheetName: person,
+    memberName: member.fullName,
+    match: match.kind,
+  };
+}
+
+/** Si algo no cuadra, devuelve todos los problemas con su línea. */
 export function parseStaffSheet(
   text: string,
   day: Day,
@@ -376,18 +373,19 @@ export function parseStaffSheet(
   const rows: ParsedStaffRow[] = [];
   const seen = new Map<string, number>();
   const all = splitStaffText(text);
-  const header = headerIndex(all);
   let carried: number | null = null;
-  for (const { line, cells: raw } of all.slice(header + 1)) {
+  for (const { line, cells: raw } of all.slice(headerIndex(all) + 1)) {
     const cells = realign(raw);
-    const [personCell = "", baseCell = "", roleCell = ""] = cells;
-    const person = cleanTeamName(personCell);
-    const baseValue = baseNumber(baseCell);
-    if (person === "" || (/^\d+$/.test(person) && roleCell === "")) {
-      carried = baseValue ?? (baseCell === "" && person === "" ? carried : null);
+    const [personCell = "", baseCell = "", role = ""] = cells;
+    const person = cleanCell(personCell);
+    const ownBase = baseNumber(baseCell);
+    // Sin persona o con un total («64»), la fila se salta; otra cosa en la base («COLCHONCITO») corta
+    // la que venía bajando.
+    if (person === "" || (/^\d+$/.test(person) && role === "")) {
+      carried = ownBase ?? (baseCell === "" && person === "" ? carried : null);
       continue;
     }
-    if (roleCell === "") {
+    if (role === "") {
       problems.push({ kind: "COLUMNS", line });
       continue;
     }
@@ -395,70 +393,31 @@ export function parseStaffSheet(
       problems.push({ kind: "EXTRA_COLUMNS", line });
       continue;
     }
-    if (baseCell !== "") {
-      if (baseValue === undefined) {
-        carried = null;
-        problems.push({ kind: "BASE", line, base: cleanTeamName(baseCell) });
-        continue;
-      }
-      carried = baseValue;
-    }
+    if (baseCell !== "") carried = ownBase ?? null;
     if (carried === null) {
-      problems.push({ kind: "NO_BASE", line });
+      problems.push(
+        baseCell === ""
+          ? { kind: "NO_BASE", line }
+          : { kind: "BASE", line, base: cleanCell(baseCell) },
+      );
       continue;
     }
-    const role = parseStaffRole(roleCell);
-    if (!role) {
-      problems.push({ kind: "ROLE", line, role: cleanTeamName(roleCell) });
+    const row = readStaffRow(line, { person, role, base: carried }, day, bases, directory);
+    if ("kind" in row) {
+      problems.push(row);
       continue;
     }
-    const base = resolveDayBase(bases, day, carried);
-    if (base.kind === "OTHER_DAY") {
-      problems.push({ kind: "BASE_OTHER_DAY", line, base: carried });
-      continue;
-    }
-    if (base.kind === "MISSING") {
-      problems.push({ kind: "BASE", line, base: String(carried) });
-      continue;
-    }
-    const match = resolvePerson(person, directory);
-    if (match.kind === "NOT_FOUND") {
-      problems.push({ kind: "NOT_FOUND", line, name: person, suggestions: match.suggestions });
-      continue;
-    }
-    if (match.kind === "AMBIGUOUS") {
-      problems.push({ kind: "AMBIGUOUS", line, name: person, options: match.options });
-      continue;
-    }
-    if (match.kind === "INACTIVE") {
-      problems.push({ kind: "INACTIVE", line, name: match.name });
-      continue;
-    }
-    if (role === "LEADER" && !LEADER_STATUSES.has(match.member.status)) {
-      problems.push({ kind: "LEADER_ON_LEAVE", line, name: match.member.fullName });
-      continue;
-    }
-    const other = seen.get(match.member.id);
+    const other = seen.get(row.personId);
     if (other !== undefined) {
-      problems.push({ kind: "TWICE", line, name: match.member.fullName, other });
+      problems.push({ kind: "TWICE", line, name: row.memberName, other });
       continue;
     }
-    seen.set(match.member.id, line);
-    rows.push({
-      line,
-      baseId: base.base.id,
-      role,
-      personId: match.member.id,
-      sheetName: person,
-      memberName: match.member.fullName,
-      match: match.kind,
-    });
+    seen.set(row.personId, line);
+    rows.push(row);
   }
   if (rows.length === 0 && problems.length === 0) problems.push({ kind: "EMPTY" });
   return problems.length > 0 ? { rows: null, problems } : { rows, problems };
 }
-
-// --- Qué cambia ----------------------------------------------------------------------------------
 
 /** Una fila vigente de la jornada: un juez (`STAFF`) o alguien del apoyo (`SUPPORT`). */
 export interface CurrentStaffRow {
@@ -477,12 +436,18 @@ export interface DesiredStaffRow {
 
 const rowKey = (row: DesiredStaffRow) => `${row.baseId}:${row.personId}:${row.role}`;
 
+export interface StaffPlan {
+  keep: CurrentStaffRow[];
+  add: DesiredStaffRow[];
+  remove: CurrentStaffRow[];
+}
+
 /** Qué sigue, qué entra y qué sale de la jornada. Cambiar de función en la misma base es salir y
  *  entrar; lo que sigue conserva su fila. */
 export function planStaffChanges(
   current: readonly CurrentStaffRow[],
   desired: readonly DesiredStaffRow[],
-): { keep: CurrentStaffRow[]; add: DesiredStaffRow[]; remove: CurrentStaffRow[] } {
+): StaffPlan {
   const wanted = new Set(desired.map(rowKey));
   const existing = new Set(current.map(rowKey));
   return {
@@ -505,24 +470,22 @@ export function staffPlanFingerprint(
     desired: sorted(desired.map(rowKey)),
     current: sorted(current.map((row) => `${row.table}:${row.id}:${rowKey(row)}`)),
   });
-  return createHash("sha256").update(payload).digest("hex");
+  return sha256Hex(payload);
 }
 
-/** Los avisos que no bloquean: una base de la jornada sin líder o con más de uno. */
-export type LeaderWarning =
+/** Avisos que no bloquean. */
+type LeaderWarning =
   | { kind: "NO_LEADER"; baseId: string }
   | { kind: "MANY_LEADERS"; baseId: string; n: number };
 
 export function leaderWarnings(
-  dayBases: readonly StaffBase[],
+  dayBases: ReadonlyArray<Pick<StaffBase, "id">>,
   desired: readonly DesiredStaffRow[],
 ): LeaderWarning[] {
-  return [...dayBases]
-    .sort((a, b) => a.orderIndex - b.orderIndex)
-    .flatMap((base): LeaderWarning[] => {
-      const leaders = desired.filter((row) => row.baseId === base.id && row.role === "LEADER");
-      if (leaders.length === 0) return [{ kind: "NO_LEADER", baseId: base.id }];
-      if (leaders.length > 1) return [{ kind: "MANY_LEADERS", baseId: base.id, n: leaders.length }];
-      return [];
-    });
+  return dayBases.flatMap((base): LeaderWarning[] => {
+    const leaders = desired.filter((row) => row.baseId === base.id && row.role === "LEADER");
+    if (leaders.length === 0) return [{ kind: "NO_LEADER", baseId: base.id }];
+    if (leaders.length > 1) return [{ kind: "MANY_LEADERS", baseId: base.id, n: leaders.length }];
+    return [];
+  });
 }

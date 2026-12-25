@@ -1,8 +1,7 @@
 import { stripAccents } from "@/shared/lib/accents";
 import { parseCsv } from "@/shared/lib/csv";
 
-// Importación de miembros a un grupo desde un CSV (ADR-036 regla 6): una columna CORREO, o una sola
-// columna de correos sin cabecera; devuelve los correos normalizados, sin repetidos ni vacíos.
+// El CSV de miembros trae una columna `CORREO` o, sin cabecera, una columna de correos (ADR-036).
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,10 +11,10 @@ function normalizeHeader(value: string): string {
 
 export function parseGroupCsv(text: string): string[] {
   const rows = parseCsv(text);
-  if (rows.length === 0) {
+  const [header] = rows;
+  if (!header) {
     return [];
   }
-  const header = rows[0] ?? [];
   let column = header.findIndex((cell) =>
     ["correo", "email", "correo institucional", "e-mail"].includes(normalizeHeader(cell)),
   );

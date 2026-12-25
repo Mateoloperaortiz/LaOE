@@ -1,0 +1,60 @@
+import { routeStops, STOP_STATES } from "@/app/_lib/permanence-stops";
+import type { CommitteeResult } from "@/modules/permanence";
+import { t, tLabels } from "@/shared/copy";
+import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
+import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
+import { Section } from "../../_ui/Section";
+
+// Solo presentación: los números son los mismos del desglose que va debajo.
+
+export function PermanenceRoute({
+  results,
+  committeeNames,
+}: {
+  results: CommitteeResult[];
+  committeeNames: Map<string, string>;
+}) {
+  const states = tLabels("T-4943", STOP_STATES);
+  return (
+    <Section id="ruta-titulo" title={t("T-4942")} gap={4}>
+      {results.map((result) => {
+        const stops = routeStops(result);
+        const reached = result.total >= result.threshold;
+        return (
+          <div key={result.committeeId} className="ruta">
+            {results.length > 1 ? (
+              <p className="font-semibold">{committeeNames.get(result.committeeId) ?? ""}</p>
+            ) : null}
+            <ol className="ruta-camino">
+              {stops.map((stop) => (
+                <li key={stop.key} className="ruta-parada" data-estado={stop.state}>
+                  <span className="ruta-marca" aria-hidden="true">
+                    {stop.state === "done" ? (
+                      <CircleCheckIcon size={20} />
+                    ) : (
+                      <CircleDotIcon size={20} />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold">{stop.label}</span>
+                    <span className="text-secundario text-tinta-secundaria">
+                      {states[stop.state]} · {t("T-4944", { n: stop.achieved, peso: stop.weight })}
+                    </span>
+                  </span>
+                </li>
+              ))}
+              <li className="ruta-parada" data-estado={reached ? "done" : "todo"}>
+                <span className="ruta-marca" aria-hidden="true">
+                  {reached ? <CircleCheckIcon size={20} /> : <CircleDotIcon size={20} />}
+                </span>
+                <span className="font-semibold">
+                  {t("T-4945", { umbral: result.threshold, total: Math.round(result.total) })}
+                </span>
+              </li>
+            </ol>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}

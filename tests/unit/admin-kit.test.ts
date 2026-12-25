@@ -7,6 +7,7 @@ import {
   MULTI_SEPARATOR,
   withLockedFormValues,
 } from "@/shared/admin-kit/types";
+import { formData } from "../helpers/next";
 
 describe("csv", () => {
   it("neutraliza celdas que empiezan como fórmula", () => {
@@ -20,7 +21,7 @@ describe("csv", () => {
   });
   it("entrecomilla y escapa, y agrega BOM y CRLF", () => {
     const csv = toCsv(["nombre", "nota"], [{ nombre: 'Ana "La" Pérez', nota: "a,b\nc" }]);
-    expect(csv.startsWith("﻿")).toBe(true);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain('"Ana ""La"" Pérez","a,b\nc"');
     expect(csv.endsWith("\r\n")).toBe(true);
   });
@@ -34,10 +35,7 @@ describe("formDataToInput", () => {
       { name: "name", label: "Nombre", type: "text" },
       { name: "groups", label: "Grupos", type: "multiselect", lockedOnEdit: true },
     ];
-    const form = new FormData();
-    form.set("kind", "TIPO_CAMBIADO");
-    form.set("name", "Nombre editado");
-    form.append("groups", "ajeno");
+    const form = formData({ kind: "TIPO_CAMBIADO", name: "Nombre editado", groups: "ajeno" });
     const restored = withLockedFormValues(form, fields, {
       eventId: "evento-original",
       kind: "TIPO_ORIGINAL",
@@ -54,13 +52,7 @@ describe("formDataToInput", () => {
   });
 
   it("vacíos a undefined, checkbox a booleano, multiselect a lista, recorta espacios", () => {
-    const form = new FormData();
-    form.set("name", "  Pixel ");
-    form.set("color", "");
-    form.set("flag", "on");
-    form.append("committees", "a");
-    form.append("committees", "b");
-    form.append("committees", "");
+    const form = formData({ name: "  Pixel ", color: "", flag: "on", committees: ["a", "b", ""] });
     const input = formDataToInput(form, [
       { name: "name", label: "n", type: "text" },
       { name: "color", label: "c", type: "color" },

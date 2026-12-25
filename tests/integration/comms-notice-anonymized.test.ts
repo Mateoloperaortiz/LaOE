@@ -1,83 +1,60 @@
-import { inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent } from "@/db/tx";
+import { enqueueEvent, SYSTEM_ACTOR } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { checkinApproved } from "@/domain-events/participation";
 import { permanenceDecided } from "@/domain-events/permanence";
-import {
-  listMessagesFor,
-  saveSubscriptionAs,
-  setMailTransportsForTests,
-  setPushSenderForTests,
-} from "@/modules/comms";
+import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedTerm } from "../factories";
-import { deferred, waitingForLock } from "../helpers/locks";
+import {
+  fcmEndpoint,
+  mailGate,
+  mailInto,
+  subscribeDevice,
+  untilHeld,
+  whileMailHeld,
+} from "../helpers/comms";
+import { freePersons } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
-// Los avisos que no pasaban por `unlessAnonymized` (DT-172, ADR-119 regla 11): el correo del resultado
-// de permanencia (T-202) y todo push, del bus o por evento. Leían a la persona sin retenerla: con dos
-// workers, `person.anonymized` se procesaba entre esa lectura y el registro, su limpieza no encontraba
-// nada y el `message` quedaba para siempre a nombre de alguien anonimizado. El poller es el real: un
-// worker entrega con el proveedor retenido y otro, desde otra llamada, anonimiza y drena.
-
-const admin = { personId: null, ip: null };
-const endpointOf = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
+// El correo del resultado de permanencia (T-202) y todo push cuando la persona se anonimiza
+// mientras salen (ADR-119). `unlessAnonymized` la retiene hasta escribir el registro: sin eso, con
+// dos workers, la limpieza correría antes y el `message` quedaría para siempre a su nombre.
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
-/** Si la prueba la pone, el proveedor no responde hasta que se resuelva. */
-let providerHold: Promise<void> | null = null;
+/** Si la prueba la pone, el proveedor retiene ahí lo que le llega hasta que se suelte. */
+let gate: ReturnType<typeof mailGate> | null = null;
 /** Solo se retiene el push a este dispositivo; `null`, cualquiera. */
 let heldEndpoint: string | null = null;
-let providerBusy = false;
 
 async function throughProvider(endpoint: string | null): Promise<void> {
-  if (providerHold && (heldEndpoint === null || heldEndpoint === endpoint)) {
-    providerBusy = true;
-    await providerHold;
+  if (gate && (heldEndpoint === null || heldEndpoint === endpoint)) {
+    await gate.hold();
   }
 }
 
 async function memberWithDevice(name: string): Promise<string> {
   const personId = await seedMember(`${name}@eafit.edu.co`, { firstName: "Nora" });
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: endpointOf(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
+  await subscribeDevice(personId, fcmEndpoint(name));
   return personId;
 }
 
 /**
  * Dos workers. El primero drena con el proveedor retenido; el segundo, apenas el aviso está saliendo,
- * anonimiza a la persona y drena lo que eso dejó. Cuando el segundo ya hizo lo que podía (terminó, o
- * espera la fila de la persona) se suelta al proveedor y se espera a los dos.
+ * anonimiza a la persona y drena lo que eso dejó.
  */
 async function anonymizeWhileSending(personId: string): Promise<void> {
-  const hold = deferred<void>();
-  providerHold = hold.promise;
-  const sending = drainOutbox();
-  let cleaned = false;
-  let cleaning: Promise<unknown> = Promise.resolve();
-  try {
-    await expect.poll(() => providerBusy).toBe(true);
-    cleaning = anonymizePersonAs(admin, personId)
-      .then(() => drainOutbox())
-      .then(() => {
-        cleaned = true;
-      });
-    await expect.poll(async () => cleaned || (await waitingForLock()) > 0).toBe(true);
-  } finally {
-    hold.resolve();
-  }
-  await Promise.all([sending, cleaning]);
+  gate = mailGate();
+  await whileMailHeld(gate, drainOutbox(), async () => {
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
+    await drainOutbox();
+  });
   await drainOutbox();
 }
 
@@ -99,18 +76,13 @@ describe("avisos mientras la persona se anonimiza", () => {
     await truncateAll();
     mails.length = 0;
     pushes.length = 0;
-    providerHold = null;
+    gate = null;
     heldEndpoint = null;
-    providerBusy = false;
     setMailTransportsForTests({
-      primary: {
-        name: "resend",
-        send: async (mail) => {
-          await throughProvider(null);
-          mails.push(mail);
-          return { id: `re_${mails.length}` };
-        },
-      },
+      primary: mailInto(mails, async (_mail, call) => {
+        await throughProvider(null);
+        return `re_${call}`;
+      }),
       overflow: null,
     });
     setPushSenderForTests(async (subscription) => {
@@ -158,7 +130,7 @@ describe("avisos mientras la persona se anonimiza", () => {
 
     await anonymizeWhileSending(personId);
 
-    expect(pushes).toEqual([endpointOf("puntos.en.vuelo")]);
+    expect(pushes).toEqual([fcmEndpoint("puntos.en.vuelo")]);
     expect(await listMessagesFor(personId)).toEqual([]);
   });
 
@@ -169,7 +141,7 @@ describe("avisos mientras la persona se anonimiza", () => {
     const personId = await memberWithDevice("puntos.tarde");
     await requestDeletionAs({ personId, ip: null });
     await enqueueEvent(getDb(), pointsApproved(personId, termId));
-    await anonymizePersonAs(admin, personId);
+    await anonymizePersonAs(SYSTEM_ACTOR, personId);
 
     await drainOutbox();
 
@@ -195,28 +167,19 @@ describe("avisos mientras la persona se anonimiza", () => {
       }),
     );
     await warmPool(6);
-    const hold = deferred<void>();
-    providerHold = hold.promise;
-    heldEndpoint = endpointOf("segunda");
+    gate = mailGate();
+    heldEndpoint = fcmEndpoint("segunda");
     const sending = drainOutbox();
     let free: string[] = [];
     try {
-      await expect.poll(() => providerBusy).toBe(true);
-      // Las filas que otra transacción puede tomar ahora mismo: las retenidas no aparecen.
-      free = await getDb().transaction(async (tx) => {
-        const rows = await tx
-          .select({ id: person.id })
-          .from(person)
-          .where(inArray(person.id, [first, second, third]))
-          .for("update", { skipLocked: true });
-        return rows.map((row) => row.id);
-      });
+      await untilHeld(gate, sending);
+      free = await freePersons([first, second, third]);
     } finally {
-      hold.resolve();
+      gate.release();
     }
     await sending;
 
     expect(free.sort()).toEqual([first, third].sort());
-    expect(pushes).toEqual(["primera", "segunda", "tercera"].map(endpointOf));
+    expect(pushes).toEqual(["primera", "segunda", "tercera"].map(fcmEndpoint));
   });
 });

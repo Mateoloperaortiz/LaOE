@@ -1,50 +1,39 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { workGroupsResource } from "@/modules/permanence/admin";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { DoneNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
 
-// Grupos de trabajo por el kit (ADR-036 regla 6) más la siembra de los comités de trabajo del término.
-
 export const metadata: Metadata = { title: workGroupsResource.names.plural };
-
-type Search = Record<string, string | string[] | undefined>;
 
 export default async function Page({ searchParams }: PageProps<"/admin/permanencia/grupos">) {
   await requireAdminActor("/admin/permanencia/grupos");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
-  const sembrados = single(search.sembrados);
-  const termino = single(search.termino);
-  const [, sembrar] = tList("T-746");
+  const search = await searchParams;
+  const { term } = await resolveTerm(search.termId);
+  const createdCount = single(search.sembrados);
   return (
     <div className="flex flex-col gap-8">
       <ResourcePage resource={workGroupsResource} searchParams={search} />
       {term ? (
-        <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
-          {sembrados ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {t("T-756", { n: sembrados, término: termino })}
-            </output>
-          ) : null}
-          <ActionForm action={seedWorkCommitteesAction} className="flex items-center gap-2">
-            <AdminFormBody>
-              <input type="hidden" name="termId" value={term.id} />
-              <AdminSubmitButton
-                type="submit"
-                className="boton-secundario min-h-9 px-3 py-1 text-sm"
-              >
-                {sembrar} · {term.code}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+        <section className="flex flex-wrap items-center gap-3 rounded-cartel border border-borde bg-fondo p-4">
+          <DoneNotice look="box">
+            {createdCount ? t("T-756", { n: createdCount, término: single(search.termino) }) : null}
+          </DoneNotice>
+          <RecordForm
+            action={seedWorkCommitteesAction}
+            className="flex items-center gap-2"
+            hidden={{ termId: term.id }}
+          >
+            <SubmitButton className="boton-secundario">
+              {tList("T-746")[1]} · {term.code}
+            </SubmitButton>
+          </RecordForm>
         </section>
       ) : null}
     </div>

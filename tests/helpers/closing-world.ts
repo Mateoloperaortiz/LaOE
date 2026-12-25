@@ -4,6 +4,7 @@ import { recordSanctionAs, revokeSanctionAs } from "@/modules/people";
 import { grantManualCreditAs, listClosingRows, recomputeSnapshots } from "@/modules/permanence";
 import { closeTermPoints } from "@/modules/terms";
 import {
+  seedAppointment,
   seedCheckIn,
   seedCommittee,
   seedCommitteeMembership,
@@ -15,12 +16,8 @@ import {
   seedTerm,
 } from "../factories";
 
-// El mundo del cierre de permanencia que comparten las pruebas del motivo de una decisión (DT-392) y las
-// de la causal de la baja (DT-398): un término vencido, un comité con su tabla y una asamblea celebrada,
-// y los comandos de verdad con que GH cambia los hechos de una persona después de confirmar.
-
-/** ADMIN desde la Persona 360: declara su alcance, sin restricción de tipo ni de comité. */
-const asAdmin = { by: "ADMIN" } as const;
+/** GH sanciona por su cargo de la VP de Gestión Humana en el término vigente (ADR-196). */
+const asGh = { by: "GH" } as const;
 
 /** Cómo llega la persona a su comité: cumple, queda en la banda de prueba o queda fuera de ella. */
 type Level = "MEETS" | "BAND" | "BELOW";
@@ -36,7 +33,7 @@ export interface Profile {
   level: Level;
   /** Fue a la única asamblea ordinaria celebrada; quien no fue la tiene perdida. */
   attends?: boolean;
-  /** Llega al cierre con una falta grave más un llamado de atención vivos (Regl. art. 69). */
+  /** Llega al cierre con una falta grave más un llamado de atención vivos (Regl. art. 70). */
   sanctioned?: boolean;
   /** Ingresó en el término del cierre: tiene la inducción pendiente y lo obligatorio sin cumplir. */
   isNew?: boolean;
@@ -53,6 +50,7 @@ export async function closingWorld() {
   const a3 = await seedCommittee("a3", "A3");
   const gh = await seedPerson("gh.motivo-guardado@eafit.edu.co");
   await seedMembership(gh, previous);
+  await seedAppointment(gh, await seedTerm(), "VP_GH");
   const actor = { personId: gh, ip: null };
   const rules = [
     await seedRule(termId, "eventos", {
@@ -82,20 +80,16 @@ export async function closingWorld() {
 
   /** Una falta grave más un llamado de atención: la advertencia de expulsión. Devuelve la falta grave. */
   async function sanction(personId: string): Promise<string> {
-    const recorded: string[] = [];
-    for (const [kind, occurredOn] of [
-      ["MAJOR", "2024-10-01"],
-      ["WARNING", "2024-10-20"],
-    ] as const) {
-      const { id } = await recordSanctionAs(
+    const record = (kind: "MAJOR" | "WARNING", occurredOn: string) =>
+      recordSanctionAs(
         actor,
         personId,
         { termId, kind, cause: "Sanción sembrada para el cierre de permanencia", occurredOn },
-        asAdmin,
+        asGh,
       );
-      recorded.push(id);
-    }
-    return recorded[0] as string;
+    const major = await record("MAJOR", "2024-10-01");
+    await record("WARNING", "2024-10-20");
+    return major.id;
   }
 
   async function member(email: string, profile: Profile): Promise<string> {
@@ -121,7 +115,7 @@ export async function closingWorld() {
     return personId;
   }
 
-  /** GH le revoca la falta grave: sin ella no hay advertencia de expulsión. */
+  /** Sin la falta grave no hay advertencia de expulsión. */
   async function revokeMajor(personId: string): Promise<void> {
     const sanctionId = majorSanctions.get(personId);
     if (!sanctionId) {
@@ -132,11 +126,11 @@ export async function closingWorld() {
       personId,
       sanctionId,
       "Descargos aceptados después de confirmar",
-      asAdmin,
+      asGh,
     );
   }
 
-  /** GH le ajusta el requisito: ya no se le exige ninguna asamblea, y la que faltó deja de estar perdida. */
+  /** Ya no se le exige ninguna asamblea, y la que faltó deja de estar perdida. */
   async function adjustRequirement(personId: string): Promise<void> {
     await adjustRequirementAs(actor, {
       termId,
@@ -148,7 +142,6 @@ export async function closingWorld() {
     });
   }
 
-  /** GH deja a la persona en otro nivel de su comité, con el comando de los créditos manuales. */
   async function setLevel(personId: string, level: Level): Promise<void> {
     for (const [index, value] of CREDITS[level].entries()) {
       await grantManualCreditAs(actor, {
@@ -160,13 +153,12 @@ export async function closingWorld() {
     }
   }
 
-  /** Los puntos del término quedan cerrados, que es lo que el cierre pide para confirmar decisiones. */
+  /** El cierre pide los puntos cerrados para confirmar decisiones. */
   async function closePoints(): Promise<void> {
     await recomputeSnapshots(termId);
     await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, termId));
   }
 
-  /** La fila del cierre de una persona: lo que hoy se le propone y lo que quedó confirmado. */
   async function closingRow(personId: string) {
     const { rows } = await listClosingRows(termId);
     const row = rows.find((item) => item.personId === personId);
@@ -176,13 +168,11 @@ export async function closingWorld() {
     return row;
   }
 
-  /** El motivo con que el cierre propone hoy: el de su comité y el de la persona. */
   async function proposedReasons(personId: string) {
     const row = await closingRow(personId);
     return { committee: row.committees[0]?.reason, person: row.personReason };
   }
 
-  /** El motivo de la propuesta que quedó guardado con la decisión de su comité y con la de la persona. */
   async function savedReasons(personId: string) {
     const row = await closingRow(personId);
     return {

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tLabels, tList } from "@/shared/copy";
 import {
   appointment,
   committee,
@@ -9,30 +9,47 @@ import {
   macroeventRole,
   person,
 } from "../schema";
-import { APPOINTMENT_KINDS, editionLabelsFor } from "./appointments";
+import { APPOINTMENT_KINDS, BOARD_SEATS } from "./appointment-kinds";
+import { withEditionLabels } from "./appointments";
 import { blockedBenefits } from "./benefits";
-import { BOARD_KINDS } from "./inhabilities";
+import { assignedRoleLabel } from "./committee-direction-pure";
 
-// Horario preferencial (Regl. art. 73; ADR-060 regla 13): junta, mesas directivas (máximo seis por
-// comité, titulares antes que codirecciones) y directores de macroevento del término. Es un exporte
-// con datos personales: correo institucional para acreditarlo ante la Universidad.
+// Horario preferencial (Regl. art. 73; ADR-060): junta, mesas directivas (máximo seis por comité,
+// titulares antes que codirecciones) y directores de macroevento del término. Es un exporte con
+// datos personales: correo institucional para acreditarlo ante la Universidad.
 
-/** Máximo de personas con horario preferencial por CIC o CE (Regl. art. 73). */
-export const MAX_PREFERENTIAL_PER_COMMITTEE = 6;
+const MAX_PREFERENTIAL_PER_COMMITTEE = 6;
+
+const KIND_ORDER = ["BOARD", "COMMITTEE", "MACROEVENT"] as const;
 
 export interface PreferentialRow {
   id: string;
   personId: string;
   name: string;
   email: string;
-  kind: "BOARD" | "COMMITTEE" | "MACROEVENT";
+  kind: (typeof KIND_ORDER)[number];
   scope: string;
   roleLabel: string;
 }
 
+/** De la mesa de cada comité, las primeras seis personas, una sola vez cada una. */
+function withinCommitteeCap<Row extends { committeeId: string; personId: string }>(
+  rows: readonly Row[],
+): Row[] {
+  const perCommittee = new Map<string, Set<string>>();
+  return rows.filter((row) => {
+    const seen = perCommittee.get(row.committeeId) ?? new Set<string>();
+    if (seen.has(row.personId) || seen.size >= MAX_PREFERENTIAL_PER_COMMITTEE) {
+      return false;
+    }
+    seen.add(row.personId);
+    perCommittee.set(row.committeeId, seen);
+    return true;
+  });
+}
+
 export async function listPreferentialSchedule(termId: string): Promise<PreferentialRow[]> {
   const db = getDb();
-  const [, , , , , junta] = tList("T-2323");
   const [appointments, roles] = await Promise.all([
     db
       .select({
@@ -51,7 +68,7 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
       .where(
         and(
           eq(appointment.termId, termId),
-          inArray(appointment.kind, [...BOARD_KINDS, "MACROEVENT_DIRECTOR"]),
+          inArray(appointment.kind, [...BOARD_SEATS, "MACROEVENT_DIRECTOR"]),
         ),
       ),
     db
@@ -83,63 +100,50 @@ export async function listPreferentialSchedule(termId: string): Promise<Preferen
         asc(committeeRole.sortOrder),
       ),
   ]);
-  const editions = await editionLabelsFor(appointments.map((row) => row.editionId));
   const blocked = await blockedBenefits(
     [...new Set([...appointments, ...roles].map((row) => row.personId))],
     termId,
   );
   const boardLabels = tLabels("T-444", APPOINTMENT_KINDS);
-  const rows: PreferentialRow[] = appointments
-    .filter((row) => !blocked.has(row.personId))
-    .map((row) => ({
-      id: row.id,
-      personId: row.personId,
-      name: row.name ?? "",
-      email: row.email,
-      kind: row.kind === "MACROEVENT_DIRECTOR" ? "MACROEVENT" : "BOARD",
-      scope:
-        row.kind === "MACROEVENT_DIRECTOR"
-          ? row.editionId
-            ? (editions.get(row.editionId) ?? "")
-            : ""
-          : (junta ?? ""),
-      roleLabel:
-        row.kind === "MACROEVENT_DIRECTOR"
-          ? row.coDirector
-            ? t("T-2144", { cargo: row.roleLabel ?? "" })
-            : (row.roleLabel ?? "")
-          : (boardLabels[row.kind] ?? row.kind),
-    }));
-  // Mesa directiva: máximo seis personas por comité, una sola vez cada una.
-  const perCommittee = new Map<string, Set<string>>();
-  for (const row of roles) {
-    if (blocked.has(row.personId)) continue;
-    const seen = perCommittee.get(row.committeeId) ?? new Set<string>();
-    if (seen.has(row.personId) || seen.size >= MAX_PREFERENTIAL_PER_COMMITTEE) {
-      continue;
-    }
-    seen.add(row.personId);
-    perCommittee.set(row.committeeId, seen);
-    rows.push({
+  const isAllowed = (row: { personId: string }) => !blocked.has(row.personId);
+  const allowed = await withEditionLabels(appointments.filter(isAllowed));
+  const appointed = allowed.map((row): PreferentialRow => {
+    const holder = { id: row.id, personId: row.personId, name: row.name ?? "", email: row.email };
+    return row.kind === "MACROEVENT_DIRECTOR"
+      ? {
+          ...holder,
+          kind: "MACROEVENT",
+          scope: row.editionLabel ?? "",
+          roleLabel: assignedRoleLabel(row.roleLabel ?? "", row.coDirector),
+        }
+      : {
+          ...holder,
+          kind: "BOARD",
+          scope: preferentialKindLabel("BOARD"),
+          roleLabel: boardLabels[row.kind] ?? row.kind,
+        };
+  });
+  const seated = withinCommitteeCap(roles.filter(isAllowed)).map(
+    (row): PreferentialRow => ({
       id: row.id,
       personId: row.personId,
       name: row.name ?? "",
       email: row.email,
       kind: "COMMITTEE",
       scope: row.committeeName,
-      roleLabel: row.coDirector ? t("T-2144", { cargo: row.roleLabel }) : row.roleLabel,
-    });
-  }
-  return rows.sort(
+      roleLabel: assignedRoleLabel(row.roleLabel, row.coDirector),
+    }),
+  );
+  return [...appointed, ...seated].sort(
     (a, b) =>
-      ["BOARD", "COMMITTEE", "MACROEVENT"].indexOf(a.kind) -
-        ["BOARD", "COMMITTEE", "MACROEVENT"].indexOf(b.kind) ||
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
       a.scope.localeCompare(b.scope, "es") ||
       a.name.localeCompare(b.name, "es"),
   );
 }
 
 export function preferentialKindLabel(kind: PreferentialRow["kind"]): string {
-  const [, , , , , junta, mesa, macro] = tList("T-2323");
-  return (kind === "BOARD" ? junta : kind === "COMMITTEE" ? mesa : macro) ?? kind;
+  const [, , , , , board, committeeDirection, macroevent] = tList("T-2323");
+  if (kind === "BOARD") return board;
+  return kind === "COMMITTEE" ? committeeDirection : macroevent;
 }

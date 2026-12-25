@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   addCardNoteAs,
   admitFromCardAs,
@@ -13,7 +14,6 @@ import {
 } from "@/modules/crm";
 import { card, interaction, pipelineStage, task } from "@/modules/crm/schema";
 import { membership } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCard,
@@ -23,15 +23,13 @@ import {
   seedPipeline,
   seedTerm,
 } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (b), ADR-122 regla 1: la página de un pipeline edita sus tarjetas, da de alta desde
-// ellas y mueve o borra sus etapas. Los cuatro comandos reciben el pipeline de la página y lo
-// comprueban: la tarjeta o la etapa de otro pipeline responde como una que no existe (T-032).
-// La nota y la tarea de una tarjeta van por sus propios comandos, que reciben la tarjeta y el
-// pipeline: el sujeto, que es en cuya ficha queda lo escrito, lo lee el comando de la tarjeta.
+// Los comandos de la página de un pipeline reciben ese pipeline y lo comprueban (ADR-122): la tarjeta
+// o la etapa de otro responde como una que no existe (T-032). El sujeto en cuya ficha quedan la nota y
+// la tarea lo lee el comando de la tarjeta, no quien llama.
 
-const admin = { personId: null, ip: null };
 const TITLE = "Tarjeta ajena";
 const NOTE = "Llamar antes del viernes";
 const TASK = cardTaskInputSchema.parse({ title: "Pedir la carta de intención" });
@@ -104,35 +102,31 @@ async function notesAndTasks() {
   };
 }
 
-async function audits(): Promise<number> {
-  return (await getDb().select({ id: auditLog.id }).from(auditLog)).length;
-}
-
 describe("las tarjetas y las etapas desde la página de su pipeline", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("editar desde un pipeline la tarjeta de otro responde como si no existiera y no la cambia", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(
-      updateCardAs(admin, f.cardId, cardUpdateSchema.parse({ title: "Cambiada" }), {
+      updateCardAs(SYSTEM_ACTOR, f.cardId, cardUpdateSchema.parse({ title: "Cambiada" }), {
         pipelineId: f.page.id,
       }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await cardOf(f.cardId)).toEqual({ title: TITLE, stageId: f.firstStage });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("dar de alta desde un pipeline con la tarjeta de otro no admite a nadie", async () => {
     const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     await expect(
       admitFromCardAs(
-        admin,
+        SYSTEM_ACTOR,
         f.cardId,
         { termId: f.termId, committeeIds: [f.a3] },
         { pipelineId: f.page.id },
@@ -143,45 +137,45 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
       await getDb().select().from(membership).where(eq(membership.personId, f.personId)),
     ).toEqual([]);
     expect(await cardOf(f.cardId)).toEqual({ title: TITLE, stageId: f.firstStage });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("dejar una nota desde un pipeline en la tarjeta de otro responde como si no existiera y no escribe en la ficha de su persona ni de su organización", async () => {
     const f = await setup();
-    const before = await audits();
-
-    for (const cardId of [f.cardId, f.organizationCardId]) {
-      await expect(addCardNoteAs(admin, cardId, NOTE, { pipelineId: f.page.id })).rejects.toThrow(
-        t("T-032"),
-      );
-    }
-
-    expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
-    expect(await audits()).toBe(before);
-  });
-
-  it("abrir una tarea desde un pipeline sobre la tarjeta de otro responde como si no existiera y no la crea", async () => {
-    const f = await setup();
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
     for (const cardId of [f.cardId, f.organizationCardId]) {
       await expect(
-        createCardTaskAs(admin, cardId, TASK, { pipelineId: f.page.id }),
+        addCardNoteAs(SYSTEM_ACTOR, cardId, NOTE, { pipelineId: f.page.id }),
       ).rejects.toThrow(t("T-032"));
     }
 
     expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
+  });
+
+  it("abrir una tarea desde un pipeline sobre la tarjeta de otro responde como si no existiera y no la crea", async () => {
+    const f = await setup();
+    const before = (await writtenRows()).audits;
+
+    for (const cardId of [f.cardId, f.organizationCardId]) {
+      await expect(
+        createCardTaskAs(SYSTEM_ACTOR, cardId, TASK, { pipelineId: f.page.id }),
+      ).rejects.toThrow(t("T-032"));
+    }
+
+    expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("la nota y la tarea de una tarjeta que no existe tampoco entran", async () => {
     const f = await setup();
 
     await expect(
-      addCardNoteAs(admin, "tarjeta-que-no-existe", NOTE, { pipelineId: f.page.id }),
+      addCardNoteAs(SYSTEM_ACTOR, "tarjeta-que-no-existe", NOTE, { pipelineId: f.page.id }),
     ).rejects.toThrow(t("T-032"));
     await expect(
-      createCardTaskAs(admin, "tarjeta-que-no-existe", TASK, { pipelineId: f.page.id }),
+      createCardTaskAs(SYSTEM_ACTOR, "tarjeta-que-no-existe", TASK, { pipelineId: f.page.id }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await notesAndTasks()).toEqual({ notes: [], tasks: [] });
@@ -192,7 +186,7 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     const order = await stagesOf(f);
 
     await expect(
-      moveStageAs(admin, order[1] ?? "", "up", { pipelineId: f.page.id }),
+      moveStageAs(SYSTEM_ACTOR, order[1] ?? "", "up", { pipelineId: f.page.id }),
     ).rejects.toThrow(t("T-032"));
 
     expect(await stagesOf(f)).toEqual(order);
@@ -201,14 +195,14 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
   it("borrar desde un pipeline la etapa de otro no la borra", async () => {
     const f = await setup();
     const order = await stagesOf(f);
-    const before = await audits();
+    const before = (await writtenRows()).audits;
 
-    await expect(deleteStageAs(admin, order[1] ?? "", { pipelineId: f.page.id })).rejects.toThrow(
-      t("T-032"),
-    );
+    await expect(
+      deleteStageAs(SYSTEM_ACTOR, order[1] ?? "", { pipelineId: f.page.id }),
+    ).rejects.toThrow(t("T-032"));
 
     expect(await stagesOf(f)).toEqual(order);
-    expect(await audits()).toBe(before);
+    expect((await writtenRows()).audits).toBe(before);
   });
 
   it("sin el pipeline de la página ninguno de los seis hace nada", async () => {
@@ -218,15 +212,33 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     for (const scope of [undefined, null, {}, { pipelineId: "" }]) {
       const missing = scope as never;
       await expect(
-        updateCardAs(admin, f.cardId, cardUpdateSchema.parse({ title: "Cambiada" }), missing),
+        updateCardAs(
+          SYSTEM_ACTOR,
+          f.cardId,
+          cardUpdateSchema.parse({ title: "Cambiada" }),
+          missing,
+        ),
       ).rejects.toThrow(t("T-032"));
       await expect(
-        admitFromCardAs(admin, f.cardId, { termId: f.termId, committeeIds: [f.a3] }, missing),
+        admitFromCardAs(
+          SYSTEM_ACTOR,
+          f.cardId,
+          { termId: f.termId, committeeIds: [f.a3] },
+          missing,
+        ),
       ).rejects.toThrow(t("T-032"));
-      await expect(moveStageAs(admin, order[1] ?? "", "up", missing)).rejects.toThrow(t("T-032"));
-      await expect(deleteStageAs(admin, order[1] ?? "", missing)).rejects.toThrow(t("T-032"));
-      await expect(addCardNoteAs(admin, f.cardId, NOTE, missing)).rejects.toThrow(t("T-032"));
-      await expect(createCardTaskAs(admin, f.cardId, TASK, missing)).rejects.toThrow(t("T-032"));
+      await expect(moveStageAs(SYSTEM_ACTOR, order[1] ?? "", "up", missing)).rejects.toThrow(
+        t("T-032"),
+      );
+      await expect(deleteStageAs(SYSTEM_ACTOR, order[1] ?? "", missing)).rejects.toThrow(
+        t("T-032"),
+      );
+      await expect(addCardNoteAs(SYSTEM_ACTOR, f.cardId, NOTE, missing)).rejects.toThrow(
+        t("T-032"),
+      );
+      await expect(createCardTaskAs(SYSTEM_ACTOR, f.cardId, TASK, missing)).rejects.toThrow(
+        t("T-032"),
+      );
     }
 
     expect(await cardOf(f.cardId)).toEqual({ title: TITLE, stageId: f.firstStage });
@@ -238,10 +250,10 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     const f = await setup();
     const order = await stagesOf(f);
 
-    await updateCardAs(admin, f.cardId, cardUpdateSchema.parse({ title: "Corregida" }), {
+    await updateCardAs(SYSTEM_ACTOR, f.cardId, cardUpdateSchema.parse({ title: "Corregida" }), {
       pipelineId: f.other.id,
     });
-    await moveStageAs(admin, order[1] ?? "", "up", { pipelineId: f.other.id });
+    await moveStageAs(SYSTEM_ACTOR, order[1] ?? "", "up", { pipelineId: f.other.id });
 
     expect((await cardOf(f.cardId))?.title).toBe("Corregida");
     expect(await stagesOf(f)).toEqual([order[1], order[0], ...order.slice(2)]);
@@ -251,10 +263,10 @@ describe("las tarjetas y las etapas desde la página de su pipeline", () => {
     const f = await setup();
     const scope = { pipelineId: f.other.id };
 
-    await addCardNoteAs(admin, f.cardId, NOTE, scope);
-    await addCardNoteAs(admin, f.organizationCardId, NOTE, scope);
-    await createCardTaskAs(admin, f.cardId, TASK, scope);
-    await createCardTaskAs(admin, f.organizationCardId, TASK, scope);
+    await addCardNoteAs(SYSTEM_ACTOR, f.cardId, NOTE, scope);
+    await addCardNoteAs(SYSTEM_ACTOR, f.organizationCardId, NOTE, scope);
+    await createCardTaskAs(SYSTEM_ACTOR, f.cardId, TASK, scope);
+    await createCardTaskAs(SYSTEM_ACTOR, f.organizationCardId, TASK, scope);
 
     expect(await notesAndTasks()).toEqual({
       notes: [

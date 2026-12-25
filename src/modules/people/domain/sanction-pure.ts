@@ -1,71 +1,42 @@
-import { addDays } from "@/shared/lib/dates-pure";
+import { addDays, addMonths, addYears } from "@/shared/lib/dates-pure";
+import type { sanction } from "../schema";
 
-// Faltas y sanciones sin I/O (Regl. cap. 9 y Anexo 1; ADR-060 regla 6): duraciones, vigencia,
-// suspensión de derechos y la advertencia de expulsión que el cierre convierte en propuesta.
+// Faltas y sanciones del Reglamento (cap. 9 y Anexo 1; ADR-060), sin I/O.
 
-export type SanctionKind = "WARNING" | "MINOR" | "MAJOR" | "SUSPENSION" | "OFFICE_BAN";
+export const SANCTION_KINDS = ["WARNING", "MINOR", "MAJOR", "SUSPENSION", "OFFICE_BAN"] as const;
 
-export const SANCTION_KINDS = [
-  "WARNING",
-  "MINOR",
-  "MAJOR",
-  "SUSPENSION",
-  "OFFICE_BAN",
-] as const satisfies readonly SanctionKind[];
+export type SanctionKind = (typeof SANCTION_KINDS)[number];
 
 /**
- * Lo que registra la dirección de un comité (Regl. art. 70 par. 2; ADR-060 regla 6): la suspensión y
- * la inhabilidad las decide GH (Regl. art. 59, 63 y 64).
+ * Lo que registra la dirección de un comité (Regl. art. 70 par. 2; ADR-060): la suspensión y la
+ * inhabilidad las decide GH (Regl. art. 59, 63 y 64).
  */
 export const COMMITTEE_SANCTION_KINDS: readonly SanctionKind[] = ["WARNING", "MINOR", "MAJOR"];
 
 /**
- * Desde dónde se registra una sanción: el alcance que autorizó `src/app` y que todo llamador declara
- * (ADR-072 regla 1; ADR-112). ADMIN, desde la Persona 360, sin restricción de tipo ni de comité; o la
- * dirección de un comité en un término.
+ * Desde dónde se registra una sanción, que todo llamador declara (ADR-112): quien decide por la VP de
+ * Gestión Humana, sin restricción de tipo ni de comité, o la dirección de un comité en un término.
  */
-export type SanctionScope =
-  | { by: "ADMIN" }
-  | { by: "COMMITTEE"; committeeId: string; termId: string };
+export type SanctionScope = { by: "GH" } | { by: "COMMITTEE"; committeeId: string; termId: string };
 
 /** Días calendario de suspensión de derechos y beneficios (Regl. art. 70.1 y 70.2). */
 export const SUSPENSION_DAYS: Partial<Record<SanctionKind, number>> = { WARNING: 7, MINOR: 20 };
 
 /** Una suspensión explícita no supera un mes calendario (Regl. art. 59). */
-export const MAX_SUSPENSION_MONTHS = 1;
+const MAX_SUSPENSION_MONTHS = 1;
 
 /** Toda falta vence al año de asignada (Regl. art. 70 par. 3); la inhabilidad dura un año (art. 63 y 64). */
-export const VALIDITY_YEARS = 1;
+const VALIDITY_YEARS = 1;
 
 export interface SanctionLike {
   kind: SanctionKind;
+  /** Solo la avalada tiene efecto; sin estado se toma como avalada, porque esas lecturas ya filtran. */
+  status?: (typeof sanction.$inferSelect)["status"];
   occurredOn: string;
   suspendedFrom: string | null;
   suspendedUntil: string | null;
   expiresOn: string;
   revokedAt: Date | null;
-}
-
-function fromKey(key: string): Date {
-  return new Date(`${key}T00:00:00Z`);
-}
-
-export function dayKeyOf(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-export function addMonths(key: string, months: number): string {
-  const date = fromKey(key);
-  const day = date.getUTCDate();
-  date.setUTCDate(1);
-  date.setUTCMonth(date.getUTCMonth() + months);
-  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  date.setUTCDate(Math.min(day, lastDay));
-  return dayKeyOf(date);
-}
-
-export function addYears(key: string, years: number): string {
-  return addMonths(key, years * 12);
 }
 
 export interface DerivedDates {
@@ -101,28 +72,30 @@ export function deriveDates(
   return { suspendedFrom: occurredOn, suspendedUntil: addDays(occurredOn, days), expiresOn };
 }
 
-/** Viva: no revocada y sin vencer al día dado. */
+/** Viva: avalada, no revocada y sin vencer al día dado. */
 export function isLive(item: SanctionLike, onKey: string): boolean {
-  return item.revokedAt === null && item.occurredOn <= onKey && item.expiresOn >= onKey;
+  return (
+    (item.status ?? "APPROVED") === "APPROVED" &&
+    item.revokedAt === null &&
+    item.occurredOn <= onKey &&
+    item.expiresOn >= onKey
+  );
 }
 
 /** Derechos y beneficios suspendidos ese día: hasta cuándo, o nulo. */
 export function suspendedUntil(items: ReadonlyArray<SanctionLike>, onKey: string): string | null {
-  const ends = items
-    .filter(
-      (item) =>
-        isLive(item, onKey) &&
-        item.suspendedFrom !== null &&
-        item.suspendedUntil !== null &&
-        item.suspendedFrom <= onKey &&
-        onKey <= item.suspendedUntil,
-    )
-    .map((item) => item.suspendedUntil as string)
-    .sort();
-  return ends.at(-1) ?? null;
+  const ends = items.flatMap((item) =>
+    isLive(item, onKey) &&
+    item.suspendedFrom !== null &&
+    item.suspendedUntil !== null &&
+    item.suspendedFrom <= onKey &&
+    onKey <= item.suspendedUntil
+      ? [item.suspendedUntil]
+      : [],
+  );
+  return ends.sort().at(-1) ?? null;
 }
 
-/** Inhabilitado para cargos directivos ese día (Regl. art. 63 y 64). */
 export function hasOfficeBan(items: ReadonlyArray<SanctionLike>, onKey: string): boolean {
   return items.some((item) => item.kind === "OFFICE_BAN" && isLive(item, onKey));
 }
@@ -133,9 +106,14 @@ export function expulsionWarning(items: ReadonlyArray<SanctionLike>, onKey: stri
   return live.some((item) => item.kind === "MAJOR") && live.length >= 2;
 }
 
-export type SanctionState = "LIVE" | "EXPIRED" | "REVOKED";
+/** En el orden de T-2243. */
+export const SANCTION_STATES = ["LIVE", "EXPIRED", "REVOKED", "PENDING", "REJECTED"] as const;
+export type SanctionState = (typeof SANCTION_STATES)[number];
 
 export function sanctionState(item: SanctionLike, onKey: string): SanctionState {
+  if (item.status === "PENDING" || item.status === "REJECTED") {
+    return item.status;
+  }
   if (item.revokedAt !== null) {
     return "REVOKED";
   }

@@ -1,26 +1,14 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
-// La pantalla de error de cada área (ADR-122 regla 19): un error en una página de /admin o de /app se
-// muestra dentro del área, con su navegación. No hay una ruta de prueba que lance al renderizar: el
-// error se provoca con lo que hoy sí cae a la pantalla de error, un formulario directo cuya acción no
-// llega a la casa (DT-256, inciso a, que espera la decisión abierta 47). Cuando esos formularios
-// aguanten el rechazo, este spec necesita otro disparador.
-//
-// Cada área lleva dos casos de «Intentar de nuevo». Con la red de vuelta, la página vuelve. Con la red
-// todavía caída, también: el botón llama `reset`, que vuelve a pintar lo que el navegador ya tenía y no
-// le pide nada a la casa. Ese segundo caso es una caracterización de lo que pasa hoy, no una regla
-// (DT-333, inciso c): qué tiene que hacer el botón sin red no lo decidió nadie y roza las decisiones
-// abiertas 42 y 47. El `retry` de Next sí le pide la página a la casa, y sin red eso termina en una
-// navegación del navegador: cambiar a `retry` pone en rojo ese caso, y así tiene que ser hasta que
-// alguien lo decida.
+// La pantalla de error de cada área (ADR-122). Ninguna ruta de prueba lanza al renderizar: el error
+// se provoca con un formulario directo cuya acción no llega a la casa; si esos formularios llegan a
+// aguantar el rechazo, hace falta otro disparador. El caso con la red caída fija lo que pasa hoy,
+// no una regla: `reset` repinta sin pedir la página, y cambiar al `retry` de Next lo pone en rojo.
 
 const [headline] = t("T-033").split(". ");
 const TITLE = "e2e-Error por área";
@@ -59,9 +47,7 @@ async function dropNetwork(page: Page): Promise<string[]> {
 
 /** La página de una ocasión abierta en /admin y el botón de su formulario directo. */
 async function openOccasion(page: Page): Promise<{ content: Locator; submit: Locator }> {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: "e2eerror01",
@@ -73,7 +59,6 @@ async function openOccasion(page: Page): Promise<{ content: Locator; submit: Loc
     checkInOpensAt: new Date(now - 3_600_000),
     checkInClosesAt: new Date(now + 3_600_000),
   });
-  await closeDb();
 
   await page.goto(`/admin/ocasiones/${row.id}`);
   const content = page.locator("#admin-content");
@@ -131,7 +116,7 @@ test.describe("/admin", () => {
 
     await expect(content.getByRole("heading", { level: 1 })).toHaveText(`${headline}.`);
     await expect(page.locator(".admin-navigation:visible").first()).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.unroute("**/admin/ocasiones/**");
     await content.getByRole("button", { name: t("T-230"), exact: true }).click();
@@ -165,7 +150,7 @@ test.describe("/app", () => {
 
     await expect(content.getByRole("heading", { level: 1 })).toHaveText(`${headline}.`);
     await expect(page.getByRole("navigation", { name: t("T-1663"), exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.unroute("**/app/ajustes**");
     await content.getByRole("button", { name: t("T-230"), exact: true }).click();

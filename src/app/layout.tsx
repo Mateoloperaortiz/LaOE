@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { getEnv } from "@/env";
-import { fontContenido, fontTitulos } from "@/shared/brand";
+import { fontDisplay, fontSans } from "@/shared/brand";
+import { THEME_STORAGE_KEY } from "@/shared/brand/theme";
 import { t } from "@/shared/copy";
 import "./globals.css";
 
-// Metadata base del sitio (ADR-033): metadataBase desde APP_URL y noindex salvo PUBLIC_INDEXING.
 export async function generateMetadata(): Promise<Metadata> {
   const env = getEnv();
   return {
@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t("T-001"), template: `%s · ${t("T-001")}` },
     description: t("T-003"),
     openGraph: { siteName: t("T-001"), locale: "es_CO", type: "website" },
-    // PWA (ADR-038 regla 4): manifest, ícono de iOS y título de la app instalada.
     manifest: "/manifest.webmanifest",
     appleWebApp: { capable: true, title: t("T-1173"), statusBarStyle: "default" },
     // Con `icons` explícitos Next descarta los íconos por archivo: el favicon de `icon.svg` va aquí.
@@ -33,7 +32,7 @@ export const viewport: Viewport = {
 };
 
 // Aplica el tema guardado antes del primer pintado para evitar el destello.
-const temaGuardado = `(()=>{try{const t=localStorage.getItem("oe-tema");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch{}})();`;
+const savedThemeScript = `(()=>{try{const t=localStorage.getItem("${THEME_STORAGE_KEY}");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch{}})();`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -41,11 +40,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="es-CO"
       data-scroll-behavior="smooth"
-      className={`${fontTitulos.variable} ${fontContenido.variable} h-full`}
+      className={`${fontDisplay.variable} ${fontSans.variable} h-full`}
     >
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: script estático sin datos externos */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: temaGuardado }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: savedThemeScript }} />
       </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

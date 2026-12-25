@@ -1,62 +1,32 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { CHALLENGE_FILTER_KEYS, filterChallenges } from "@/app/_lib/challenge-filters";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import {
-  listChallengesForMember,
-  loadGamificationSettings,
-  type MemberChallengeCard,
-} from "@/modules/participation";
+import { listChallengesForMember } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Vacio } from "../../_ui/Vacio";
-
-// Retos del miembro (ADR-067 regla 3): los del semestre actual filtrados por su público y por
-// su entrega. Con la bandera apagada la ruta vuelve al resumen.
+import { EmptyMessage } from "../../_ui/EmptyMessage";
+import { NoTerm } from "../../_ui/NoTerm";
+import { PillLink } from "../_ui/PillLink";
+import { requireGamification } from "../_ui/require-gamification";
 
 export const metadata: Metadata = { title: t("T-2406") };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const FILTROS = ["abiertos", "mios", "cerrados"] as const;
-type Filtro = (typeof FILTROS)[number];
-
-function matches(card: MemberChallengeCard, filtro: Filtro): boolean {
-  switch (filtro) {
-    case "abiertos":
-      return card.status === "AVAILABLE" || card.status === "PENDING";
-    case "mios":
-      return card.status === "PENDING" || card.status === "COMPLETED" || card.status === "REJECTED";
-    case "cerrados":
-      return card.status === "COMPLETED" || card.status === "REJECTED" || card.status === "EXPIRED";
-  }
-}
-
-export default async function RetosPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
+export default async function ChallengesPage({ searchParams }: PageProps<"/app/gh-points/retos">) {
   const actor = await requireActor("/app/gh-points/retos");
-  const settings = await loadGamificationSettings();
-  if (!settings.enabled) {
-    redirect("/app/gh-points");
-  }
-  const search = (await searchParams) as Search;
-  const filtroParam = single(search.filtro);
-  const filtro: Filtro = FILTROS.includes(filtroParam as Filtro)
-    ? (filtroParam as Filtro)
-    : "abiertos";
+  await requireGamification();
+  const search = await searchParams;
   const term = await getCurrentTerm();
   if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-2406")}</h1>
-        <Vacio texto={t("T-548")} />
-      </div>
-    );
+    return <NoTerm title={t("T-2406")} />;
   }
-  const cards = await listChallengesForMember(actor.personId, term.id);
-  const filtered = cards.filter((card) => matches(card, filtro));
-  const labels = tLabels("T-2448", FILTROS);
+  const { filter, cards } = filterChallenges(
+    await listChallengesForMember(actor.personId, term.id),
+    single(search.filtro),
+  );
+  const labels = tLabels("T-2448", CHALLENGE_FILTER_KEYS);
 
   return (
     <div className="flex flex-col gap-8">
@@ -66,25 +36,22 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
       </header>
 
       <nav aria-label={t("T-2406")} className="flex flex-wrap gap-2">
-        {FILTROS.map((value) => (
-          <Link
+        {CHALLENGE_FILTER_KEYS.map((value) => (
+          <PillLink
             key={value}
             href={`/app/gh-points/retos?filtro=${value}`}
-            aria-current={value === filtro ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${
-              value === filtro ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
-            }`}
+            current={value === filter}
           >
             {labels[value] ?? value}
-          </Link>
+          </PillLink>
         ))}
       </nav>
 
-      {filtered.length === 0 ? (
-        <Vacio texto={t("T-2408")} elemento="estrella" color="text-oe-yellow" />
+      {cards.length === 0 ? (
+        <EmptyMessage text={t("T-2408")} element="estrella" color="text-oe-yellow" />
       ) : (
         <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
-          {filtered.map((card) => (
+          {cards.map((card) => (
             <li key={card.id}>
               <Link
                 href={`/app/gh-points/retos/${card.id}`}

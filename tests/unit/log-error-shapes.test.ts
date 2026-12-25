@@ -2,14 +2,12 @@ import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { serializeError, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
-import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { QUERY, queryError, untyped, VALUE, withCode } from "../helpers/log-fixtures";
+import { errOf, type LoggedLine, written } from "../helpers/logs";
 
-// DT-381, incisos (c) y (d), ADR-128 regla 3: dos formas de error por las que los valores de una
-// consulta todavía llegaban al registro. El error que escribe su propio `toJSON` y cuelga de un objeto
-// interpolado salía por él. Y lo que tiene forma de error sin serlo (un objeto con un texto por
-// `message`, que es lo que pino serializa como un error) no se recortaba: ni en `err`, ni en el `msg`
-// de la línea sin mensaje, ni doblado como causa dentro de un `Error`.
+// Dos formas de error por las que los valores de una consulta pueden llegar al registro (ADR-128):
+// el error que escribe su propio `toJSON` y cuelga de un objeto interpolado, y lo que tiene forma de
+// error sin serlo, un objeto con un texto por `message`, que pino serializa como un error.
 
 const FAILED_QUERY = `Failed query: ${QUERY}`;
 
@@ -36,11 +34,6 @@ const plainQueryError = () => ({
 });
 
 const { error, info } = untyped;
-
-async function written(run: () => void): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => run());
-  return lines;
-}
 
 /** Un error de consulta como causa de causa, `levels` veces. */
 function buried(levels: number): Error {
@@ -188,10 +181,9 @@ describe("lo que tiene forma de error sin serlo, bajo `err`", () => {
   });
 });
 
-// DT-399, ADR-129 regla 5: el recorte miraba la raíz de `err` y sus causas con forma de error, hasta
-// cinco niveles, y el valor de una consulta salía si el error que lo trae colgaba de otro campo del
-// error, de su lista `errors` o de un objeto del error, o si era una causa más honda o una función.
-// Estos casos fijaban por dónde salía; ahora dicen que no sale, y abajo queda lo que todavía sale.
+// Un error de consulta puede colgar de otro campo del error, de su lista `errors`, de un objeto del
+// error o de una causa honda o que es una función: el recorte llega a todos (ADR-129). Lo que todavía
+// no alcanza está más abajo.
 describe("lo que cuelga de un error registrado se recorta como un error (DT-399)", () => {
   /** Las rutas de la línea escrita en las que aparece el valor de la consulta. */
   function placesOf(value: unknown, path = ""): string[] {
@@ -206,7 +198,6 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     );
   }
 
-  /** Un error con `fields` colgando. */
   const carrying = (fields: Record<string, unknown>) => Object.assign(new Error("fuera"), fields);
 
   /** Un error de consulta colgado del campo `original` de otro error, `levels` veces. */
@@ -233,7 +224,7 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   const TRIMMED = {
     type: "Error",
     message: FAILED_QUERY,
-    stack: expect.any(String) as unknown,
+    stack: expect.any(String),
     query: QUERY,
   };
 
@@ -430,7 +421,11 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   it("un texto, un número o un booleano hecho objeto que cuelga de un error sale por sus claves, como ya lo escribía pino dentro de un ciclo, y no por su valor", async () => {
     const [entry] = await written(() =>
       error(
-        { err: carrying({ detail: { text: Object("ab"), count: Object(3), ok: Object(true) } }) },
+        {
+          err: carrying({
+            detail: { text: new Object("ab"), count: new Object(3), ok: new Object(true) },
+          }),
+        },
         "falló",
       ),
     );
@@ -440,7 +435,7 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   });
 
   it("dos errores que se nombran uno al otro salen una vez cada uno, como los escribe pino, y recortados", async () => {
-    const first = Object.assign(new Error("primero"), { code: "57P01" });
+    const first = withCode("primero", "57P01");
     const second = Object.assign(queryError(), { other: first });
     Object.assign(first, { other: second });
     const [entry] = await written(() => error({ err: first }, "falló"));
@@ -588,11 +583,9 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     expect(reads).toBe(8);
   });
 
-  // El resultado de recortar un objeto no depende del camino por el que se llega a él: de cada lista y
-  // de cada objeto sale una sola copia, registrada antes de bajar, y quien lo vuelve a nombrar nombra
-  // esa copia. En los tres primeros grafos un objeto con un error adentro aparece por dos caminos, uno
-  // en el que un objeto de más arriba lo vuelve a nombrar y otro en el que no: por el segundo salía el
-  // de origen, una regresión de `f4c099f4`. El cuarto, el inciso (j) de DT-399, salía desde antes.
+  // De cada lista y de cada objeto sale una sola copia, registrada antes de bajar: el resultado no
+  // depende del camino por el que se llega. En los tres primeros grafos un objeto con un error
+  // adentro aparece por dos caminos, y solo en uno lo vuelve a nombrar un objeto de más arriba.
 
   /** El error de un cliente HTTP: la respuesta nombra a su solicitud y ella a la respuesta. */
   const httpClientError = () => {
@@ -618,7 +611,6 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     return carrying({ a: holder, b: inner });
   };
 
-  /** Un objeto del error que se nombra a sí mismo. */
   const namingItself = () => {
     const detail: Record<string, unknown> = { failure: queryError() };
     detail.self = detail;
@@ -724,7 +716,7 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     ],
     [
       // Pino lee el campo primero y serializa lo que recibe; el recorte lo vuelve a leer, recibe otra
-      // cosa y deja en pie la copia de pino (DT-399, inciso l).
+      // cosa y deja en pie la copia de pino.
       "en un campo del error que no devuelve lo mismo en dos lecturas seguidas",
       () => {
         let last: unknown = queryError();
@@ -742,7 +734,7 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     ],
     [
       // Con un `constructor` que no es una función pino escribe `type` con el `name` del error, y el
-      // recorte no entra a lo que escribe pino (DT-399, inciso m).
+      // recorte no entra a lo que escribe pino.
       "en el `name` de un error cuyo `constructor` no es una función",
       () => ({
         err: Object.assign(new Error("fuera"), {
@@ -758,14 +750,15 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
     expect(placesOf(entry?.record)).toEqual(places);
   });
 
-  // Otro borde que queda (ADR-129 regla 5): pino lista cada elemento de `errors` sin mirar si ya lo
-  // está escribiendo, y con un agregado que se lista a sí mismo desborda la pila antes de que el
-  // recorte corra. No filtra ni lanza, pero de ese error no queda nada en la línea.
+  // Otro borde que queda (ADR-129): pino lista cada elemento de `errors` sin mirar si ya lo está
+  // escribiendo, y con un agregado que se lista a sí mismo desborda la pila antes de que el recorte
+  // corra. No filtra ni lanza, pero de ese error no queda nada en la línea.
   it("todavía sale oculto entero el `err` de un agregado que se lista a sí mismo, o de dos que se listan entre sí", async () => {
     const itself = Object.assign(queryError(), { errors: [] as unknown[] });
     itself.errors.push(itself);
-    const first = carrying({ errors: [] as unknown[], failure: queryError() });
-    (first as unknown as { errors: unknown[] }).errors.push(carrying({ errors: [first] }));
+    const grouped: unknown[] = [];
+    const first = carrying({ errors: grouped, failure: queryError() });
+    grouped.push(carrying({ errors: [first] }));
     const lines = await written(() => {
       error({ err: itself }, "falló");
       error({ err: first }, "falló");
@@ -787,10 +780,9 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   });
 });
 
-// DT-399, ADR-129 regla 5: el recorte camina las causas que pino dobla, hasta cien errores. Sin tope,
-// una cadena que no se acaba (una causa que es una función y arma un error nuevo cada vez que la leen)
-// dejaba dando vueltas al registro, al poller y a la conciliación: lo que ya recorrió corta un ciclo,
-// no una cadena de objetos siempre nuevos. De la cadena que pasa del tope el texto no sale.
+// El recorte camina las causas que pino dobla, hasta cien errores (ADR-129). Sin tope, una cadena que
+// no se acaba (una causa que es una función y arma un error nuevo cada vez que la leen) dejaría dando
+// vueltas a quien registra: lo que ya recorrió corta un ciclo, no una cadena de objetos siempre nuevos.
 describe("el recorte camina hasta cien causas, y de la cadena que sigue no escribe el texto", () => {
   const HIDDEN = "[oculto]";
 
@@ -815,7 +807,6 @@ describe("el recorte camina hasta cien causas, y de la cadena que sigue no escri
     return at(0);
   }
 
-  /** Cuenta las lecturas de una cadena que no se acaba, y la corta en `CUT`. */
   function endless(): { error: Error; reads: () => number } {
     let reads = 0;
     const error = freshCauses(Infinity, () => {
@@ -914,9 +905,8 @@ describe("el recorte camina hasta cien causas, y de la cadena que sigue no escri
   });
 });
 
-// DT-393, ADR-129 regla 7: a la línea sin mensaje que trae su propia clave `msg` el paso propio le
-// pasaba además el mensaje de su error. Salían dos claves `msg`, y quien lee el JSON se queda con la
-// última, la del error. Gana la que escribió quien llamó, que es lo que hace pino solo.
+// Con dos claves `msg` en una línea, quien lee el JSON se queda con la última. Gana la que escribió
+// quien llamó, que es lo que hace pino solo (ADR-129).
 describe("la línea sin mensaje que trae su propia clave `msg`", () => {
   /** Cuántas veces escribe la línea la clave `msg`. */
   const msgKeys = (line: string) => line.split('"msg":').length - 1;
@@ -967,7 +957,7 @@ describe("la línea sin mensaje que trae su propia clave `msg`", () => {
   });
 
   // Un borde de la regla: el `msg` que pino no escribe. Con él pino tampoco toma el mensaje del error,
-  // así que no queda la clave de quien llamó ni la del error. Antes de la regla salía la del error.
+  // así que no queda la clave de quien llamó ni la del error.
   it("si su `msg` es un símbolo o una función, que pino no escribe, sale sin clave `msg`, y el mensaje de su error queda en `err.message`", async () => {
     const lines = await written(() => {
       error({ err: new Error("del error"), msg: Symbol("s") });
@@ -981,7 +971,7 @@ describe("la línea sin mensaje que trae su propia clave `msg`", () => {
     }
   });
 
-  // DT-404: el paso propio mira la línea, no lo que fijó el hijo.
+  // El paso propio mira la línea, no lo que fijó el hijo.
   it("la línea sin mensaje de un hijo que fija `msg` sale como salía: pino escribe la del hijo y después la del error (DT-404)", async () => {
     const lines = await written(() => {
       logger.child({ msg: "fijado por el hijo" }).error({ err: new Error("del error") });
@@ -993,21 +983,11 @@ describe("la línea sin mensaje que trae su propia clave `msg`", () => {
   });
 
   it("con mensaje, la línea que además trae su clave `msg` sale como salía: pino escribe las dos", async () => {
-    const lines: string[] = [];
-    const target = logger as unknown as Record<symbol, { write(line: string): void } | undefined>;
-    const original = target[pino.symbols.streamSym];
-    target[pino.symbols.streamSym] = {
-      write(line) {
-        lines.push(line);
-      },
-    };
-    try {
+    const lines = await written(() => {
       logger.error({ msg: "propio de la línea" }, "el mensaje");
-    } finally {
-      target[pino.symbols.streamSym] = original;
-    }
+    });
 
-    expect(lines.map((line) => msgKeys(line))).toEqual([2]);
-    expect(lines.map((line) => (JSON.parse(line) as { msg: string }).msg)).toEqual(["el mensaje"]);
+    expect(lines.map(({ line }) => msgKeys(line))).toEqual([2]);
+    expect(lines.map(({ record }) => record.msg)).toEqual(["el mensaje"]);
   });
 });

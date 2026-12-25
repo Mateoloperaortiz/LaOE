@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
 
 test.describe("cambio de área con la misma cuenta", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -17,10 +18,8 @@ test.describe("cambio de área con la misma cuenta", () => {
           exact: true,
         });
         await expect(member).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
-        await sinViolaciones(page);
+        await expectNoOverflow(page);
+        await expectNoViolations(page);
         await page.screenshot({ path: testInfo.outputPath(`admin-${width}-${theme}.png`) });
         await member.click();
         await expect(page).toHaveURL(/\/app$/);
@@ -31,15 +30,14 @@ test.describe("cambio de área con la misma cuenta", () => {
           exact: true,
         });
         await expect(admin).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
-        await sinViolaciones(page);
+        await expectNoOverflow(page);
+        await expectNoViolations(page);
         await page.screenshot({ path: testInfo.outputPath(`mi-oe-${width}-${theme}.png`) });
         await admin.focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/\/admin$/);
-        await expect(page.getByRole("heading", { name: t("T-236"), exact: true })).toBeVisible();
+        // El inicio de la Operación es el Panorama (ADR-169).
+        await expect(page.getByRole("heading", { name: t("T-4929"), exact: true })).toBeVisible();
       }
     });
   }
@@ -52,9 +50,7 @@ test.describe("cambio de área con la misma cuenta", () => {
     });
     await page.getByRole("link", { name: t("T-2090"), exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoOverflow(page);
     await page.getByRole("link", { name: t("T-2091"), exact: true }).click();
     await expect(page).toHaveURL(/\/app$/);
     const header = page.locator(".member-topbar");

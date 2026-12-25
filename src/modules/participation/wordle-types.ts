@@ -1,8 +1,11 @@
 // Contrato serializable; los componentes no importan dominio ni diccionarios privados.
-export type WordleLetterState = "correct" | "present" | "absent";
-export type WordleStatus = "IN_PROGRESS" | "WON" | "LOST" | "EXPIRED";
 
-export interface WordleAttemptView {
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
+export type WordleLetterState = "correct" | "present" | "absent";
+type WordleStatus = "IN_PROGRESS" | "WON" | "LOST" | "EXPIRED";
+
+interface WordleAttemptView {
   ordinal: number;
   guess: string;
   feedback: WordleLetterState[];
@@ -20,21 +23,12 @@ export interface WordleGameView {
   nextAvailableAt: string;
 }
 
-export interface TodayWordle {
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
+export interface TodayWordle extends DailyGameToday {
   game: WordleGameView | null;
 }
 
 export type WordleDenial =
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
+  | DailyGameDenial
   | "FINISHED"
   | "STALE_ATTEMPT"
   | "UNKNOWN_WORD"

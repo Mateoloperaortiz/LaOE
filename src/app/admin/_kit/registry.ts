@@ -2,6 +2,7 @@ import { campaignsResource, messagesResource, templatesResource } from "@/module
 import { announcementsResource, pagesResource } from "@/modules/content/admin";
 import {
   callsResource,
+  opportunitiesResource,
   organizationsResource,
   pipelinesResource,
   tasksResource,
@@ -17,50 +18,41 @@ import {
   assembliesResource,
   challengeParticipationsResource,
   checkInsResource,
+  collectiveGoalsResource,
   gamerRankingsResource,
   ledgerResource,
   occasionsResource,
   rankingsResource,
+  rewardClaimsResource,
+  thresholdRewardsResource,
 } from "@/modules/participation/admin";
 import { listCommitteesForSelection } from "@/modules/people";
 import {
   committeesResource,
+  mentorshipsResource,
   peopleResource,
   preferentialScheduleResource,
   rolesResource,
   segmentsResource,
   tagsResource,
 } from "@/modules/people/admin";
-import { listGroupOptions, listGroupRefs } from "@/modules/permanence";
 import { boardResource, complianceResource, workGroupsResource } from "@/modules/permanence/admin";
-import { listAllTerms } from "@/modules/terms";
 import { termsResource } from "@/modules/terms/admin";
 import type { AnyResource } from "@/shared/admin-kit";
-import {
-  type FieldDefinition,
-  indexResources,
-  type ResourceDefinition,
-} from "@/shared/admin-kit/types";
-import { t, tList } from "@/shared/copy";
-
-// Lo que comparten los recursos que se componen acá: los campos del recurso del módulo, que pueden ser
-// una lista o una función que los lee de la base, y los comités como opciones de un selector.
-function baseFields(resource: {
-  fields: FieldDefinition[] | (() => Promise<FieldDefinition[]>);
-}): Promise<FieldDefinition[]> | FieldDefinition[] {
-  return typeof resource.fields === "function" ? resource.fields() : resource.fields;
-}
+import { namedOptions } from "@/shared/admin-kit/options";
+import { indexResources, type ResourceDefinition, resolveFields } from "@/shared/admin-kit/types";
+import { t } from "@/shared/copy";
 
 async function committeeOptions() {
-  return (await listCommitteesForSelection()).map((item) => ({ value: item.id, label: item.name }));
+  return namedOptions(await listCommitteesForSelection());
 }
 
 // La cartelera gana el comité de su cartelera interna (ADR-036): `content` no importa `people`, así que
 // el selector de comités se compone aquí, en la capa de la app.
-const carteleraResource = {
+const announcementsWithCommitteeResource = {
   ...announcementsResource,
   fields: async () => [
-    ...(await baseFields(announcementsResource)),
+    ...(await resolveFields(announcementsResource)),
     {
       name: "committeeId",
       label: t("T-838"),
@@ -80,10 +72,13 @@ const carteleraResource = {
 type EditionRowWithRegistrations = Parameters<typeof editionsResource.exportRow>[0] & {
   registrations: number;
 };
-export const edicionesResource = {
+export const editionsWithRegistrationsResource = {
   ...editionsResource,
   fields: async () => {
-    const [fields, options] = await Promise.all([baseFields(editionsResource), committeeOptions()]);
+    const [fields, options] = await Promise.all([
+      resolveFields(editionsResource),
+      committeeOptions(),
+    ]);
     return fields.map((field) => (field.name === "committeeIds" ? { ...field, options } : field));
   },
   columns: [
@@ -97,6 +92,16 @@ export const edicionesResource = {
       }),
     },
   ],
+  // La puerta de la edición (ADR-187): quien opera lee la entrada propia de cada inscrito.
+  rowLinks: [
+    ...(editionsResource.rowLinks ?? []),
+    {
+      key: "puerta",
+      label: t("T-5033"),
+      href: (row: EditionRowWithRegistrations) =>
+        `/admin/eventos/${row.eventId}/ediciones/${row.id}/entrada`,
+    },
+  ],
   list: async (params: Parameters<typeof editionsResource.list>[0]) => {
     const result = await editionsResource.list(params);
     const counts = await countRegistrationsByEdition(result.rows.map((row) => row.id));
@@ -107,61 +112,11 @@ export const edicionesResource = {
   },
 };
 
-// Las convocatorias ganan el selector y la columna del grupo (ADR-037): `crm` no importa `permanence`,
-// así que se componen aquí. La opción lleva el código del semestre para distinguir grupos homónimos.
-type CallRowWithGroup = Parameters<typeof callsResource.exportRow>[0] & { groupName: string };
-export const convocatoriasResource = {
-  ...callsResource,
-  fields: async () => {
-    const [fields, groups, terms] = await Promise.all([
-      baseFields(callsResource),
-      listGroupOptions(),
-      listAllTerms(),
-    ]);
-    const termCode = new Map(terms.map((term) => [term.id, term.code]));
-    const groupField = {
-      name: "groupId",
-      label: tList("T-1017")[1] ?? "",
-      type: "select" as const,
-      required: true,
-      options: groups.map((group) => ({
-        value: group.id,
-        label: `${termCode.get(group.termId) ?? ""} · ${group.name}`,
-      })),
-    };
-    return [fields[0], groupField, ...fields.slice(1)].filter(
-      (field): field is NonNullable<typeof field> => field !== undefined,
-    );
-  },
-  columns: [
-    callsResource.columns[0],
-    {
-      key: "group",
-      label: tList("T-1017")[1] ?? "",
-      render: (row: CallRowWithGroup) => ({
-        text: row.groupName,
-        href: `/admin/permanencia/grupos/${row.groupId}`,
-      }),
-    },
-    ...callsResource.columns.slice(1),
-  ].filter((column): column is NonNullable<typeof column> => column !== undefined),
-  list: async (params: Parameters<typeof callsResource.list>[0]) => {
-    const result = await callsResource.list(params);
-    const groups = await listGroupRefs(result.rows.map((row) => row.groupId));
-    return {
-      ...result,
-      rows: result.rows.map((row) => ({ ...row, groupName: groups.get(row.groupId)?.name ?? "" })),
-    };
-  },
-  exportRow: (row: CallRowWithGroup) => ({ ...callsResource.exportRow(row), grupo: row.groupName }),
-};
-
 // Recursos administrables por clave (ADR-017). Cada módulo declara los suyos en su admin.ts.
 
 /**
- * El registro guarda recursos de filas distintas bajo un mismo tipo. `ResourceDefinition` es invariante
- * en su fila (la recibe `render` y la devuelve `list`), así que borrarla exige un cast: vive solo aquí,
- * y a cambio el compilador comprueba que lo que entra es un recurso bien formado (ADR-083).
+ * `ResourceDefinition` es invariante en su fila, así que guardar recursos distintos bajo un mismo tipo
+ * exige un cast: vive solo aquí, y el compilador comprueba lo que entra (ADR-083).
  */
 function erased<Row extends { id: string }, Input>(
   resource: ResourceDefinition<Row, Input>,
@@ -178,7 +133,7 @@ const registered: AnyResource[] = [
   erased(tasksResource),
   erased(organizationsResource),
   erased(pipelinesResource),
-  erased(convocatoriasResource),
+  erased(callsResource),
   erased(termsResource),
   erased(complianceResource),
   erased(workGroupsResource),
@@ -187,9 +142,9 @@ const registered: AnyResource[] = [
   erased(preferentialScheduleResource),
   erased(permissionsResource),
   erased(pagesResource),
-  erased(carteleraResource),
+  erased(announcementsWithCommitteeResource),
   erased(eventsResource),
-  erased(edicionesResource),
+  erased(editionsWithRegistrationsResource),
   erased(formsResource),
   erased(submissionsResource),
   erased(registrationsResource),
@@ -205,6 +160,11 @@ const registered: AnyResource[] = [
   erased(messagesResource),
   erased(templatesResource),
   erased(campaignsResource),
+  erased(collectiveGoalsResource),
+  erased(thresholdRewardsResource),
+  erased(rewardClaimsResource),
+  erased(mentorshipsResource),
+  erased(opportunitiesResource),
 ];
 
 const resources = indexResources(registered);

@@ -1,7 +1,14 @@
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import type { GamerProfile, GamerStanding } from "../gamer-types";
+import { GAMER_GAMES, type GamerProfile, type GamerStanding } from "../gamer-types";
 import { GamerPodium } from "./GamerPodium";
+import { gamerSeasonFigures } from "./gamer-season-figures";
+
+function dayStatusCopy({ todayGames, launched }: GamerProfile) {
+  if (todayGames.length === GAMER_GAMES.length) return "T-3468";
+  if (launched) return todayGames.length ? "T-3414" : "T-3415";
+  return todayGames.length ? "T-3466" : "T-3467";
+}
 
 export function GamerSeason({
   profile,
@@ -12,16 +19,6 @@ export function GamerSeason({
   termCode: string;
   closed: boolean;
 }) {
-  const dayStatus =
-    profile.todayGames.length === 5
-      ? "T-3468"
-      : profile.launched
-        ? profile.todayGames.length
-          ? "T-3414"
-          : "T-3415"
-        : profile.todayGames.length
-          ? "T-3466"
-          : "T-3467";
   return (
     <section aria-labelledby="gamer-season" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-borde pb-3">
@@ -35,30 +32,14 @@ export function GamerSeason({
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-            {[
-              profile.rankingMetric === "POINTS"
-                ? [t("T-3477"), profile.points ?? "—"]
-                : [t("T-3403"), profile.participations],
-              profile.launched
-                ? [
-                    t("T-3411"),
-                    t(profile.currentStreak === 1 ? "T-3457" : "T-3413", {
-                      n: profile.currentStreak,
-                    }),
-                  ]
-                : [t("T-3404"), profile.activeDays],
-              [t("T-3405"), profile.rank === null ? t("T-3406") : t("T-3407", { n: profile.rank })],
-              closed && profile.launched
-                ? [t("T-3404"), profile.activeDays]
-                : [t("T-3408"), t("T-3409", { n: profile.todayGames.length })],
-            ].map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1">
+            {gamerSeasonFigures(profile, closed).map(({ id, label, value }) => (
+              <div key={id} className="flex flex-col gap-1">
                 <dt className="text-sm text-tinta-suave">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
-          <p className="max-w-prose text-sm">{t(closed ? "T-3417" : dayStatus)}</p>
+          <p className="max-w-prose text-sm">{t(closed ? "T-3417" : dayStatusCopy(profile))}</p>
         </>
       )}
     </section>
@@ -158,7 +139,7 @@ export function GamerStreak({ profile, closed }: { profile: GamerProfile; closed
   }
   return (
     <section aria-labelledby="gamer-streak">
-      <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo-alterno p-4 sm:p-5">
+      <div className="flex flex-col gap-4 rounded-cartel border border-borde bg-fondo-alterno p-4 sm:p-5">
         <h2 id="gamer-streak" className="text-display-md">
           {t("T-3410")}
         </h2>
@@ -178,7 +159,7 @@ export function GamerStreak({ profile, closed }: { profile: GamerProfile; closed
         <ul className="flex list-none flex-wrap gap-2 p-0" aria-label={t("T-3420")}>
           {profile.milestones.map((milestone) => (
             <li key={milestone.days}>
-              <Insignia fondo={milestone.reachedOn ? "amarillo" : "paper"}>
+              <Insignia background={milestone.reachedOn ? "amarillo" : "paper"}>
                 {t(milestone.reachedOn ? "T-3421" : "T-3422", { n: milestone.days })}
               </Insignia>
             </li>

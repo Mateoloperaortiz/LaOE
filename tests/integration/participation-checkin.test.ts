@@ -1,7 +1,7 @@
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { interaction, onboardingProgress } from "@/modules/crm/schema";
 import { findCheckIn } from "@/modules/participation/domain/check-ins";
 import {
@@ -11,18 +11,16 @@ import {
 } from "@/modules/participation/domain/commands";
 import { balanceFor, listEntriesFor } from "@/modules/participation/domain/ledger";
 import { rawRate, round4, smoothedRate } from "@/modules/participation/domain/ledger-pure";
-import { getOccasion } from "@/modules/participation/domain/occasions";
+import { lockPersonRewards } from "@/modules/participation/domain/locks";
+import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { rotatingCodeAt } from "@/modules/participation/domain/rotating-code-pure";
 import { listOccasionScores } from "@/modules/participation/domain/scores";
 import { checkIn, committeeParticipation, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
-import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
-  currentTermCode,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -35,46 +33,31 @@ import {
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { itemPattern } from "../helpers/copy";
+import { enableGamification } from "../helpers/gamification";
+import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { outboxRows, pendingEvents } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-/** Personas activas en lote, repartidas entre comités; devuelve sus ids. */
 async function seedMembersBulk(
   termId: string,
   n: number,
   committeeIds: string[],
-  prefix = "bulk",
 ): Promise<string[]> {
   const ids = await seedPeople(
     Array.from({ length: n }, (_, index) => ({
-      email: `${prefix}.${index}@eafit.edu.co`,
+      email: `bulk.${index}@eafit.edu.co`,
       lastName: `Lote ${index}`,
     })),
   );
   await seedMemberships(ids, termId);
   await Promise.all(
     ids.map((personId, index) =>
-      seedCommitteeMembership(
-        personId,
-        committeeIds[index % committeeIds.length] ?? committeeIds[0] ?? "",
-        termId,
-      ),
+      seedCommitteeMembership(personId, committeeIds[index % committeeIds.length] ?? "", termId),
     ),
   );
   return ids;
-}
-
-async function pendingRecomputes(): Promise<number> {
-  const [row] = await db()
-    .select({ n: count() })
-    .from(outbox)
-    .where(and(eq(outbox.eventType, "score.recompute"), isNull(outbox.processedAt)));
-  return row?.n ?? 0;
 }
 
 describe("check-in propio", () => {
@@ -85,7 +68,7 @@ describe("check-in propio", () => {
     "500 check-ins concurrentes sobre la misma ocasión: sin duplicados ni recomputes repetidos",
     { timeout: 120_000 },
     async () => {
-      const termId = await seedTerm(currentTermCode());
+      const termId = await seedTerm();
       const committees = await Promise.all([
         seedCommittee("c1"),
         seedCommittee("c2"),
@@ -117,14 +100,10 @@ describe("check-in propio", () => {
       expect(checkIns?.n).toBe(500);
       expect(entries?.n).toBe(500);
       expect(entries?.total).toBe(5000);
-      expect(await pendingRecomputes()).toBe(1);
-      const [pending] = await db()
-        .select({ dedupeKey: outbox.dedupeKey })
-        .from(outbox)
-        .where(eq(outbox.eventType, "score.recompute"));
+      expect(await pendingEvents("score.recompute")).toHaveLength(1);
+      const [pending] = await outboxRows("score.recompute");
       expect(pending?.dedupeKey).toBe(`score:${id}`);
 
-      // La misma ráfaga otra vez: los 500 ya estaban registrados y nada cambia.
       const again = await Promise.all(
         people.map((personId) => checkInSelfAs({ personId, ip: null }, { publicId })),
       );
@@ -133,11 +112,11 @@ describe("check-in propio", () => {
       const [entriesAgain] = await db().select({ n: count() }).from(pointEntry);
       expect(checkInsAgain?.n).toBe(500);
       expect(entriesAgain?.n).toBe(500);
-      expect(await pendingRecomputes()).toBe(1);
+      expect(await pendingEvents("score.recompute")).toHaveLength(1);
 
       // El recompute deja una fila por comité con elegibles, igual a la función pura.
       await drainOutbox();
-      expect(await pendingRecomputes()).toBe(0);
+      expect(await pendingEvents("score.recompute")).toHaveLength(0);
       const scores = await listOccasionScores(id);
       expect(scores).toHaveLength(4);
       for (const row of scores) {
@@ -150,116 +129,120 @@ describe("check-in propio", () => {
     },
   );
 
-  it("valida en orden: borrador, ventana, solo nuevos, código rotativo, término cerrado", async () => {
-    const termId = await seedTerm(currentTermCode());
+  it("valida en orden: borrador, término cerrado, ventana, solo nuevos, código rotativo", async () => {
+    const termId = await seedTerm();
     const previousTermId = await seedTerm("2019-1");
-    const personId = await seedMember("socia@eafit.edu.co");
-    const veteranId = await seedMember("veterana@eafit.edu.co");
+    const member = { personId: await seedMember("socia@eafit.edu.co"), ip: null };
+    const veteran = { personId: await seedMember("veterana@eafit.edu.co"), ip: null };
     await db()
       .update(membership)
       .set({ firstTermId: previousTermId })
-      .where(eq(membership.personId, veteranId));
+      .where(eq(membership.personId, veteran.personId));
 
-    const draft = await seedOccasion(termId, { status: "DRAFT" });
-    expect(await checkInSelfAs({ personId, ip: null }, { publicId: draft.publicId })).toEqual({
+    // Cada ocasión incumple su condición y todas las que se miran después: responde la primera. La
+    // veterana no es nueva ni manda código.
+    const secret = "secreto";
+    const forNewWithCode = {
+      newMembersOnly: true,
+      requireRotatingCode: true,
+      rotatingSecret: secret,
+    };
+    const pastWindow = {
+      checkInOpensAt: new Date(Date.now() - 7_200_000),
+      checkInClosesAt: new Date(Date.now() - 3_600_000),
+    };
+    const draft = await seedOccasion(termId, {
+      ...forNewWithCode,
+      ...pastWindow,
+      status: "DRAFT",
+    });
+    expect(await checkInSelfAs(veteran, { publicId: draft.publicId })).toEqual({
       ok: false,
       reason: "DRAFT",
     });
 
+    const opensAt = new Date(Date.now() + 3_600_000);
     const future = await seedOccasion(termId, {
-      checkInOpensAt: new Date(Date.now() + 3_600_000),
+      ...forNewWithCode,
+      checkInOpensAt: opensAt,
       checkInClosesAt: new Date(Date.now() + 7_200_000),
     });
-    const notOpen = await checkInSelfAs({ personId, ip: null }, { publicId: future.publicId });
-    expect(notOpen.ok).toBe(false);
-    if (!notOpen.ok) expect(notOpen.reason).toBe("NOT_OPEN_YET");
-
-    const past = await seedOccasion(termId, {
-      checkInOpensAt: new Date(Date.now() - 7_200_000),
-      checkInClosesAt: new Date(Date.now() - 3_600_000),
+    expect(await checkInSelfAs(veteran, { publicId: future.publicId })).toEqual({
+      ok: false,
+      reason: "NOT_OPEN_YET",
+      opensAt,
     });
-    expect(await checkInSelfAs({ personId, ip: null }, { publicId: past.publicId })).toEqual({
+
+    const past = await seedOccasion(termId, { ...forNewWithCode, ...pastWindow });
+    expect(await checkInSelfAs(veteran, { publicId: past.publicId })).toEqual({
       ok: false,
       reason: "WINDOW_CLOSED",
     });
 
-    const onlyNew = await seedOccasion(termId, { newMembersOnly: true });
-    expect(
-      await checkInSelfAs({ personId: veteranId, ip: null }, { publicId: onlyNew.publicId }),
-    ).toEqual({
+    const open = await seedOccasion(termId, forNewWithCode);
+    expect(await checkInSelfAs(veteran, { publicId: open.publicId })).toEqual({
       ok: false,
       reason: "NEW_MEMBERS_ONLY",
     });
-    const asNew = await checkInSelfAs({ personId, ip: null }, { publicId: onlyNew.publicId });
-    expect(asNew.ok).toBe(true);
-
-    const secret = "secreto";
-    const coded = await seedOccasion(termId, { requireRotatingCode: true, rotatingSecret: secret });
-    expect(await checkInSelfAs({ personId, ip: null }, { publicId: coded.publicId })).toEqual({
+    expect(await checkInSelfAs(member, { publicId: open.publicId })).toEqual({
       ok: false,
       reason: "CODE_REQUIRED",
     });
-    expect(
-      await checkInSelfAs({ personId, ip: null }, { publicId: coded.publicId, code: "000000" }),
-    ).toEqual({ ok: false, reason: "BAD_CODE" });
-    const good = await checkInSelfAs(
-      { personId, ip: null },
-      { publicId: coded.publicId, code: rotatingCodeAt(secret, coded.id, new Date()) },
-    );
+    expect(await checkInSelfAs(member, { publicId: open.publicId, code: "000000" })).toEqual({
+      ok: false,
+      reason: "BAD_CODE",
+    });
+    const good = await checkInSelfAs(member, {
+      publicId: open.publicId,
+      code: rotatingCodeAt(secret, open.id, new Date()),
+    });
     expect(good.ok).toBe(true);
 
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
-    const closedTerm = await seedOccasion(termId);
-    expect(await checkInSelfAs({ personId, ip: null }, { publicId: closedTerm.publicId })).toEqual({
+    expect(await checkInSelfAs(veteran, { publicId: draft.publicId })).toEqual({
+      ok: false,
+      reason: "DRAFT",
+    });
+    expect(await checkInSelfAs(veteran, { publicId: past.publicId })).toEqual({
       ok: false,
       reason: "TERM_CLOSED",
     });
-    expect(await checkInSelfAs({ personId, ip: null }, { publicId: "zzzzzzzzzz" })).toEqual({
+    expect(await checkInSelfAs(member, { publicId: "zzzzzzzzzz" })).toEqual({
       ok: false,
       reason: "NOT_FOUND",
     });
   });
 
   it("aprobación manual: queda pendiente sin puntos, aprobar acredita una sola vez y anular revierte", async () => {
-    const termId = await seedTerm(currentTermCode());
+    const termId = await seedTerm();
     const personId = await seedMember("manual@eafit.edu.co");
+    const actor = { personId, ip: null };
     const { id, publicId } = await seedOccasion(termId, { approval: "MANUAL", points: 30 });
-    const result = await checkInSelfAs({ personId, ip: null }, { publicId });
+    const result = await checkInSelfAs(actor, { publicId });
     expect(result.ok && result.outcome).toBe("PENDING");
     expect(await balanceFor(personId, termId)).toBe(0);
     const pending = await findCheckIn(id, personId);
     if (!pending) throw new Error("sin check-in");
 
     await expect(
-      decideInOwnOccasion(
-        { personId, ip: null },
-        { checkInId: pending.id, decision: "CANCEL", reason: "x" },
-      ),
+      decideInOwnOccasion(actor, { checkInId: pending.id, decision: "CANCEL", reason: "x" }),
     ).rejects.toBeInstanceOf(DomainError);
-    await decideInOwnOccasion(
-      { personId, ip: null },
-      { checkInId: pending.id, decision: "REJECT" },
-    );
+    await decideInOwnOccasion(actor, { checkInId: pending.id, decision: "REJECT" });
     expect((await findCheckIn(id, personId))?.status).toBe("REJECTED");
-    await decideInOwnOccasion(
-      { personId, ip: null },
-      { checkInId: pending.id, decision: "APPROVE" },
-    );
+    await decideInOwnOccasion(actor, { checkInId: pending.id, decision: "APPROVE" });
     expect(await balanceFor(personId, termId)).toBe(30);
     await expect(
-      decideInOwnOccasion({ personId, ip: null }, { checkInId: pending.id, decision: "APPROVE" }),
+      decideInOwnOccasion(actor, { checkInId: pending.id, decision: "APPROVE" }),
     ).rejects.toThrow(t("T-676", { estado: "aprobado" }));
 
     await expect(
-      decideInOwnOccasion(
-        { personId, ip: null },
-        { checkInId: pending.id, decision: "CANCEL", reason: " " },
-      ),
+      decideInOwnOccasion(actor, { checkInId: pending.id, decision: "CANCEL", reason: " " }),
     ).rejects.toThrow(t("T-609"));
-    await decideInOwnOccasion(
-      { personId, ip: null },
-      { checkInId: pending.id, decision: "CANCEL", reason: "no estuvo" },
-    );
+    await decideInOwnOccasion(actor, {
+      checkInId: pending.id,
+      decision: "CANCEL",
+      reason: "no estuvo",
+    });
     const entries = await listEntriesFor(personId, termId);
     expect(entries.map((entry) => [entry.kind, entry.points])).toEqual([
       ["REVERSAL", -30],
@@ -268,78 +251,104 @@ describe("check-in propio", () => {
     expect(entries[0]?.reversalOfId).toBe(entries[1]?.id);
     expect(await balanceFor(personId, termId)).toBe(0);
     await expect(
-      decideInOwnOccasion({ personId, ip: null }, { checkInId: pending.id, decision: "APPROVE" }),
+      decideInOwnOccasion(actor, { checkInId: pending.id, decision: "APPROVE" }),
     ).rejects.toBeInstanceOf(DomainError);
     expect((await findCheckIn(id, personId))?.status).toBe("CANCELLED");
   });
 
   it("el anfitrión registra aprobado aunque la ocasión sea manual, no duplica y rechaza a quien no está activo", async () => {
-    const termId = await seedTerm(currentTermCode());
-    const host = await seedMember("lider@eafit.edu.co");
+    const termId = await seedTerm();
+    const host = { personId: await seedMember("lider@eafit.edu.co"), ip: null };
     const guest = await seedMember("invitada@eafit.edu.co");
     const retired = await seedPerson("retirado@eafit.edu.co", { stage: "ALUMNI" });
     await seedMembership(retired, termId, "INACTIVE");
     const { id, publicId } = await seedOccasion(termId, { approval: "MANUAL", points: 10 });
-    const result = await hostCheckInAs(
-      { personId: host, ip: null },
-      { occasionId: id, personId: guest, personName: "Invitada", source: "HOST" },
-    );
+    const result = await hostCheckInAs(host, {
+      occasionId: id,
+      personId: guest,
+      personName: "Invitada",
+      source: "HOST",
+    });
     expect(result.points).toBe(10);
     expect((await findCheckIn(id, guest))?.status).toBe("APPROVED");
     expect(await balanceFor(guest, termId)).toBe(10);
     await expect(
-      hostCheckInAs(
-        { personId: host, ip: null },
-        { occasionId: id, personId: guest, personName: "Invitada", source: "HOST" },
-      ),
+      hostCheckInAs(host, {
+        occasionId: id,
+        personId: guest,
+        personName: "Invitada",
+        source: "HOST",
+      }),
     ).rejects.toThrow(t("T-601", { nombre: "Invitada" }));
     await expect(
-      hostCheckInAs(
-        { personId: host, ip: null },
-        { occasionId: id, personId: retired, personName: "Retirado", source: "HOST" },
-      ),
+      hostCheckInAs(host, {
+        occasionId: id,
+        personId: retired,
+        personName: "Retirado",
+        source: "HOST",
+      }),
     ).rejects.toThrow(t("T-673", { nombre: "Retirado" }));
     // Quien se registró y quedó pendiente puede ser aprobado por el anfitrión.
     const other = await seedMember("otra@eafit.edu.co");
     await checkInSelfAs({ personId: other, ip: null }, { publicId });
     expect((await findCheckIn(id, other))?.status).toBe("PENDING");
-    await hostCheckInAs(
-      { personId: host, ip: null },
-      { occasionId: id, personId: other, personName: "Otra", source: "HOST" },
-    );
+    await hostCheckInAs(host, {
+      occasionId: id,
+      personId: other,
+      personName: "Otra",
+      source: "HOST",
+    });
     expect((await findCheckIn(id, other))?.status).toBe("APPROVED");
   });
 
   it("cancelar la ocasión anula los check-ins vivos y revierte sus créditos en una transacción", async () => {
-    const termId = await seedTerm(currentTermCode());
-    const a = await seedMember("a@eafit.edu.co");
-    const b = await seedMember("b@eafit.edu.co");
+    const termId = await seedTerm();
+    const first = await seedMember("a@eafit.edu.co");
+    const second = await seedMember("b@eafit.edu.co");
     const { id, publicId } = await seedOccasion(termId, { points: 15 });
-    await checkInSelfAs({ personId: a, ip: null }, { publicId });
-    await checkInSelfAs({ personId: b, ip: null }, { publicId });
-    expect(await balanceFor(a, termId)).toBe(15);
-    const { cancelledCheckIns } = await cancelOccasionAs(SYSTEM_ACTOR, id, "se canceló el evento");
-    expect(cancelledCheckIns).toBe(2);
+    await checkInSelfAs({ personId: first, ip: null }, { publicId });
+    await checkInSelfAs({ personId: second, ip: null }, { publicId });
+    expect(await balanceFor(first, termId)).toBe(15);
+    // La cancelación se detiene en la última asistencia, con la ocasión y la otra ya escritas: hasta que
+    // confirme, nadie ve nada de eso.
+    const [last] = await db()
+      .select({ personId: checkIn.personId })
+      .from(checkIn)
+      .where(eq(checkIn.occasionId, id))
+      .orderBy(desc(checkIn.id))
+      .limit(1);
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, last?.personId ?? ""));
+    const cancelled = await queuedWhile(
+      held,
+      () => cancelOccasionAs(SYSTEM_ACTOR, id, "se canceló el evento"),
+      async () => {
+        expect((await getOccasion(id))?.status).toBe("OPEN");
+        for (const personId of [first, second]) {
+          expect((await findCheckIn(id, personId))?.status).toBe("APPROVED");
+          expect(await balanceFor(personId, termId)).toBe(15);
+        }
+      },
+    );
+    expect(cancelled).toMatchObject({ status: "fulfilled", value: { cancelledCheckIns: 2 } });
     expect((await getOccasion(id))?.status).toBe("CANCELLED");
-    expect((await findCheckIn(id, a))?.status).toBe("CANCELLED");
-    expect(await balanceFor(a, termId)).toBe(0);
-    expect(await balanceFor(b, termId)).toBe(0);
+    expect((await findCheckIn(id, first))?.status).toBe("CANCELLED");
+    expect(await balanceFor(first, termId)).toBe(0);
+    expect(await balanceFor(second, termId)).toBe(0);
     const [reversals] = await db()
       .select({ n: count() })
       .from(pointEntry)
       .where(eq(pointEntry.kind, "REVERSAL"));
     expect(reversals?.n).toBe(2);
-    // Nadie puede registrarse en una cancelada.
-    const c = await seedMember("c@eafit.edu.co");
-    expect(await checkInSelfAs({ personId: c, ip: null }, { publicId })).toEqual({
+    const latecomer = await seedMember("c@eafit.edu.co");
+    expect(await checkInSelfAs({ personId: latecomer, ip: null }, { publicId })).toEqual({
       ok: false,
       reason: "CANCELLED",
     });
   });
 
   it("el outbox escribe la línea de tiempo una sola vez y marca la primera integración solo a quien es nuevo", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
-    const termId = await seedTerm(currentTermCode());
+    await enableGamification();
+    const termId = await seedTerm();
     const previousTermId = await seedTerm("2019-1");
     const newbie = await seedMember("nueva@eafit.edu.co");
     const veteran = await seedMember("veterano@eafit.edu.co");
@@ -358,31 +367,24 @@ describe("check-in propio", () => {
     await checkInSelfAs({ personId: newbie, ip: null }, { publicId });
     await checkInSelfAs({ personId: veteran, ip: null }, { publicId });
     await drainOutbox();
-    const entries = await db()
+    const interactions = await db()
       .select()
       .from(interaction)
       .where(eq(interaction.kind, "PARTICIPATION"));
-    // Cada check-in escribe sus puntos y, desde G-T5, la insignia En parche 1 que la
-    // actividad voluntaria desbloquea en el mismo drenado.
-    const pointEntries = entries.filter((entry) =>
-      itemPattern(tList("T-667")[1]).test(entry.summary),
+    // Cada check-in escribe sus puntos y la insignia En parche 1, que la actividad voluntaria
+    // desbloquea en el mismo drenado.
+    const pointsText = tList("T-667")[1];
+    const pointInteractions = interactions.filter((entry) =>
+      itemPattern(pointsText).test(entry.summary),
     );
-    expect(pointEntries).toHaveLength(2);
-    expect(
-      pointEntries.every(
-        (entry) =>
-          entry.summary ===
-          t("T-667")
-            .split(" · ")[1]
-            ?.replace("{n}", "20")
-            .replace("{ocasion}", "Integración de nuevos"),
-      ),
-    ).toBe(true);
-    const badgeEntries = entries.filter((entry) =>
+    expect(pointInteractions).toHaveLength(2);
+    const summary = pointsText.replace("{n}", "20").replace("{ocasion}", "Integración de nuevos");
+    expect(pointInteractions.every((entry) => entry.summary === summary)).toBe(true);
+    const badgeInteractions = interactions.filter((entry) =>
       itemPattern(tList("T-667")[9]).test(entry.summary),
     );
-    expect(badgeEntries).toHaveLength(2);
-    expect(badgeEntries.every((entry) => entry.summary.includes("En parche"))).toBe(true);
+    expect(badgeInteractions).toHaveLength(2);
+    expect(badgeInteractions.every((entry) => entry.summary.includes("En parche"))).toBe(true);
     const steps = await db().select().from(onboardingProgress);
     expect(steps.map((step) => step.personId)).toEqual([newbie]);
     expect(steps[0]?.source).toBe("AUTO");

@@ -3,22 +3,22 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { getFormView, getSubmission } from "@/modules/forms";
 import { submissionsResource } from "@/modules/forms/admin";
+import { requireAdminActor } from "@/modules/identity";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Dato } from "@/shared/admin-kit/AdminFields";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
+import { answerText } from "../../../_kit/answers";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 
-// Bandeja de respuestas de un formulario (ADR-037): el listado del kit con el formulario fijado y un
-// panel de solo lectura con las respuestas de cada envío (?ver=<id>).
-
-const ID = /^[a-z0-9-]{10,40}$/;
+// `?ver=<id>` abre un panel de solo lectura con las respuestas de ese envío (ADR-037).
 
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/formularios/[id]/respuestas">): Promise<Metadata> {
   const { id } = await params;
-  const view = ID.test(id) ? await getFormView(id) : null;
+  const view = isRecordId(id) ? await getFormView(id) : null;
   return {
     title: view
       ? `${submissionsResource.names.plural} · ${view.title}`
@@ -26,31 +26,21 @@ export async function generateMetadata({
   };
 }
 
-function renderAnswer(value: unknown): string {
-  const [si, no] = tList("T-1058");
-  if (Array.isArray(value)) {
-    return value.join(", ");
-  }
-  if (typeof value === "boolean") {
-    return value ? si : no;
-  }
-  return typeof value === "string" || typeof value === "number" ? String(value) : "—";
-}
-
 export default async function Page({
   params,
   searchParams,
 }: PageProps<"/admin/formularios/[id]/respuestas">) {
   const { id } = await params;
-  const view = ID.test(id) ? await getFormView(id) : null;
+  await requireAdminActor(`/admin/formularios/${id}/respuestas`);
+  const view = isRecordId(id) ? await getFormView(id) : null;
   if (!view) {
     notFound();
   }
   const search = await searchParams;
-  const ver = single(search.ver);
+  const submissionId = single(search.ver);
   const basePath = `/admin/formularios/${view.id}/respuestas`;
-  const submission = ver && ID.test(ver) ? await getSubmission(ver) : null;
-  const [fecha, nombre, correo, , , consentimiento] = tList("T-936");
+  const submission = isRecordId(submissionId) ? await getSubmission(submissionId) : null;
+  const [date, name, email, , , consent] = tList("T-936");
   return (
     <>
       <ResourcePage
@@ -64,31 +54,30 @@ export default async function Page({
         <ResourcePanel
           title={t("T-946", { formulario: submission.formTitle })}
           closeHref={basePath}
-          closeLabel={t("T-291")}
         >
           <dl className="grid gap-4">
-            <Dato
-              etiqueta={nombre ?? ""}
-              valor={
+            <AdminFact
+              label={name}
+              value={
                 submission.personName ??
                 `${submission.firstName ?? ""} ${submission.lastName ?? ""}`.trim()
               }
             />
-            <Dato etiqueta={correo ?? ""} valor={submission.email} />
-            <Dato etiqueta={fecha ?? ""} valor={formatDateTime(submission.createdAt)} />
-            <Dato
-              etiqueta={consentimiento ?? ""}
-              valor={
+            <AdminFact label={email} value={submission.email} />
+            <AdminFact label={date} value={formatDateTime(submission.createdAt)} />
+            <AdminFact
+              label={consent}
+              value={
                 submission.consentAcceptedAt
                   ? formatDateTime(submission.consentAcceptedAt)
                   : tList("T-1058")[1]
               }
             />
             {view.parsedFields.map((field) => (
-              <Dato
+              <AdminFact
                 key={field.key}
-                etiqueta={field.label}
-                valor={renderAnswer(submission.answers[field.key])}
+                label={field.label}
+                value={answerText(submission.answers[field.key])}
               />
             ))}
           </dl>

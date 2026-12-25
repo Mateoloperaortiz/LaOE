@@ -1,5 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { advisoryLock } from "@/db/locks";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { t } from "@/shared/copy";
@@ -17,24 +19,21 @@ import {
 import type { CompetitionActor } from "./access";
 import { marketState, settleParimutuel } from "./betting-pure";
 import { lockAfterFailure, teamCodeMatches } from "./codes-pure";
+import { idField, inCompetition, openCompetition, writableCompetition } from "./command-scope";
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
-import { openCompetition, writableCompetition } from "./setup";
 
-// Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
-// general (ADR-104), apuestas que abre el operador y registra con el código del equipo, reparto por bolsa y un
-// solo pago por apuesta. El capitán también apuesta desde el hub con su sesión (ADR-096), con el
-// mismo núcleo.
+// Puntos virtuales en un libro propio, cuyo saldo suma a la tabla general (ADR-091). El operador
+// registra la apuesta con el código del equipo; el capitán, desde el hub con su sesión.
 
 async function lockedMarket(ctx: CommandContext, competitionId: string, marketId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competitionMarket)
-    .where(
-      and(eq(competitionMarket.id, marketId), eq(competitionMarket.competitionId, competitionId)),
-    )
-    .for("update");
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionMarket)
+      .where(inCompetition(competitionMarket, competitionId, marketId))
+      .for("update"),
+    t("T-2764"),
+  );
 }
 
 async function optionsOf(ctx: CommandContext, marketId: string): Promise<string[]> {
@@ -43,6 +42,11 @@ async function optionsOf(ctx: CommandContext, marketId: string): Promise<string[
     .from(competitionMarketOption)
     .where(eq(competitionMarketOption.marketId, marketId));
   return rows.map((row) => row.teamId);
+}
+
+/** El candado del saldo de un equipo. Va después del de la apuesta y antes del de la fila del equipo. */
+async function lockCredits(ctx: CommandContext, teamId: string): Promise<void> {
+  await advisoryLock(ctx.tx, `competition-credits:${teamId}`);
 }
 
 async function balance(ctx: CommandContext, competitionId: string, teamId: string) {
@@ -64,8 +68,8 @@ export async function grantStartingCredits(
   actor: CompetitionActor,
   competitionId: string,
 ): Promise<{ granted: number }> {
-  const row = await openCompetition(ctx, actor, competitionId);
-  if (row.startingCredits === null || row.startingCredits <= 0) {
+  const { startingCredits } = await openCompetition(ctx, actor, competitionId);
+  if (startingCredits === null || startingCredits <= 0) {
     throw new DomainError(t("T-2790"));
   }
   const teams = await ctx.tx
@@ -82,7 +86,7 @@ export async function grantStartingCredits(
         competitionId,
         teamId: team.id,
         kind: "GRANT" as const,
-        amount: row.startingCredits ?? 0,
+        amount: startingCredits,
         createdById: actor.personId,
       })),
     )
@@ -92,18 +96,18 @@ export async function grantStartingCredits(
     action: "competition.credits.grant",
     entityType: "competition",
     entityId: competitionId,
-    after: { amount: row.startingCredits, teams: inserted.length },
+    after: { amount: startingCredits, teams: inserted.length },
   });
   return { granted: inserted.length };
 }
 
-export const marketInputSchema = z.object({
+const marketInputSchema = z.object({
   title: z.string().trim().min(1).max(120),
-  teamIds: z.array(z.string().trim().min(1)).max(99),
-  matchupId: z.string().trim().min(1).nullable().default(null),
+  teamIds: z.array(idField).max(99),
+  matchupId: idField.nullable().default(null),
   closesAt: z.coerce.date().nullable().default(null),
 });
-export type MarketInput = z.input<typeof marketInputSchema>;
+type MarketInput = z.input<typeof marketInputSchema>;
 
 export async function createMarket(
   ctx: CommandContext,
@@ -123,30 +127,34 @@ export async function createMarket(
     );
   if (teams.length !== teamIds.length) throw new DomainError(t("T-2764"), "teamIds");
   if (input.matchupId) {
-    const [matchup] = await ctx.tx
-      .select({ id: competitionMatchup.id })
-      .from(competitionMatchup)
-      .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
-      .where(
-        and(
-          eq(competitionMatchup.id, input.matchupId),
-          eq(competitionRotation.competitionId, competitionId),
-        ),
-      )
-      .limit(1);
-    if (!matchup) throw new DomainError(t("T-2764"), "matchupId");
+    await requireRow(
+      ctx.tx
+        .select({ id: competitionMatchup.id })
+        .from(competitionMatchup)
+        .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
+        .where(
+          and(
+            eq(competitionMatchup.id, input.matchupId),
+            eq(competitionRotation.competitionId, competitionId),
+          ),
+        )
+        .limit(1),
+      t("T-2764"),
+      "matchupId",
+    );
   }
-  const [market] = await ctx.tx
-    .insert(competitionMarket)
-    .values({
-      competitionId,
-      title: input.title,
-      matchupId: input.matchupId,
-      closesAt: input.closesAt,
-      createdById: actor.personId,
-    })
-    .returning({ id: competitionMarket.id });
-  if (!market) throw new Error("market insert");
+  const market = await writtenRow(
+    ctx.tx
+      .insert(competitionMarket)
+      .values({
+        competitionId,
+        title: input.title,
+        matchupId: input.matchupId,
+        closesAt: input.closesAt,
+        createdById: actor.personId,
+      })
+      .returning({ id: competitionMarket.id }),
+  );
   await ctx.tx
     .insert(competitionMarketOption)
     .values(teamIds.map((teamId) => ({ marketId: market.id, teamId })));
@@ -159,7 +167,7 @@ export async function createMarket(
   return market;
 }
 
-/** Abrir y cerrar a mano. El cierre por hora no necesita job: se deriva de `closesAt`. */
+/** El cierre por hora no necesita job: se deriva de `closesAt`. */
 export async function setMarketOpen(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -190,21 +198,41 @@ export async function setMarketOpen(
   });
 }
 
-export const betInputSchema = z.object({
-  marketId: z.string().trim().min(1),
-  teamId: z.string().trim().min(1),
-  pickTeamId: z.string().trim().min(1),
+const betInputSchema = z.object({
+  marketId: idField,
+  teamId: idField,
+  pickTeamId: idField,
   stake: z.coerce.number().int().min(1).max(1_000_000),
   code: z.string().trim().min(1).max(20),
 });
-export type BetInput = z.input<typeof betInputSchema>;
+type BetInput = z.input<typeof betInputSchema>;
 
 export type PlaceBetResult =
   | { ok: true; betId: string; balance: number }
   | { ok: false; message: string };
 
-/** Registra la apuesta de un equipo. Un código errado no lanza: devuelve el motivo, para que el
- *  contador de fallos y el bloqueo queden guardados (ADR-089 regla 3). */
+/** Anota un código errado y bloquea al quinto seguido. No lanza, para que el contador quede guardado. */
+async function countCodeFailure(
+  ctx: CommandContext,
+  team: { id: string; codeFailures: number },
+  now: Date,
+): Promise<string> {
+  const failures = team.codeFailures + 1;
+  const lockedUntil = lockAfterFailure(failures, now);
+  await ctx.tx
+    .update(competitionTeam)
+    .set({ codeFailures: lockedUntil ? 0 : failures, codeLockedUntil: lockedUntil })
+    .where(eq(competitionTeam.id, team.id));
+  await ctx.audit({
+    action: "competition.team.code-failed",
+    entityType: "competition_team",
+    entityId: team.id,
+    after: { failures, lockedUntil },
+  });
+  return lockedUntil ? t("T-2779", { hora: formatTime(lockedUntil) }) : t("T-2778");
+}
+
+/** Un código errado no lanza: devuelve el motivo. */
 export async function placeBet(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -217,42 +245,27 @@ export async function placeBet(
   if (!row.bettingEnabled) throw new DomainError(t("T-2786"));
   const market = await lockedMarket(ctx, competitionId, input.marketId);
   if (marketState(market, now) !== "OPEN") throw new DomainError(t("T-2781"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${input.teamId}`}, 0))`,
+  await lockCredits(ctx, input.teamId);
+  const team = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionTeam)
+      .where(
+        and(
+          inCompetition(competitionTeam, competitionId, input.teamId),
+          eq(competitionTeam.status, "ACTIVE"),
+        ),
+      )
+      .for("update"),
+    t("T-2764"),
+    "teamId",
   );
-  const [team] = await ctx.tx
-    .select()
-    .from(competitionTeam)
-    .where(
-      and(
-        eq(competitionTeam.id, input.teamId),
-        eq(competitionTeam.competitionId, competitionId),
-        eq(competitionTeam.status, "ACTIVE"),
-      ),
-    )
-    .for("update");
-  if (!team) throw new DomainError(t("T-2764"), "teamId");
   if (team.codeLockedUntil && team.codeLockedUntil > now) {
     return { ok: false, message: t("T-2779", { hora: formatTime(team.codeLockedUntil) }) };
   }
   if (!team.codeHash) return { ok: false, message: t("T-2780") };
   if (!teamCodeMatches(team.codeHash, getEnv().SESSION_SECRET, team.id, input.code)) {
-    const failures = team.codeFailures + 1;
-    const lockedUntil = lockAfterFailure(failures, now);
-    await ctx.tx
-      .update(competitionTeam)
-      .set({ codeFailures: lockedUntil ? 0 : failures, codeLockedUntil: lockedUntil })
-      .where(eq(competitionTeam.id, team.id));
-    await ctx.audit({
-      action: "competition.team.code-failed",
-      entityType: "competition_team",
-      entityId: team.id,
-      after: { failures, lockedUntil },
-    });
-    return {
-      ok: false,
-      message: lockedUntil ? t("T-2779", { hora: formatTime(lockedUntil) }) : t("T-2778"),
-    };
+    return { ok: false, message: await countCodeFailure(ctx, team, now) };
   }
   const placed = await recordBet(ctx, {
     competitionId,
@@ -273,8 +286,7 @@ export async function placeBet(
   return { ok: true, ...placed };
 }
 
-/** El núcleo de una apuesta (ADR-091), una vez que se sabe qué equipo apuesta: el operador con el
- *  código o el hub de capitanes con su sesión (ADR-096). El mercado y el saldo ya están bloqueados. */
+/** El mercado y el saldo ya están bloqueados. */
 async function recordBet(
   ctx: CommandContext,
   input: {
@@ -305,17 +317,18 @@ async function recordBet(
   if (available < input.stake) {
     throw new DomainError(t("T-2782", { saldo: available }), "stake");
   }
-  const [bet] = await ctx.tx
-    .insert(competitionBet)
-    .values({
-      marketId: input.marketId,
-      teamId: input.teamId,
-      pickTeamId: input.pickTeamId,
-      stake: input.stake,
-      createdById: input.createdById,
-    })
-    .returning({ id: competitionBet.id });
-  if (!bet) throw new Error("bet insert");
+  const bet = await writtenRow(
+    ctx.tx
+      .insert(competitionBet)
+      .values({
+        marketId: input.marketId,
+        teamId: input.teamId,
+        pickTeamId: input.pickTeamId,
+        stake: input.stake,
+        createdById: input.createdById,
+      })
+      .returning({ id: competitionBet.id }),
+  );
   await ctx.tx.insert(competitionCreditEntry).values({
     competitionId: input.competitionId,
     teamId: input.teamId,
@@ -339,18 +352,16 @@ async function recordBet(
   return { betId: bet.id, balance: available - input.stake };
 }
 
-export const hubBetInputSchema = z.object({
-  marketId: z.string().trim().min(1),
+const hubBetInputSchema = z.object({
+  marketId: idField,
   /** El número del equipo elegido: el hub no conoce ids de equipo. */
   pick: z.coerce.number().int().min(1).max(99),
   stake: betInputSchema.shape.stake,
 });
 export type HubBetInput = z.input<typeof hubBetInputSchema>;
 
-/** La apuesta que registra el capitán desde el hub (ADR-096). La sesión ya probó el código, pero
- *  todo se vuelve a leer aquí dentro de la transacción: el equipo sigue activo, su código no cambió,
- *  la competencia sigue en vivo con apuestas y la apuesta sigue abierta. Si la sesión ya no vale, el
- *  rechazo lleva la razón `SESSION` (ADR-114 regla 6): la ruta responde 401 por ella. */
+/** La apuesta que registra el capitán desde el hub. La sesión ya probó el código, pero todo se vuelve a
+ *  leer dentro de la transacción; si ya no vale, el rechazo lleva la razón `SESSION` (ADR-114). */
 export async function placeHubBet(
   ctx: CommandContext,
   session: HubSession,
@@ -363,9 +374,7 @@ export async function placeHubBet(
   const input = hubBetInputSchema.parse(raw);
   const market = await lockedMarket(ctx, session.competitionId, input.marketId);
   if (marketState(market, now) !== "OPEN") throw new DomainError(t("T-2781"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${session.teamId}`}, 0))`,
-  );
+  await lockCredits(ctx, session.teamId);
   const [team] = await ctx.tx
     .select({
       id: competitionTeam.id,
@@ -375,8 +384,7 @@ export async function placeHubBet(
     .from(competitionTeam)
     .where(
       and(
-        eq(competitionTeam.id, session.teamId),
-        eq(competitionTeam.competitionId, session.competitionId),
+        inCompetition(competitionTeam, session.competitionId, session.teamId),
         eq(competitionTeam.status, "ACTIVE"),
       ),
     )
@@ -388,17 +396,20 @@ export async function placeHubBet(
   ) {
     throw new HubBetError("SESSION", t("T-3038"));
   }
-  const [pick] = await ctx.tx
-    .select({ id: competitionTeam.id })
-    .from(competitionTeam)
-    .where(
-      and(
-        eq(competitionTeam.competitionId, session.competitionId),
-        eq(competitionTeam.number, input.pick),
-      ),
-    )
-    .limit(1);
-  if (!pick) throw new DomainError(t("T-2784"), "pick");
+  const pick = await requireRow(
+    ctx.tx
+      .select({ id: competitionTeam.id })
+      .from(competitionTeam)
+      .where(
+        and(
+          eq(competitionTeam.competitionId, session.competitionId),
+          eq(competitionTeam.number, input.pick),
+        ),
+      )
+      .limit(1),
+    t("T-2784"),
+    "pick",
+  );
   return recordBet(ctx, {
     competitionId: session.competitionId,
     allowSelfBet: row.allowSelfBet,
@@ -426,24 +437,14 @@ async function settle(
   if (settlement.length > 0) {
     await ctx.tx
       .insert(competitionCreditEntry)
-      .values(
-        settlement.map((item) => ({
-          competitionId,
-          teamId: item.teamId,
-          kind: item.kind,
-          amount: item.amount,
-          betId: item.betId,
-          createdById: actor.personId,
-        })),
-      )
+      .values(settlement.map((item) => ({ competitionId, ...item, createdById: actor.personId })))
       .onConflictDoNothing();
   }
   return settlement;
 }
 
-/** Declara el ganador y paga. Resolver otra vez con el mismo ganador no hace nada, y el índice único
- *  (apuesta, tipo) lo garantiza también en la base (ADR-091 regla 4). Con otro ganador responde que
- *  ya está resuelta y no cambia nada (ADR-118 regla 29): corregirla no tiene comando todavía. */
+/** Declara el ganador y paga. Repetirlo con el mismo ganador no hace nada, y el índice único (apuesta,
+ *  tipo) lo respalda; con otro se rechaza (ADR-118): corregirla no tiene comando todavía. */
 export async function resolveMarket(
   ctx: CommandContext,
   actor: CompetitionActor,

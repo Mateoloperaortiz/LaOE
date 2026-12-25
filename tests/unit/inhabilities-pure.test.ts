@@ -7,21 +7,20 @@ import {
 } from "@/modules/people/domain/inhabilities-pure";
 import { tLabels, tList } from "@/shared/copy";
 
-// Inhabilidades y topes (Regl. art. 11 y 27 par. 3 y 4; ADR-060 regla 11).
+// Inhabilidades y topes (Regl. art. 11 y 27 par. 3 y 4; ADR-060).
 
 const base = { hasBoardAppointment: false, isNew: false, officeBan: false };
-const general = (scopeId: string, coDirector = false): HeldRole => ({
-  kind: "COMMITTEE",
-  scopeId,
-  roleCode: "GENERAL",
-  coDirector,
-});
-const logistica = (scopeId: string, coDirector = false): HeldRole => ({
-  kind: "COMMITTEE",
-  scopeId,
-  roleCode: "LOGISTICA",
-  coDirector,
-});
+const committeeRole =
+  (roleCode: string) =>
+  (scopeId: string, coDirector = false): HeldRole => ({
+    kind: "COMMITTEE",
+    scopeId,
+    roleCode,
+    coDirector,
+  });
+const general = committeeRole("GENERAL");
+const logistics = committeeRole("LOGISTICA");
+const financial = committeeRole("FINANCIERO");
 const macro = (scopeId: string, coDirector = false): HeldRole => ({
   kind: "MACROEVENT",
   scopeId,
@@ -78,29 +77,28 @@ describe("inhabilidades para cargos", () => {
     expect(
       inhabilities({
         ...base,
-        existing: [{ kind: "COMMITTEE", scopeId: "a3", roleCode: "FINANCIERO", coDirector: false }],
-        wanted: [{ kind: "COMMITTEE", scopeId: "pixel", roleCode: "FINANCIERO", coDirector: true }],
+        existing: [financial("a3")],
+        wanted: [financial("pixel", true)],
       }),
     ).toEqual(["TWO_FINANCIERO"]);
     expect(
       inhabilities({
         ...base,
-        existing: [general("a3"), logistica("pixel", true)],
+        existing: [general("a3"), logistics("pixel", true)],
         wanted: [macro("e1")],
       }),
     ).toEqual(["MAX_ROLES"]);
     expect(
-      inhabilities({ ...base, existing: [general("a3")], wanted: [logistica("pixel")] }),
+      inhabilities({ ...base, existing: [general("a3")], wanted: [logistics("pixel")] }),
     ).toEqual(["NEEDS_CODIRECTION"]);
     expect(
-      inhabilities({ ...base, existing: [general("a3")], wanted: [logistica("pixel", true)] }),
+      inhabilities({ ...base, existing: [general("a3")], wanted: [logistics("pixel", true)] }),
     ).toEqual([]);
   });
 
-  it("reemplazar los cargos del mismo ámbito no cuenta lo que se está cambiando", () => {
-    // El llamador excluye el ámbito; aquí solo se comprueba que dos cargos en el mismo comité cuentan.
+  it("dos cargos en el mismo comité cuentan como dos y piden codirección", () => {
     expect(
-      inhabilities({ ...base, existing: [], wanted: [general("a3"), logistica("a3")] }),
+      inhabilities({ ...base, existing: [], wanted: [general("a3"), logistics("a3")] }),
     ).toEqual(["NEEDS_CODIRECTION"]);
   });
 });

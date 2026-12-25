@@ -1,12 +1,9 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `participation`. Los campos de tipo enumerado (categoría, clase de ocasión, origen
-// del check-in) viajan como texto: un valor nuevo en la base no debe dejar eventos en dead letter.
-
 const id = z.string().min(1);
 
-/** Lo que el check-in cuenta de sí mismo: autosuficiente, para que quien escucha no consulte a participation. */
+/** Autosuficiente, para que quien escucha no consulte a participation. */
 const checkInFacts = z.object({
   occasionId: id,
   occasionTitle: z.string(),
@@ -37,15 +34,21 @@ export const checkinExcused = defineEvent("checkin.excused", checkInDecision);
 /** Recalcula el score de comité de una ocasión; se emite con `dedupeKey` por ocasión. */
 export const scoreRecompute = defineEvent("score.recompute", z.object({ occasionId: id }));
 
-// Ocasiones y cierre de puntos.
-
 /** Una ocasión cerrada: quien escucha recalcula lo que dependía de que siguiera abierta. */
 export const occasionClosed = defineEvent(
   "occasion.closed",
   z.object({ occasionId: id, termId: id, points: z.number().int() }),
 );
 
-/** Se cerraron los puntos del término. */
+/**
+ * Una ocasión cancelada, con sus asistencias ya anuladas en la misma transacción: quien tenía algo
+ * atado a ella lo anula. Los pronósticos de un partido del Athletic devuelven lo apostado (ADR-197).
+ */
+export const occasionCancelled = defineEvent(
+  "occasion.cancelled",
+  z.object({ occasionId: id, termId: id, category: z.string() }),
+);
+
 export const termPointsClosed = defineEvent("term.points-closed", z.object({ termId: id }));
 
 /** Se acerca el fin del término y el siguiente no existe; se emite una vez por código faltante. */
@@ -53,8 +56,6 @@ export const termSuccessorMissing = defineEvent(
   "term.successor-missing",
   z.object({ termId: id, code: z.string(), next: z.string().min(1), endsOn: z.string().min(1) }),
 );
-
-// Libro de puntos.
 
 const ledgerMovement = z.object({
   personId: id,
@@ -65,8 +66,6 @@ const ledgerMovement = z.object({
 
 export const pointsAdjusted = defineEvent("points.adjusted", ledgerMovement);
 export const pointsReversed = defineEvent("points.reversed", ledgerMovement);
-
-// Retos (ADR-067).
 
 export const challengePublished = defineEvent(
   "challenge.published",
@@ -117,8 +116,6 @@ export const challengeRewardReversed = defineEvent(
   }),
 );
 
-// Insignias y boosters.
-
 export const badgeUnlocked = defineEvent(
   "badge.unlocked",
   z.object({
@@ -142,68 +139,54 @@ export const boosterGranted = defineEvent(
   z.object({ boosterId: id, personId: id, termId: id, kind: z.string(), source: z.string() }),
 );
 
-// Juegos.
+/** Lo que lleva el evento de toda jugada que paga. */
+const dayPlay = { personId: id, termId: id, day: z.string(), points: z.number().int() };
 
 export const wordleCompleted = defineEvent(
   "wordle.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
     attempts: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const game2048Completed = defineEvent(
   "game2048.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     runId: id,
-    day: z.string(),
     score: z.number().int(),
     maxTile: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const sudokuCompleted = defineEvent(
   "sudoku.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     runId: id,
-    day: z.string(),
     difficulty: z.string(),
     assisted: z.boolean(),
-    points: z.number().int(),
   }),
 );
 
 export const panalCompleted = defineEvent(
   "panal.completed",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
     score: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
 export const panalCheckpointReached = defineEvent(
   "panal.checkpoint-reached",
   z.object({
-    personId: id,
-    termId: id,
+    ...dayPlay,
     gameId: id,
-    day: z.string(),
-    checkpoint: z.number().int().min(1).max(2),
+    checkpoint: z.literal([1, 2]),
     words: z.number().int(),
-    points: z.number().int(),
   }),
 );
 
@@ -230,4 +213,9 @@ export const presenceStreakReconcile = defineEvent(
 export const gamerStreakReminder = defineEvent(
   "participation.gamer-streak-reminder",
   z.object({ at: z.string().optional() }),
+);
+
+export const sportsMatchUpdated = defineEvent(
+  "sports.match-updated",
+  z.object({ matchId: id, version: z.number().int().nonnegative() }),
 );

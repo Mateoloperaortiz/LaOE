@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { challengeRejected } from "@/domain-events/participation";
@@ -6,7 +6,6 @@ import { createRequestAs, decideRequestAs, listInteractions } from "@/modules/cr
 import {
   checkInSelfAs,
   closeOccasionAs,
-  closeTermPointsAs,
   closingSummary,
   findCheckIn,
   grantBoosterAs,
@@ -14,18 +13,20 @@ import {
   listParticipationsForPerson,
   setBoosterTargetAs,
 } from "@/modules/participation";
-import { setConfigAs } from "@/modules/system";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Una excusa aceptada (ADR-060 regla 5) cierra una asistencia pendiente sin aprobarla. Con el premio
-// que esa asistencia tenía reservado hace lo mismo que un rechazo (ADR-067 regla 3): lo libera, y el
-// semestre se puede cerrar después (ADR-067 regla 13).
+// Una excusa aceptada (ADR-060) cierra una asistencia pendiente sin aprobarla. Con el premio que
+// esa asistencia tenía reservado hace lo mismo que un rechazo (ADR-067): lo libera, y el semestre
+// se puede cerrar después.
 
 const OCCASION = "Integración de prueba";
 const EXCUSE_REASON = "Turno que no se puede mover";
@@ -34,13 +35,13 @@ async function setup() {
   const termId = await seedTerm();
   const gh = await seedMember("gh.excusa.premio@eafit.edu.co");
   const personId = await seedMember("miembro.excusa.premio@eafit.edu.co");
-  await setConfigAs({ personId: gh, ip: null }, "gamification.enabled", true);
+  await enableGamification(gh);
   return { termId, personId, admin: { personId: gh, ip: null }, member: { personId, ip: null } };
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
-/** Asistencia pendiente con un booster apuntado: el extra del booster queda reservado. */
+/** El extra del booster queda reservado. */
 async function pendingAttendanceWithBooster() {
   const f = await setup();
   const occasion = await seedOccasion(f.termId, {
@@ -72,11 +73,13 @@ async function approveExcuse(f: Fixture, occasionId: string): Promise<void> {
   await decideRequestAs(f.admin, created.id, { decision: "APPROVED" });
 }
 
-async function auditOf(actions: string[]) {
-  return getDb()
-    .select({ action: auditLog.action, before: auditLog.before, after: auditLog.after })
-    .from(auditLog)
-    .where(inArray(auditLog.action, actions));
+async function expectNothingHeld(
+  f: Awaited<ReturnType<typeof pendingAttendanceWithBooster>>,
+): Promise<void> {
+  expect(await closingSummary(f.termId)).toMatchObject({ pendingCheckIns: 0, reservedRewards: 0 });
+  expect(await listBoostersFor(f.personId)).toEqual([
+    expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
+  ]);
 }
 
 describe("excusa sobre una asistencia pendiente con premio reservado", () => {
@@ -96,13 +99,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
 
     expect((await findCheckIn(f.occasion.id, f.personId))?.status).toBe("EXCUSED");
-    expect(await closingSummary(f.termId)).toMatchObject({
-      pendingCheckIns: 0,
-      reservedRewards: 0,
-    });
-    expect(await listBoostersFor(f.personId)).toEqual([
-      expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
-    ]);
+    await expectNothingHeld(f);
   });
 
   it("deja cerrar el semestre: la reserva ya no lo bloquea", async () => {
@@ -120,8 +117,8 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     const f = await pendingAttendanceWithBooster();
     await approveExcuse(f, f.occasion.id);
 
-    const released = await auditOf(["reward.released"]);
-    expect(released).toEqual([
+    const released = await auditRows("reward.released");
+    expect(released.map(({ action, before, after }) => ({ action, before, after }))).toEqual([
       {
         action: "reward.released",
         before: { status: "RESERVED" },
@@ -135,7 +132,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
     await drainOutbox();
 
-    const [excused] = await auditOf(["checkin.excused"]);
+    const [excused] = await auditRows("checkin.excused");
     expect(excused?.before).toEqual({ status: "PENDING" });
     expect(excused?.after).toMatchObject({ status: "EXCUSED" });
     expect(JSON.stringify(excused?.after)).toContain(EXCUSE_REASON);
@@ -156,14 +153,8 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, f.occasion.id);
 
     expect((await findCheckIn(f.occasion.id, f.personId))?.status).toBe("EXCUSED");
-    expect(await closingSummary(f.termId)).toMatchObject({
-      pendingCheckIns: 0,
-      reservedRewards: 0,
-    });
-    expect(await listBoostersFor(f.personId)).toEqual([
-      expect.objectContaining({ id: f.boosterId, state: "AVAILABLE", target: null }),
-    ]);
-    expect(await auditOf(["reward.released"])).toHaveLength(1);
+    await expectNothingHeld(f);
+    expect(await auditRows("reward.released")).toHaveLength(1);
   });
 
   it("con un reto presencial, rechaza la entrega pendiente, libera su reserva y deja cerrar el semestre", async () => {
@@ -188,7 +179,7 @@ describe("excusa sobre una asistencia pendiente con premio reservado", () => {
     await approveExcuse(f, occasion.id);
 
     // El motivo dice que la asistencia quedó excusada, no que «no fue aprobada» (T-2579), y es el
-    // que viaja en el evento del que sale el aviso a la persona (ADR-111 regla 3).
+    // que viaja en el evento del que sale el aviso a la persona (ADR-111).
     const excused = t("T-3205", { actividad: OCCASION });
     expect(await listParticipationsForPerson(f.personId)).toEqual([
       expect.objectContaining({ status: "REJECTED", reason: excused }),

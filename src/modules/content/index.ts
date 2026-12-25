@@ -1,5 +1,4 @@
-// API pública del módulo content: lo que otros módulos y src/app pueden usar.
-export { Imagen } from "./components/Imagen";
+export { MediaImage } from "./components/MediaImage";
 export {
   committeeAnnouncementSchema,
   createAnnouncement,
@@ -7,6 +6,7 @@ export {
   getAnnouncement,
   getMemberAnnouncement,
   getPublicAnnouncement,
+  isCreativeOnBoard,
   listCommitteeAnnouncements,
   listMemberAnnouncements,
   listPublicAnnouncements,
@@ -23,6 +23,7 @@ export {
   confirmDocumentSchema,
   type DocumentListRow,
   type DocumentRow,
+  findPublishedCrisisProtocol,
   getDocumentWithArticles,
   getPublishedDocumentWithArticles,
   HIGHLIGHT,
@@ -34,6 +35,7 @@ export {
   replaceArticlesAs,
   resolveDocumentRedirect,
   searchArticles,
+  unitTitle,
   unpublishDocumentAs,
 } from "./domain/documents";
 export {
@@ -43,9 +45,15 @@ export {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_MIN_BYTES,
   type DocumentBlock,
+  imageAssetIds,
   parseArticlesJson,
 } from "./domain/documents-pure";
-export { getGalleryAlbum, getGalleryCollection, openGalleryPhoto } from "./domain/gallery";
+export {
+  CURRENT_GALLERY_COLLECTION,
+  getGalleryAlbum,
+  getGalleryCollection,
+  openGalleryPhoto,
+} from "./domain/gallery";
 export {
   configureGalleryCollectionAs,
   findGalleryPhotoForImportAs,
@@ -75,9 +83,8 @@ export {
   prepareUpload,
   prepareUploadSchema,
   resolveMediaRedirect,
-  type UploadScope,
 } from "./domain/media";
 export { processMedia } from "./domain/media-process";
-export { MEDIA_LIMITS, PHOTO_MAX_BYTES } from "./domain/media-pure";
+export { MEDIA_LIMITS, PHOTO_MAX_BYTES, type UploadScope } from "./domain/media-pure";
 export { collectOwnMediaData } from "./domain/own-data";
 export { findPublicPage, listPublishedPublicPages, type PublicPage } from "./domain/pages";

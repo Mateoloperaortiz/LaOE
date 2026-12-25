@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
+import { personNames } from "@/app/_lib/person-names";
+import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
+import { listCommitteesForSelection } from "@/modules/people";
+import { listCommitteeLog, listCompanions, templateQuestions } from "@/modules/permanence";
+import { getCurrentTerm } from "@/modules/terms";
+import { tList } from "@/shared/copy";
+import { todayKey } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { EntryForm } from "../_ui/EntryForm";
+import { History } from "../_ui/History";
+import { personName } from "../_ui/person-name";
+import { saveCapEntryAction } from "../actions";
+
+// La bitácora de un comité la escribe su acompañante del CAP o la Presidencia; la leen la
+// Presidencia y el CAP (ADR-197).
+
+const texts = tList("T-5130");
+export const metadata: Metadata = { title: texts[0] };
+
+export default async function Page({ params, searchParams }: PageProps<"/admin/cap/[slug]">) {
+  const { slug } = await params;
+  const roles = await requireAdminAreaRoles(`/admin/cap/${slug}`);
+  if (!roles.readsCapLog) redirect("/admin");
+  const committee = (await listCommitteesForSelection()).find((item) => item.slug === slug);
+  const term = await getCurrentTerm();
+  if (!committee || !term) notFound();
+  const query = await searchParams;
+  const [companions, log, planQuestions, meetingQuestions] = await Promise.all([
+    listCompanions(term.id),
+    listCommitteeLog(committee.id),
+    templateQuestions("CAP_PLAN"),
+    templateQuestions("CAP_MEETING"),
+  ]);
+  const companionId = companions.get(committee.id);
+  const writes = holdsPresidency(roles) || companionId === roles.actor.personId;
+  const names = await personNames([companionId, ...log.map((entry) => entry.authorId)]);
+  const month = todayKey().slice(0, 7);
+  const plan = log.find((entry) => entry.kind === "CAP_PLAN" && entry.month === month);
+
+  const [planTitle, savePlan, meetingTitle, meetingDate, saveNote, history, empty] =
+    tList("T-5132");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <ScreenHeader
+        title={committee.name}
+        description={`${texts[5]}: ${personName(names, companionId)}`}
+      />
+      <p className="text-sm">
+        <Link href="/admin/cap">{texts[6]}</Link>
+      </p>
+      <ResultBanner query={query} />
+
+      {writes ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <EntryForm
+            id="plan"
+            title={planTitle.replace("{mes}", month)}
+            submit={savePlan}
+            action={saveCapEntryAction}
+            target={{ slug: committee.slug, committeeId: committee.id, kind: "CAP_PLAN", month }}
+            questions={planQuestions}
+            answers={plan?.answers}
+          />
+          <EntryForm
+            id="reunion"
+            title={meetingTitle}
+            submit={saveNote}
+            action={saveCapEntryAction}
+            target={{ slug: committee.slug, committeeId: committee.id, kind: "CAP_MEETING" }}
+            questions={meetingQuestions}
+            dateLabel={meetingDate}
+          />
+        </div>
+      ) : null}
+
+      <History
+        id="bitacora-historia"
+        title={history}
+        empty={empty}
+        labels={tList("T-5133")}
+        log={log}
+        names={names}
+      />
+    </div>
+  );
+}

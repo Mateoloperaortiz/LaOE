@@ -1,13 +1,13 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
+import { sha256Hex } from "@/shared/lib/sha256";
 
 /** Errores operativos imprimibles; nunca contienen cuerpos, credenciales ni consultas SQL. */
-export class NormativaImportError extends Error {}
+export class DocumentImportError extends Error {}
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const pathSchema = z.string().trim().min(1).max(4096);
 
-export const normativaManifestSchema = z
+export const documentManifestSchema = z
   .object({
     documents: z
       .array(
@@ -32,9 +32,7 @@ export const normativaManifestSchema = z
   })
   .strict();
 
-export type NormativaManifestDocument = z.infer<
-  typeof normativaManifestSchema
->["documents"][number];
+export type ManifestDocument = z.infer<typeof documentManifestSchema>["documents"][number];
 
 type ComparableBlock =
   | { type: "text"; text: string }
@@ -55,7 +53,7 @@ interface ComparableUnit {
 }
 
 /** El contenido de una imagen se compara por bytes; los IDs locales no cambian la identidad. */
-export function normativaContentChecksum(
+export function articlesChecksum(
   articles: ComparableUnit[],
   imageHashes: ReadonlyMap<string, string>,
 ): string {
@@ -73,12 +71,12 @@ export function normativaContentChecksum(
       if (block.type === "table") {
         return { type: block.type, headers: block.headers, rows: block.rows };
       }
-      const sha256 = imageHashes.get(block.assetId);
-      if (!sha256) throw new NormativaImportError("Falta verificar una imagen del documento");
-      return { type: block.type, sha256, alt: block.alt };
+      const imageHash = imageHashes.get(block.assetId);
+      if (!imageHash) throw new DocumentImportError("Falta verificar una imagen del documento");
+      return { type: block.type, sha256: imageHash, alt: block.alt };
     }),
   }));
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+  return sha256Hex(JSON.stringify(canonical));
 }
 
 interface ImportIdentity {
@@ -96,7 +94,7 @@ interface ExistingIdentity extends Omit<ImportIdentity, "sha256"> {
 }
 
 /** Nunca selecciona una versión distinta ni decide entre duplicados ambiguos. */
-export function matchNormativaDocument<T extends ExistingIdentity>(
+export function matchExistingDocument<T extends ExistingIdentity>(
   desired: ImportIdentity,
   candidates: T[],
 ): T | undefined {
@@ -104,7 +102,7 @@ export function matchNormativaDocument<T extends ExistingIdentity>(
     (candidate) => candidate.kind === desired.kind && candidate.version === desired.version,
   );
   if (matches.length > 1) {
-    throw new NormativaImportError("Hay documentos duplicados para el mismo tipo y versión");
+    throw new DocumentImportError("Hay documentos duplicados para el mismo tipo y versión");
   }
   const existing = matches[0];
   if (
@@ -113,18 +111,18 @@ export function matchNormativaDocument<T extends ExistingIdentity>(
       existing.title !== desired.title ||
       existing.audience !== desired.audience)
   ) {
-    throw new NormativaImportError("La versión existente tiene otro PDF, título o audiencia");
+    throw new DocumentImportError("La versión existente tiene otro PDF, título o audiencia");
   }
   return existing;
 }
 
-export function normativaImportIntent(
+export function documentImportIntent(
   existing: { status: "DRAFT" | "PUBLISHED"; identical: boolean } | undefined,
   publish: boolean,
 ): "create" | "replace" | "publish" | "unchanged" {
   if (publish) {
     if (!existing?.identical) {
-      throw new NormativaImportError(
+      throw new DocumentImportError(
         "Publicar exige una carga previa idéntica; primero ejecutá --apply y revisá el borrador",
       );
     }
@@ -133,7 +131,7 @@ export function normativaImportIntent(
   if (!existing) return "create";
   if (existing.identical) return "unchanged";
   if (existing.status === "PUBLISHED") {
-    throw new NormativaImportError(
+    throw new DocumentImportError(
       "El documento publicado tiene otro contenido; despublicalo y revisalo desde el admin",
     );
   }

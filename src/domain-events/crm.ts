@@ -1,15 +1,10 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `crm`. Los campos de tipo enumerado (estado de una inscripción o de una solicitud,
-// clase de solicitud) viajan como texto: un valor nuevo no debe dejar eventos en dead letter.
-
 const id = z.string().min(1);
 
 /** Quien hizo el cambio; `null` cuando lo hace el sistema. */
 const actorId = z.string().nullable();
-
-// Convocatorias internas (ADR-037).
 
 export const callOpened = defineEvent(
   "call.opened",
@@ -37,8 +32,6 @@ export const callEntryChanged = defineEvent(
   }),
 );
 
-// Pipelines.
-
 const cardFacts = z.object({
   actorId,
   cardId: id,
@@ -57,8 +50,6 @@ export const cardMoved = defineEvent(
   cardFacts.extend({ fromStageName: z.string(), won: z.boolean(), lost: z.boolean() }),
 );
 
-// Reconocimientos.
-
 export const recognitionGranted = defineEvent(
   "recognition.granted",
   z.object({
@@ -73,8 +64,6 @@ export const recognitionGranted = defineEvent(
     actorId,
   }),
 );
-
-// Solicitudes de los miembros.
 
 const requestFacts = z.object({
   actorId,

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// ADR-158 y ADR-163, consecuencias: los contrastes de la capa funcional se comprueban con una prueba.
-// Lee los valores de tokens.css, no una copia, así que un color que cambie y baje de AA pone esto en rojo.
+// Lee los valores de tokens.css, no una copia: un color que cambie y baje de AA pone esto en rojo
+// (ADR-158, ADR-163).
 
 const css = readFileSync("src/shared/brand/tokens.css", "utf8");
 
@@ -21,8 +21,8 @@ function block(selector: string): string {
 
 function declarations(body: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const match of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)) {
-    out.set(match[1] as string, (match[2] as string).trim());
+  for (const [, name = "", value = ""] of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)) {
+    out.set(name, value.trim());
   }
   return out;
 }
@@ -31,7 +31,8 @@ function property(body: string, name: string): string | undefined {
   return new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).exec(body)?.[1]?.trim();
 }
 
-const palette = declarations(block("@theme {"));
+const base = declarations(block("@theme {"));
+const desk = declarations(block('[data-densidad="escritorio"] {'));
 const light = declarations(block(":root {"));
 const darkPreference = declarations(block(':root:not([data-theme="light"]) {'));
 const darkChosen = declarations(block(':root[data-theme="dark"] {'));
@@ -39,10 +40,9 @@ const darkChosen = declarations(block(':root[data-theme="dark"] {'));
 function resolve(theme: Map<string, string>, name: string): string {
   const raw = theme.get(name);
   if (!raw) throw new Error(`--${name} no está definido en el tema`);
-  const hex = /^#[0-9a-f]{6}$/i.exec(raw);
-  if (hex) return raw.toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(raw)) return raw.toLowerCase();
   const reference = /^var\(--color-(oe-[a-z-]+)\)$/.exec(raw);
-  const value = reference ? palette.get(`color-${reference[1]}`) : undefined;
+  const value = reference ? base.get(`color-${reference[1]}`) : undefined;
   if (!value) throw new Error(`--${name} no se reduce a un color fijo: ${raw}`);
   return value.toLowerCase();
 }
@@ -54,11 +54,11 @@ function luminance(hex: string): number {
 }
 
 function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
+  const luminances = [luminance(a), luminance(b)];
+  return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-// Los tonos del degradado del fondo: los dos extremos y los del medio, en las dos áreas (ADR-163 regla 2).
+// Los tonos del degradado del fondo: los dos extremos y los del medio, en las dos áreas (ADR-163).
 const GRADIENT = [
   "sobrio-desde",
   "sobrio-medio-1",
@@ -69,7 +69,7 @@ const GRADIENT = [
 ];
 
 // Cada texto de la capa funcional con el fondo sobre el que va (Banner, Badge, Button, Chip, Surface).
-const PAIRS: Array<[texto: string, fondo: string]> = [
+const PAIRS: Array<[text: string, background: string]> = [
   ["tinta", "superficie"],
   ["titulo", "superficie"],
   ["enlace", "superficie"],
@@ -81,7 +81,7 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
   ["exito", "exito-fondo"],
   ["estado-tinta", "aviso-fondo"],
   ["estado-tinta", "info-fondo"],
-  // Aspecto sobrio (ADR-163): relleno de control, fondo de panel, acción, lo elegido y lo que flota.
+  // Aspecto sobrio: relleno de control, fondo de panel, acción, lo elegido y lo que flota.
   ["tinta", "relleno"],
   ["titulo", "relleno"],
   ["tinta-secundaria", "relleno"],
@@ -93,7 +93,7 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
   ["activo-tinta", "activo"],
   ["flota-tinta", "flota-desde"],
   ["flota-tinta", "flota-hasta"],
-  // El texto sobre el degradado cumple AA en cada uno de sus tonos (regla 8).
+  // El texto sobre el degradado cumple AA en cada uno de sus tonos.
   ...GRADIENT.flatMap(
     (stop): Array<[string, string]> => [
       ["tinta-sobre-fondo", stop],
@@ -103,6 +103,8 @@ const PAIRS: Array<[texto: string, fondo: string]> = [
     ],
   ),
 ];
+
+const px = (rem: string | undefined) => Number.parseFloat(rem ?? "0") * 16;
 
 describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", () => {
   it.each([
@@ -187,17 +189,11 @@ describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", 
   });
 
   it("la preferencia del sistema y el tema elegido dan el mismo oscuro", () => {
-    const names = [...darkChosen.keys()].filter((name) => name !== "grano");
-    for (const name of names) {
-      expect([name, darkPreference.get(name)]).toEqual([name, darkChosen.get(name)]);
-    }
+    expect(Object.fromEntries(darkPreference)).toEqual(Object.fromEntries(darkChosen));
   });
 });
 
 describe("densidad de escritorio de la Operación (ADR-161 y ADR-163)", () => {
-  const desk = declarations(block('[data-densidad="escritorio"] {'));
-  const base = declarations(block("@theme {"));
-  const px = (rem: string | undefined) => Number.parseFloat(rem ?? "0") * 16;
   const SCALE = ["pantalla", "seccion", "cuerpo", "secundario", "etiqueta"];
 
   it("Mi OE conserva la escala de ADR-158", () => {
@@ -264,6 +260,30 @@ describe("densidad de escritorio de la Operación (ADR-161 y ADR-163)", () => {
         "sobrio-medio-2-escritorio",
       ].map((name) => resolve(light, name)),
     ).toEqual(["#edf1f6", "#f6f6f6", "#e9eef5", "#f4f4f3"]);
+  });
+});
+
+describe("campos de formulario (ADR-163 regla 6, R6-B)", () => {
+  it("en Mi OE el campo es una superficie con sombra y en la Operación lleva la línea", () => {
+    expect([light.get("campo-borde"), light.get("campo-sombra")]).toEqual([
+      "transparent",
+      "var(--sombra-control)",
+    ]);
+    expect([desk.get("campo-borde"), desk.get("campo-sombra")]).toEqual([
+      "var(--linea-campo)",
+      "none",
+    ]);
+  });
+
+  it("en oscuro el campo lleva una línea, porque no hay sombras", () => {
+    expect([darkChosen.get("campo-borde"), darkChosen.get("campo-sombra")]).toEqual([
+      "#24456a",
+      "none",
+    ]);
+  });
+
+  it("un control mide 44 px en Mi OE y 40 px en la Operación", () => {
+    expect([px(base.get("alto-control")), px(desk.get("alto-control"))]).toEqual([44, 40]);
   });
 });
 

@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { closeDb } from "@/db/client";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
 import { getTermStanding } from "@/modules/participation/domain/closing";
-import { closeTermPointsAs } from "@/modules/participation/domain/commands";
-import { dayKeyFor, nextDayAt } from "@/modules/participation/domain/gamification-pure";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   getTodayWordle,
@@ -24,10 +21,10 @@ import { WORDLE_RULES_VERSION } from "@/modules/participation/domain/wordle-pure
 import { pointEntry, wordleAttempt, wordleGame } from "@/modules/participation/schema";
 import type { WordleGameView } from "@/modules/participation/wordle-types";
 import { membership } from "@/modules/people/schema";
-import { setConfig } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import {
   seedMember,
   seedMembership,
@@ -37,13 +34,12 @@ import {
   seedWordleGames,
 } from "../factories";
 import { itemPattern } from "../helpers/copy";
-import { drainOutbox } from "../helpers/outbox";
+import { enableGamification } from "../helpers/gamification";
+import { drainOutbox, redeliver } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
+import { auditRows, outboxRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 async function started(personId: string): Promise<WordleGameView> {
   const result = await startWordleAs({ personId, ip: null });
@@ -71,7 +67,10 @@ function submit(
 }
 
 describe("Wordle diario persistido", () => {
-  beforeEach(truncateAll);
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T18:00:00Z") });
+    await truncateAll();
+  });
   afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());
 
@@ -82,7 +81,7 @@ describe("Wordle diario persistido", () => {
     const game = await started(personId);
     expect(game.answer).toBeNull();
     expect(game.status).toBe("IN_PROGRESS");
-    expect(game.nextAvailableAt).toBe(nextDayAt(dayKeyFor(new Date())));
+    expect(game.nextAvailableAt).toBe("2026-10-16T05:00:00.000Z");
     expect((await getTodayWordle(personId)).game).toEqual(game);
     expect(await listWordleGamesFor(personId)).toEqual([game]);
     const audit = await db().select().from(auditLog);
@@ -95,9 +94,7 @@ describe("Wordle diario persistido", () => {
     const games = await Promise.all(Array.from({ length: 20 }, () => started(personId)));
     expect(new Set(games.map((game) => game.id)).size).toBe(1);
     expect(await db().select().from(wordleGame)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "wordle.started")),
-    ).toHaveLength(1);
+    expect(await auditRows("wordle.started")).toHaveLength(1);
   });
 
   it("asigna respuestas distintas al iniciar miembros simultáneamente", async () => {
@@ -163,12 +160,8 @@ describe("Wordle diario persistido", () => {
     });
     expect(await db().select().from(pointEntry)).toHaveLength(1);
     expect(await db().select().from(wordleAttempt)).toHaveLength(winningAttempt);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "wordle.completed")),
-    ).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "wordle.completed")),
-    ).toHaveLength(1);
+    expect(await outboxRows("wordle.completed")).toHaveLength(1);
+    expect(await auditRows("wordle.completed")).toHaveLength(1);
     expect(JSON.stringify(await db().select().from(outbox))).not.toContain(answer);
     expect(JSON.stringify(await db().select().from(auditLog))).not.toContain(answer);
   });
@@ -192,28 +185,19 @@ describe("Wordle diario persistido", () => {
   });
 
   it("la victoria produce una sola interacción CRM al reentregar el evento y no manda push", async () => {
-    await runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
+    await enableGamification();
     const personId = await seedMember("wordle.crm@eafit.edu.co");
     const game = await started(personId);
     const answer = await answerFor(game.id);
     await submit(personId, game.id, answer);
     await drainOutbox();
-    const [event] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "wordle.completed"));
-    if (!event) throw new Error("Evento de prueba ausente");
-    await db()
-      .update(outbox)
-      .set({ processedAt: null, nextAttemptAt: new Date() })
-      .where(eq(outbox.id, event.id));
-    await drainOutbox();
+    await redeliver("wordle.completed");
     const timeline = await db()
       .select()
       .from(interaction)
       .where(eq(interaction.personId, personId));
-    // La victoria escribe su interacción y, desde G-T5, la de la insignia Palabra a palabra 1
-    // que el mismo evento desbloquea; reentregar el evento no duplica ninguna.
+    // La victoria escribe su interacción y la de la insignia Palabra a palabra 1, que el mismo
+    // evento desbloquea; reentregar el evento no duplica ninguna.
     expect(timeline).toHaveLength(2);
     const wordleEntry = timeline.find((item) => itemPattern(tList("T-667")[6]).test(item.summary));
     expect(wordleEntry).toMatchObject({
@@ -224,9 +208,7 @@ describe("Wordle diario persistido", () => {
     expect(badgeEntry?.summary).toContain("Palabra a palabra");
     expect(JSON.stringify(timeline)).not.toContain(answer);
     expect(await db().select().from(message)).toHaveLength(0);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "notification.requested")),
-    ).toHaveLength(0);
+    expect(await outboxRows("notification.requested")).toHaveLength(0);
   });
 
   it("un rechazo no consume intento y otra pestaña recupera los intentos aceptados", async () => {
@@ -273,7 +255,7 @@ describe("Wordle diario persistido", () => {
   it("relee elegibilidad en cada envío y admite honorarios sin confiar en el actor", async () => {
     const termId = await seedTerm();
     for (const status of ["ON_LEAVE", "INACTIVE", "HONORARY"] as const) {
-      // Quien salió queda exalumno, como lo deja la baja (DT-351).
+      // Quien salió queda exalumno, como lo deja la baja.
       const personId = await seedPerson(
         `wordle.${status.toLowerCase()}@eafit.edu.co`,
         status === "INACTIVE" ? { stage: "ALUMNI" } : {},
@@ -308,7 +290,7 @@ describe("Wordle diario persistido", () => {
       game: {
         status: "WON",
         answer: "NIÑOS",
-        attempts: [{ guess: "NIÑOS", feedback: Array(5).fill("correct") }],
+        attempts: [{ guess: "NIÑOS", feedback: new Array(5).fill("correct") }],
       },
     });
   });
@@ -322,10 +304,10 @@ describe("Wordle diario persistido", () => {
       reason: "NOT_FOUND",
     });
     expect(await listWordleGamesFor(stranger)).toEqual([]);
+    expect(await listWordleGamesFor(owner)).toEqual([game]);
   });
 
   it("vence a medianoche, permite otra partida y recupera reintentos aceptados del día anterior", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     const personId = await seedMember("wordle.medianoche@eafit.edu.co");
     const game = await started(personId);

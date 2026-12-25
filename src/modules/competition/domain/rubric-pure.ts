@@ -1,5 +1,5 @@
-// Rúbrica de una competencia extra de The Games, sin I/O (ADR-089 regla 7). Cada criterio se califica
-// del 1 al 10 y pesa un porcentaje; el total ponderado se lleva a 100 aunque los pesos no sumen 100, y
+// Rúbrica de una competencia extra de The Games, sin I/O (ADR-089). Cada criterio se califica del 1
+// al 10 y pesa un porcentaje; el total ponderado se lleva a 100 aunque los pesos no sumen 100, y
 // los puntos de la competencia son el total por la escala (× 10 en The Challenge: hasta 1000).
 
 export const RUBRIC_MIN_SCORE = 1;
@@ -11,11 +11,7 @@ export interface RubricCriterion {
   weight: number;
 }
 
-/**
- * La rúbrica de The Challenge (competencia de talentos del jueves en la mañana) que entregó la OE el
- * 2026-09-24. Los pesos son los de la hoja Instrucciones y suman 85: Mateo decidió llevar el total a
- * 100 y convertirlo en puntos multiplicando por 10.
- */
+/** La rúbrica de The Challenge que entregó la OE. Los pesos suman 85. */
 export const THE_CHALLENGE_RUBRIC: { criteria: readonly RubricCriterion[]; scale: number } = {
   criteria: [
     { name: "Impacto y originalidad", weight: 20 },
@@ -49,7 +45,6 @@ export function rubricTotal(
   return (weighted * 100) / (RUBRIC_MAX_SCORE * totalWeight);
 }
 
-/** Los puntos de la competencia: el total por la escala, redondeado. */
 export function rubricPoints(total: number, scale: number): number {
   return Math.round(total * scale);
 }

@@ -2,8 +2,11 @@ import { mkdir } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { expectNoOverflow } from "./overflow";
+import { openAs } from "./sessions";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -46,7 +49,7 @@ test("guarda una semana y responde una propuesta privada con fechas concretas", 
 
   await inspectLayouts(page, "reunion");
 
-  const anonymous = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const anonymous = await openAs(browser, "visitor");
   const privateResponse = await anonymous.request.get(page.url(), { maxRedirects: 0 });
   expect(privateResponse.status()).toBe(307);
   expect(privateResponse.headers().location).toContain("/ingresar");
@@ -66,7 +69,6 @@ test("guarda una semana y responde una propuesta privada con fechas concretas", 
   ).toContain("/ingresar");
   const authenticatedResponse = await page.request.get(page.url());
   expect(authenticatedResponse.headers()["cache-control"]).toContain("no-store");
-  await anonymous.close();
 });
 
 test("la cuadrícula funciona por teclado y cabe en móvil y escritorio en ambos temas", async ({
@@ -87,16 +89,12 @@ async function inspectLayouts(page: Page, surface: string) {
   const dir = process.env.AVAILABILITY_REVIEW_DIR;
   if (dir) await mkdir(dir, { recursive: true });
   for (const width of [390, 1440]) {
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 1000 });
-      await page.evaluate((value) => {
-        document.documentElement.dataset.theme = value;
-        window.scrollTo(0, 0);
-      }, theme);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
-      await sinViolaciones(page);
+      await switchTheme(page, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectNoOverflow(page);
+      await expectNoViolations(page);
       if (dir)
         await page.screenshot({
           path: `${dir}/${surface}-${width}-${theme}.png`,
@@ -106,3 +104,25 @@ async function inspectLayouts(page: Page, surface: string) {
     }
   }
 }
+
+test("el rango y la cuadrícula comparten día en celular, sin guardar al marcar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/app/disponibilidad");
+  const editor = page.getByRole("region", { name: t("T-4601"), exact: true });
+  const range = editor.getByText(t("T-4655"), { exact: true });
+  await expect(range).toBeInViewport({ ratio: 1 });
+  await range.click();
+  const picker = editor.locator("details select").first();
+  await picker.selectOption("2");
+  await editor.getByRole("combobox", { name: t("T-4632"), exact: true }).selectOption("900");
+  await editor.getByRole("combobox", { name: t("T-4633"), exact: true }).selectOption("960");
+  await editor.getByRole("button", { name: t("T-4657"), exact: true }).click();
+  await expect(editor.getByText(t("T-4624"))).toBeVisible();
+  const gridDay = editor.getByRole("combobox", { name: t("T-4656"), exact: true }).last();
+  await expect(gridDay).toHaveValue("2");
+  await expect(editor.locator('button[data-slot="126"]')).toHaveAttribute("aria-pressed", "true");
+  await gridDay.selectOption("3");
+  await expect(picker).toHaveValue("3");
+});

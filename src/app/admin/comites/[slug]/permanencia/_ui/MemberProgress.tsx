@@ -1,0 +1,58 @@
+import { complianceTone } from "@/app/admin/_kit/compliance-tone";
+import type { RosterMember } from "@/modules/people";
+import { type CommitteeResult, complianceLabel, conditionLabel } from "@/modules/permanence";
+import { Insignia } from "@/shared/brand";
+import { t, tList } from "@/shared/copy";
+import { Section } from "../../../../_kit/Section";
+import { PlainTable } from "../../../../_kit/table";
+
+/** `results` trae el último snapshot de este comité por persona. */
+export function MemberProgress({
+  members,
+  results,
+}: {
+  members: RosterMember[];
+  results: ReadonlyMap<string, CommitteeResult | undefined>;
+}) {
+  const title = tList("T-819")[3];
+  return (
+    <Section id="progreso" title={title}>
+      <PlainTable label={title} columns={tList("T-820")}>
+        {members.map((member) => (
+          <tr key={member.personId} className="border-borde border-t">
+            <td className="font-semibold">{member.fullName}</td>
+            <ResultCells result={results.get(member.personId)} />
+          </tr>
+        ))}
+      </PlainTable>
+    </Section>
+  );
+}
+
+function ResultCells({ result }: { result: CommitteeResult | undefined }) {
+  if (!result) {
+    return (
+      <>
+        <td />
+        <td className="tabular-nums">—</td>
+        <td className="tabular-nums">{t("T-797")}</td>
+        <td />
+      </>
+    );
+  }
+  const meetings = result.criteria
+    .map((criterion) => criterion.detail)
+    .find((detail) => detail.type === "CHECKIN_RATE");
+  return (
+    <>
+      <td>{conditionLabel(result.condition)}</td>
+      <td className="tabular-nums">{meetings ? `${meetings.attended} / ${meetings.held}` : "—"}</td>
+      <td className="tabular-nums">{`${Math.round(result.total)} / ${result.threshold}`}</td>
+      <td>
+        <Insignia background={complianceTone(result.state)}>
+          {complianceLabel(result.state)}
+        </Insignia>
+      </td>
+    </>
+  );
+}

@@ -2,7 +2,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { scopeId } from "@/shared/lib/scope-id";
 
-/** La página desde la que se opera sobre una tarjeta o una etapa: la de su pipeline (ADR-122 regla 1). */
+/** La página desde la que se opera sobre una tarjeta o una etapa: la de su pipeline (ADR-122). */
 export interface PipelineScope {
   pipelineId: string;
 }

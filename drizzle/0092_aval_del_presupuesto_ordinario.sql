@@ -1,0 +1,2 @@
+ALTER TABLE "budget_approval" DROP CONSTRAINT "budget_approval_kind";--> statement-breakpoint
+ALTER TABLE "budget_approval" ADD CONSTRAINT "budget_approval_kind" CHECK ("budget_approval"."proposal"->>'kind' in ('TRANSFER','EXTRAORDINARY','PURCHASE','ORDINARY'));

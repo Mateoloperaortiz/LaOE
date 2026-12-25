@@ -1,0 +1,134 @@
+import type { MediaRef } from "@/modules/content";
+import type { PublicEdition } from "@/modules/events";
+import { t, tList } from "@/shared/copy";
+import { formatDayMonth } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { AccentedTitle, Afiche, GraphicPanel, RoundSeal } from "./Afiche";
+import { CoverPanel } from "./CoverPanel";
+import { EditionWhenWhere } from "./EditionWhenWhere";
+import { editionPath } from "./event-covers";
+import type { HomeMoment } from "./home-moment";
+import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
+import type { Admission } from "./open-admission";
+
+function foundedSeal() {
+  const [top, main] = tList("T-5039");
+  return <RoundSeal top={top} main={main} />;
+}
+
+/** «Faltan 3 días», «Falta 1 día» o «Es hoy», en el sello del titular. */
+function countdownSeal(days: number) {
+  const [remainingPlural, dayPlural, remainingSingular, daySingular, is, today] = tList("T-5036");
+  if (days === 0) {
+    return <RoundSeal top={is} main={today} color="naranja" position="arriba" />;
+  }
+  return (
+    <RoundSeal
+      top={days === 1 ? remainingSingular : remainingPlural}
+      main={String(days)}
+      bottom={days === 1 ? daySingular : dayPlural}
+      color="naranja"
+      position="arriba"
+    />
+  );
+}
+
+function AdmissionHero({ admission }: { admission: Admission }) {
+  return (
+    <Afiche
+      variant="navy"
+      size="portada"
+      eyebrow={<OpenAdmissionLabel closesAt={admission.closesAt} />}
+      title={<AccentedTitle text={t("T-025")} />}
+      lead={t("T-5556")}
+      visual={<GraphicPanel element="asterisco">{foundedSeal()}</GraphicPanel>}
+    >
+      <div className="portal-afiche-acciones">
+        <Link href={`/f/${admission.slug}`} className="boton-calido">
+          {t("T-027")}
+        </Link>
+        <Link href="/comites" className="boton-secundario">
+          {t("T-005")}
+        </Link>
+      </div>
+    </Afiche>
+  );
+}
+
+function WeekEventHero({
+  edition,
+  cover,
+  days,
+}: {
+  edition: PublicEdition;
+  cover: MediaRef | null;
+  days: number;
+}) {
+  const [thisWeek, viewEvent] = tList("T-5035");
+  return (
+    <Afiche
+      variant="amarillo"
+      size="portada"
+      eyebrow={
+        <>
+          <span className="portal-afiche-etiqueta">{thisWeek}</span>
+          <span>{edition.event.name}</span>
+        </>
+      }
+      title={edition.name}
+      visual={
+        <CoverPanel element="estrella" cover={cover} name={edition.name}>
+          {countdownSeal(days)}
+        </CoverPanel>
+      }
+    >
+      <p className="portal-afiche-fecha">{formatDayMonth(edition.startsAt)}</p>
+      <dl className="portal-afiche-ficha">
+        <EditionWhenWhere edition={edition} />
+      </dl>
+      <div className="portal-afiche-acciones">
+        <Link href={editionPath(edition)} className="boton-primario">
+          {viewEvent}
+        </Link>
+        <Link href="/eventos" className="boton-secundario">
+          {t("T-317")}
+        </Link>
+      </div>
+    </Afiche>
+  );
+}
+
+// El momento lo decide `homeMoment`; aquí solo se dibuja (ADR-189).
+export function HomeHero({
+  moment,
+  nextCover,
+}: {
+  moment: HomeMoment;
+  nextCover: MediaRef | null;
+}) {
+  if (moment.kind === "convocatoria") {
+    return <AdmissionHero admission={moment.admission} />;
+  }
+  if (moment.kind === "evento") {
+    return <WeekEventHero edition={moment.edition} cover={nextCover} days={moment.days} />;
+  }
+  return (
+    <Afiche
+      variant="paper"
+      size="portada"
+      eyebrow={t("T-036")}
+      title={<AccentedTitle text={t("T-002")} />}
+      lead={t("T-5556")}
+      visual={<GraphicPanel element="bucle-doble">{foundedSeal()}</GraphicPanel>}
+    >
+      <div className="portal-afiche-acciones">
+        <Link href="/comites" className="boton-calido">
+          {t("T-005")}
+        </Link>
+        <Link href="/unirse" className="boton-secundario">
+          {t("T-1543")}
+        </Link>
+      </div>
+    </Afiche>
+  );
+}

@@ -3,7 +3,16 @@ import { z } from "zod";
 export const MACROEVENT_ORIGINS = ["ELECTED", "BOARD_SUBSTITUTE"] as const;
 export const MACROEVENT_STATUSES = ["ENABLED", "DISABLED"] as const;
 export const REACTIVATION_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
-const evidence = z.string().trim().min(5).max(2000);
+export const evidence = z.string().trim().min(5).max(2000);
+export const GOVERNANCE_YEARS = { min: 2026, max: 2100 } as const;
+export const governanceYearSchema = z
+  .number()
+  .int()
+  .min(GOVERNANCE_YEARS.min)
+  .max(GOVERNANCE_YEARS.max);
+/** Los cargos electos que habilitan cada macroevento; los demás piden cuatro. */
+const MINIMUM_ELECTED: Partial<Record<string, number>> = { inventiva: 2, enfemenino: 3 };
+
 export const electionRecordSchema = z.object({
   origin: z.enum(MACROEVENT_ORIGINS),
   minutes: evidence,
@@ -18,19 +27,23 @@ export const electionRecordSchema = z.object({
 });
 export type ElectionRecord = z.infer<typeof electionRecordSchema>;
 
+export function electionChecksFor(slug: string, roleCode: string) {
+  return {
+    generalFaculty: slug === "inventiva" && roleCode === "GENERAL",
+    composition:
+      slug === "enfemenino" && ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(roleCode),
+  };
+}
+
 /** La constancia corresponde al cargo completo: titular y codirección, no a género inferido. */
 export function electionRecordValid(slug: string, roleCode: string, record: ElectionRecord) {
   if (record.origin === "BOARD_SUBSTITUTE") return true;
   if (record.lateCandidacy && !record.qualifiedPermission) return false;
   if (record.experience === "NOT_APPLICABLE") return false;
   if (record.extraordinary && !record.workPlan) return false;
-  if (slug === "inventiva" && roleCode === "GENERAL" && !record.generalFacultyChecked) return false;
-  if (
-    slug === "enfemenino" &&
-    ["GENERAL", "MERCADEO", "AGENDA_ACADEMICA"].includes(roleCode) &&
-    !record.compositionChecked
-  )
-    return false;
+  const checks = electionChecksFor(slug, roleCode);
+  if (checks.generalFaculty && !record.generalFacultyChecked) return false;
+  if (checks.composition && !record.compositionChecked) return false;
   return true;
 }
 
@@ -46,21 +59,21 @@ export function macroeventViability(
         .map((r) => r.roleCode),
     ),
   ].sort();
-  const minimum = slug === "inventiva" ? 2 : slug === "enfemenino" ? 3 : 4;
-  const specialty =
+  const minimum = MINIMUM_ELECTED[slug] ?? 4;
+  const hasSpecialty =
     slug !== "dias-eafit" || elected.includes("THE_GAMES") || elected.includes("CARNIVAL");
   return {
     elected,
     minimum,
-    specialty,
     unverified: roles.filter((r) => !r.origin).length,
-    status: elected.length >= minimum && specialty ? ("ENABLED" as const) : ("DISABLED" as const),
+    status:
+      elected.length >= minimum && hasSpecialty ? ("ENABLED" as const) : ("DISABLED" as const),
   };
 }
 
 export const reactivationInputSchema = z.object({
   eventId: z.string().min(1),
-  year: z.number().int().min(2026).max(2100),
+  year: governanceYearSchema,
   submittedOn: z.iso.date(),
   electionSession: evidence,
   mission: z.string().trim().min(10).max(10000),

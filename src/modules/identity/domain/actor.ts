@@ -1,9 +1,7 @@
-import type { MembershipStatus } from "@/modules/people";
+import type { MembershipStatus, SignInAccess } from "@/modules/people";
+import type { permission } from "../schema";
 
-export interface ActorPermission {
-  code: "ADMIN" | "COMMITTEE_LEADER" | "BOARD";
-  committeeId: string | null;
-}
+export type ActorPermission = Pick<typeof permission.$inferSelect, "code" | "committeeId">;
 
 /** La persona autenticada con sus permisos, validada en servidor (ADR-011). */
 export interface Actor {
@@ -13,6 +11,8 @@ export interface Actor {
   name: string;
   firstName: string;
   membershipStatus: MembershipStatus;
+  /** Entra como miembro o como egresado (ADR-184): el egresado ve solo las rutas de su red. */
+  access: SignInAccess;
   permissions: ActorPermission[];
   otpVerifiedAt: Date;
   sessionLastSeenAt: Date;

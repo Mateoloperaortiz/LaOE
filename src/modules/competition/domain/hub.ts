@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { CommandContext, Executor } from "@/db/tx";
+import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { t } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
@@ -18,23 +18,18 @@ import {
   signHubSession,
   toHubState,
 } from "./hub-pure";
+import { creditBalances, listMarkets, listTeamBetReturns } from "./market-reads";
 import { listTeamPowers } from "./powers-reads";
-import {
-  creditBalances,
-  listMarkets,
-  listRouteStops,
-  listTeamBetReturns,
-  listTeams,
-} from "./reads";
+import { listTeams } from "./reads";
+import { listRouteStops } from "./schedule-reads";
 
-// El hub de capitanes (ADR-096): el capitán entra con el código de su equipo, sin cuenta, y solo ve y
-// hace las apuestas de su equipo. La página es de DÍAS y esto es lo que sirve su API. Los fallos se
-// cuentan por IP en memoria: la casa corre en un solo proceso (ADR-021) y un reinicio solo los olvida
-// antes de tiempo.
+// El capitán entra con el código de su equipo, sin cuenta; la página es de DÍAS y esto es lo que
+// sirve su API (ADR-096). Los fallos se cuentan por IP en memoria: la casa corre en un solo proceso
+// (ADR-021) y un reinicio solo los olvida antes de tiempo.
 
 const failuresByIp = new Map<string, number[]>();
 
-/** Solo para pruebas: olvida los fallos y dice de cuántas IP tenía. */
+/** Solo para pruebas. Devuelve cuántas IP tenía. */
 export function clearHubFailures(): number {
   const held = failuresByIp.size;
   failuresByIp.clear();
@@ -51,10 +46,10 @@ function tooManyFailures(ip: string | null | undefined, now: Date): boolean {
 
 function countFailure(ip: string | null | undefined, now: Date): void {
   if (!ip) return;
-  // Al anotar un fallo se sueltan las IP cuyos fallos ya salieron de la ventana (ADR-122 regla 10):
-  // la que fallaba y no volvía dejaba su entrada hasta el reinicio.
-  for (const [other, times] of failuresByIp) {
-    if (recentFailures(times, now).length === 0) failuresByIp.delete(other);
+  // Se sueltan las IP que ya salieron de la ventana (ADR-122): la que falla y no vuelve dejaría su
+  // entrada hasta el reinicio.
+  for (const [otherIp, times] of failuresByIp) {
+    if (recentFailures(times, now).length === 0) failuresByIp.delete(otherIp);
   }
   failuresByIp.set(ip, [...recentFailures(failuresByIp.get(ip) ?? [], now), now.getTime()]);
 }
@@ -66,45 +61,48 @@ export type EnterHubResult =
    *  como fallo. */
   | { ok: false; reason: "TERMS"; version: number; message: string };
 
-/** Busca el equipo del código entre las competencias en vivo con apuestas. El capitán no elige su
- *  equipo: así nadie bloquea el código de otro a punta de intentos. La primera vez, el equipo tiene
- *  que aceptar las instrucciones del hub: `accept` trae la versión que leyó (ADR-099). */
+/** El equipo del código entre las competencias en vivo con apuestas, primero las que no son ensayo. */
+async function teamOfCode(ctx: CommandContext, rawCode: string) {
+  const code = normalizeTeamCode(rawCode);
+  if (!code) return undefined;
+  const candidates = await ctx.tx
+    .select({
+      id: competitionTeam.id,
+      competitionId: competitionTeam.competitionId,
+      codeHash: competitionTeam.codeHash,
+      codeIssuedAt: competitionTeam.codeIssuedAt,
+      codeLockedUntil: competitionTeam.codeLockedUntil,
+      hubTermsVersion: competitionTeam.hubTermsVersion,
+      isRehearsal: competition.isRehearsal,
+    })
+    .from(competitionTeam)
+    .innerJoin(competition, eq(competition.id, competitionTeam.competitionId))
+    .where(
+      and(
+        eq(competition.status, "LIVE"),
+        eq(competition.bettingEnabled, true),
+        eq(competitionTeam.status, "ACTIVE"),
+        isNotNull(competitionTeam.codeHash),
+        isNotNull(competitionTeam.codeIssuedAt),
+      ),
+    );
+  const secret = getEnv().SESSION_SECRET;
+  return candidates
+    .sort((x, y) => Number(x.isRehearsal) - Number(y.isRehearsal))
+    .find((item) => item.codeHash && teamCodeMatches(item.codeHash, secret, item.id, code));
+}
+
+/** Entra con el código de un equipo. El capitán no elige su equipo: así nadie bloquea el código de otro
+ *  a punta de intentos. `accept` trae la versión de las instrucciones que leyó. */
 export async function enterHub(
   ctx: CommandContext,
   rawCode: string,
-  accept: number | null = null,
+  accept: number | null,
   now = new Date(),
 ): Promise<EnterHubResult> {
   const ip = ctx.actor.ip;
   if (tooManyFailures(ip, now)) return { ok: false, reason: "RATE_LIMITED", message: t("T-3037") };
-  const code = normalizeTeamCode(rawCode);
-  const candidates = code
-    ? await ctx.tx
-        .select({
-          id: competitionTeam.id,
-          competitionId: competitionTeam.competitionId,
-          codeHash: competitionTeam.codeHash,
-          codeIssuedAt: competitionTeam.codeIssuedAt,
-          codeLockedUntil: competitionTeam.codeLockedUntil,
-          hubTermsVersion: competitionTeam.hubTermsVersion,
-          isRehearsal: competition.isRehearsal,
-        })
-        .from(competitionTeam)
-        .innerJoin(competition, eq(competition.id, competitionTeam.competitionId))
-        .where(
-          and(
-            eq(competition.status, "LIVE"),
-            eq(competition.bettingEnabled, true),
-            eq(competitionTeam.status, "ACTIVE"),
-            isNotNull(competitionTeam.codeHash),
-            isNotNull(competitionTeam.codeIssuedAt),
-          ),
-        )
-    : [];
-  const secret = getEnv().SESSION_SECRET;
-  const team = candidates
-    .sort((x, y) => Number(x.isRehearsal) - Number(y.isRehearsal))
-    .find((item) => item.codeHash && code && teamCodeMatches(item.codeHash, secret, item.id, code));
+  const team = await teamOfCode(ctx, rawCode);
   if (!team?.codeIssuedAt) {
     countFailure(ip, now);
     await ctx.audit({
@@ -164,15 +162,10 @@ export interface HubTeam {
   color: string | null;
 }
 
-/** El equipo de la sesión, si todavía vale: equipo activo, mismo código, instrucciones vigentes
- *  aceptadas (ADR-099) y competencia en vivo con apuestas. Si no, `null` y el hub vuelve a pedir el
- *  código. */
-export async function getHubTeam(
-  session: HubSession | null,
-  exec: Executor = getDb(),
-): Promise<HubTeam | null> {
+/** El equipo de la sesión, o `null` si ya no vale y el hub vuelve a pedir el código. */
+export async function getHubTeam(session: HubSession | null): Promise<HubTeam | null> {
   if (!session) return null;
-  const [row] = await exec
+  const [row] = await getDb()
     .select({
       competitionId: competition.id,
       competitionName: competition.name,
@@ -219,18 +212,15 @@ export async function getHubTeam(
   };
 }
 
-/** El valor de la cookie del hub, firmado con el secreto de la casa. */
 export function hubCookieValue(session: HubSession): string {
   return signHubSession(getEnv().SESSION_SECRET, session);
 }
 
-/** La sesión de la cookie del hub, si está bien firmada y no venció. */
 export function hubSessionFromCookie(value: string | undefined, now = new Date()) {
   return readHubSession(getEnv().SESSION_SECRET, value, now);
 }
 
-/** El estado del hub para el equipo de la sesión, validado antes de salir; `null` si la sesión ya no
- *  vale. */
+/** Se valida antes de salir; `null` si la sesión ya no vale. */
 export async function getHubState(
   session: HubSession | null,
   now = new Date(),

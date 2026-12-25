@@ -1,6 +1,6 @@
-// Helpers del navegador para el push (ADR-038 reglas 4 y 5): solo corren en componentes cliente.
+// Solo corren en componentes cliente.
 
-export const SW_PATH = "/sw.js";
+const SW_PATH = "/sw.js";
 
 export function isPushSupported(): boolean {
   return (
@@ -12,18 +12,9 @@ export function isPushSupported(): boolean {
 }
 
 export function isIos(): boolean {
-  return typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
 }
 
-export function isStandalone(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  const nav = navigator as Navigator & { standalone?: boolean };
-  return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
-}
-
-/** Registra el service worker una vez por carga; devuelve el registro listo. */
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) {
     return null;
@@ -37,15 +28,10 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 }
 
 /** La clave pública VAPID (base64url) como bytes, que es lo que pide `pushManager.subscribe`. */
-export function vapidKeyToBytes(base64url: string): Uint8Array {
+export function vapidKeyToBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64url.length % 4)) % 4);
   const base64 = (base64url + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) {
-    bytes[i] = raw.charCodeAt(i);
-  }
-  return bytes;
+  return Uint8Array.from(window.atob(base64), (char) => char.charCodeAt(0));
 }
 
 async function postSubscription(
@@ -64,10 +50,8 @@ async function postSubscription(
 }
 
 /**
- * Registra la suscripción de este navegador para quien tiene la sesión. Si el servidor responde que el
- * endpoint ya es de otra persona (otra cuenta activó las notificaciones acá), la casa no lo reasigna
- * (ADR-113 regla 6): el navegador suelta esa suscripción, pide una nueva, que trae su propio endpoint,
- * y registra esa. La anterior deja de existir en el servicio de push y se borra sola en el próximo envío.
+ * Registra la suscripción de este navegador para quien tiene la sesión. Si el endpoint ya es de otra
+ * persona, la casa no lo reasigna (ADR-113): el navegador suelta esa suscripción y registra una nueva.
  */
 export async function saveSubscription(
   registration: ServiceWorkerRegistration,
@@ -93,12 +77,11 @@ export async function saveSubscription(
   }
 }
 
-export type SubscriptionState = "subscribed" | "none" | "unregistered";
+type SubscriptionState = "subscribed" | "registered" | "none" | "unregistered";
 
 /**
- * Qué sabe la casa de la suscripción de este navegador. Tener una local no basta para decir que este
- * dispositivo recibe: si el servidor no la conoce se le registra en el acto, y si tampoco la acepta es
- * una suscripción huérfana (el navegador cree que recibe y la casa no tiene a dónde enviar).
+ * Tener una suscripción local no basta para decir que este dispositivo recibe: si el servidor no la
+ * conoce se le registra en el acto (`registered`), y si tampoco la acepta queda huérfana.
  */
 export async function checkSubscription(
   registration: ServiceWorkerRegistration,
@@ -111,13 +94,13 @@ export async function checkSubscription(
   if (serverEndpoints.includes(current.endpoint)) {
     return "subscribed";
   }
-  return (await saveSubscription(registration, current)) ? "subscribed" : "unregistered";
+  return (await saveSubscription(registration, current)) ? "registered" : "unregistered";
 }
 
 /**
- * Activar con el gesto de la persona: registra la suscripción que ya trae el navegador y, si la casa no
- * la acepta, la suelta y pide una nueva para registrar esa. Sin gesto no se usa: en silencio manda
- * `saveSubscription`, que no suelta una suscripción por un rechazo pasajero.
+ * Solo con el gesto de la persona: si la casa no acepta la suscripción que ya trae el navegador, la
+ * suelta y registra una nueva. En silencio va `saveSubscription`, que no la suelta por un rechazo
+ * pasajero.
  */
 export async function activateSubscription(
   registration: ServiceWorkerRegistration,

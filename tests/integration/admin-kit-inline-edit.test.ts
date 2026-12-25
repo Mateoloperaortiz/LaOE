@@ -1,0 +1,121 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { inlineEditAction, saveResourceAction } from "@/app/admin/_kit/actions";
+import { closeDb, getDb } from "@/db/client";
+import { committeeRole, tag } from "@/modules/people/schema";
+import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
+import { t } from "@/shared/copy";
+import { seedMember } from "../factories";
+import { memberActor } from "../factories/actor";
+import { IP } from "../helpers/admin-session";
+import { signInAdmin } from "../helpers/admin-sign-in";
+import { session } from "../helpers/current-actor";
+import { EMPTY_FORM, kitForm, settle } from "../helpers/next";
+import { auditActors } from "../helpers/records";
+import { truncateAll } from "./db";
+
+// La celda pasa por el mismo esquema y el mismo `update` que el panel (ADR-167).
+
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
+
+const initial: InlineState = { ok: false, message: null };
+
+function cell(resource: string, id: string, field: string, value: string): FormData {
+  return kitForm(resource, { __id: id, __field: field, value });
+}
+
+async function seedTag(name: string): Promise<string> {
+  await settle(saveResourceAction(EMPTY_FORM, kitForm("etiquetas", { name, color: "#123456" })));
+  const [created] = await getDb().select({ id: tag.id }).from(tag).where(eq(tag.name, name));
+  if (!created) throw new Error("la etiqueta no se creó");
+  return created.id;
+}
+
+describe("edición en línea por el admin kit", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("cambia solo el campo de la celda, con el mismo update y la IP en la auditoría", async () => {
+    const adminId = await signInAdmin("admin.celda@eafit.edu.co");
+    const id = await seedTag("Egresados");
+
+    const result = await inlineEditAction(initial, cell("etiquetas", id, "name", "Egresadas"));
+
+    expect(result).toMatchObject({ ok: true, message: null });
+    const [row] = await getDb().select().from(tag).where(eq(tag.id, id));
+    expect(row).toMatchObject({ name: "Egresadas", color: "#123456" });
+    expect(await auditActors("tag.updated")).toEqual([{ actorId: adminId, ip: IP }]);
+  });
+
+  it("valida con el mismo esquema: un nombre vacío no se guarda y el error vuelve a la celda", async () => {
+    await signInAdmin("admin.celda@eafit.edu.co");
+    const id = await seedTag("Aliados");
+
+    const result = await inlineEditAction(initial, cell("etiquetas", id, "name", ""));
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toBeTruthy();
+    const [row] = await getDb().select({ name: tag.name }).from(tag).where(eq(tag.id, id));
+    expect(row?.name).toBe("Aliados");
+  });
+
+  it("un campo que el recurso no declaró para la celda no se edita así", async () => {
+    await signInAdmin("admin.celda@eafit.edu.co");
+    const id = await seedTag("Prensa");
+
+    const result = await inlineEditAction(initial, cell("etiquetas", id, "color", "#000000"));
+
+    expect(result).toMatchObject({ ok: false, message: t("T-4904") });
+    const [row] = await getDb().select({ color: tag.color }).from(tag).where(eq(tag.id, id));
+    expect(row?.color).toBe("#123456");
+  });
+
+  it("conserva las casillas y las listas del registro al cambiar otro campo", async () => {
+    await signInAdmin("admin.celda@eafit.edu.co");
+    await settle(
+      saveResourceAction(
+        EMPTY_FORM,
+        kitForm("cargos", {
+          code: "VOCERIA_CELDA",
+          label: "Vocería",
+          isLeadership: "on",
+          required: "on",
+          capabilities: ["OCCASIONS", "PERMANENCE"],
+          sortOrder: "7",
+        }),
+      ),
+    );
+
+    const result = await inlineEditAction(
+      initial,
+      cell("cargos", "VOCERIA_CELDA", "label", "Vocería del comité"),
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    const [row] = await getDb()
+      .select()
+      .from(committeeRole)
+      .where(eq(committeeRole.code, "VOCERIA_CELDA"));
+    expect(row).toMatchObject({
+      label: "Vocería del comité",
+      isLeadership: true,
+      required: true,
+      sortOrder: 7,
+    });
+    expect([...(row?.capabilities ?? [])].sort()).toEqual(["OCCASIONS", "PERMANENCE"]);
+  });
+
+  it("quien no es ADMIN no edita: vuelve a Mi OE sin tocar nada", async () => {
+    await signInAdmin("admin.celda@eafit.edu.co");
+    const id = await seedTag("Junta");
+    const memberId = await seedMember("miembro.celda@eafit.edu.co");
+    session.actor = memberActor(memberId);
+
+    const result = await settle(inlineEditAction(initial, cell("etiquetas", id, "name", "Otra")));
+
+    expect(result).toBe("redirect:/app");
+    const [row] = await getDb().select({ name: tag.name }).from(tag).where(eq(tag.id, id));
+    expect(row?.name).toBe("Junta");
+  });
+});

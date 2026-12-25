@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   finishGame2048As,
   finishSudokuAs,
@@ -12,16 +12,9 @@ import {
   submitPanalWordAs,
   submitWordleGuessAs,
 } from "@/modules/participation";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { panalPuzzleForDay } from "@/modules/participation/domain/panal-dictionary";
 import { WORDLE_ANSWERS } from "@/modules/participation/domain/wordle-dictionary";
-import {
-  applyGame2048Move,
-  GAME2048_MAX_MOVES,
-  game2048Reward,
-  newGame2048,
-} from "@/modules/participation/game2048-engine";
-import type { Game2048Move, Game2048State } from "@/modules/participation/game2048-types";
+import { game2048Reward } from "@/modules/participation/game2048-engine";
 import {
   game2048Run,
   panalGame,
@@ -30,31 +23,24 @@ import {
   wordleGame,
 } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember } from "../factories";
-import { truncateAll } from "./db";
+import { playOut, SEED_OVER_THRESHOLD } from "../helpers/game2048";
+import { db, truncateAll } from "./db";
 
-// El ledger de los juegos (DT-026): la fila exacta que cada juego deja al acreditar, entera,
-// por sus comandos públicos. Lo demás de un crédito ya tiene su prueba en el archivo de cada juego
-// (`wordle.test.ts`, `game2048.test.ts`, `sudoku.test.ts`, `panal.test.ts`): el evento, la
-// auditoría, el saldo y que no se acredite dos veces.
+// La fila exacta del ledger que cada juego deja al acreditar. El evento, la auditoría, el saldo y
+// que no se acredite dos veces se prueban en el archivo de cada juego.
 
-const db = () => getDb();
 const TODAY = new Date("2026-09-24T15:00:00Z");
 /** Las 23:59:59 del 23 en Colombia: el último día del Panal de premio único. */
 const BEFORE_CHECKPOINTS = new Date("2026-09-24T04:59:59Z");
-/** La semilla con la que `playOut` pasa el primer umbral de premio (la de `game2048.test.ts`). */
-const SEED_OVER_THRESHOLD = "36e7e815ffd7e027";
-
 type Entry = typeof pointEntry.$inferSelect;
 type Own = Pick<Entry, "personId" | "termId" | "kind" | "points" | "reason"> &
   Partial<Pick<Entry, "wordleGameId" | "game2048RunId" | "sudokuRunId" | "panalGameId">> & {
     panalCheckpoint?: number;
   };
 
-/**
- * La fila entera: lo que el juego dice, quien juega como autor y, en nulo, cada columna que no es
- * suya (la asistencia, el premio, la reversión, las partidas de los otros juegos y la meta).
- */
+/** La fila entera, con nulo en cada columna que no es de ese juego. */
 function entry(own: Own): Entry {
   return {
     id: expect.any(String),
@@ -66,6 +52,7 @@ function entry(own: Own): Entry {
     colorRunId: null,
     panalGameId: null,
     panalCheckpoint: null,
+    predictionTicketId: null,
     rewardId: null,
     presenceBonusId: null,
     reversalOfId: null,
@@ -78,26 +65,6 @@ function entry(own: Own): Entry {
 
 const entries = () => db().select().from(pointEntry).orderBy(asc(pointEntry.panalCheckpoint));
 
-/** Juega de verdad con la heurística de `game2048.test.ts`: la lista es siempre la misma. */
-function playOut(seed: string): { state: Game2048State; moves: string } {
-  let state = newGame2048(seed);
-  const moves: Game2048Move[] = [];
-  while (!state.over && moves.length < GAME2048_MAX_MOVES) {
-    let best: { move: Game2048Move; next: Game2048State; value: number } | null = null;
-    for (const move of ["L", "U", "R", "D"] as const) {
-      const next = applyGame2048Move(state, move);
-      if (!next) continue;
-      const value = next.board.filter((cell) => cell === 0).length * 100 + next.score;
-      if (!best || value > best.value) best = { move, next, value };
-    }
-    if (!best) break;
-    state = best.next;
-    moves.push(best.move);
-  }
-  return { state, moves: moves.join("") };
-}
-
-/** Empieza el Panal de hoy, encuentra todas sus palabras y devuelve la partida guardada. */
 async function completePanal(personId: string) {
   const started = await startPanalAs({ personId, ip: null }, dayKeyFor(new Date()));
   if (!started.ok) throw new Error(started.reason);

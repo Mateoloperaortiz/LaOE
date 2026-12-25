@@ -4,22 +4,11 @@ import type { SudokuDifficulty } from "@/modules/participation/sudoku-types";
 import { type CopyCode, tLabels, tList } from "@/shared/copy";
 import { labelsFromProps, tLabels as tLabelsInBrowser } from "@/shared/copy/client";
 import { pairCopyLabels } from "@/shared/copy/format";
+import { STRANGERS } from "../helpers/strangers";
 
-// `tLabels(código, ENUM)` da la etiqueta de un valor por valor y no por su posición en la lista
-// (DT-011, spec #242, ADR-126 regla 3). Lo que se fija acá es el helper: que el par no compile si la
-// lista y el enum no tienen el mismo largo o si el enum no es una tupla, y que un valor que el enum
-// no trae dé `undefined`, para que el sitio que lo lee conserve su respaldo de hoy (decisión abierta
-// 75). Qué posición lee cada valor de cada par lo fija `enum-label-pairs.test.ts`.
-
-/** Valores que ningún enum trae. Todos menos el primero son propiedades de `Object.prototype`. */
-const STRANGERS = [
-  "NO_EXISTE",
-  "constructor",
-  "toString",
-  "hasOwnProperty",
-  "valueOf",
-  "__proto__",
-];
+// `tLabels(código, ENUM)` no compila si los largos difieren o si el enum no es una tupla, y un
+// valor ajeno da `undefined` para que entre el respaldo del sitio (ADR-126). Qué posición lee cada
+// valor lo fija `enum-label-pairs.test.ts`.
 
 function read(labels: object, value: string): unknown {
   return (labels as Record<string, unknown>)[value];

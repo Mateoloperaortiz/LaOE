@@ -1,11 +1,15 @@
+import type { MembershipRef } from "@/modules/people";
 import {
   APP_TIME_ZONE,
   addDays,
   atHourIn,
-  dateKeyIn,
-  zonedInputToUtc,
+  dayKeyFor,
+  daysBetween,
+  endOfDay,
+  mondayOf,
 } from "@/shared/lib/dates-pure";
 import type {
+  BadgeFamily,
   BoosterKind,
   BoosterState,
   BoosterStoredStatus,
@@ -19,12 +23,11 @@ import type {
   RewardBreakdown,
   RewardCaps,
 } from "../gamification-types";
+import { ELIGIBLE_STATUSES } from "./check-in-pure";
 import type { OccasionCategory, OccasionKind } from "./occasion-pure";
 
 // Reglas puras de la gamificación (ADR-067): sin I/O. Las claves de día y semana usan el día civil
-// de Colombia; la zona llega por parámetro para que el archivo no lea configuración.
-
-export const GAMIFICATION_TIMEZONE = APP_TIME_ZONE;
+// de Colombia.
 
 /**
  * Premio de una participación o de un check-in impulsado: `pct` se topa en +100 %, el extra se
@@ -52,9 +55,7 @@ export function computeReward(input: {
   const extraGranted = Math.min(extraRequested, remaining - baseGranted);
   const campaignOnly = Math.floor((input.base * input.campaignPercent) / 100);
   const personalConsumed = input.personalPercent > 0 && extraGranted > campaignOnly;
-  const capped = baseCounts
-    ? baseGranted < input.base || extraGranted < extraRequested
-    : extraGranted < extraRequested;
+  const capped = extraGranted < extraRequested || (baseCounts && baseGranted < input.base);
   return {
     base: input.base,
     personalPercent: input.personalPercent,
@@ -71,29 +72,38 @@ export function boosterPercent(kind: BoosterKind): 50 | 100 {
   return kind === "PLUS_100" ? 100 : 50;
 }
 
+/** El booster que da una insignia; las del Wordle no dan. */
+export function badgeBoosterKind(badge: {
+  family: BadgeFamily;
+  level: number;
+}): BoosterKind | null {
+  if (badge.family === "PALABRA_A_PALABRA") return null;
+  return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
+}
+
+/** El primer día de la biblioteca de juegos (ADR-075): su edición 1. */
+export const GAMES_FIRST_DAY = "2026-09-18";
+
 /**
- * "AAAA-MM-DD" del día civil de `at` en la zona dada. Es el único cálculo del día de la gamificación:
- * la clave de los topes diarios y el `day` de las partidas de los cuatro juegos (ADR-119 regla 6).
+ * El número de edición de los juegos de un día ("AAAA-MM-DD"), contado desde que abrió la
+ * biblioteca, como el número del Wordle del NYT. Un día anterior a la biblioteca no tiene edición:
+ * devuelve 0.
  */
-export function dayKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
-  return dateKeyIn(timeZone, at);
+export function gameEditionFor(day: string): number {
+  return Math.max(0, daysBetween(GAMES_FIRST_DAY, day) + 1);
 }
 
 /**
- * Instante (ISO) en que empieza el día civil siguiente a `day` ("AAAA-MM-DD") en la zona dada: lo que
- * un juego anuncia como su próxima partida. Recibe el día y no el instante porque una partida vencida
- * anuncia el día que siguió al suyo, no el que sigue a hoy. La medianoche la resuelve la zona: acá no
- * hay horas fijas de desfase ni días de 24 horas sumados a mano.
+ * Instante (ISO) en que empieza el día civil siguiente a `day`. Recibe el día y no el instante porque
+ * una partida vencida anuncia el día que siguió al suyo, no el que sigue a hoy.
  */
-export function nextDayAt(day: string, timeZone = GAMIFICATION_TIMEZONE): string {
-  return atHourIn(timeZone, addDays(day, 1), 0).toISOString();
+export function nextDayAt(day: string): string {
+  return atHourIn(APP_TIME_ZONE, addDays(day, 1), 0).toISOString();
 }
 
 /** Lunes de la semana local que contiene `at`, como "AAAA-MM-DD". */
-export function weekKeyFor(at: Date, timeZone = GAMIFICATION_TIMEZONE): string {
-  const day = dateKeyIn(timeZone, at);
-  const back = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  return addDays(day, -back);
+export function weekKeyFor(at: Date): string {
+  return mondayOf(dayKeyFor(at));
 }
 
 /** Estado visible del reto: `SCHEDULED` antes de abrir, `CLOSED` desde `closesAt`. */
@@ -116,9 +126,8 @@ export function memberChallengeStatus(
   participation: { status: ParticipationStatus } | null,
 ): MemberChallengeStatus {
   if (participation) {
-    if (participation.status === "PENDING") return "PENDING";
-    if (participation.status === "COMPLETED") return "COMPLETED";
-    return "REJECTED";
+    const { status } = participation;
+    return status === "PENDING" || status === "COMPLETED" ? status : "REJECTED";
   }
   return state === "OPEN" || state === "SCHEDULED" ? "AVAILABLE" : "EXPIRED";
 }
@@ -130,13 +139,9 @@ export function audienceIncludes(
     audience: ChallengeAudience;
     audienceCommitteeIds: string[];
   },
-  member: {
-    status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-    firstTermId: string;
-    committeeIds: readonly string[];
-  } | null,
+  member: (MembershipRef & { committeeIds: readonly string[] }) | null,
 ): boolean {
-  if (!member || (member.status !== "ACTIVE" && member.status !== "HONORARY")) {
+  if (!member || !ELIGIBLE_STATUSES.includes(member.status)) {
     return false;
   }
   switch (challenge.audience) {
@@ -158,14 +163,11 @@ export function gradeTrivia(
   passPercent: number,
 ): { score: number; total: number; passed: boolean } {
   const total = correct.length;
-  let score = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (answers[i] === correct[i]) score += 1;
-  }
+  const score = correct.filter((answer, index) => answers[index] === answer).length;
   return { score, total, passed: score * 100 >= passPercent * total };
 }
 
-/** Ocasión que cuenta para "En parche" y admite boosters (ADR-067: actividad voluntaria). */
+/** Actividad voluntaria: cuenta para "En parche" aunque no dé puntos (ADR-067). */
 export function isVoluntaryOccasion(row: {
   kind: OccasionKind;
   category: OccasionCategory;
@@ -177,9 +179,26 @@ export function isVoluntaryOccasion(row: {
   );
 }
 
+export function challengeTakesBooster(challenge: {
+  state: ChallengeState;
+  basePoints: number;
+}): boolean {
+  return (
+    (challenge.state === "OPEN" || challenge.state === "SCHEDULED") && challenge.basePoints > 0
+  );
+}
+
+export function occasionTakesBoost(row: {
+  kind: OccasionKind;
+  category: OccasionCategory;
+  points: number;
+}): boolean {
+  return isVoluntaryOccasion(row) && row.points > 0;
+}
+
 /** Los boosters emitidos en un término vencen a las 23:59:59.999 de su `endsOn` en Colombia. */
-export function boosterExpiresAt(term: { endsOn: string }, timeZone = GAMIFICATION_TIMEZONE): Date {
-  return new Date(zonedInputToUtc(`${term.endsOn}T23:59`, timeZone).getTime() + 59_999);
+export function boosterExpiresAt(term: { endsOn: string }): Date {
+  return endOfDay(term.endsOn);
 }
 
 /** `EXPIRED` es derivado: un AVAILABLE con `expiresAt` pasado; un RESERVED espera su revisión. */

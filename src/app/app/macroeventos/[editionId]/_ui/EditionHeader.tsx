@@ -1,0 +1,40 @@
+import { withQuery } from "@/app/_lib/search";
+import { editionLabel } from "@/modules/events";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { buttonClass } from "@/shared/ui/Button";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+
+/** `request` va en `null` cuando el trámite ya está abierto. */
+export function EditionHeader({
+  title,
+  edition,
+  back,
+  request,
+}: {
+  title: string;
+  edition: { eventName: string; name: string };
+  back: string;
+  request: { path: string; label: string } | null;
+}) {
+  return (
+    <>
+      <Link
+        href="/app/macroeventos"
+        className={buttonClass({ variant: "link", className: "self-start" })}
+      >
+        {back}
+      </Link>
+      <ScreenHeader
+        title={title}
+        description={editionLabel(edition)}
+        actions={
+          request ? (
+            <Link href={withQuery(request.path, { nueva: "1" })} className={buttonClass({})}>
+              {request.label}
+            </Link>
+          ) : null
+        }
+      />
+    </>
+  );
+}

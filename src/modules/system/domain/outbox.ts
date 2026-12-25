@@ -1,41 +1,35 @@
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { asCommand, type CommandContext, inQueue, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "../schema";
 
-export type OutboxState = "pending" | "dead" | "done";
+type OutboxState = "pending" | "dead" | "done";
 
 export type OutboxRow = typeof outbox.$inferSelect;
 
 export async function listOutbox(state: OutboxState, limit = 50): Promise<OutboxRow[]> {
-  const condition =
-    state === "pending"
-      ? and(isNull(outbox.processedAt), isNull(outbox.deadLetterAt))
-      : state === "dead"
-        ? isNotNull(outbox.deadLetterAt)
-        : isNotNull(outbox.processedAt);
+  const conditions = {
+    pending: and(...inQueue),
+    dead: isNotNull(outbox.deadLetterAt),
+    done: isNotNull(outbox.processedAt),
+  };
   return getDb()
     .select()
     .from(outbox)
-    .where(condition)
+    .where(conditions[state])
     .orderBy(desc(outbox.createdAt))
     .limit(limit);
 }
 
-/** Trabajos que agotaron sus intentos (tablero del admin, ADR-037 regla 11). */
+/** Trabajos que agotaron sus intentos. */
 export async function countDeadLetters(): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(isNotNull(outbox.deadLetterAt));
-  return row?.n ?? 0;
+  return getDb().$count(outbox, isNotNull(outbox.deadLetterAt));
 }
 
 /**
- * Vuelve a poner en cola una fila en dead letter; auditado. Si su clave de deduplicación ya la ocupa otro
- * pendiente, no la reencola: la da por atendida, porque ese pendiente hace el mismo trabajo, y la
- * auditoría del reintento lo nombra (ADR-113 regla 8).
+ * Vuelve a poner en cola una fila en dead letter; auditado. Si otro pendiente ya ocupa su clave, la
+ * da por atendida, porque ese hace el mismo trabajo (ADR-113).
  */
 export async function retryDeadLetter(
   ctx: CommandContext,
@@ -69,9 +63,8 @@ export async function retryDeadLetter(
 }
 
 /**
- * Reencola la fila, o devuelve `false` si su clave ya la ocupa otro pendiente. Lo decide el índice único
- * y no una lectura previa: el mismo trabajo se puede encolar mientras corre el reintento. Va en un
- * savepoint para que el rechazo del índice no deje abortada la transacción del comando.
+ * Reencola la fila, o devuelve `false` si otro pendiente ya ocupa su clave. Lo decide el índice
+ * único, en un savepoint para que su rechazo no aborte la transacción del comando.
  */
 async function requeue(tx: Tx, id: string, now: Date): Promise<boolean> {
   try {
@@ -95,16 +88,12 @@ async function pendingIdWithKey(tx: Tx, dedupeKey: string): Promise<string | nul
   const [pending] = await tx
     .select({ id: outbox.id })
     .from(outbox)
-    .where(
-      and(eq(outbox.dedupeKey, dedupeKey), isNull(outbox.processedAt), isNull(outbox.deadLetterAt)),
-    );
+    .where(and(eq(outbox.dedupeKey, dedupeKey), ...inQueue));
   return pending?.id ?? null;
 }
 
 /**
  * El reintento de la pantalla de jobs. Quién puede hacerlo lo resuelve la action (solo ADMIN): `system`
- * no importa `identity` (ADR-110), solo reencola, o da por atendido, y audita.
+ * no importa `identity` (ADR-110).
  */
-export async function retryDeadLetterAs(actor: Actor, id: string): Promise<boolean> {
-  return runCommand(actor, (ctx) => retryDeadLetter(ctx, id));
-}
+export const retryDeadLetterAs = asCommand(retryDeadLetter);

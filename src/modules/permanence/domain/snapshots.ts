@@ -1,42 +1,26 @@
-import { and, asc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
-import { eventOf } from "@/domain-events/define";
-import { permanenceRecompute } from "@/domain-events/permanence";
 import { getTerm } from "@/modules/terms";
 import { permanenceSnapshot } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import {
-  type CommitteeResult,
-  type CriterionResult,
-  closedResults,
-  computePerson,
-  type MandatoryView,
-  type PersonPermanence,
-} from "./permanence-pure";
+import { closedResults, computePerson } from "./permanence-pure";
+import type { PersonPermanence } from "./permanence-types";
+import { requestRecompute } from "./recompute";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
-// Snapshots persistidos (ADR-036 regla 5): el recompute corre por outbox con clave por término o por
-// persona, toma el lock del término antes de leer los hechos y salta los términos cerrados; las
-// filas congeladas no cambian. Las listas (cumplimiento, líder, junta, cierre) leen de aquí.
+// El recompute corre por outbox, toma el candado del término antes de leer los hechos y salta los
+// términos cerrados; las filas congeladas no cambian (ADR-036).
 
-export interface SnapshotView {
+export interface SnapshotView extends PersonPermanence {
   termId: string;
-  personId: string;
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-  isNew: boolean;
-  probation: boolean;
-  expulsionWarning: boolean;
-  generalTotal: number;
-  generalMax: number;
-  general: CriterionResult[];
-  results: CommitteeResult[];
-  mandatory: MandatoryView;
   computedAt: Date;
   frozenAt: Date | null;
 }
 
 function toView(row: typeof permanenceSnapshot.$inferSelect): SnapshotView {
+  const results = parseResults(row.results);
   return {
     termId: row.termId,
     personId: row.personId,
@@ -44,30 +28,14 @@ function toView(row: typeof permanenceSnapshot.$inferSelect): SnapshotView {
     isNew: row.isNew,
     probation: row.probation,
     expulsionWarning: row.expulsionWarning,
+    evaluated: row.status === "ACTIVE" && results.length > 0,
     generalTotal: row.generalTotal,
     generalMax: row.generalMax,
     general: parseGeneral(row.general),
-    results: parseResults(row.results),
+    results,
     mandatory: parseMandatory(row.mandatory),
     computedAt: row.computedAt,
     frozenAt: row.frozenAt,
-  };
-}
-
-/** El snapshot como resultado calculado, para las pantallas que aceptan ambos. */
-export function snapshotToResult(view: SnapshotView): PersonPermanence {
-  return {
-    personId: view.personId,
-    status: view.status,
-    isNew: view.isNew,
-    probation: view.probation,
-    expulsionWarning: view.expulsionWarning,
-    evaluated: view.status === "ACTIVE" && view.results.length > 0,
-    general: view.general,
-    generalTotal: view.generalTotal,
-    generalMax: view.generalMax,
-    results: view.results,
-    mandatory: view.mandatory,
   };
 }
 
@@ -91,47 +59,30 @@ export async function listSnapshots(
   return rows.map(toView);
 }
 
-/**
- * El candado del término que serializa a quien escribe sus snapshots: cada recálculo y el cierre
- * (ADR-036 regla 5, ADR-116 regla 6). Dura hasta que termina la transacción que lo toma.
- */
-export async function lockTermSnapshots(tx: Tx, termId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`permanence:${termId}`}))`);
+export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | null {
+  return snapshots.reduce<Date | null>(
+    (latest, item) => (latest === null || item.computedAt > latest ? item.computedAt : latest),
+    null,
+  );
 }
 
-/** Persiste un resultado bajo el candado de snapshots del término. */
+/**
+ * El candado del término que serializa a quien escribe sus snapshots: cada recálculo, el bono y el
+ * cierre (ADR-116). Dura hasta que termina la transacción que lo toma.
+ */
+export async function lockTermSnapshots(tx: Tx, termId: string): Promise<void> {
+  await shortAdvisoryLock(tx, `permanence:${termId}`);
+}
+
+/** Se llama con el candado de snapshots del término tomado. */
 export async function saveSnapshot(
   tx: Tx,
   termId: string,
   result: PersonPermanence,
   computedAt: Date,
 ): Promise<void> {
-  const {
-    personId,
-    status,
-    isNew,
-    probation,
-    expulsionWarning,
-    generalTotal,
-    generalMax,
-    general,
-    results,
-    mandatory,
-  } = result;
-  const values = {
-    termId,
-    personId,
-    status,
-    isNew,
-    probation,
-    expulsionWarning,
-    generalTotal,
-    generalMax,
-    general,
-    results,
-    mandatory,
-    computedAt,
-  };
+  const { evaluated: _evaluated, ...stored } = result;
+  const values = { termId, ...stored, computedAt };
   await tx
     .insert(permanenceSnapshot)
     .values(values)
@@ -143,8 +94,8 @@ export async function saveSnapshot(
 }
 
 /**
- * Recalcula los snapshots del término (o solo de una persona) bajo el lock del término. Devuelve
- * cuántas filas escribió; 0 si el término no existe o ya cerró su permanencia.
+ * Corre bajo el candado del término. Devuelve cuántas filas escribió: 0 si el término no existe o
+ * ya cerró su permanencia.
  */
 export async function recomputeSnapshots(
   termId: string,
@@ -162,7 +113,7 @@ export async function recomputeSnapshots(
     for (const person of people) {
       await saveSnapshot(tx, termId, computePerson(facts, person, now), now);
     }
-    if (!personId) {
+    if (!personId || people.length === 0) {
       // Quien ya no tiene pertenencia en el término sale del snapshot (salvo que esté congelado).
       const keep = people.map((person) => person.personId);
       await tx
@@ -171,17 +122,9 @@ export async function recomputeSnapshots(
           and(
             eq(permanenceSnapshot.termId, termId),
             isNull(permanenceSnapshot.frozenAt),
-            keep.length > 0 ? notInArray(permanenceSnapshot.personId, keep) : undefined,
-          ),
-        );
-    } else if (people.length === 0) {
-      await tx
-        .delete(permanenceSnapshot)
-        .where(
-          and(
-            eq(permanenceSnapshot.termId, termId),
-            eq(permanenceSnapshot.personId, personId),
-            isNull(permanenceSnapshot.frozenAt),
+            personId
+              ? eq(permanenceSnapshot.personId, personId)
+              : notInArray(permanenceSnapshot.personId, keep),
           ),
         );
     }
@@ -190,12 +133,9 @@ export async function recomputeSnapshots(
 }
 
 /**
- * Congela los snapshots del término al aplicar el cierre (ADR-036 regla 9). Cada uno queda con su
- * estado final y sin puntos posibles (ADR-116 regla 6): sale de lo que ya está guardado, que es lo que
- * GH vio y confirmó, y no de un cálculo nuevo. Quien la llama ya tiene el candado del término
- * (`lockTermSnapshots`): un recálculo que llegue a la vez espera ahí y después las encuentra
- * congeladas. Las filas se toman igual antes de escribirlas. Las que ya estaban congeladas no se tocan. Si lo guardado de una fila no valida, el cierre falla y se devuelve entero:
- * congelar escribe encima, y guardar el vacío al que degrada la lectura borraría ese resultado.
+ * Congela los snapshots del término con su estado final, a partir de lo guardado, que es lo que GH vio
+ * y confirmó. Quien la llama ya tiene el candado del término (`lockTermSnapshots`). Si una fila no
+ * valida, el cierre entero falla: guardar el vacío al que degrada la lectura borraría ese resultado.
  */
 export async function freezeSnapshots(ctx: CommandContext, termId: string, at = new Date()) {
   const rows = await ctx.tx
@@ -221,9 +161,6 @@ function storedResults(row: { id: string; general: unknown; results: unknown }) 
   }
 }
 
-/** Recalcular ahora desde el admin: encola el recompute del término con su clave (ADR-036 regla 5). */
 export function requestRecomputeAs(actor: Actor, termId: string): Promise<void> {
-  return runCommand(actor, (ctx) =>
-    ctx.emit(eventOf(permanenceRecompute, { termId }, { dedupeKey: `permanence:${termId}:*` })),
-  );
+  return runCommand(actor, (ctx) => requestRecompute(ctx, termId));
 }

@@ -4,17 +4,15 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { attempt, validInput } from "@/app/_lib/action";
+import { requireAdminContext } from "@/app/_lib/actor";
+import { formOptional, formText, idSchema } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
-import { requireAdminActor } from "@/modules/identity";
 import { adjustPointsAs, reverseEntryAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
-// Ajustes y reversiones del ledger (ADR-007, ADR-035 regla 9): solo ADMIN, siempre con motivo; vuelven
-// al ledger (o a la Persona 360 si se abrió desde ahí) con `guardado=1` o con el error del dominio.
+// Los ajustes y las reversiones van siempre con motivo (ADR-007, ADR-035). Vuelven al ledger, o a
+// la Persona 360 si se abrieron desde ahí.
 
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 const adjustSchema = z.object({
   personId: idSchema,
   termId: idSchema,
@@ -29,39 +27,25 @@ export async function adjustAction(formData: FormData): Promise<void> {
     termId: formData.get("termId"),
     points: formData.get("points"),
     reason: formData.get("reason"),
-    back: formText(formData, "back") || undefined,
+    back: formOptional(formData, "back"),
   });
-  const back = safeBack(parsed.success ? parsed.data.back : undefined, "/admin", "/admin/ledger");
-  const returnTo = withQuery(back, { accion: "ajustar" });
-  const actor = await requireAdminActor(returnTo);
-  if (!parsed.success) {
-    redirect(withQuery(back, { accion: "ajustar", error: "T-260" }));
-  }
-  const { personId, termId, points, reason } = parsed.data;
-  try {
-    await adjustPointsAs(await actorContext(actor), { personId, termId, points, reason });
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { accion: "ajustar", personId, error: error.message }));
-    }
-    throw error;
-  }
+  const back = safeBack(parsed.data?.back, "/admin", "/admin/ledger");
+  const panel = withQuery(back, { accion: "ajustar" });
+  const actor = await requireAdminContext(panel);
+  const { personId, termId, points, reason } = validInput(panel, parsed);
+  await attempt(withQuery(panel, { personId }), () =>
+    adjustPointsAs(actor, { personId, termId, points, reason }),
+  );
   revalidatePath(back);
   redirect(withQuery(back, { guardado: "1" }));
 }
 
 export async function reverseAction(formData: FormData): Promise<void> {
   const entryId = idSchema.parse(formData.get("entryId"));
-  const back = safeBack(formText(formData, "back") || undefined, "/admin", "/admin/ledger");
-  const actor = await requireAdminActor(withQuery(back, { accion: "revertir", entrada: entryId }));
-  try {
-    await reverseEntryAs(await actorContext(actor), entryId, formText(formData, "reason"));
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { accion: "revertir", entrada: entryId, error: error.message }));
-    }
-    throw error;
-  }
+  const back = safeBack(formText(formData, "back"), "/admin", "/admin/ledger");
+  const panel = withQuery(back, { accion: "revertir", entrada: entryId });
+  const actor = await requireAdminContext(panel);
+  await attempt(panel, () => reverseEntryAs(actor, entryId, formText(formData, "reason")));
   revalidatePath(back);
   redirect(withQuery(back, { guardado: "1" }));
 }

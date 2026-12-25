@@ -5,44 +5,32 @@ import {
   deliverNotification,
   listSubscriptionsFor,
   removeSubscriptionAs,
-  saveSubscriptionAs,
   setPushSenderForTests,
 } from "@/modules/comms";
 import { resolveActor, signOut } from "@/modules/identity";
 import { createSession } from "@/modules/identity/domain/session";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { pushInto, subscribeDevice } from "../helpers/comms";
+import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
-
-// Qué suscripción de push se guarda (ADR-113 regla 6), por la interfaz pública de `comms`.
 
 const FCM = "https://fcm.googleapis.com/fcm/send/";
 const MAX_DEVICES = 10;
 
 function save(personId: string, endpoint: string, userAgent = "Chrome/140 Android", now?: Date) {
-  return saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    userAgent,
-    now,
-  );
+  return subscribeDevice(personId, endpoint, userAgent, now);
 }
 
-async function saveMany(personId: string, howMany: number): Promise<string[]> {
-  const endpoints: string[] = [];
+async function saveMany(personId: string, howMany: number): Promise<void> {
   for (let index = 0; index < howMany; index += 1) {
-    const endpoint = `${FCM}dispositivo-${index}`;
-    await save(personId, endpoint);
-    endpoints.push(endpoint);
+    await save(personId, `${FCM}dispositivo-${index}`);
   }
-  return endpoints;
 }
 
 function rejectedMessages(results: PromiseSettledResult<unknown>[]): string[] {
-  return results.flatMap((result) =>
-    result.status === "rejected" ? [(result.reason as Error).message] : [],
-  );
+  return rejectionsOf(results).map((reason) => (reason as Error).message);
 }
 
 describe("suscripciones de push", () => {
@@ -100,7 +88,6 @@ describe("suscripciones de push", () => {
     expect(await listSubscriptionsFor(ana)).toMatchObject([
       { endpoint, userAgent: "Firefox/130", lastSeenAt: before },
     ]);
-    // Cuando su dueña lo quita, queda libre para quien lo registre.
     expect(await removeSubscriptionAs({ personId: ana, ip: null }, { endpoint })).toBe(true);
     expect(await save(bruno, endpoint)).toMatchObject({ created: true });
   });
@@ -123,17 +110,16 @@ describe("suscripciones de push", () => {
   it("una persona tiene hasta diez dispositivos", async () => {
     const ana = await seedMember("ana.tope@eafit.edu.co");
     const bruno = await seedMember("bruno.tope@eafit.edu.co");
-    const endpoints = await saveMany(ana, MAX_DEVICES);
+    await saveMany(ana, MAX_DEVICES);
 
     await expect(save(ana, `${FCM}el-once`)).rejects.toMatchObject({ message: t("T-3209") });
     expect(await countSubscriptionsFor(ana)).toBe(MAX_DEVICES);
 
     // El tope es de cada persona, y volver a registrar uno propio no cuenta como nuevo.
     expect(await save(bruno, `${FCM}de-bruno`)).toMatchObject({ created: true });
-    expect(await save(ana, endpoints[0] ?? "")).toMatchObject({ created: false });
-    // Quitar uno deja entrar otro.
+    expect(await save(ana, `${FCM}dispositivo-0`)).toMatchObject({ created: false });
     expect(
-      await removeSubscriptionAs({ personId: ana, ip: null }, { endpoint: endpoints[1] ?? "" }),
+      await removeSubscriptionAs({ personId: ana, ip: null }, { endpoint: `${FCM}dispositivo-1` }),
     ).toBe(true);
     expect(await save(ana, `${FCM}el-once`)).toMatchObject({ created: true });
     expect(await countSubscriptionsFor(ana)).toBe(MAX_DEVICES);
@@ -169,8 +155,6 @@ describe("suscripciones de push", () => {
     expect((await countSubscriptionsFor(ana)) + (await countSubscriptionsFor(bruno))).toBe(1);
   });
 
-  // Cerrar sesión retira el dispositivo (ADR-118 regla 17).
-
   async function openSession(personId: string): Promise<string> {
     const { token } = await createSession(getDb(), {
       personId,
@@ -184,10 +168,7 @@ describe("suscripciones de push", () => {
   /** A qué endpoints le escribe la casa un aviso para esa persona. */
   async function notified(personId: string): Promise<string[]> {
     const sent: string[] = [];
-    setPushSenderForTests(async (subscription) => {
-      sent.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(sent));
     try {
       await deliverNotification({
         kind: "ANNOUNCEMENT",

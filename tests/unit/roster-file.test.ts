@@ -11,11 +11,9 @@ describe("lectura de fechas en roster", () => {
     sheet.addRow(["CORREO", "CELULAR"]);
     sheet.addRow(["sintetica@eafit.edu.co", 3001234567]);
     sheet.getCell("B2").numFmt = "dd/mm/yyyy";
-    const bytes = await workbook.xlsx.writeBuffer();
-    await expect(readRosterCells(new Uint8Array(bytes), "xlsx")).rejects.toBeInstanceOf(
-      DomainError,
-    );
-    await expect(readRosterCells(new Uint8Array(bytes), "xlsx")).rejects.toThrow(t("T-2082"));
+    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+    await expect(readRosterCells(bytes, "xlsx")).rejects.toBeInstanceOf(DomainError);
+    await expect(readRosterCells(bytes, "xlsx")).rejects.toThrow(t("T-2082"));
     const csv = new TextEncoder().encode(
       "CORREO;CELULAR;FECHA DE NACIMIENTO\nsintetica@eafit.edu.co;3001234567;2004-02-29\n",
     );

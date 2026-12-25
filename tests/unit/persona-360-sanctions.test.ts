@@ -1,21 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Sanciones } from "@/app/admin/personas/[id]/_ui/Sanciones";
+import { Sanctions } from "@/app/admin/personas/[id]/_ui/Sanctions";
 import type { SanctionView } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
-// Se conserva la Insignia real; se evita cargar next/font desde el barrel de marca.
-vi.mock("@/shared/brand", async () => {
-  const { Insignia } = await import("@/shared/brand/Insignia");
-  return { Insignia };
-});
 
-// El bloque de faltas y sanciones de la Persona 360 (ADR-116 regla 13): dice hasta cuándo fue la
-// suspensión de cada sanción con un texto propio, que no afirma que siga. El de Mi OE (T-2237) le
-// habla a la persona suspendida y no sale en la ficha.
+// En la ficha la suspensión lleva un texto propio, que no afirma que siga: el de Mi OE (T-2237) le
+// habla a la persona suspendida (ADR-116).
 
 const [live, expired, revoked] = tList("T-2243");
 const SUSPENDED_UNTIL = "2026-09-20";
@@ -38,20 +32,23 @@ function view(id: string, overrides: Partial<SanctionView>): SanctionView {
     revokedAt: null,
     revokedById: null,
     revokeReason: null,
+    status: "APPROVED",
+    decidedAt: null,
+    decidedById: null,
+    decidedAs: null,
+    decisionNote: "",
     createdAt: new Date("2026-09-05T15:00:00Z"),
-    kindLabel: tList("T-2229")[3] ?? "",
+    kindLabel: tList("T-2229")[3],
     committeeName: null,
     state: "LIVE",
-    stateLabel: live ?? "",
+    stateLabel: live,
     ...overrides,
   };
 }
 
 /** El HTML de cada sanción de la lista, en el orden en que se le pasaron al bloque. */
 function lines(sanctions: SanctionView[]): string[] {
-  const html = renderToStaticMarkup(
-    createElement(Sanciones, { personId: "persona-sintetica", canRecord: true, sanctions }),
-  );
+  const html = renderToStaticMarkup(createElement(Sanctions, { sanctions }));
   return html.split("<li").slice(1);
 }
 
@@ -60,11 +57,11 @@ describe("faltas y sanciones en la Persona 360", () => {
     const [first, second, third] = lines([
       view("revocada", {
         state: "REVOKED",
-        stateLabel: revoked ?? "",
+        stateLabel: revoked,
         revokedAt: new Date("2026-09-10T15:00:00Z"),
         revokeReason: "La junta aceptó la revisión de los descargos",
       }),
-      view("vencida", { state: "EXPIRED", stateLabel: expired ?? "", expiresOn: "2026-09-30" }),
+      view("vencida", { state: "EXPIRED", stateLabel: expired, expiresOn: "2026-09-30" }),
       view("vigente", {}),
     ]);
 
@@ -84,7 +81,7 @@ describe("faltas y sanciones en la Persona 360", () => {
     const [line] = lines([
       view("grave", {
         kind: "MAJOR",
-        kindLabel: tList("T-2229")[2] ?? "",
+        kindLabel: tList("T-2229")[2],
         suspendedFrom: null,
         suspendedUntil: null,
       }),
@@ -93,5 +90,17 @@ describe("faltas y sanciones en la Persona 360", () => {
     expect(line).toContain(tList("T-2229")[2]);
     expect(line).not.toContain(t("T-3218", { fecha: until }).split(until)[0]);
     expect(line).not.toContain(t("T-2237", { fecha: until }).split(until)[0]);
+  });
+
+  // La ficha solo muestra: registrar, avalar y anular es de la VP de Gestión Humana (ADR-196).
+  it("no ofrece registrar ni anular: dice que lo hace la VP de Gestión Humana", () => {
+    const html = renderToStaticMarkup(
+      createElement(Sanctions, { sanctions: [view("vigente", {})] }),
+    );
+    const [register, revoke] = tList("T-2232");
+
+    expect(html).toContain(t("T-5100"));
+    expect(html).not.toContain(register);
+    expect(html).not.toContain(revoke);
   });
 });

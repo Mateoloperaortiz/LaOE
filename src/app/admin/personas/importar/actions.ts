@@ -3,9 +3,10 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { grantPermissionAs, hasRecentStepUp, requireAdminActor } from "@/modules/identity";
+import { attempt, rejectionMessage, validInput } from "@/app/_lib/action";
+import { actorContext, requireAdminContext, requireStepUp } from "@/app/_lib/actor";
+import { formRaw, idSchema } from "@/app/_lib/form";
+import { grantPermissionAs, requireAdminActor } from "@/modules/identity";
 import {
   applyRosterImportAs,
   discardRosterImportAs,
@@ -17,58 +18,29 @@ import {
   rosterColumnCountSchema,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
-import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
+import { jobUrl, parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
-// Acciones del asistente del roster (ADR-034): corregir el mapeo, aplicar con step-up y descartar. Los
-// permisos de líder se otorgan después del commit, uno por uno, con el comando de identity.
-
-const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-
-function jobUrl(jobId: string, extra: Record<string, string> = {}): string {
-  const query = new URLSearchParams({ job: jobId, ...extra });
-  return `/admin/personas/importar?${query.toString()}`;
-}
-
-function isColumn(value: string): value is RosterColumn {
-  return (ROSTER_COLUMNS as readonly string[]).includes(value);
-}
+// Los permisos de líder se otorgan después del commit, uno por uno, con el comando de identity (ADR-034).
 
 export async function remapAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
-  const actor = await requireAdminActor(jobUrl(jobId));
-  const count = rosterColumnCountSchema.safeParse(formData.get("columns") ?? 0);
-  if (!count.success) {
-    redirect(jobUrl(jobId, { paso: "columnas", error: t("T-260") }));
-  }
+  const actor = await requireAdminContext(jobUrl(jobId));
+  const step = jobUrl(jobId, { paso: "columnas" });
+  const count = validInput(step, rosterColumnCountSchema.safeParse(formData.get("columns") ?? 0));
   const mapping: Array<RosterColumn | null> = [];
-  for (let index = 0; index < count.data; index += 1) {
-    const value = String(formData.get(`col_${index}`) ?? "");
-    mapping.push(isColumn(value) ? value : null);
+  for (let index = 0; index < count; index += 1) {
+    const value = formRaw(formData, `col_${index}`);
+    mapping.push(ROSTER_COLUMNS.find((column) => column === value) ?? null);
   }
-  try {
-    await remapRosterPreviewAs(await actorContext(actor), jobId, mapping);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { paso: "columnas", error: error.message }));
-    }
-    throw error;
-  }
+  await attempt(step, () => remapRosterPreviewAs(actor, jobId, mapping));
   revalidatePath("/admin/personas/importar");
   redirect(jobUrl(jobId, { paso: "revision" }));
 }
 
 export async function discardAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
-  const actor = await requireAdminActor(jobUrl(jobId));
-  try {
-    await discardRosterImportAs(await actorContext(actor), jobId);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { error: error.message }));
-    }
-    throw error;
-  }
+  const actor = await requireAdminContext(jobUrl(jobId));
+  await attempt(jobUrl(jobId), () => discardRosterImportAs(actor, jobId));
   revalidatePath("/admin/sistema/importaciones");
   redirect("/admin/sistema/importaciones");
 }
@@ -77,7 +49,7 @@ export async function discardAction(formData: FormData): Promise<void> {
 export async function applyAction(formData: FormData): Promise<void> {
   const jobId = idSchema.parse(formData.get("jobId"));
   const selectedIndexes = parseProposalIndexes(formData.getAll("proposal").join(","));
-  const submittedVersion = String(formData.get("proposalVersion") ?? "");
+  const submittedVersion = formRaw(formData, "proposalVersion");
   const selectionParams = {
     paso: "confirmacion",
     seleccion: selectedIndexes.join(","),
@@ -85,9 +57,7 @@ export async function applyAction(formData: FormData): Promise<void> {
   };
   const returnTo = jobUrl(jobId, selectionParams);
   const actor = await requireAdminActor(returnTo);
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(returnTo)}`);
-  }
+  requireStepUp(actor, returnTo);
   const preview = await getRosterPreview(jobId);
   if (!preview || proposalSelectionVersion(preview.proposals) !== submittedVersion) {
     redirect(jobUrl(jobId, { paso: "confirmacion", seleccion: "", error: t("T-1490") }));
@@ -98,15 +68,9 @@ export async function applyAction(formData: FormData): Promise<void> {
       return proposal ? [`${proposal.email}|${proposal.committeeId}`] : [];
     }),
   );
-  let summary: Awaited<ReturnType<typeof applyRosterImportAs>>;
-  try {
-    summary = await applyRosterImportAs(await actorContext(actor), jobId);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { ...selectionParams, error: error.message }));
-    }
-    throw error;
-  }
+  const summary = await attempt(returnTo, async () =>
+    applyRosterImportAs(await actorContext(actor), jobId),
+  );
   const granted: string[] = [];
   const failed: string[] = [];
   for (const proposal of summary.proposals) {
@@ -122,11 +86,7 @@ export async function applyAction(formData: FormData): Promise<void> {
       });
       granted.push(`${proposal.personName} · ${proposal.committeeName}`);
     } catch (error) {
-      if (error instanceof DomainError) {
-        failed.push(`${proposal.personName} · ${proposal.committeeName}: ${error.message}`);
-      } else {
-        throw error;
-      }
+      failed.push(`${proposal.personName} · ${proposal.committeeName}: ${rejectionMessage(error)}`);
     }
   }
   await recordLeaderGrantsAs(await actorContext(actor), jobId, { granted, failed });

@@ -72,7 +72,7 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...baseEnv, OTP_FIXED_CODE: "123456" }).OTP_FIXED_CODE).toBe("123456");
   });
 
-  // DT-159 inciso b (ADR-121 regla 9): en producción el correo no cae a la consola por omisión.
+  // En producción el correo no cae a la consola por omisión (ADR-121).
   it("en producción exige MAILER explícito, y vacío vale como ausente", () => {
     const production = { ...baseEnv, NODE_ENV: "production" };
     expect(() => parseEnv(production)).toThrow(/MAILER/);
@@ -141,9 +141,7 @@ describe("parseEnv", () => {
     ["GOOGLE_WALLET_SA_EMAIL", "sin-correo"],
     ["GOOGLE_WALLET_CLASS_SUFFIX", "../otro"],
   ])("valida el formato de %s", (key, value) => {
-    expect(() =>
-      parseEnv({ ...baseEnv, ...appleEnv, ...googleEnv, [key as string]: value }),
-    ).toThrow(key);
+    expect(() => parseEnv({ ...baseEnv, ...appleEnv, ...googleEnv, [key]: value })).toThrow(key);
   });
 
   it("rechaza base64 que no contiene un PEM parseable sin revelar el valor", () => {

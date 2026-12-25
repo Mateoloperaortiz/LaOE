@@ -17,64 +17,64 @@ import { parseFields } from "./domain/pure";
 import { getRegistration, listRegistrations, type RegistrationRow } from "./domain/registrations";
 import { getSubmission, listSubmissions, type SubmissionListRow } from "./domain/submissions";
 
-// Recursos del admin de formularios (ADR-017, ADR-037): el listado, crear, editar, abrir y cerrar van
-// por el kit; los campos y las acciones se editan en el constructor a medida (/admin/formularios/[id]).
+// Los campos y las acciones se editan en el constructor a medida (/admin/formularios/[id]); lo
+// demás va por el kit (ADR-017, ADR-037).
 
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;
 
 const [formsSingular, formsPlural] = tList("T-909");
 const [
-  identificador,
-  titulo,
-  descripcion,
-  audiencia,
-  estado,
-  abre,
-  cierra,
-  tope,
-  variasPorCorreo,
-  consentimiento,
-  gracias,
-  respuestas,
+  slugLabel,
+  titleLabel,
+  descriptionLabel,
+  audienceLabel,
+  statusLabel,
+  opensAtLabel,
+  closesAtLabel,
+  maxSubmissionsLabel,
+  allowMultipleLabel,
+  consentRequiredLabel,
+  thanksLabel,
+  submissionsLabel,
 ] = tList("T-910");
-const [publico, miembros] = tList("T-911");
-const [borrador, abierto, cerrado] = tList("T-912");
-const [abrir, cerrar] = tList("T-913");
+const [publicLabel, membersLabel] = tList("T-911");
+const [draftLabel, openLabel, closedLabel] = tList("T-912");
+const [openActionLabel, closeActionLabel] = tList("T-913");
 
 const audienceOptions = [
-  { value: "PUBLIC", label: publico },
-  { value: "MEMBERS", label: miembros },
+  { value: "PUBLIC", label: publicLabel },
+  { value: "MEMBERS", label: membersLabel },
 ];
 const statusOptions = [
-  { value: "DRAFT", label: borrador },
-  { value: "OPEN", label: abierto },
-  { value: "CLOSED", label: cerrado },
+  { value: "DRAFT", label: draftLabel },
+  { value: "OPEN", label: openLabel },
+  { value: "CLOSED", label: closedLabel },
 ];
 
-function statusCell(status: FormListRow["status"]) {
+export function formStatusCell(status: FormListRow["status"]) {
   if (status === "OPEN") {
-    return { text: abierto, badge: "amarillo" as const };
+    return { text: openLabel, badge: "amarillo" as const };
   }
   if (status === "CLOSED") {
-    return { text: cerrado, badge: "paper" as const };
+    return { text: closedLabel, badge: "paper" as const };
   }
-  return { text: borrador, badge: "sky" as const };
+  return { text: draftLabel, badge: "sky" as const };
 }
 
 const formFields: FieldDefinition[] = [
   {
     name: "slug",
-    label: identificador ?? "",
+    label: slugLabel,
     type: "text",
     required: true,
     placeholder: "admision-2026-2",
     help: t("T-916", { identificador: "…" }),
   },
-  { name: "title", label: titulo ?? "", type: "text", required: true },
+  { name: "title", label: titleLabel, type: "text", required: true },
   {
     name: "description",
-    label: descripcion ?? "",
+    label: descriptionLabel,
     type: "textarea",
     textVariant: "code",
     rows: 8,
@@ -82,20 +82,20 @@ const formFields: FieldDefinition[] = [
   },
   {
     name: "audience",
-    label: audiencia ?? "",
+    label: audienceLabel,
     type: "select",
     required: true,
     options: audienceOptions,
   },
-  { name: "status", label: estado ?? "", type: "select", required: true, options: statusOptions },
-  { name: "opensAt", label: abre ?? "", type: "datetime" },
-  { name: "closesAt", label: cierra ?? "", type: "datetime" },
-  { name: "maxSubmissions", label: tope ?? "", type: "number" },
-  { name: "allowMultiple", label: variasPorCorreo ?? "", type: "checkbox" },
-  { name: "consentRequired", label: consentimiento ?? "", type: "checkbox", help: t("T-934") },
+  { name: "status", label: statusLabel, type: "select", required: true, options: statusOptions },
+  { name: "opensAt", label: opensAtLabel, type: "datetime" },
+  { name: "closesAt", label: closesAtLabel, type: "datetime" },
+  { name: "maxSubmissions", label: maxSubmissionsLabel, type: "number" },
+  { name: "allowMultiple", label: allowMultipleLabel, type: "checkbox" },
+  { name: "consentRequired", label: consentRequiredLabel, type: "checkbox", help: t("T-934") },
   {
     name: "thanks",
-    label: gracias ?? "",
+    label: thanksLabel,
     type: "textarea",
     textVariant: "code",
     rows: 4,
@@ -110,24 +110,24 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
   columns: [
     {
       key: "title",
-      label: titulo ?? "",
+      label: titleLabel,
       render: (row) => ({ text: row.title, href: `/admin/formularios/${row.id}` }),
     },
-    { key: "slug", label: identificador ?? "", render: (row) => `/f/${row.slug}` },
+    { key: "slug", label: slugLabel, render: (row) => `/f/${row.slug}` },
     {
       key: "audience",
-      label: audiencia ?? "",
-      render: (row) => (row.audience === "PUBLIC" ? publico : miembros),
+      label: audienceLabel,
+      render: (row) => (row.audience === "PUBLIC" ? publicLabel : membersLabel),
     },
-    { key: "status", label: estado ?? "", render: (row) => statusCell(row.status) },
+    { key: "status", label: statusLabel, render: (row) => formStatusCell(row.status) },
     {
       key: "closesAt",
-      label: cierra ?? "",
+      label: closesAtLabel,
       render: (row) => (row.closesAt ? formatDateTime(row.closesAt) : null),
     },
     {
       key: "submissions",
-      label: respuestas ?? "",
+      label: submissionsLabel,
       render: (row) => ({
         text: String(row.submissionCount),
         href: `/admin/formularios/${row.id}/respuestas`,
@@ -135,19 +135,13 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
     },
   ],
   filters: [
-    { key: "audience", label: audiencia ?? "", options: audienceOptions },
-    { key: "status", label: estado ?? "", options: statusOptions },
+    { key: "audience", label: audienceLabel, options: audienceOptions },
+    { key: "status", label: statusLabel, options: statusOptions },
   ],
   schema: formInputSchema,
   fields: formFields,
-  list: (params) =>
-    listForms({
-      q: params.q,
-      audience: params.filters.audience,
-      status: params.filters.status,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listForms({ ...params, audience: filters.audience, status: filters.status }),
   get: getForm,
   toFormValues: (row) => ({
     slug: row.slug,
@@ -165,8 +159,8 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
   create: (actor, input) => runCommand(actor, (ctx) => createForm(ctx, input)),
   update: (actor, id, input) => runCommand(actor, (ctx) => updateForm(ctx, id, input)),
   rowActions: [
-    { key: "open", label: abrir, applies: (row) => row.status !== "OPEN" },
-    { key: "close", label: cerrar, applies: (row) => row.status === "OPEN" },
+    { key: "open", label: openActionLabel, applies: (row) => row.status !== "OPEN" },
+    { key: "close", label: closeActionLabel, applies: (row) => row.status === "OPEN" },
   ],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "open" || actionKey === "close") {
@@ -194,16 +188,24 @@ export const formsResource: ResourceDefinition<FormListRow, FormInput> = {
 // Respuestas: solo lectura, anidadas bajo /admin/formularios/[id]/respuestas con el formulario fijado.
 
 const [submissionSingular, submissionPlural] = tList("T-935");
-const [fecha, nombre, correo, persona, , consentimientoCol, ip] = tList("T-936");
-const [si, no] = tList("T-1058");
+const [
+  submittedAtLabel,
+  submitterNameLabel,
+  submitterEmailLabel,
+  personLabel,
+  ,
+  consentLabel,
+  ipLabel,
+] = tList("T-936");
+const [yes, no] = tList("T-1058");
 
-function answersCells(answers: Record<string, unknown>): Record<string, string | number | null> {
+function answerCells(answers: Record<string, unknown>): Record<string, string | number | null> {
   const out: Record<string, string | number | null> = {};
   for (const [key, value] of Object.entries(answers)) {
     if (Array.isArray(value)) {
       out[key] = value.join("; ");
     } else if (typeof value === "boolean") {
-      out[key] = value ? si : no;
+      out[key] = value ? yes : no;
     } else if (typeof value === "string" || typeof value === "number") {
       out[key] = value;
     } else {
@@ -218,20 +220,20 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
   names: { singular: submissionSingular, plural: submissionPlural },
   basePath: "/admin/formularios",
   columns: [
-    { key: "createdAt", label: fecha ?? "", render: (row) => formatDateTime(row.createdAt) },
+    { key: "createdAt", label: submittedAtLabel, render: (row) => formatDateTime(row.createdAt) },
     {
       key: "name",
-      label: nombre ?? "",
+      label: submitterNameLabel,
       render: (row) => ({
         text:
           row.personName ?? (`${row.firstName ?? ""} ${row.lastName ?? ""}`.trim() || row.email),
         href: `/admin/formularios/${row.formId}/respuestas?ver=${row.id}`,
       }),
     },
-    { key: "email", label: correo ?? "", render: (row) => row.email },
+    { key: "email", label: submitterEmailLabel, render: (row) => row.email },
     {
       key: "person",
-      label: persona ?? "",
+      label: personLabel,
       render: (row) =>
         row.personId
           ? { text: row.personName ?? row.email, href: `/admin/personas/${row.personId}` }
@@ -239,21 +241,15 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
     },
     {
       key: "consent",
-      label: consentimientoCol ?? "",
-      render: (row) => (row.consentAcceptedAt ? si : no),
+      label: consentLabel,
+      render: (row) => (row.consentAcceptedAt ? yes : no),
     },
-    { key: "ip", label: ip ?? "", render: (row) => row.ip },
+    { key: "ip", label: ipLabel, render: (row) => row.ip },
   ],
   filters: [{ key: "formId", label: formsSingular, options: [] }],
   schema: emptySchema,
   fields: [],
-  list: (params) =>
-    listSubmissions({
-      formId: params.filters.formId,
-      q: params.q,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) => listSubmissions({ ...params, formId: filters.formId }),
   get: getSubmission,
   toFormValues: () => ({}),
   personalData: true,
@@ -262,17 +258,18 @@ export const submissionsResource: ResourceDefinition<SubmissionListRow, Empty> =
     nombre: row.firstName ?? row.personName ?? "",
     apellido: row.lastName ?? "",
     correo: row.email,
-    consentimiento: row.consentAcceptedAt ? si : no,
+    consentimiento: row.consentAcceptedAt ? yes : no,
     ip: row.ip,
-    ...answersCells(row.answers),
+    ...answerCells(row.answers),
   }),
 };
 
 // Inscritos de una edición: solo lectura, anidados bajo /admin/eventos/[id]/ediciones/[edicionId]/inscritos.
 
 const [registrationSingular, registrationPlural] = tList("T-940");
-const [regNombre, regCorreo, regEstado, inscritoEl] = tList("T-941");
-const [inscrito, cancelada] = tList("T-942");
+const [registrantNameLabel, registrantEmailLabel, registrationStatusLabel, registeredAtLabel] =
+  tList("T-941");
+const [registeredLabel, cancelledLabel] = tList("T-942");
 
 export const registrationsResource: ResourceDefinition<RegistrationRow, Empty> = {
   key: "inscritos",
@@ -281,30 +278,25 @@ export const registrationsResource: ResourceDefinition<RegistrationRow, Empty> =
   columns: [
     {
       key: "fullName",
-      label: regNombre ?? "",
+      label: registrantNameLabel,
       render: (row) => ({ text: row.fullName, href: `/admin/personas/${row.personId}` }),
     },
-    { key: "email", label: regCorreo ?? "", render: (row) => row.email },
+    { key: "email", label: registrantEmailLabel, render: (row) => row.email },
     {
       key: "status",
-      label: regEstado ?? "",
+      label: registrationStatusLabel,
       render: (row) =>
         row.status === "REGISTERED"
-          ? { text: inscrito, badge: "amarillo" as const }
-          : { text: cancelada, badge: "paper" as const },
+          ? { text: registeredLabel, badge: "amarillo" as const }
+          : { text: cancelledLabel, badge: "paper" as const },
     },
-    { key: "createdAt", label: inscritoEl ?? "", render: (row) => formatDateTime(row.createdAt) },
+    { key: "createdAt", label: registeredAtLabel, render: (row) => formatDateTime(row.createdAt) },
   ],
-  filters: [{ key: "editionId", label: tList("T-333")[1] ?? "", options: [] }],
+  filters: [{ key: "editionId", label: tList("T-333")[1], options: [] }],
   schema: emptySchema,
   fields: [],
-  list: (params) =>
-    listRegistrations({
-      editionId: params.filters.editionId ?? "",
-      q: params.q,
-      page: params.page,
-      pageSize: params.pageSize,
-    }),
+  list: ({ filters, ...params }) =>
+    listRegistrations({ ...params, editionId: filters.editionId ?? "" }),
   get: getRegistration,
   toFormValues: () => ({}),
   personalData: true,

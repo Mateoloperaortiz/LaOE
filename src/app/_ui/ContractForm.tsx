@@ -1,0 +1,106 @@
+"use client";
+
+import { createId } from "@paralleldrive/cuid2";
+import { useRouter } from "next/navigation";
+import { type SubmitEvent, useState } from "react";
+import { tList } from "@/shared/copy/client";
+import { Button } from "@/shared/ui/Button";
+import { uploadReviewFile } from "@/shared/ui/bucket-upload";
+import { Field, TextInput as Input } from "@/shared/ui/Field";
+import { UploadError } from "@/shared/ui/upload-error";
+import { pickedFile, useReviewSubmit } from "./use-review-submit";
+
+export function ContractForm({
+  id: initialId,
+  maxBytes,
+  uploadPath,
+  successPath,
+  submitAction,
+  area,
+  pdfOnly = false,
+  slots,
+  invalid,
+}: {
+  id: string;
+  maxBytes: number;
+  uploadPath: string;
+  successPath: string;
+  submitAction: (raw: unknown) => Promise<{ error?: string }>;
+  area: "mi-oe" | "operation";
+  pdfOnly?: boolean;
+  slots: { slot: string; label: string }[];
+  invalid: string;
+}) {
+  const router = useRouter();
+  const [id, setId] = useState(initialId);
+  const [, title, supplier, amount, send] = tList("T-5171");
+  const [progress, fallback] = tList("T-5177");
+  const { loading, error, fail, run } = useReviewSubmit(fallback);
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const selected: { slot: string; file: File }[] = [];
+    for (const { slot } of slots) {
+      const file = pickedFile(data, slot, maxBytes);
+      if (!file || (pdfOnly && !/\.pdf$/i.test(file.name))) return fail(invalid);
+      selected.push({ slot, file });
+    }
+    await run(async () => {
+      const files: Record<string, { name: string; digest: string; key: string }> = {};
+      for (const { slot, file } of selected) {
+        files[slot] = await uploadReviewFile(file, uploadPath, { id, slot });
+      }
+      const response = await submitAction({
+        id,
+        title: data.get("title"),
+        supplier: data.get("supplier"),
+        amount: data.get("amount"),
+        files,
+      });
+      if (response.error) throw new UploadError(response.error);
+      form.reset();
+      setId(createId());
+      router.replace(successPath, { scroll: false });
+      router.refresh();
+    });
+  }
+  return (
+    <form method="post" onSubmit={submit}>
+      <fieldset disabled={loading} className="grid min-w-0 max-w-2xl gap-3">
+        <Field id={`objeto-${id}`} label={title}>
+          <Input id={`objeto-${id}`} name="title" minLength={2} maxLength={200} required />
+        </Field>
+        <Field id={`proveedor-${id}`} label={supplier}>
+          <Input id={`proveedor-${id}`} name="supplier" maxLength={200} required />
+        </Field>
+        <Field id={`monto-${id}`} label={amount}>
+          <Input
+            id={`monto-${id}`}
+            name="amount"
+            type="number"
+            min="0.01"
+            max="9999999999.99"
+            step="0.01"
+            required
+          />
+        </Field>
+        {slots.map(({ slot, label }) => (
+          <Field key={slot} id={`${slot}-${id}`} label={label}>
+            <Input
+              id={`${slot}-${id}`}
+              type="file"
+              accept={pdfOnly ? ".pdf,application/pdf" : undefined}
+              name={slot}
+              required
+            />
+          </Field>
+        ))}
+        {error && <p role="alert">{error}</p>}
+        <Button type="submit" disabled={loading} area={area} className="justify-self-start">
+          {loading ? progress : send}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}

@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
@@ -19,17 +19,18 @@ import {
   seedTermStanding,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
+import { expectNoOverflow } from "./overflow";
+import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 // Hechos sintéticos de asistencia y población: la página real calcula el índice combinado.
 async function seedRanking(scores: number[]) {
   const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término sintético");
+  const current = await currentTerm();
   const actorId = await seedMember("podio-admin@example.test");
   // Los comités del baseline tienen sus propios saldos GH. Esta matriz usa su población sintética.
   for (const existing of await listAllCommittees()) {
@@ -93,6 +94,9 @@ async function seedRanking(scores: number[]) {
   return { current, committees };
 }
 
+const podiumStep = (podium: Locator, rank: number) =>
+  podium.getByRole("group", { name: t("T-2604", { n: rank }), exact: true });
+
 test("índice combinado del semestre, top diez, detalle por teclado y cambio de semestre", async ({
   page,
 }) => {
@@ -102,9 +106,9 @@ test("índice combinado del semestre, top diez, detalle por teclado y cambio de 
   await page.goto(`/app/gh-points?tablero=comites&semestre=${current.id}`);
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
   await expect(podium.getByRole("button", { name: copyPattern("T-3556") })).toHaveCount(10);
-  const first = podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true });
-  const second = podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true });
-  const third = podium.getByRole("group", { name: t("T-2604", { n: 3 }), exact: true });
+  const first = podiumStep(podium, 1);
+  const second = podiumStep(podium, 2);
+  const third = podiumStep(podium, 3);
   await expect(first.getByRole("button")).toHaveAccessibleName(
     t("T-3556", { comité: "ALFA", puesto: 1, puntaje: "50,00" }),
   );
@@ -150,7 +154,7 @@ test("índice combinado del semestre, top diez, detalle por teclado y cambio de 
   await podium.getByRole("button", { name: t("T-2607") }).click();
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   const emptyTermId = await seedTerm("1900-1");
   await page.reload();
   await page.getByLabel(t("T-550"), { exact: true }).selectOption(emptyTermId);
@@ -169,26 +173,24 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   const { committees } = await seedRanking([0.02, 0.02, 0.01, 0.001]);
   await page.goto("/app/gh-points?tablero=comites");
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
-  const first = podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true });
+  const first = podiumStep(podium, 1);
   await expect(first.getByRole("button")).toHaveCount(2);
   await expect(first).toContainText(t("T-2605"));
-  await expect(podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true })).toHaveCount(
-    0,
-  );
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 3 }), exact: true }),
-  ).toContainText("GAMMA");
+  await expect(podiumStep(podium, 2)).toHaveCount(0);
+  await expect(podiumStep(podium, 3)).toContainText("GAMMA");
   await getDb().update(committeeParticipation).set({ rate: 0, smoothedRate: 0, present: 0 });
+  const firstCommittee = committees[0];
+  if (!firstCommittee) throw new Error("falta comité histórico");
   await getDb()
     .update(committee)
     .set({ name: "Comité sintético de Ciencias, Diseño y Comunicación Interdisciplinaria" })
-    .where(eq(committee.id, committees[0]?.id ?? ""));
+    .where(eq(committee.id, firstCommittee.id));
   await page.reload();
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(first.getByRole("button")).toHaveCount(4);
   await expect(podium.getByRole("list")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   if (process.env.PODIUM_REVIEW_DIR) {
     await mkdir(process.env.PODIUM_REVIEW_DIR, { recursive: true });
     await podium.screenshot({
@@ -198,8 +200,6 @@ test("empates en el mismo escalón y un único grupo con nombres extensos", asyn
   }
   const historical = await seedTerm("1901-1");
   await getDb().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, historical));
-  const firstCommittee = committees[0];
-  if (!firstCommittee) throw new Error("falta comité histórico");
   await seedTermStanding({
     termId: historical,
     topNew: [],
@@ -248,44 +248,41 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
   const { current, committees } = await seedRanking([0.4, 0.4, 0.4]);
   await page.goto("/app/gh-points?tablero=comites");
   const podium = page.getByRole("region", { name: t("T-2600"), exact: true });
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true }).getByRole("button"),
-  ).toHaveCount(3);
+  await expect(podiumStep(podium, 1).getByRole("button")).toHaveCount(3);
   for (const [index, points] of [30, 60].entries()) {
-    const member = committees[index];
-    if (!member) throw new Error("falta integrante del comité");
+    const seededCommittee = committees[index];
+    if (!seededCommittee) throw new Error("falta integrante del comité");
     await adjustPointsAs(
-      { personId: member.personId, ip: null },
-      { personId: member.personId, termId: current.id, points, reason: "Aporte GH sintético" },
+      { personId: seededCommittee.personId, ip: null },
+      {
+        personId: seededCommittee.personId,
+        termId: current.id,
+        points,
+        reason: "Aporte GH sintético",
+      },
     );
   }
   await page.reload();
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 1 }), exact: true }).getByRole("button"),
-  ).toHaveAccessibleName(t("T-3556", { comité: "BETA", puesto: 1, puntaje: "100,00" }));
-  await expect(
-    podium.getByRole("group", { name: t("T-2604", { n: 2 }), exact: true }).getByRole("button"),
-  ).toHaveAccessibleName(t("T-3556", { comité: "ALFA", puesto: 2, puntaje: "75,00" }));
+  await expect(podiumStep(podium, 1).getByRole("button")).toHaveAccessibleName(
+    t("T-3556", { comité: "BETA", puesto: 1, puntaje: "100,00" }),
+  );
+  await expect(podiumStep(podium, 2).getByRole("button")).toHaveAccessibleName(
+    t("T-3556", { comité: "ALFA", puesto: 2, puntaje: "75,00" }),
+  );
   await page.evaluate(() => document.fonts.ready);
   const directory = process.env.PODIUM_REVIEW_DIR;
   if (directory) await mkdir(directory, { recursive: true });
-  for (const [width, theme, scale, name] of [
-    [1280, "light", "100%", "desktop-light"],
-    [1280, "dark", "100%", "desktop-dark"],
-    [360, "light", "100%", "mobile-light"],
-    [360, "dark", "100%", "mobile-dark"],
+  for (const [width, theme, name] of [
+    [1280, "light", "desktop-light"],
+    [1280, "dark", "desktop-dark"],
+    [360, "light", "mobile-light"],
+    [360, "dark", "mobile-dark"],
   ] as const) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.evaluate(
-      ({ theme, scale }) => {
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.fontSize = scale;
-      },
-      { theme, scale },
-    );
+    await switchTheme(page, theme);
     await podium.scrollIntoViewIfNeeded();
     expect(await podium.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (directory) {
       // Las barras fijas quedan fuera de la captura del componente, incluso cuando es más alto
       // que el viewport. Siguen presentes durante las comprobaciones de interacción y axe.
@@ -310,7 +307,7 @@ test("GH cambia el puesto con asistencia igual y el detalle es legible en ambos 
     await expect(detail.getByText(t("T-3562"), { exact: true }).locator("+ dd")).toHaveText(
       /40,00\s*%/,
     );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (directory)
       await podium.screenshot({
         path: `${directory}/${name}-detalle.png`,

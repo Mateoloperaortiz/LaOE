@@ -1,8 +1,6 @@
-// API pública del módulo permanence (ADR-036): lecturas, cálculo y, tramo a tramo, comandos.
-
 export { listAvailabilityWorkGroups } from "./domain/availability";
-
 export { boardExportRows, boardIndicators } from "./domain/board";
+export { BOARD_COMMITTEE_STATES, boardComposition } from "./domain/board-composition";
 export {
   grantPermanenceBonusAs,
   type PermanenceBonusGroup,
@@ -12,8 +10,8 @@ export {
 export {
   applyDecisions,
   CLOSING_FILTERS,
-  type ClosingFilter,
   type ClosingPersonRow,
+  type ClosingSummary,
   closeTermPermanenceAs,
   confirmAllProposedAs,
   confirmDecisionsAs,
@@ -24,39 +22,70 @@ export {
 } from "./domain/closing";
 export {
   COMPLIANCE_FILTERS,
-  type ComplianceFilter,
+  type ComplianceRow,
   complianceSummary,
   listCompliance,
 } from "./domain/compliance";
+export {
+  closeEditionFollowUpAs,
+  editionClosure,
+  editionHandovers,
+  editionLog,
+  editionsPendingClosure,
+  listEditionFollowUps,
+  myEditionHandovers,
+  saveEditionEntryAs,
+  saveEditionHandoverAs,
+} from "./domain/edition-follow-up";
 export {
   countPendingFor,
   evaluateAs,
   evaluationInputSchema,
   listEvaluationTray,
+  type TrayMember,
 } from "./domain/evaluations";
 export { loadPeopleFacts, loadPermanenceConfig, loadRules, loadTermFacts } from "./domain/facts";
 export {
-  addMembersAs,
-  applyMemberImportAs,
-  createGroupAs,
-  evaluatorIdsSchema,
+  assignCompanionAs,
+  listCapMembers,
+  listCommitteeLog,
+  listCompanions,
+  roleQuestions,
+  saveCapEntryAs,
+  saveTemplateAs,
+  templateQuestions,
+} from "./domain/follow-up";
+export { FOLLOW_UP_KINDS, questionsFromText } from "./domain/follow-up-pure";
+export { applyMemberImportAs, previewMemberImport } from "./domain/group-import";
+export {
+  type GroupDetail,
+  type GroupMemberView,
   type GroupRef,
   getGroup,
   getGroupDetail,
-  groupJoinBlocker,
   isOfficeDecorationGroup,
   listGroupIdsOf,
   listGroupOptions,
   listGroupRefs,
   listGroups,
   listMyGroupRoles,
-  listWorkCommitteeTermIds,
-  previewMemberImport,
-  removeMemberAs,
-  seedWorkCommitteesAs,
-  setEvaluatorsAs,
   type WorkGroupRow,
+} from "./domain/group-reads";
+export {
+  addMembersAs,
+  createGroupAs,
+  evaluatorIdsSchema,
+  groupJoinBlocker,
+  removeMemberAs,
+  setEvaluatorsAs,
 } from "./domain/groups";
+export {
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+  evaluationLabel,
+  groupKindLabel,
+} from "./domain/labels";
 export {
   grantManualCreditAs,
   leaderScoreInputSchema,
@@ -80,7 +109,10 @@ export {
   COMPUTATIONS,
   type Computation,
   GROUP_MODES,
+  type MacroeventGroupKind,
   NEW_MEMBERS_FILTERS,
+  RULE_CATEGORIES,
+  RULE_OCCASION_KINDS,
   type Rule,
   type RuleInputValues,
   ruleInputSchema,
@@ -88,15 +120,25 @@ export {
   type WorkGroupKind,
 } from "./domain/params";
 export {
-  type CommitteeResult,
-  type CriterionResult,
   computePerson,
   deviatesFromNominal,
   evaluationWindow,
-  type MandatoryView,
   type Notice,
-  type PersonPermanence,
+  resultEvaluatorIds,
 } from "./domain/permanence-pure";
+export {
+  COMMITTEE_DECISIONS,
+  type CommitteeResult,
+  type CriterionResult,
+  DECISION_KINDS,
+  type DecisionKind,
+  EVALUATIONS,
+  type Evaluation,
+  type GroupStanding,
+  type MandatoryView,
+  PERSON_DECISIONS,
+  type PersonPermanence,
+} from "./domain/permanence-types";
 export {
   applyTemplateAs,
   commentTableAs,
@@ -110,9 +152,10 @@ export {
   setTableLockAs,
   type TableRef,
   type TableView,
+  tableViewOf,
   updateRuleAs,
 } from "./domain/rules";
-export { COMPLIANCE_STATES, parseResults } from "./domain/snapshot-pure";
+export { parseResults } from "./domain/snapshot-pure";
 export {
   freezeSnapshots,
   getSnapshot,
@@ -127,3 +170,11 @@ export {
   teamMemberInputSchema,
 } from "./domain/team-members";
 export { referenceCommitteeRules, referenceGeneralRules } from "./domain/templates";
+export {
+  hasWorkCommitteeMembership,
+  leadsWorkCommittee,
+  listWorkCommitteeMemberIds,
+  listWorkCommitteeTermIds,
+  seedWorkCommitteesAs,
+  type WorkCommitteeCode,
+} from "./domain/work-committees";

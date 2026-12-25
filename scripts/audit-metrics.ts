@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { positionalLabelCounts } from "./lib/label-position-metrics";
@@ -9,38 +9,25 @@ import {
   tableNamesWritten,
   unguardedConcurrencyTests,
 } from "./lib/test-suite-metrics";
+import { nodesIn, parse, type TextFile } from "./lib/ts-source";
 
-// Línea base de la auditoría de código (docs/auditoria-codigo-2026-09-19.md, tramo V0). Solo lee: imprime
-// una tabla Markdown con las métricas que cada tramo de refactor debe mover. Se corre al cerrar un tramo
-// y la fila nueva se anota en ese documento.
+// Las métricas de la deuda del código (ADR-109). Solo lee: imprime una tabla Markdown. Se corre al
+// cerrar un ciclo y la tabla se anota en docs/20-deuda-tecnica.md.
 
 const GENERATED = "src/shared/copy/textos.generated.ts";
-const ACTION_HELPERS = ["requireAdmin", "text", "withQuery", "safeBack", "back", "single"];
 const RAW_ELEMENTS = ["input", "select", "table", "button"];
-// La base de pruebas (spec #244): dónde se vacía. La fábrica que siembra vive en `tests/factories`,
-// fuera de `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
+// Dónde se vacía la base de pruebas. La fábrica que siembra vive en `tests/factories`, fuera de
+// `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
 const TEST_EMPTYING = "tests/integration/db.ts";
 
-interface SourceFile {
-  path: string;
-  text: string;
+interface SourceFile extends TextFile {
   lines: number;
 }
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      walk(full, out);
-    } else if (/\.(ts|tsx|mts)$/.test(name) && full !== GENERATED) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
 function load(dir: string): SourceFile[] {
-  return walk(dir)
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .map((name) => join(dir, name))
+    .filter((path) => /\.(ts|tsx|mts)$/.test(path) && path !== GENERATED)
     .sort()
     .map((path) => {
       const text = readFileSync(path, "utf8");
@@ -52,36 +39,33 @@ function count(files: SourceFile[], pattern: RegExp): number {
   return files.reduce((total, file) => total + (file.text.match(pattern)?.length ?? 0), 0);
 }
 
+const BRANCHES = new Set([
+  ts.SyntaxKind.IfStatement,
+  ts.SyntaxKind.ForStatement,
+  ts.SyntaxKind.ForOfStatement,
+  ts.SyntaxKind.ForInStatement,
+  ts.SyntaxKind.WhileStatement,
+  ts.SyntaxKind.DoStatement,
+  ts.SyntaxKind.CaseClause,
+  ts.SyntaxKind.CatchClause,
+  ts.SyntaxKind.ConditionalExpression,
+]);
+const SHORT_CIRCUITS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+]);
+
 function complexityOf(node: ts.Node): number {
   let total = 1;
-  const visit = (child: ts.Node) => {
-    switch (child.kind) {
-      case ts.SyntaxKind.IfStatement:
-      case ts.SyntaxKind.ForStatement:
-      case ts.SyntaxKind.ForOfStatement:
-      case ts.SyntaxKind.ForInStatement:
-      case ts.SyntaxKind.WhileStatement:
-      case ts.SyntaxKind.DoStatement:
-      case ts.SyntaxKind.CaseClause:
-      case ts.SyntaxKind.CatchClause:
-      case ts.SyntaxKind.ConditionalExpression:
-        total += 1;
-        break;
-      case ts.SyntaxKind.BinaryExpression: {
-        const operator = (child as ts.BinaryExpression).operatorToken.kind;
-        if (
-          operator === ts.SyntaxKind.AmpersandAmpersandToken ||
-          operator === ts.SyntaxKind.BarBarToken ||
-          operator === ts.SyntaxKind.QuestionQuestionToken
-        ) {
-          total += 1;
-        }
-        break;
-      }
+  for (const child of nodesIn(node)) {
+    if (
+      BRANCHES.has(child.kind) ||
+      (ts.isBinaryExpression(child) && SHORT_CIRCUITS.has(child.operatorToken.kind))
+    ) {
+      total += 1;
     }
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
+  }
   return total;
 }
 
@@ -100,14 +84,8 @@ function analyze(files: SourceFile[]): Analysis {
   const functions: FunctionStats[] = [];
   const topLevelNames = new Map<string, Set<string>>();
   for (const file of files) {
-    const source = ts.createSourceFile(
-      file.path,
-      file.text,
-      ts.ScriptTarget.ES2022,
-      true,
-      file.path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    const lineOf = (position: number) => source.getLineAndCharacterOfPosition(position).line;
+    const source = parse(file);
+    const lineAt = (position: number) => source.getLineAndCharacterOfPosition(position).line;
     for (const statement of source.statements) {
       if (ts.isFunctionDeclaration(statement) && statement.name) {
         const owners = topLevelNames.get(statement.name.text) ?? new Set<string>();
@@ -115,7 +93,7 @@ function analyze(files: SourceFile[]): Analysis {
         topLevelNames.set(statement.name.text, owners);
       }
     }
-    const visit = (node: ts.Node) => {
+    for (const node of nodesIn(source)) {
       const isFunction =
         ts.isFunctionDeclaration(node) ||
         ts.isFunctionExpression(node) ||
@@ -123,13 +101,11 @@ function analyze(files: SourceFile[]): Analysis {
         ts.isMethodDeclaration(node);
       if (isFunction && node.body) {
         functions.push({
-          length: lineOf(node.end) - lineOf(node.getStart(source)) + 1,
+          length: lineAt(node.end) - lineAt(node.getStart(source)) + 1,
           complexity: complexityOf(node.body),
         });
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    }
   }
   return { functions, topLevelNames };
 }
@@ -140,18 +116,12 @@ const app = src.filter((file) => file.path.startsWith("src/app/"));
 const modules = src.filter((file) => file.path.startsWith("src/modules/"));
 const clientFiles = src.filter((file) => /^\s*["']use client["']/.test(file.text));
 const { functions, topLevelNames } = analyze([...src, ...scripts]);
+const linesOf = (files: SourceFile[]) => files.reduce((total, file) => total + file.lines, 0);
 const longer = (limit: number) => functions.filter((fn) => fn.length > limit).length;
 const bigger = (limit: number) => [...src, ...scripts].filter((file) => file.lines > limit).length;
-const helperCopies = ACTION_HELPERS.map((name) => {
-  // El kit de `src/app/_lib` es la definición; se cuentan las copias fuera de él.
-  const owners = [...(topLevelNames.get(name) ?? [])].filter(
-    (path) => path.startsWith("src/app/") && !path.startsWith("src/app/_lib/"),
-  );
-  return `${name} ${owners.length}`;
-}).join(" · ");
 
-// La interfaz pública de los módulos (spec #238): la misma cuenta que la prueba
-// `tests/unit/module-public-interface.test.ts` compara con su lista de excepciones.
+// La misma cuenta que `tests/unit/module-public-interface.test.ts` compara con su lista de
+// excepciones.
 const interfaces = moduleInterfaces(
   [...src, ...scripts, ...load(".railway")],
   load("tests"),
@@ -176,19 +146,12 @@ const insertsInE2e = looseInserts(load("tests/e2e"));
 const unguarded = unguardedConcurrencyTests(
   integration.filter((file) => file.path.endsWith(".test.ts")),
 );
-// Las lecturas por posición de una lista del catálogo de textos (spec #242): la misma cuenta que la
-// prueba `tests/unit/label-positions.test.ts` compara con su lista de excepciones.
+// La misma cuenta que `tests/unit/label-positions.test.ts` compara con su lista de excepciones.
 const positional = positionalLabelCounts(src);
 
 const rows: [string, string | number][] = [
-  [
-    "Archivos y líneas en `src` (sin el catálogo de textos)",
-    `${src.length} · ${src.reduce((n, f) => n + f.lines, 0)}`,
-  ],
-  [
-    "Líneas en `src/app` · `src/modules`",
-    `${app.reduce((n, f) => n + f.lines, 0)} · ${modules.reduce((n, f) => n + f.lines, 0)}`,
-  ],
+  ["Archivos y líneas en `src` (sin el catálogo de textos)", `${src.length} · ${linesOf(src)}`],
+  ["Líneas en `src/app` · `src/modules`", `${linesOf(app)} · ${linesOf(modules)}`],
   [
     "Funciones de más de 100 · 200 · 300 líneas (`src` y `scripts`)",
     `${longer(100)} · ${longer(200)} · ${longer(300)}`,
@@ -209,7 +172,6 @@ const rows: [string, string | number][] = [
       (owners) => [...owners].filter((path) => path.startsWith("src/")).length >= 2,
     ).length,
   ],
-  ["Copias locales de helpers de actions en `src/app`", helperCopies],
   ["`as unknown as` en `src`", count(src, /\bas unknown as\b/g)],
   [
     '`tList(` · accesos posicionales `[n] ?? ""` en `src`',

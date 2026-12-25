@@ -1,32 +1,16 @@
-// Plantillas y correos de campaña sin I/O (ADR-038 regla 8): variables por persona, un conversor
-// propio del subconjunto Markdown que admiten los correos (títulos, párrafos, negrita, cursiva,
-// enlaces y listas; el HTML crudo se escapa, como en el portal) y el envoltorio de T-207.
+import { escapeHtml } from "@/shared/copy/render";
 
-export const TEMPLATE_VARIABLES = [
-  "nombre",
-  "apellido",
-  "correo",
-  "comités",
-  "semestre",
-  "url",
-] as const;
+// Los correos admiten solo un subconjunto de Markdown (títulos, párrafos, negrita, cursiva, enlaces
+// y listas) y el HTML crudo se escapa, como en el portal (ADR-038).
 
-export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
+type TemplateVariable = "nombre" | "apellido" | "correo" | "comités" | "semestre" | "url";
 export type TemplateValues = Record<TemplateVariable, string>;
 
-/** Sustituye `{variable}` por su valor; las desconocidas quedan tal cual. */
+/** Las variables desconocidas quedan tal cual. */
 export function renderTemplate(text: string, values: TemplateValues): string {
   return text.replace(/\{([a-zA-Zñáéíóú]+)\}/g, (match, key: string) =>
     key in values ? values[key as TemplateVariable] : match,
   );
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/)/i;
@@ -72,18 +56,18 @@ function parseBlocks(markdown: string): Block[] {
     }
     const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
-    if (bullet?.[1] || numbered?.[1]) {
-      const ordered = Boolean(numbered);
-      const item = (bullet?.[1] ?? numbered?.[1] ?? "").trim();
-      if (current && current.kind === "list" && current.ordered === ordered) {
-        current.items.push(item);
+    const item = bullet?.[1] ?? numbered?.[1];
+    if (item) {
+      const ordered = numbered !== null;
+      if (current?.kind === "list" && current.ordered === ordered) {
+        current.items.push(item.trim());
       } else {
         flush();
-        current = { kind: "list", ordered, items: [item] };
+        current = { kind: "list", ordered, items: [item.trim()] };
       }
       continue;
     }
-    if (current && current.kind === "paragraph") {
+    if (current?.kind === "paragraph") {
       current.lines.push(line.trim());
     } else {
       flush();
@@ -94,14 +78,15 @@ function parseBlocks(markdown: string): Block[] {
   return blocks;
 }
 
+const HEADING_PX: Record<number, number> = { 1: 24, 2: 20, 3: 17 };
+
 /** HTML con estilos en línea para clientes de correo. */
 export function markdownToMailHtml(markdown: string): string {
   const parts: string[] = [];
   for (const block of parseBlocks(markdown)) {
     if (block.kind === "heading") {
-      const size = block.level === 1 ? 24 : block.level === 2 ? 20 : 17;
       parts.push(
-        `<h${block.level} style="margin:24px 0 8px;font-size:${size}px;line-height:1.25;color:#001f3e">${inline(escapeHtml(block.text))}</h${block.level}>`,
+        `<h${block.level} style="margin:24px 0 8px;font-size:${HEADING_PX[block.level]}px;line-height:1.25;color:#001f3e">${inline(escapeHtml(block.text))}</h${block.level}>`,
       );
     } else if (block.kind === "list") {
       const tag = block.ordered ? "ol" : "ul";
@@ -142,29 +127,32 @@ export function markdownToPlain(markdown: string): string {
     .replace(/(^|[^_\w])_([^_\n]+?)_(?!\w)/g, "$1$2");
 }
 
-export interface EmailWrap {
-  /** Cabecera del correo (T-001). */
+/** El hueco del pie legal (T-208) donde va el enlace de baja. */
+export const UNSUBSCRIBE_SLOT = "{enlace de baja si aplica}";
+
+interface EmailWrap {
   siteName: string;
   bodyHtml: string;
   bodyText: string;
-  /** Cierre "Lo hacemos por vos" (T-002). */
   closing: string;
-  /** Pie legal (T-208) con `{enlace de baja si aplica}` sin resolver. */
+  /** Pie legal (T-208) con `UNSUBSCRIBE_SLOT` sin resolver. */
   footer: string;
   /** Texto del enlace de baja (T-210) y su URL; sin URL el pie no lleva enlace. */
   unsubscribe?: { label: string; url: string };
 }
 
-/** Envoltorio de T-207: cabecera textual, cuerpo, cierre y pie legal con el enlace de baja. */
+/**
+ * El envoltorio de la plantilla base de campañas (T-207), con la cabecera en texto en vez del logo.
+ */
 export function wrapEmail(wrap: EmailWrap): { html: string; text: string; preview: string } {
   const footerHtml = escapeHtml(wrap.footer).replace(
-    "{enlace de baja si aplica}",
+    UNSUBSCRIBE_SLOT,
     wrap.unsubscribe
       ? `<a href="${wrap.unsubscribe.url}" style="color:#001f3e;text-decoration:underline">${escapeHtml(wrap.unsubscribe.label)}</a>`
       : "",
   );
   const footerText = wrap.footer.replace(
-    "{enlace de baja si aplica}",
+    UNSUBSCRIBE_SLOT,
     wrap.unsubscribe ? `${wrap.unsubscribe.label}: ${wrap.unsubscribe.url}` : "",
   );
   // `preview` es el fragmento sin `html` ni `body`: la vista previa del admin lo inserta en la página
@@ -181,13 +169,11 @@ ${preview}</body></html>`;
   return { html, text, preview };
 }
 
-// Elegibilidad de una campaña (decisión 2 de la fase 6): roster por defecto, resto con consentimiento.
-
 export type SkipReason = "NO_EMAIL" | "OPTED_OUT" | "NO_CONSENT";
 
-export const ROSTER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY"] as const;
+const ROSTER_STATUSES: readonly (string | null)[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
-export interface EligibilityInput {
+interface EligibilityInput {
   email: string | null;
   personalEmail: string | null;
   membershipStatus: string | null;
@@ -195,14 +181,14 @@ export interface EligibilityInput {
   hasCommunicationsConsent: boolean;
 }
 
-export type Eligibility = { ok: true; address: string } | { ok: false; reason: SkipReason };
+type Eligibility = { ok: true; address: string } | { ok: false; reason: SkipReason };
 
 /**
  * Activos, en licencia y honorarios reciben al correo institucional salvo baja; el resto (egresados,
  * prospectos, externos) solo con consentimiento vivo y al personal si lo tiene.
  */
 export function campaignEligibility(input: EligibilityInput): Eligibility {
-  const roster = (ROSTER_STATUSES as readonly string[]).includes(input.membershipStatus ?? "");
+  const roster = ROSTER_STATUSES.includes(input.membershipStatus);
   const address = roster ? input.email : (input.personalEmail ?? input.email);
   if (!address) {
     return { ok: false, reason: "NO_EMAIL" };
@@ -216,33 +202,20 @@ export function campaignEligibility(input: EligibilityInput): Eligibility {
   return { ok: true, address };
 }
 
-/** Por qué el lote omite a alguien justo antes de su correo (ADR-115 regla 7). */
+/** Por qué el lote omite a alguien justo antes de su correo (ADR-115). */
 export type SendSkipReason = SkipReason | "ANONYMIZED";
 
-export interface SendEligibilityInput {
-  anonymized: boolean;
-  email: string | null;
-  personalEmail: string | null;
-  membershipStatus: string | null;
-  hasCommunicationsConsent: boolean;
-}
+type SendEligibilityInput = Omit<EligibilityInput, "emailCampaigns"> & { anonymized: boolean };
 
-export type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
+type SendEligibility = { ok: true; address: string } | { ok: false; reason: SendSkipReason };
 
 /**
- * Elegibilidad al enviar (ADR-115 regla 7): la regla con la que se congeló la audiencia, aplicada a la
- * persona como está ahora. Lo único que no se vuelve a mirar es la preferencia de campañas, que quedó
- * congelada con la audiencia (ADR-038). Quien se anonimizó no recibe nada, tenga los datos que tenga.
+ * La regla con la que se congeló la audiencia, aplicada a la persona como está ahora. La preferencia
+ * de campañas no se vuelve a mirar: quedó congelada con la audiencia.
  */
 export function sendEligibility(input: SendEligibilityInput): SendEligibility {
   if (input.anonymized) {
     return { ok: false, reason: "ANONYMIZED" };
   }
-  return campaignEligibility({
-    email: input.email,
-    personalEmail: input.personalEmail,
-    membershipStatus: input.membershipStatus,
-    emailCampaigns: true,
-    hasCommunicationsConsent: input.hasCommunicationsConsent,
-  });
+  return campaignEligibility({ ...input, emailCampaigns: true });
 }

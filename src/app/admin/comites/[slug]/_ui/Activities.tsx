@@ -1,0 +1,244 @@
+import { formatScore, formatShare } from "@/app/_lib/figures";
+import { single } from "@/app/_lib/search";
+import { editionLabel, listEditionsByCommittee } from "@/modules/events";
+import {
+  listCommitteeScores,
+  listOccasions,
+  occasionKindLabel,
+  rankCommittees,
+  surveySummaryForCommittee,
+} from "@/modules/participation";
+import { occasionStatusCell } from "@/modules/participation/admin";
+import type { InternalCommittee } from "@/modules/people";
+import type { TermRow } from "@/modules/terms";
+import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { Insignia } from "@/shared/brand";
+import { t, tList } from "@/shared/copy";
+import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { PlainTable, TableHead } from "../../../_kit/table";
+import { AreaSection, DatedList } from "./AreaSection";
+import type { AreaProps } from "./area-props";
+import { areaHref } from "./href";
+import { NewOccasionPanel, SeriesPanel } from "./OccasionPanels";
+
+export function Activities({ access, term, search }: AreaProps) {
+  const { committee } = access.roster;
+  const canOperate = access.capabilities.has("OCCASIONS");
+  const action = canOperate ? single(search.accion) : "";
+  const frame = {
+    slug: committee.slug,
+    area: "actividades",
+    error: single(search.error),
+  } as const;
+  return (
+    <div className="flex flex-col gap-8">
+      {canOperate ? <CreateLinks slug={committee.slug} /> : null}
+      <Score committee={committee} term={term} />
+      <Occasions committeeId={committee.id} term={term} canOperate={canOperate} />
+      <Surveys committee={committee} term={term} canOperate={canOperate} />
+      {access.capabilities.has("EVENTS") ? <Editions committeeId={committee.id} /> : null}
+      {action === "nueva" ? <NewOccasionPanel frame={frame} /> : null}
+      {action === "serie" ? <SeriesPanel frame={frame} /> : null}
+    </div>
+  );
+}
+
+function CreateLinks({ slug }: { slug: string }) {
+  const [newOccasion, createSeries] = tList("T-652");
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="max-w-prose text-sm text-tinta-suave">{t("T-653")}</p>
+      <div className="flex flex-wrap gap-3">
+        <Link
+          href={areaHref(slug, "actividades", { accion: "nueva" })}
+          data-shortcut="crear-aqui"
+          className="boton-primario"
+        >
+          {newOccasion}
+        </Link>
+        <Link
+          href={areaHref(slug, "actividades", { accion: "serie" })}
+          className="boton-secundario"
+        >
+          {createSeries}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+async function Score({ committee, term }: { committee: InternalCommittee; term: TermRow | null }) {
+  const [scores, ranking] = term
+    ? await Promise.all([listCommitteeScores(committee.id, term.id), rankCommittees(term.id)])
+    : [[], []];
+  const mine = ranking.find((item) => item.row.committeeId === committee.id);
+  return (
+    <AreaSection title={tList("T-651")[2]}>
+      {mine ? <RankingScore {...mine} /> : null}
+      {scores.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-606")}</p>
+      ) : (
+        <PlainTable label={committee.name} columns={tList("T-657")}>
+          {scores.map((row) => (
+            <tr key={row.id} className="border-borde border-t">
+              <td className="font-semibold">
+                <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.occasionTitle}</Link>
+              </td>
+              <td>{formatDateTime(row.occasionStartsAt)}</td>
+              <td>{row.present}</td>
+              <td>{row.eligible}</td>
+              <td>{Math.round(row.rate * 100)} %</td>
+            </tr>
+          ))}
+        </PlainTable>
+      )}
+    </AreaSection>
+  );
+}
+
+function RankingScore({ row, total }: Awaited<ReturnType<typeof rankCommittees>>[number]) {
+  if (row.rankingMetric !== "COMBINED") {
+    return (
+      <p className="font-semibold">
+        {formatShare(row.score)} · {tList("T-543")[2]}: {formatShare(row.rawScore)}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="font-semibold">
+        {t("T-3557")}: {t("T-3565", { n: formatScore(total / 100) })}
+      </p>
+      <p className="text-sm text-tinta-suave">{t("T-3558")}</p>
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 text-sm">
+        <dt>{t("T-3559")}</dt>
+        <dd className="text-right tabular-nums">
+          {row.ghAverage === null ? t("T-3574") : formatScore(row.ghAverage)}
+        </dd>
+        <dt>{t("T-3560")}</dt>
+        <dd className="text-right tabular-nums">{row.activeMembers ?? t("T-3574")}</dd>
+        <dt>{t("T-3562")}</dt>
+        <dd className="text-right tabular-nums">{formatShare(row.attendanceScore)}</dd>
+      </dl>
+    </>
+  );
+}
+
+async function Occasions({
+  committeeId,
+  term,
+  canOperate,
+}: {
+  committeeId: string;
+  term: TermRow | null;
+  canOperate: boolean;
+}) {
+  const { rows } = term
+    ? await listOccasions({ q: "", termId: term.id, committeeId, page: 1, pageSize: 100 })
+    : { rows: [] };
+  return (
+    <AreaSection title={tList("T-651")[3]}>
+      {rows.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-256")}</p>
+      ) : (
+        <ul className="flex list-none flex-col gap-2 p-0">
+          {rows.map((row) => {
+            const cell = occasionStatusCell(row.status);
+            return (
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-fondo px-4 py-2"
+              >
+                <span className="flex flex-col">
+                  {canOperate ? (
+                    <Link href={`/admin/ocasiones/${row.id}`} className="font-semibold">
+                      {row.title}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">{row.title}</span>
+                  )}
+                  <span className="text-sm text-tinta-suave">
+                    {occasionKindLabel(row)} · {formatDateTime(row.startsAt)} · {row.points} GH
+                    Points
+                  </span>
+                </span>
+                <Insignia background={cell.badge}>{cell.text}</Insignia>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </AreaSection>
+  );
+}
+
+function average(value: number | null): string {
+  return value === null ? "—" : value.toFixed(1);
+}
+
+async function Surveys({
+  committee,
+  term,
+  canOperate,
+}: {
+  committee: InternalCommittee;
+  term: TermRow | null;
+  canOperate: boolean;
+}) {
+  const summary = term ? await surveySummaryForCommittee(term.id, committee.id) : null;
+  return (
+    <AreaSection title={t("T-1167")}>
+      {!summary || summary.rows.length === 0 ? (
+        <p className="text-tinta-suave">{t("T-1170")}</p>
+      ) : (
+        <>
+          <p className="font-semibold">
+            {t("T-1169", { promedio: average(summary.average), n: summary.answered })}
+          </p>
+          <AdminTableRegion label={committee.name}>
+            <table className="text-left">
+              <TableHead columns={tList("T-1168").slice(0, 3)} />
+              <tbody>
+                {summary.rows.map((row) => (
+                  <tr key={row.occasionId} className="border-t border-borde">
+                    <td className="font-semibold">
+                      {canOperate ? (
+                        <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.title}</Link>
+                      ) : (
+                        row.title
+                      )}
+                      <span className="block text-xs text-tinta-suave">
+                        {formatDate(row.startsAt)}
+                      </span>
+                    </td>
+                    <td>
+                      {row.answered} / {row.invited}
+                    </td>
+                    <td>{average(row.average)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </AdminTableRegion>
+        </>
+      )}
+    </AreaSection>
+  );
+}
+
+async function Editions({ committeeId }: { committeeId: string }) {
+  const editions = await listEditionsByCommittee(committeeId);
+  return (
+    <AreaSection title={t("T-2185")}>
+      <DatedList
+        empty={t("T-256")}
+        items={editions.map((row) => ({
+          id: row.id,
+          title: editionLabel(row),
+          date: formatDate(row.startsAt),
+        }))}
+      />
+    </AreaSection>
+  );
+}

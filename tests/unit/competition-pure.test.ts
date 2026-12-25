@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  balanceOf,
   marketState,
   poolByOption,
   settleParimutuel,
@@ -14,10 +13,8 @@ import {
   TEAM_CODE_LOCK_MS,
   teamCodeMatches,
 } from "@/modules/competition/domain/codes-pure";
-import { extraDelta, isOutcome, pointsFor } from "@/modules/competition/domain/scoring-pure";
+import { officialOutcomeOf, pointsFor } from "@/modules/competition/domain/scoring-pure";
 import { computeStandings } from "@/modules/competition/domain/standings-pure";
-
-// Reglas de The Games sin I/O (ADR-089, ADR-091): puntos, posiciones, bolsa y códigos.
 
 describe("puntos por enfrentamiento", () => {
   it("normal 1000/500/0 y macro (inflables) 2000/1000/0", () => {
@@ -28,12 +25,9 @@ describe("puntos por enfrentamiento", () => {
     expect(pointsFor("MACRO", "DRAW")).toEqual({ a: 1000, b: 1000 });
   });
 
-  it("solo acepta los tres desenlaces y la competencia extra inserta la diferencia", () => {
-    expect(isOutcome("DRAW")).toBe(true);
-    expect(isOutcome("draw")).toBe(false);
-    expect(extraDelta(300, 500)).toBe(200);
-    expect(extraDelta(500, 500)).toBe(0);
-    expect(extraDelta(500, 200)).toBe(-300);
+  it("el resultado oficial es el de los poderes o, sin ellos, el de la cancha (ADR-098)", () => {
+    expect(officialOutcomeOf({ outcome: "A_WIN", officialOutcome: "B_WIN" })).toBe("B_WIN");
+    expect(officialOutcomeOf({ outcome: "A_WIN", officialOutcome: null })).toBe("A_WIN");
   });
 });
 
@@ -44,17 +38,17 @@ describe("posiciones", () => {
     { id: "c", number: 3, name: "Tres", color: null, active: true },
     { id: "d", number: 4, name: "Cuatro", color: null, active: false },
   ];
-  const points = [
-    { teamId: "a", day: 1 as const, points: 1000 },
-    { teamId: "b", day: 1 as const, points: 500 },
-    { teamId: "c", day: 1 as const, points: 500 },
-    { teamId: "c", day: 2 as const, points: 1000 },
-    { teamId: "d", day: 1 as const, points: 9000 },
+  const points: Parameters<typeof computeStandings>[1] = [
+    { teamId: "a", day: 1, points: 1000 },
+    { teamId: "b", day: 1, points: 500 },
+    { teamId: "c", day: 1, points: 500 },
+    { teamId: "c", day: 2, points: 1000 },
+    { teamId: "d", day: 1, points: 9000 },
   ];
-  const results = [
-    { day: 1 as const, teamAId: "a", teamBId: "d", outcome: "A_WIN" as const },
-    { day: 1 as const, teamAId: "b", teamBId: "c", outcome: "DRAW" as const },
-    { day: 2 as const, teamAId: "c", teamBId: "a", outcome: "A_WIN" as const },
+  const results: Parameters<typeof computeStandings>[2] = [
+    { day: 1, teamAId: "a", teamBId: "d", outcome: "A_WIN" },
+    { day: 1, teamAId: "b", teamBId: "c", outcome: "DRAW" },
+    { day: 2, teamAId: "c", teamBId: "a", outcome: "A_WIN" },
   ];
 
   it("sin desempate: el puesto se comparte y el orden visual sigue el número", () => {
@@ -164,14 +158,13 @@ describe("apuestas", () => {
     expect(settleParimutuel(tie, "x").map((row) => row.amount)).toEqual([2, 1]);
   });
 
-  it("rechaza valores inválidos y suma saldos y bolsas", () => {
+  it("rechaza valores inválidos y suma bolsas", () => {
     expect(() =>
       settleParimutuel(
         [{ id: "1", teamId: "a", pickTeamId: "x", stake: 0, createdAt: at(1) }],
         "x",
       ),
     ).toThrow(RangeError);
-    expect(balanceOf([{ amount: 1000 }, { amount: -200 }, { amount: 350 }])).toBe(1150);
     expect(
       poolByOption([
         { pickTeamId: "x", stake: 10 },

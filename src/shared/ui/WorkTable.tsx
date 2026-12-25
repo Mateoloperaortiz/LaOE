@@ -1,0 +1,156 @@
+import type { ReactNode } from "react";
+import { AppLink } from "@/shared/ui/AppLink";
+import { ArrowDownIcon } from "@/shared/ui/icons/ArrowDownIcon";
+import { ArrowUpIcon } from "@/shared/ui/icons/ArrowUpIcon";
+import { TableSelectAll } from "@/shared/ui/TableSelectAll";
+
+// Tabla de trabajo de la Operación (ADR-159, ADR-163). La URL lleva el orden. Cada casilla
+// pertenece al formulario `selection.form`: la barra de lote envía los ids sin JavaScript propio;
+// «Seleccionar todas» sí lo usa. Los textos llegan por props.
+
+export type WorkTableDensity = "comfortable" | "compact";
+
+type WorkTableColumn = {
+  key: string;
+  label: string;
+  /** Alinea a la derecha las cifras. */
+  numeric?: boolean;
+  /** Ancho fijo de la columna, en una clase de Tailwind (`w-32`). */
+  width?: string;
+  /** Orden por esta columna: el enlace que la ordena y en qué sentido está hoy. */
+  sort?: { href: string; direction: "asc" | "desc" | null };
+};
+
+type WorkTableRow = {
+  id: string;
+  cells: Record<string, ReactNode>;
+  /** El registro abierto en la vista dividida. */
+  current?: boolean;
+  /** Nombre accesible de su casilla: «Seleccionar a Valeria Ochoa». */
+  selectLabel?: string;
+  defaultSelected?: boolean;
+};
+
+const ROW: Record<WorkTableDensity, string> = {
+  comfortable: "[&>td]:h-10 [&>td]:py-1.5",
+  compact: "[&>td]:h-8 [&>td]:py-0.5",
+};
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+function HeaderCell({ column }: { column: WorkTableColumn }) {
+  const { label, numeric, width, sort } = column;
+  return (
+    <th
+      scope="col"
+      aria-sort={sort && (sort.direction ? ARIA_SORT[sort.direction] : "none")}
+      className={`${numeric ? "text-right" : ""} ${width ?? ""}`.trim() || undefined}
+    >
+      {sort ? (
+        <AppLink
+          href={sort.href}
+          scroll={false}
+          className="inline-flex items-center gap-1 text-inherit no-underline hover:text-titulo hover:underline"
+        >
+          {label}
+          {sort.direction === "asc" ? <ArrowUpIcon size={13} /> : null}
+          {sort.direction === "desc" ? <ArrowDownIcon size={13} /> : null}
+        </AppLink>
+      ) : (
+        label
+      )}
+    </th>
+  );
+}
+
+export function WorkTable({
+  caption,
+  columns,
+  rows,
+  density = "comfortable",
+  selection,
+  empty,
+  className = "",
+}: {
+  /** Nombre accesible de la tabla. */
+  caption: string;
+  columns: WorkTableColumn[];
+  rows: WorkTableRow[];
+  density?: WorkTableDensity;
+  /** Con selección, cada fila lleva una casilla del formulario `form`, con nombre `name` y su id. */
+  selection?: { form: string; name: string; allLabel: string };
+  empty?: ReactNode;
+  className?: string;
+}) {
+  if (rows.length === 0 && empty) {
+    return <div className={className}>{empty}</div>;
+  }
+  return (
+    <section
+      aria-label={caption}
+      data-stackable={!selection && !columns.some((column) => column.sort) ? "" : undefined}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: el teclado puede desplazar una tabla ancha dentro de esta región.
+      tabIndex={0}
+      className={`max-h-[70vh] min-w-0 overflow-auto rounded-tarjeta border border-linea-tenue bg-superficie focus-visible:outline-2 focus-visible:outline-offset-2 ${className}`.trim()}
+    >
+      <table data-work-table className="w-full border-collapse text-left text-secundario">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="sticky top-0 z-10 bg-panel">
+          <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:border-linea-tenue [&>th]:px-3 [&>th]:text-etiqueta [&>th]:font-medium [&>th]:text-tinta-secundaria">
+            {selection ? (
+              <th scope="col" className="w-11">
+                <TableSelectAll
+                  form={selection.form}
+                  name={selection.name}
+                  label={selection.allLabel}
+                />
+              </th>
+            ) : null}
+            {columns.map((column) => (
+              <HeaderCell key={column.key} column={column} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.id}
+              data-row
+              aria-current={row.current ? "true" : undefined}
+              className={`${ROW[density]} border-b border-relleno last:border-b-0 [&>td]:px-3 ${
+                row.current
+                  ? "bg-[linear-gradient(90deg,var(--activo),transparent)] shadow-[inset_3px_0_0_var(--accion)]"
+                  : "hover:bg-panel"
+              }`}
+            >
+              {selection ? (
+                <td className="w-11">
+                  <input
+                    type="checkbox"
+                    data-row-select
+                    form={selection.form}
+                    name={selection.name}
+                    value={row.id}
+                    defaultChecked={row.defaultSelected}
+                    aria-label={row.selectLabel}
+                    className="size-4 accent-accion"
+                  />
+                </td>
+              ) : null}
+              {columns.map((column) => (
+                <td
+                  key={column.key}
+                  data-column={column.key}
+                  data-label={column.label}
+                  className={column.numeric ? "text-right tabular-nums" : undefined}
+                >
+                  {row.cells[column.key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}

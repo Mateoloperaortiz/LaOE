@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 
 const KEY = "oe-aviso-notificaciones";
 
@@ -13,16 +14,12 @@ type Props = {
   href: string;
 };
 
-// Aviso del inicio de Mi OE para quien no tiene ningún dispositivo con notificaciones (ADR-038 regla 5):
-// se oculta por dispositivo con localStorage hasta que la persona lo cierre o active el push.
+// Aviso del inicio de Mi OE para quien no tiene ningún dispositivo con notificaciones (ADR-038).
+// Cerrarlo lo oculta solo en este dispositivo; sin almacenamiento, vuelve la próxima vez.
 export function InstallBanner({ title, text, button, dismiss, href }: Props) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    try {
-      setVisible(window.localStorage.getItem(KEY) !== "1");
-    } catch {
-      setVisible(true);
-    }
+    setVisible(readStored(KEY) !== "1");
   }, []);
   if (!visible) {
     return null;
@@ -30,11 +27,11 @@ export function InstallBanner({ title, text, button, dismiss, href }: Props) {
   return (
     <section
       aria-label={title}
-      className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-cartel)] bg-oe-yellow p-5 text-oe-navy textura-granito"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-5 text-tinta"
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-display-md">{title}</h2>
-        <p className="max-w-prose text-sm">{text}</p>
+        <p className="max-w-prose text-sm text-tinta-secundaria">{text}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Link href={href} className="boton-primario text-sm">
@@ -42,13 +39,9 @@ export function InstallBanner({ title, text, button, dismiss, href }: Props) {
         </Link>
         <button
           type="button"
-          className="text-sm font-semibold underline"
+          className="min-h-11 px-2 text-sm font-semibold underline"
           onClick={() => {
-            try {
-              window.localStorage.setItem(KEY, "1");
-            } catch {
-              // Sin almacenamiento el aviso vuelve la próxima vez.
-            }
+            writeStored(KEY, "1");
             setVisible(false);
           }}
         >

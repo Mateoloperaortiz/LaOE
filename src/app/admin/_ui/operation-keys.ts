@@ -1,0 +1,75 @@
+import type { AdminSpaceIcon } from "../_kit/nav";
+
+// Los atajos de la Operación (ADR-167), sin el DOM, para probarlos solos. `OperationShortcuts`
+// escucha las teclas y los ejecuta.
+
+/** La letra de cada espacio después de G. La Mesa, el Panorama (inicio) y el Calendario no son espacios, pero también van. */
+export const SPACE_KEYS: Record<AdminSpaceIcon | "desk" | "home" | "calendar", string> = {
+  desk: "m",
+  home: "i",
+  calendar: "l",
+  people: "p",
+  committees: "c",
+  admission: "a",
+  communication: "o",
+  participation: "t",
+  permanence: "r",
+  finance: "f",
+  macroevents: "e",
+  board: "j",
+  system: "s",
+};
+
+type OperationCommand =
+  | { kind: "map" }
+  | { kind: "go-prefix" }
+  | { kind: "go"; key: string }
+  | { kind: "create" }
+  | { kind: "search" }
+  | { kind: "edit" }
+  | { kind: "save" };
+
+type KeyInput = {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+};
+
+export type FocusPlace = "typing" | "dialog" | "page";
+
+/**
+ * Qué atajo es una tecla. `pendingGo` dice que la anterior fue la G de «ir a». Mientras se escribe solo
+ * vale ⌘Enter (guardar), y con un diálogo abierto solo ese: el diálogo tiene sus teclas.
+ */
+export function operationCommand(
+  event: KeyInput,
+  place: FocusPlace,
+  pendingGo: boolean,
+): OperationCommand | null {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    // Guardar vale también dentro del panel de edición, que es un diálogo.
+    return { kind: "save" };
+  }
+  if (place !== "page" || event.metaKey || event.ctrlKey || event.altKey) {
+    return null;
+  }
+  const key = event.key.toLowerCase();
+  if (pendingGo) {
+    return Object.values(SPACE_KEYS).includes(key) ? { kind: "go", key } : null;
+  }
+  switch (key) {
+    case "?":
+      return { kind: "map" };
+    case "/":
+      return { kind: "search" };
+    case "g":
+      return { kind: "go-prefix" };
+    case "c":
+      return { kind: "create" };
+    case "e":
+      return { kind: "edit" };
+    default:
+      return null;
+  }
+}

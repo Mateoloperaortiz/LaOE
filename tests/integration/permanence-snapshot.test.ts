@@ -1,7 +1,7 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { drain } from "@/jobs/poller";
 import { checkInSelfAs } from "@/modules/participation";
 import {
@@ -11,13 +11,10 @@ import {
   getSnapshot,
   listCompliance,
   listSnapshots,
-  loadPeopleFacts,
-  loadTermFacts,
   recomputeSnapshots,
   ruleInputSchema,
 } from "@/modules/permanence";
 import { permanenceSnapshot } from "@/modules/permanence/schema";
-import { outbox } from "@/modules/system/schema";
 import { closeTermPermanence, closeTermPoints } from "@/modules/terms";
 import {
   seedCheckIn,
@@ -30,25 +27,10 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import { deliver, drainOutbox } from "../helpers/outbox";
+import { personFacts } from "../helpers/person-facts";
+import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
-
-// Recompute por outbox (ADR-036 regla 5): clave por persona o por término, snapshot igual a la función
-// pura, sin recalcular términos cerrados ni filas congeladas; la vista en vivo coincide con el snapshot.
-
-async function pending(eventType: string, dedupeKey?: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(
-      and(
-        eq(outbox.eventType, eventType),
-        isNull(outbox.processedAt),
-        dedupeKey ? eq(outbox.dedupeKey, dedupeKey) : undefined,
-      ),
-    );
-  return row?.n ?? 0;
-}
 
 async function setup() {
   const termId = await seedTerm();
@@ -64,7 +46,7 @@ async function setup() {
     params: { category: "INTEGRATION", perUnit: 2, expectedCount: 5 },
   });
   await seedRule(termId, "eventos", { committeeId, weight: 60 });
-  return { termId, committeeId, personId };
+  return { termId, personId };
 }
 
 describe("snapshot de permanencia", () => {
@@ -79,15 +61,15 @@ describe("snapshot de permanencia", () => {
     // Un solo lote del poller con el reloj fijo: el recompute que encolan los handlers cruzados nace
     // después y queda pendiente para contarlo. El drenado lo corre.
     expect((await drain(50)).failed).toBe(0);
-    expect(await pending("permanence.recompute", `permanence:${termId}:${personId}`)).toBe(1);
+    expect(
+      await pendingEvents("permanence.recompute", `permanence:${termId}:${personId}`),
+    ).toHaveLength(1);
     await drainOutbox();
-    expect(await pending("permanence.recompute")).toBe(0);
+    expect(await pendingEvents("permanence.recompute")).toHaveLength(0);
     const snapshot = await getSnapshot(personId, termId);
     expect(snapshot).not.toBeNull();
-    const facts = await loadTermFacts(termId);
-    if (!facts || !snapshot) throw new Error("sin hechos");
-    const [person] = await loadPeopleFacts(facts, [personId]);
-    if (!person) throw new Error("sin persona");
+    if (!snapshot) throw new Error("sin snapshot");
+    const { facts, person } = await personFacts(termId, personId);
     const expected = computePerson(facts, person, snapshot.computedAt);
     expect(snapshot.generalTotal).toBe(2);
     expect(snapshot.results.map((item) => item.total)).toEqual(
@@ -108,8 +90,8 @@ describe("snapshot de permanencia", () => {
     await seedCommitteeMembership(other, await seedCommittee("pixel"), termId);
     await seedMembershipTerm(other, termId, true);
     await createRuleAs(
-      { personId: null, ip: null },
-      { termId, scope: "GENERAL", committeeId: null },
+      SYSTEM_ACTOR,
+      { termId, committeeId: null },
       ruleInputSchema.parse({
         key: "asambleas",
         label: "Asambleas",
@@ -119,7 +101,7 @@ describe("snapshot de permanencia", () => {
       }),
       { bypassLock: true },
     );
-    expect(await pending("permanence.recompute", `permanence:${termId}:*`)).toBe(1);
+    expect(await pendingEvents("permanence.recompute", `permanence:${termId}:*`)).toHaveLength(1);
     await drainOutbox();
     const snapshots = await listSnapshots(termId);
     expect(snapshots.map((item) => item.personId).sort()).toEqual([other, personId].sort());
@@ -136,9 +118,8 @@ describe("snapshot de permanencia", () => {
   it("el programado diario recalcula el término actual para que lo posible envejezca", async () => {
     const { termId, personId } = await setup();
     expect(await getSnapshot(personId, termId)).toBeNull();
-    await enqueueEvent(getDb(), { type: "permanence.daily", payload: {} });
-    await drainOutbox();
-    expect(await pending("permanence.daily")).toBe(0);
+    await deliver({ type: "permanence.daily", payload: {} });
+    expect(await pendingEvents("permanence.daily")).toHaveLength(0);
     expect(await getSnapshot(personId, termId)).not.toBeNull();
   });
 

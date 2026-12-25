@@ -3,25 +3,18 @@ import {
   type IssueGrantState,
   initialIssueGrantState,
   issueGrantRejected,
-} from "@/app/admin/personas/acceso-state";
+} from "@/app/admin/personas/access-state";
 import { t } from "@/shared/copy";
 import { guardAction } from "@/shared/ui/use-guarded-action-state";
-
-// El panel que emite el enlace de acceso cuando la emisión no tuvo respuesta (ADR-118 regla 20).
+import { formData } from "../helpers/next";
 
 const offline = async (): Promise<IssueGrantState> => {
   throw new TypeError("Failed to fetch");
 };
 
-function requested(kind: string): FormData {
-  const sent = new FormData();
-  sent.set("personId", "persona-de-prueba");
-  sent.set("kind", kind);
-  return sent;
-}
-
 function afterRejection(previous: IssueGrantState, kind: string): Promise<IssueGrantState> {
-  return guardAction(offline, issueGrantRejected, t("T-3252"))(previous, requested(kind));
+  const sent = formData({ personId: "persona-de-prueba", kind });
+  return guardAction(offline, issueGrantRejected, t("T-3252"))(previous, sent);
 }
 
 describe("el panel del enlace de acceso cuando la emisión no tuvo respuesta", () => {
@@ -36,7 +29,6 @@ describe("el panel del enlace de acceso cuando la emisión no tuvo respuesta", (
 
   it("conserva el enlace que ya estaba a la vista", async () => {
     const issued: IssueGrantState = {
-      personId: "persona-de-prueba",
       url: "https://casa.test/activar/abc",
       qrSvg: "<svg />",
       expiresAt: "2026-10-08T15:00:00.000Z",

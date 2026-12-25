@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { validateAnswers } from "@/modules/forms/domain/pure";
 import { SURVEY_TEXT_MIN, summarizeAnswers } from "@/modules/participation/domain/surveys-pure";
 
-// Encuesta tras la ocasión (ADR-038 regla 13): calificación de 1 a 5 y agregados anónimos.
-
 const rating = { key: "calif", label: "¿Cómo estuvo?", type: "RATING" as const, required: true };
 const comment = {
   key: "comentario",
@@ -51,21 +49,21 @@ describe("summarizeAnswers", () => {
       { calif: 3, comentario: "Regular", mejor: "Comida", vuelve: false },
     ]);
     expect(two.answered).toBe(2);
-    const [calif, texto, mejor, vuelve] = two.questions;
-    expect(calif?.average).toBe(4);
-    expect(calif?.distribution).toEqual([
+    const [rating, text, best, returns] = two.questions;
+    expect(rating?.average).toBe(4);
+    expect(rating?.distribution).toEqual([
       { value: "1", count: 0 },
       { value: "2", count: 0 },
       { value: "3", count: 1 },
       { value: "4", count: 0 },
       { value: "5", count: 1 },
     ]);
-    expect(texto?.texts).toBeNull();
-    expect(mejor?.distribution).toEqual([
+    expect(text?.texts).toBeNull();
+    expect(best?.distribution).toEqual([
       { value: "Comida", count: 1 },
       { value: "Gente", count: 1 },
     ]);
-    expect(vuelve?.distribution).toEqual([
+    expect(returns?.distribution).toEqual([
       { value: "true", count: 1 },
       { value: "false", count: 1 },
     ]);

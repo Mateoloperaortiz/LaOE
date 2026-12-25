@@ -3,12 +3,12 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs, listRecognitionsFor } from "@/modules/crm/domain/recognitions";
-import { requestEventApprovalAs } from "@/modules/finance/domain/commands";
+import { requestEventApprovalAs } from "@/modules/finance/domain/event-approvals";
 import { createCommittee, updateCommittee } from "@/modules/people/domain/committees";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { changeMembershipStatus } from "@/modules/people/domain/membership";
-import { listTermRoster } from "@/modules/people/domain/people-reads";
 import { listPreferentialSchedule } from "@/modules/people/domain/preferential-schedule";
+import { listTermRoster } from "@/modules/people/domain/term-members";
 import { setProbation } from "@/modules/people/domain/term-outcomes";
 import { membership, membershipTerm } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
@@ -20,6 +20,7 @@ import {
   seedMembershipTerm,
   seedTerm,
 } from "../factories";
+import { seedAppointee } from "../factories/appointee";
 import { truncateAll } from "./db";
 
 describe("regresiones de la revisión normativa", () => {
@@ -118,11 +119,10 @@ describe("regresiones de la revisión normativa", () => {
     expect(member).toMatchObject({ firstTermId: previous, leaveCondition: null, leaveUntil: null });
   });
 
-  it("la prueba bloquea reconocimientos, avales y horario preferencial; levantarla permite el beneficio", async () => {
+  it("la prueba bloquea reconocimientos y horario preferencial, no el aval de evento; levantarla permite el beneficio", async () => {
     const termId = await seedTerm();
-    const personId = await seedMember("beneficio-sintetico@eafit.edu.co");
+    const personId = await seedAppointee("beneficio-sintetico@eafit.edu.co", termId, "PRESIDENT");
     const committeeId = await seedCommittee("sintetico");
-    await seedAppointment(personId, termId, "PRESIDENT");
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setProbation(ctx, personId, termId, {
         committeeId,
@@ -138,12 +138,17 @@ describe("regresiones de la revisión normativa", () => {
       title: "",
     };
     await expect(grantRecognitionAs(SYSTEM_ACTOR, award)).rejects.toThrow(t("T-2331"));
-    await expect(
-      requestEventApprovalAs(
-        { personId, ip: null },
-        { committeeId, title: "Evento sintético", eventOn: "2099-11-20" },
-      ),
-    ).rejects.toThrow(t("T-2331"));
+    // El aval de evento es del comité, no un beneficio: en prueba se pide (ADR-195).
+    await requestEventApprovalAs(
+      { personId, ip: null },
+      {
+        committeeId,
+        title: "Evento sintético",
+        eventOn: "2099-11-20",
+        riskLevel: "GREEN",
+        riskJustification: "Actividad de rutina, sin publicaciones sensibles",
+      },
+    );
     expect(await listPreferentialSchedule(termId)).toEqual([]);
     expect(await listRecognitionsFor(personId)).toEqual([]);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -156,21 +161,22 @@ describe("regresiones de la revisión normativa", () => {
     await grantRecognitionAs(SYSTEM_ACTOR, award);
     expect(await listPreferentialSchedule(termId)).toHaveLength(1);
   });
-  // ADR-123 regla 7: la prueba con la que alguien salió a licencia vive en la condición guardada y no
-  // en una fila del semestre vigente. Sigue siendo prueba mientras no vuelva a activo (ADR-120 regla
-  // 4), también para los otros tres beneficios de ADR-061 regla 2 (DT-299).
+
+  // La prueba con la que alguien salió a licencia vive en la condición guardada y no en una fila del
+  // semestre vigente. Sigue siendo prueba mientras no vuelva a activo, también para los beneficios
+  // (ADR-123).
   describe("los beneficios de quien está en licencia", () => {
     /**
      * Sale a licencia en 2026-1, el semestre en que entró si no se dice otro, con o sin prueba, y
      * preside la junta del semestre vigente, en el que no tiene fila. El reloj se le pasa al comando.
      */
     async function onLeave(email: string, probation: boolean, entryTermCode = "2026-1") {
-      const previo = await seedTerm("2026-1");
+      const previous = await seedTerm("2026-1");
       const termId = await seedTerm();
       const personId = await seedMember(email, { entryTermCode });
       const committeeId = await seedCommittee("sintetico");
       await seedAppointment(personId, termId, "PRESIDENT");
-      await seedMembershipTerm(personId, previo, probation);
+      await seedMembershipTerm(personId, previous, probation);
       await runCommand(SYSTEM_ACTOR, (ctx) =>
         changeMembershipStatus(
           ctx,
@@ -186,8 +192,14 @@ describe("regresiones de la revisión normativa", () => {
         award: "BEST_NEW_MEMBER" as const,
         title: "",
       };
-      const aval = { committeeId, title: "Evento sintético", eventOn: "2099-11-20" };
-      return { termId, personId, award, aval };
+      const eventApproval = {
+        committeeId,
+        title: "Evento sintético",
+        eventOn: "2099-11-20",
+        riskLevel: "GREEN" as const,
+        riskJustification: "Actividad de rutina, sin publicaciones sensibles",
+      };
+      return { termId, personId, award, eventApproval };
     }
 
     it("con la prueba guardada no recibe un reconocimiento", async () => {
@@ -197,12 +209,10 @@ describe("regresiones de la revisión normativa", () => {
       expect(await listRecognitionsFor(personId)).toEqual([]);
     });
 
-    it("con la prueba guardada no pide un aval", async () => {
-      const { personId, aval } = await onLeave("aval-guardada@eafit.edu.co", true);
+    it("con la prueba guardada sí pide el aval de evento, que no es un beneficio (ADR-195)", async () => {
+      const { personId, eventApproval } = await onLeave("aval-guardada@eafit.edu.co", true);
 
-      await expect(requestEventApprovalAs({ personId, ip: null }, aval)).rejects.toThrow(
-        t("T-2331"),
-      );
+      await requestEventApprovalAs({ personId, ip: null }, eventApproval);
     });
 
     it("con la prueba guardada no figura en el horario preferencial", async () => {
@@ -211,13 +221,17 @@ describe("regresiones de la revisión normativa", () => {
       expect(await listPreferentialSchedule(termId)).toEqual([]);
     });
 
-    // Conducta de hoy, sin elegir: si la licencia por sí sola suspende estos beneficios es la decisión
-    // abierta 71. El reglamento (ADR-061 regla 2) habla de la prueba y de la suspensión, no de la licencia.
+    // Conducta de hoy, sin elegir: si la licencia por sí sola suspende estos beneficios es la
+    // decisión abierta 71. El reglamento (ADR-061) habla de la prueba y de la suspensión, no de la
+    // licencia.
     it("sin prueba guardada recibe el reconocimiento, pide el aval y figura en el horario preferencial (decisión abierta 71)", async () => {
-      const { termId, personId, award, aval } = await onLeave("licencia-sola@eafit.edu.co", false);
+      const { termId, personId, award, eventApproval } = await onLeave(
+        "licencia-sola@eafit.edu.co",
+        false,
+      );
 
       await grantRecognitionAs(SYSTEM_ACTOR, award);
-      await requestEventApprovalAs({ personId, ip: null }, aval);
+      await requestEventApprovalAs({ personId, ip: null }, eventApproval);
 
       expect(await listRecognitionsFor(personId)).toHaveLength(1);
       expect((await listPreferentialSchedule(termId)).map((row) => row.personId)).toEqual([
@@ -225,32 +239,31 @@ describe("regresiones de la revisión normativa", () => {
       ]);
     });
 
-    // Conducta de hoy, sin elegir (ADR-123 regla 7): la prueba guardada es la condición de la persona
-    // mientras no vuelva a activo y cuenta para cualquier semestre por el que se pregunte, como la
-    // suspensión. La prueba de un activo es la fila de un semestre y cuenta solo para ese. Si las dos
-    // deben medirse igual es la decisión abierta 72.
+    // Conducta de hoy, sin elegir (ADR-123): la prueba guardada cuenta para cualquier semestre
+    // mientras la persona no vuelva a activo, como la suspensión; la de un activo cuenta solo para
+    // su semestre. Si las dos deben medirse igual es la decisión abierta 72.
     it("con la prueba guardada tampoco recibe el reconocimiento de un semestre anterior a su prueba, que a un activo en prueba sí se le registra (decisión abierta 72)", async () => {
       const { termId, personId, award } = await onLeave(
         "premio-previo@eafit.edu.co",
         true,
         "2025-2",
       );
-      const anterior = await seedTerm("2025-2");
-      const activo = await seedMember("activo-en-prueba@eafit.edu.co", { entryTermCode: "2025-2" });
-      await seedMembershipTerm(activo, termId, true);
+      const previousTerm = await seedTerm("2025-2");
+      const active = await seedMember("activo-en-prueba@eafit.edu.co", { entryTermCode: "2025-2" });
+      await seedMembershipTerm(active, termId, true);
 
       // En licencia con la prueba guardada: ni el del semestre vigente ni el de uno anterior a su prueba.
       await expect(
-        grantRecognitionAs(SYSTEM_ACTOR, { ...award, termId: anterior }),
+        grantRecognitionAs(SYSTEM_ACTOR, { ...award, termId: previousTerm }),
       ).rejects.toThrow(t("T-2331"));
       // Activo y en prueba en el semestre vigente: el del vigente no, el del anterior sí.
       await expect(
-        grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: activo }),
+        grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: active }),
       ).rejects.toThrow(t("T-2331"));
-      await grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: activo, termId: anterior });
+      await grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: active, termId: previousTerm });
 
       expect(await listRecognitionsFor(personId)).toEqual([]);
-      expect((await listRecognitionsFor(activo)).map((row) => row.termId)).toEqual([anterior]);
+      expect((await listRecognitionsFor(active)).map((row) => row.termId)).toEqual([previousTerm]);
     });
   });
 });

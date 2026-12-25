@@ -1,5 +1,6 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { listActiveMemberRefs } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -8,24 +9,24 @@ import { assemblyRequirement, checkIn, occasion } from "../schema";
 import {
   type AssemblyCompliance,
   type AssemblyRequirementView,
+  type AttendedAssembly,
   assemblyCompliance,
   termAssemblyRequirement,
 } from "./assembly-pure";
-import type { AttendanceExtent, AttendanceList } from "./check-in-pure";
-import type { OccasionRow } from "./occasions";
+import type { AttendanceExtent, AttendanceList, CheckInStatus } from "./check-in-pure";
+import type { OccasionRow } from "./occasion-reads";
 
-// Asambleas (ADR-024, ADR-028, ADR-035 regla 12): el requisito se deriva del término y solo los
-// ajustes se guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.
+// Asambleas (ADR-024, ADR-028, ADR-035): el requisito se deriva del término y solo los ajustes se
+// guardan; el cumplimiento se calcula con los check-ins aprobados en asambleas.
 
-export type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
+type AssemblyRequirementRow = typeof assemblyRequirement.$inferSelect;
 
 interface TermLike {
   id: string;
-  semester: number;
   requiredOrdinaryAssemblies: number;
 }
 
-/** Asambleas no canceladas del término, de la más reciente a la más vieja. */
+/** Las no canceladas, de la más vieja a la más reciente. */
 export async function listTermAssemblies(termId: string): Promise<OccasionRow[]> {
   return getDb()
     .select()
@@ -42,32 +43,29 @@ export async function listTermAssemblies(termId: string): Promise<OccasionRow[]>
 
 function toView(
   row: AssemblyRequirementRow,
-  fallback?: AssemblyRequirementView,
+  termRequirement: AssemblyRequirementView,
 ): AssemblyRequirementView {
   return {
     requiredOrdinary: row.requiredOrdinary,
     requiresBoardElection: row.requiresBoardElection,
     requiresRunoff: row.requiresRunoff,
-    ...(fallback
-      ? { requiredRunoffs: row.requiresRunoff ? Math.max(1, fallback.requiredRunoffs ?? 0) : 0 }
-      : {}),
+    requiredRunoffs: row.requiresRunoff ? Math.max(1, termRequirement.requiredRunoffs) : 0,
     adjusted: true,
     reason: row.adjustedReason,
   };
 }
 
-export interface PersonAssemblyStatus {
+interface PersonAssemblyStatus {
   requirement: AssemblyRequirementView;
   compliance: AssemblyCompliance;
   assemblies: Array<{
     occasion: OccasionRow;
-    status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXCUSED" | null;
+    status: CheckInStatus | null;
     attendanceExtent: AttendanceExtent | null;
     attendanceList: AttendanceList | null;
   }>;
 }
 
-/** Requisito y cumplimiento de una persona en un término, con cada asamblea y su check-in. */
 export async function assemblyStatusFor(
   personId: string,
   term: TermLike,
@@ -78,8 +76,8 @@ export async function assemblyStatusFor(
     .from(assemblyRequirement)
     .where(and(eq(assemblyRequirement.termId, term.id), eq(assemblyRequirement.personId, personId)))
     .limit(1);
-  const fallback = termAssemblyRequirement(term, assemblies);
-  const requirement = adjustment ? toView(adjustment, fallback) : fallback;
+  const termRequirement = termAssemblyRequirement(term, assemblies);
+  const requirement = adjustment ? toView(adjustment, termRequirement) : termRequirement;
   const checkIns =
     assemblies.length === 0
       ? []
@@ -101,35 +99,34 @@ export async function assemblyStatusFor(
             ),
           );
   const checkInByOccasion = new Map(checkIns.map((item) => [item.occasionId, item]));
-  const attended = assemblies
-    .filter((item) => item.assemblyKind !== null && checkInByOccasion.has(item.id))
-    .map((item) => ({
-      assemblyKind: item.assemblyKind as "ORDINARY" | "BOARD_ELECTION" | "RUNOFF",
-      status: checkInByOccasion.get(item.id)?.status ?? "PENDING",
-      attendanceExtent: checkInByOccasion.get(item.id)?.attendanceExtent ?? null,
-    }));
+  const attended = assemblies.flatMap((item): AttendedAssembly[] => {
+    const own = checkInByOccasion.get(item.id);
+    return item.assemblyKind && own ? [{ ...own, assemblyKind: item.assemblyKind }] : [];
+  });
   return {
     requirement,
     compliance: assemblyCompliance(requirement, attended),
-    assemblies: assemblies.map((item) => ({
-      occasion: item,
-      status: checkInByOccasion.get(item.id)?.status ?? null,
-      attendanceExtent: checkInByOccasion.get(item.id)?.attendanceExtent ?? null,
-      attendanceList: checkInByOccasion.get(item.id)?.attendanceList ?? null,
-    })),
+    assemblies: assemblies.map((item) => {
+      const own = checkInByOccasion.get(item.id);
+      return {
+        occasion: item,
+        status: own?.status ?? null,
+        attendanceExtent: own?.attendanceExtent ?? null,
+        attendanceList: own?.attendanceList ?? null,
+      };
+    }),
   };
 }
 
 /**
- * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término. Lee esos
- * ajustes y nada más: lo que trae no depende de cuánta gente tenga la OE. Quien no aparece va con el
- * requisito del término (`termAssemblyRequirement`), que arma quien llama con las ocasiones que ya
- * leyó (ADR-123 regla 13). No mira si la persona es miembro activo; eso también lo decide quien
- * llama.
+ * El ajuste del requisito de asambleas de cada persona pedida que tenga uno en el término, ya con las
+ * vueltas que exige. Quien no aparece va con `termRequirement` (ADR-123). No mira si la persona es
+ * miembro activo.
  */
 export async function assemblyAdjustmentsFor(
   termId: string,
   personIds: readonly string[],
+  termRequirement: AssemblyRequirementView,
   exec: Executor = getDb(),
 ): Promise<Map<string, AssemblyRequirementView>> {
   if (personIds.length === 0) {
@@ -144,7 +141,7 @@ export async function assemblyAdjustmentsFor(
         inArray(assemblyRequirement.personId, [...personIds]),
       ),
     );
-  return new Map(adjustments.map((row) => [row.personId, toView(row)]));
+  return new Map(adjustments.map((row) => [row.personId, toView(row, termRequirement)]));
 }
 
 export interface AssemblyOverviewRow {
@@ -155,14 +152,13 @@ export interface AssemblyOverviewRow {
   compliance: AssemblyCompliance;
 }
 
-/** Cumplimiento de todos los activos en el término, para GH. */
 export async function assemblyOverview(term: TermLike): Promise<AssemblyOverviewRow[]> {
   const [members, assemblies, adjustments] = await Promise.all([
     listActiveMemberRefs(),
     listTermAssemblies(term.id),
     getDb().select().from(assemblyRequirement).where(eq(assemblyRequirement.termId, term.id)),
   ]);
-  const fallback = termAssemblyRequirement(term, assemblies);
+  const termRequirement = termAssemblyRequirement(term, assemblies);
   const kindByOccasion = new Map(assemblies.map((item) => [item.id, item.assemblyKind]));
   const checkIns =
     assemblies.length === 0
@@ -181,14 +177,7 @@ export async function assemblyOverview(term: TermLike): Promise<AssemblyOverview
               assemblies.map((item) => item.id),
             ),
           );
-  const byPerson = new Map<
-    string,
-    Array<{
-      assemblyKind: "ORDINARY" | "BOARD_ELECTION" | "RUNOFF";
-      status: typeof checkIn.$inferSelect.status;
-      attendanceExtent: AttendanceExtent | null;
-    }>
-  >();
+  const byPerson = new Map<string, AttendedAssembly[]>();
   for (const item of checkIns) {
     const kind = kindByOccasion.get(item.occasionId);
     if (!kind) continue;
@@ -200,7 +189,7 @@ export async function assemblyOverview(term: TermLike): Promise<AssemblyOverview
   return members
     .map((member) => {
       const adjustment = adjustmentByPerson.get(member.personId);
-      const requirement = adjustment ? toView(adjustment, fallback) : fallback;
+      const requirement = adjustment ? toView(adjustment, termRequirement) : termRequirement;
       return {
         personId: member.personId,
         name: member.fullName.trim(),
@@ -221,15 +210,12 @@ export interface AdjustRequirementInput {
   reason: string;
 }
 
-/** Ajuste individual de ADMIN con motivo; una fila por persona y término. */
+/** Ajuste individual de ADMIN; una fila por persona y término. */
 export async function adjustRequirement(
   ctx: CommandContext,
   input: AdjustRequirementInput,
 ): Promise<{ id: string }> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-628"), "reason");
-  }
+  const reason = requireFound(input.reason.trim(), t("T-628"), "reason");
   if (!Number.isInteger(input.requiredOrdinary) || input.requiredOrdinary < 0) {
     throw new DomainError(t("T-260"), "requiredOrdinary");
   }
@@ -252,17 +238,16 @@ export async function adjustRequirement(
       ),
     )
     .limit(1);
-  const [row] = await ctx.tx
-    .insert(assemblyRequirement)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [assemblyRequirement.termId, assemblyRequirement.personId],
-      set: { ...values, updatedAt: new Date() },
-    })
-    .returning({ id: assemblyRequirement.id });
-  if (!row) {
-    throw new Error("No se pudo ajustar el requisito");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(assemblyRequirement)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [assemblyRequirement.termId, assemblyRequirement.personId],
+        set: { ...values, updatedAt: new Date() },
+      })
+      .returning({ id: assemblyRequirement.id }),
+  );
   await ctx.audit({
     action: "assembly-requirement.adjusted",
     entityType: "assembly_requirement",

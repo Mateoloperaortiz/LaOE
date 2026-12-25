@@ -1,0 +1,55 @@
+import { Section } from "@/app/admin/_kit/Section";
+import type { listCommitteeLog } from "@/modules/permanence";
+import { formatDateTime, formatDay } from "@/shared/lib/dates";
+import { EmptyState } from "@/shared/ui/States";
+import { personName } from "./person-name";
+
+/** De lo más nuevo a lo más viejo. */
+export function History({
+  id,
+  title,
+  empty,
+  labels: [plan, meeting],
+  log,
+  names,
+}: {
+  id: string;
+  title: string;
+  empty: string;
+  labels: readonly [plan: string, meeting: string];
+  log: Awaited<ReturnType<typeof listCommitteeLog>>;
+  names: ReadonlyMap<string, string>;
+}) {
+  return (
+    <Section id={id} title={title}>
+      {log.length === 0 ? (
+        <EmptyState title={empty} />
+      ) : (
+        <ol className="m-0 flex list-none flex-col gap-4 p-0">
+          {log.map((entry) => (
+            <li key={entry.id} className="flex flex-col gap-2 border-l-2 border-borde pl-3">
+              <p className="m-0 font-semibold">
+                {entry.kind.endsWith("_PLAN")
+                  ? plan.replace("{mes}", entry.month ?? "")
+                  : meeting.replace("{fecha}", formatDay(entry.occurredOn))}
+              </p>
+              <p className="m-0 text-sm text-tinta-secundaria">
+                {personName(names, entry.authorId)} · {formatDateTime(entry.updatedAt)}
+              </p>
+              <dl className="m-0 flex flex-col gap-1 text-sm">
+                {entry.answers
+                  .filter((item) => item.answer.length > 0)
+                  .map((item) => (
+                    <div key={item.question}>
+                      <dt className="font-semibold">{item.question}</dt>
+                      <dd className="m-0 whitespace-pre-line">{item.answer}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Section>
+  );
+}

@@ -1,9 +1,11 @@
 // Contrato serializable del 2048 (ADR-075); los componentes no importan dominio ni base de datos.
 
-export type Game2048Move = "U" | "D" | "L" | "R";
-export type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
 
-/** Estado de una partida en curso. Lo calculan igual el navegador y el servidor. */
+export type Game2048Move = "U" | "D" | "L" | "R";
+type Game2048Status = "IN_PROGRESS" | "FINISHED" | "EXPIRED";
+
+/** Lo calculan igual el navegador y el servidor. */
 export interface Game2048State {
   /** Dieciséis celdas por filas; 0 es una celda vacía. */
   readonly board: readonly number[];
@@ -32,16 +34,10 @@ export interface Game2048StartedView extends Game2048RunView {
   rulesVersion: string;
 }
 
-export interface TodayGame2048 {
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
-  /** La partida abierta de hoy, si quedó una a medias. */
+export interface TodayGame2048 extends DailyGameToday {
   open: Game2048StartedView | null;
-  /** La partida de hoy que acreditó, si ya hay una. */
   credited: Game2048RunView | null;
-  /** El mejor puntaje del semestre, para que la persona tenga contra qué competir. */
+  /** El mejor puntaje del semestre. */
   best: number;
 }
 
@@ -51,16 +47,7 @@ export interface FinishGame2048Input {
   requestId: string;
 }
 
-export type Game2048Denial =
-  | "INVALID_INPUT"
-  | "INVALID_MOVES"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
-  | "FINISHED"
-  | "REQUEST_CONFLICT";
+export type Game2048Denial = DailyGameDenial | "INVALID_MOVES" | "FINISHED" | "REQUEST_CONFLICT";
 
 export type Game2048Result =
   | { ok: true; run: Game2048RunView }

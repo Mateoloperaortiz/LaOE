@@ -1,9 +1,9 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 
-export const inputClass =
-  "w-full min-w-0 rounded-lg border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none focus-visible:ring-2 focus-visible:ring-titulo/20";
+/** Los controles de `ResourceForm`; los formularios escritos a mano usan `inputClass`. */
+export const resourceInputClass = "w-full px-3 py-2.5 text-tinta";
 
-export function Campo({
+export function AdminField({
   id,
   label,
   help,
@@ -42,20 +42,22 @@ export function Campo({
   );
 }
 
-export function Casilla({
+export function AdminCheckbox({
   id,
   name,
   label,
+  help,
   defaultChecked = false,
   disabled = false,
 }: {
   id: string;
   name: string;
   label: string;
+  help?: string;
   defaultChecked?: boolean;
   disabled?: boolean;
 }) {
-  return (
+  const box = (
     <label htmlFor={id} className="flex min-h-10 items-start gap-3 text-sm">
       <input
         id={id}
@@ -63,27 +65,37 @@ export function Casilla({
         type="checkbox"
         defaultChecked={defaultChecked}
         disabled={disabled}
+        aria-describedby={help ? `${id}-ayuda` : undefined}
         className="mt-0.5 size-5 shrink-0 accent-oe-navy"
       />
       <span>{label}</span>
     </label>
   );
+  if (!help) return box;
+  return (
+    <div className="flex flex-col gap-1">
+      {box}
+      <p id={`${id}-ayuda`} className="ml-8 text-xs text-tinta-suave">
+        {help}
+      </p>
+    </div>
+  );
 }
 
-export function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function AdminBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-4 sm:p-5">
-      <h3 className="text-sm font-semibold">{titulo}</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
   );
 }
 
-export function Dato({ etiqueta, valor }: { etiqueta: string; valor: ReactNode }) {
+export function AdminFact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-xs text-tinta-suave">{etiqueta}</dt>
-      <dd className="break-words text-sm font-medium">{valor ?? "—"}</dd>
+      <dt className="text-xs text-tinta-suave">{label}</dt>
+      <dd className="break-words text-sm font-medium">{value ?? "—"}</dd>
     </div>
   );
 }

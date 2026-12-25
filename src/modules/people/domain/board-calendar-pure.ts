@@ -1,0 +1,79 @@
+import type {
+  GoogleCalendarEvent,
+  GoogleCalendarEventBody,
+} from "@/shared/adapters/google-calendar";
+import { APP_TIME_ZONE, addDays, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
+import { BOARD_SEATS } from "./appointment-kinds";
+
+// Reglas puras del calendario de la junta (ADR-197): sin base de datos, para probarlas solas.
+
+/** La junta en pleno y cada uno de sus seis cargos. */
+export const BOARD_CALENDAR_AREAS = ["BOARD", ...BOARD_SEATS] as const;
+export type BoardCalendarArea = (typeof BOARD_CALENDAR_AREAS)[number];
+
+/** La marca con la que la casa reconoce en Google lo que nació en ella. */
+export const CASA_ID_PROPERTY = "casaId";
+
+interface BoardEventContent {
+  title: string;
+  description: string;
+  location: string;
+  startsAt: Date;
+  endsAt: Date;
+  allDay: boolean;
+}
+
+export function googleBodyFor(id: string, content: BoardEventContent): GoogleCalendarEventBody {
+  const time = (at: Date) =>
+    content.allDay
+      ? { date: dayKeyFor(at) }
+      : { dateTime: at.toISOString(), timeZone: APP_TIME_ZONE };
+  return {
+    status: "confirmed",
+    summary: content.title,
+    description: content.description,
+    location: content.location,
+    start: time(content.startsAt),
+    end: time(content.endsAt),
+    extendedProperties: { private: { [CASA_ID_PROPERTY]: id } },
+  };
+}
+
+/**
+ * Lo que dice un evento de Google, en la hora de la OE; null si no trae inicio. Un evento de todo el día
+ * va de la medianoche de su primer día a la de su día siguiente al último, como lo guarda Google.
+ */
+export function contentFromGoogle(event: GoogleCalendarEvent): BoardEventContent | null {
+  const at = (time: GoogleCalendarEvent["start"]) => {
+    if (time?.dateTime) {
+      const date = new Date(time.dateTime);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    return time?.date ? atHourIn(APP_TIME_ZONE, time.date, 0) : null;
+  };
+  const startsAt = at(event.start);
+  if (!startsAt) return null;
+  const allDayDate = event.start?.dateTime ? undefined : event.start?.date;
+  const endsAt =
+    at(event.end) ?? (allDayDate ? atHourIn(APP_TIME_ZONE, addDays(allDayDate, 1), 0) : startsAt);
+  return {
+    title: (event.summary ?? "").trim().slice(0, 200),
+    description: (event.description ?? "").slice(0, 4000),
+    location: (event.location ?? "").slice(0, 300),
+    startsAt,
+    endsAt: endsAt < startsAt ? startsAt : endsAt,
+    allDay: Boolean(allDayDate),
+  };
+}
+
+/** Si Google y la casa no dicen lo mismo, gana el lado donde nació el evento. */
+export function sameContent(a: BoardEventContent, b: BoardEventContent): boolean {
+  return (
+    a.title === b.title &&
+    a.description === b.description &&
+    a.location === b.location &&
+    a.allDay === b.allDay &&
+    a.startsAt.getTime() === b.startsAt.getTime() &&
+    a.endsAt.getTime() === b.endsAt.getTime()
+  );
+}

@@ -6,107 +6,311 @@
   min-width: 0;
   min-height: 100dvh;
 }
-.member-shell h1 {
-  font-family: var(--font-display);
-  font-size: 2.25rem;
-  line-height: 1.1;
-  text-wrap: pretty;
-}
-.member-shell :is(h2, h3) {
+:is(.member-shell, .acceso-shell) h1 {
   font-family: var(--font-sans);
-  font-size: 1.25rem;
-  line-height: 1.4;
-  font-weight: 700;
+  font-size: var(--text-pantalla);
+  line-height: var(--text-pantalla--line-height);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-transform: none;
   text-wrap: pretty;
 }
-.member-shell .barra-titulo {
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  line-height: 1.1;
-  text-transform: uppercase;
+:is(.member-shell, .acceso-shell) :is(h2, h3) {
+  font-family: var(--font-sans);
+  font-size: var(--text-seccion);
+  line-height: var(--text-seccion--line-height);
+  font-weight: 600;
+  text-transform: none;
+  text-wrap: pretty;
 }
-.member-shell .barra-titulo::before {
-  left: -1rem;
-  pointer-events: none;
+:is(.member-shell, .acceso-shell) .barra-titulo {
+  padding-right: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-seccion);
+  line-height: var(--text-seccion--line-height);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
-.member-shell .text-display-md:not(h1, h2, h3) {
+:is(.member-shell, .acceso-shell) h1.barra-titulo {
+  font-size: var(--text-pantalla);
+  line-height: var(--text-pantalla--line-height);
+  letter-spacing: -0.01em;
+}
+/* La barra de color es de la capa de marca: un título de trabajo no la lleva (ADR-158 regla 6). */
+:is(.member-shell, .acceso-shell) .barra-titulo::before {
+  content: none;
+}
+:is(.member-shell, .acceso-shell) .text-display-md:not(h1, h2, h3) {
   font-family: var(--font-sans);
   font-size: 1.125rem;
   line-height: 1.4;
   font-weight: 600;
 }
-.member-shell .eyebrow {
+:is(.member-shell, .acceso-shell) .eyebrow {
   font-size: 0.8125rem;
   letter-spacing: 0.02em;
   text-transform: none;
 }
-.member-shell :is(.boton-primario, .boton-secundario, .boton-calido) {
+/* Las clases `boton-*` toman el aspecto de `Button` (ADR-163 reglas 4 y 6). Dentro de un cartel se
+   quedan como son: es un momento de marca y lleva su propia tinta. */
+:is(.member-shell, .acceso-shell)
+  :is(.boton-primario, .boton-secundario, .boton-calido):not(
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ) {
   min-height: 44px;
-  padding: 0.625rem 1rem;
-  font-size: 0.875rem;
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+  font-weight: 600;
   line-height: 1.4;
+  /* El fondo sale de un token que cambia con el tema: sin transición, el botón nunca queda a medio
+     camino entre los dos, con el texto ya en el color nuevo. */
+  transition: none;
 }
-.member-shell .boton-secundario {
-  border-width: 1px;
+:is(.member-shell, .acceso-shell)
+  :is(.boton-primario, .boton-calido):not(
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ) {
+  background: var(--accion);
+  color: var(--accion-tinta);
 }
-.member-shell :is(input, textarea, select) {
+:is(.member-shell, .acceso-shell)
+  :is(.boton-primario, .boton-calido):not(
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ):hover {
+  background: color-mix(in oklab, var(--accion) 88%, var(--accion-tinta));
+}
+:is(.member-shell, .acceso-shell)
+  .boton-secundario:not(:is(.cartel, [data-capa="marca"], [data-capa="juego"]) *) {
+  background: var(--relleno);
+  /* Un control suelto sobre el fondo se separa con la sombra suave (ADR-163 regla 7). */
+  box-shadow: var(--sombra-control);
+  color: var(--titulo);
+}
+:is(.member-shell, .acceso-shell)
+  .boton-secundario:not(:is(.cartel, [data-capa="marca"], [data-capa="juego"]) *):hover {
+  background: color-mix(in oklab, var(--relleno) 90%, var(--titulo));
+}
+:is(.member-shell, .acceso-shell) :is(input, textarea, select) {
   min-width: 0;
   max-width: 100%;
 }
-.member-shell
+:is(.member-shell, .acceso-shell)
   :is(
     input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]),
     textarea,
     select
   ) {
   min-height: 44px;
-  border-width: 1px;
+  border: 1px solid var(--campo-borde);
+  border-radius: var(--radius-control);
+  background-color: var(--superficie);
+  box-shadow: var(--campo-sombra);
+  color: var(--tinta);
   font-size: 1rem;
 }
-.member-shell :is(fieldset, form, article, section) {
+:is(.member-shell, .acceso-shell) :is(input, textarea, select)[aria-invalid="true"] {
+  border: 2px solid var(--error);
+}
+:is(.member-shell, .acceso-shell) :is(fieldset, form, article, section) {
   min-width: 0;
 }
-.member-shell :is(button, input, textarea, select):disabled {
+:is(.member-shell, .acceso-shell) :is(button, input, textarea, select):disabled {
   cursor: wait;
   opacity: 0.65;
 }
-.member-shell :is(a, button, summary, input, textarea, select):focus-visible {
+:is(.member-shell, .acceso-shell) :is(a, button, summary, input, textarea, select):focus-visible {
   outline: 2px solid var(--titulo);
   outline-offset: 3px;
 }
-.member-shell summary {
+:is(.member-shell, .acceso-shell) summary {
   min-height: 44px;
   cursor: pointer;
 }
-.member-shell .cartel {
+:is(.member-shell, .acceso-shell) .cartel {
   min-height: 0;
   padding: 1.5rem;
 }
-.member-shell .cartel :is(h1, h2, h3) {
+:is(.member-shell, .acceso-shell) .cartel :is(h1, h2, h3) {
   color: inherit;
 }
-.member-shell .member-points-summary h2 {
+:is(.member-shell, .acceso-shell) .member-points-summary h2 {
   font-family: var(--font-display);
   font-size: 2.5rem;
 }
-.member-shell .member-points-summary .mt-6 {
+:is(.member-shell, .acceso-shell) .member-points-summary .mt-6 {
   margin-top: 0.5rem;
 }
-.member-shell :is(.overflow-x-auto, .overflow-auto) {
+:is(.member-shell, .acceso-shell) :is(.overflow-x-auto, .overflow-auto) {
   position: relative;
   max-width: 100%;
   overscroll-behavior-x: contain;
 }
-.member-shell [id] {
+.acceso-shell [id] {
   scroll-margin-top: 5.5rem;
+}
+/* Reservar también el saliente de Asistencia al navegar por teclado o por anclas. */
+html:has(.member-shell) {
+  scroll-padding-block: 5rem 1rem;
+}
+.member-shell input:is([type="checkbox"], [type="radio"]):not(.sr-only) {
+  flex-shrink: 0;
+  min-inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  accent-color: var(--accion);
+}
+.member-shell label:has(input[type="file"]:focus-visible) {
+  outline: 2px solid var(--titulo);
+  outline-offset: 3px;
+}
+.member-row-list li + li {
+  border-top: 1px solid var(--linea-tenue);
+}
+.member-row-list a:hover {
+  background: var(--relleno);
+}
+.member-row-list a:focus-visible {
+  outline-offset: -2px;
+}
+.member-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--linea-tenue);
+}
+.member-directory {
+  display: grid;
+  align-items: start;
+  gap: 1.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+}
+.member-directory h2 {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+/* Dentro del marco de Mi OE y del de acceso, los tokens generales valen lo que vale la capa funcional
+   (ADR-188): `border-borde`, `bg-fondo` o `text-tinta-suave` se pintan como ella. Los momentos de
+   marca (`.cartel`, `[data-capa="marca"]`) conservan lo suyo. */
+:is(.member-shell, .acceso-shell) {
+  --borde: var(--linea-tenue);
+  --fondo: var(--superficie);
+  --fondo-suave: var(--panel);
+  --tinta-suave: var(--tinta-secundaria);
+  --radius-cartel: var(--radius-tarjeta);
+}
+/* Un tablero de juego se queda como es (inventario de pantallas): adentro valen los colores de la marca. */
+:is(.member-shell, .acceso-shell) [data-capa="juego"] {
+  --borde: var(--color-oe-blue-soft);
+  --fondo: var(--color-oe-paper);
+  --fondo-suave: var(--color-oe-sky);
+}
+/* Una caja con borde que flota sobre el fondo es una superficie: sin borde y con sombra suave (ADR-163
+   regla 7). La que va dentro de otra se separa con la línea tenue, que es lo que ya vale `--borde`. El
+   fondo de superficie es solo para la que no trae uno propio: una fila resaltada conserva el suyo. */
+:is(.member-shell, .acceso-shell)
+  :is(.border, .border-2).border-borde:not(
+    .border-borde .border-borde,
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *,
+    input,
+    select,
+    textarea,
+    table
+  ) {
+  border-width: 1px;
+  border-color: var(--superficie-borde);
+  box-shadow: var(--sombra-control);
+}
+:is(.member-shell, .acceso-shell)
+  :is(.border, .border-2).border-borde:not(
+    .border-borde .border-borde,
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *,
+    [class*="bg-"],
+    input,
+    select,
+    textarea,
+    table
+  ) {
+  background-color: var(--superficie);
+}
+/* El grano va solo en las superficies de marca, nunca detrás de texto de trabajo (ADR-158 regla 6). */
+:is(.member-shell, .acceso-shell)
+  .textura-granito:not(.cartel, :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *) {
+  background-image: none;
+}
+/* Las cifras de una pantalla de trabajo van en la familia de contenido; el numeral condensado queda
+   para los momentos de marca (ADR-163 regla 3). */
+:is(.member-shell, .acceso-shell)
+  .font-display:not(:is(.cartel, [data-capa="marca"], [data-capa="juego"]) *) {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+:is(.member-shell, .acceso-shell)
+  :is(.text-display-lg, .text-display-xl):not(
+    h1,
+    h2,
+    h3,
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ) {
+  font-family: var(--font-sans);
+  font-size: var(--text-cifra);
+  line-height: var(--text-cifra--line-height);
+  font-weight: 600;
+  text-transform: none;
+}
+/* Un bloque con el color de texto fijo (navy sobre amarillo, paper sobre navy) lo hereda a sus títulos:
+   el color de título cambia con el tema y, en oscuro, quedaría claro sobre claro. */
+:is(.member-shell, .acceso-shell) :is(.text-oe-navy, .text-oe-paper) :is(h1, h2, h3, h4) {
+  color: inherit;
+}
+/* El peso máximo de la capa funcional es 600 (ADR-163 regla 3). */
+:is(.member-shell, .acceso-shell)
+  :is(strong, b, th, legend, .font-bold, .font-extrabold, .font-black):not(
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ) {
+  font-weight: 600;
+}
+/* La insignia de contorno y los avisos usan las líneas neutras, no el azul ni el naranja de la marca
+   (ADR-163 regla 4). Un aviso de error lleva el color de error. */
+:is(.member-shell, .acceso-shell)
+  :is(.border-oe-blue-soft, .border-oe-orange):not(
+    :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *
+  ) {
+  border-color: var(--linea-fuerte);
+}
+:is(.member-shell, .acceso-shell)
+  [role="alert"].border-oe-orange:not(:is(.cartel, [data-capa="marca"], [data-capa="juego"]) *) {
+  border-color: var(--error);
+  background-color: var(--error-fondo);
+  color: var(--error);
+}
+/* Un error se dice con el color de error, no con el naranja de la marca (ADR-158 regla 4). */
+:is(.member-shell, .acceso-shell)
+  .text-oe-orange:not(svg, :is(.cartel, [data-capa="marca"], [data-capa="juego"]) *) {
+  color: var(--error);
+}
+/* El marco de las pantallas de acceso (ADR-188): ingreso, activación, autorización, baja y check-in. */
+.acceso-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100dvh;
 }
 .member-topbar {
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 1px solid var(--borde);
-  background: var(--fondo);
+  border-bottom: 1px solid var(--linea-tenue);
+  background: var(--superficie);
 }
 .member-topbar-inner {
   display: flex;
@@ -115,25 +319,25 @@
   justify-content: space-between;
   gap: 0.75rem;
   max-width: 1152px;
-  min-height: 72px;
+  min-height: 64px;
   margin: 0 auto;
   padding: 0.5rem 1.5rem;
 }
 .member-brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
+  font-size: 1.125rem;
   flex-shrink: 0;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--titulo);
   text-decoration: none;
 }
 .member-utilities {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  margin-left: auto;
 }
 .member-utilities > * {
   flex-shrink: 0;
@@ -141,33 +345,54 @@
 .member-utilities .boton-secundario {
   padding-inline: 0.75rem;
 }
+/* El tema, como los demás controles de la capa funcional: relleno y sin borde (ADR-163 regla 6). */
+.member-shell .member-utilities > button.rounded-full {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--relleno);
+}
 .member-primary-nav {
   display: flex;
-  gap: 0.375rem;
+  align-items: center;
+  gap: 0.25rem;
 }
-.member-primary-nav :is(a, button) {
+.member-primary-nav a {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   min-height: 44px;
   padding: 0.5rem 0.875rem;
-  border-radius: 999px;
-  color: var(--titulo);
+  border-radius: var(--radius-control);
+  color: var(--tinta-secundaria);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
 }
-.member-primary-nav :is(a, button):hover {
-  background: var(--fondo-suave);
+.member-tab-icon {
+  display: flex;
 }
-.member-primary-nav :is([aria-current="page"], .member-menu-current) {
-  background: var(--color-oe-sky);
-  color: var(--color-oe-navy);
-  box-shadow: inset 0 -3px var(--color-oe-blue);
+.member-primary-nav a:hover,
+.member-primary-nav a[aria-current="page"] {
+  background: var(--relleno);
+  color: var(--titulo);
+}
+/* Asistencia: el botón central y el único naranja del área (ADR-163 regla 4). */
+.member-primary-nav a[data-central] {
+  background: var(--accion-asistencia);
+  color: var(--accion-asistencia-tinta);
+}
+.member-primary-nav a[data-central]:hover {
+  background: color-mix(in oklab, var(--accion-asistencia) 88%, var(--accion-asistencia-tinta));
+  color: var(--accion-asistencia-tinta);
+}
+.member-primary-nav a[data-central][aria-current="page"] {
+  box-shadow: inset 0 0 0 2px var(--titulo);
 }
 .member-content {
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 1152px;
   min-width: 0;
@@ -189,126 +414,206 @@
 .member-skip-link:focus {
   transform: none;
 }
-.member-menu {
-  width: min(100% - 2rem, 32rem);
-  max-height: calc(100dvh - 2rem);
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--borde);
-  border-radius: 1.25rem;
-  background: var(--fondo);
-  color: var(--tinta);
-  overscroll-behavior: contain;
-}
-.member-menu::backdrop {
-  background: #001f3e99;
-}
-.member-menu-header {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--borde);
-  padding: 1rem 1.25rem;
-  background: var(--fondo);
-}
-.member-menu nav {
-  padding: 0.5rem 1.25rem;
-}
-.member-menu section {
-  padding: 0.75rem 0;
-}
-.member-menu section h3 {
-  margin-bottom: 0.25rem;
-  color: var(--tinta-suave);
-  font-size: 0.8125rem;
-}
-.member-menu ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.member-menu li a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 0.625rem 0.75rem;
-  border-radius: 0.5rem;
-  text-decoration: none;
-  font-weight: 600;
-}
-.member-menu li a:is(:hover, [aria-current="page"]) {
-  background: var(--fondo-suave);
-}
-.member-menu li a[aria-current="page"] {
-  box-shadow: inset 3px 0 var(--color-oe-orange);
-}
-.member-menu-footer {
-  border-top: 1px solid var(--borde);
-  padding: 1rem 1.25rem;
-}
-.member-home {
+.member-home,
+.member-home-column {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  min-width: 0;
+  gap: 1.75rem;
+}
+.member-home-columns {
+  display: grid;
+  gap: 1.75rem;
+}
+.member-home-column:empty {
+  display: none;
+}
+@media (min-width: 960px) {
+  .member-home-columns:not(:has(> :empty)) {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
 }
 .member-home-header {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: white;
+  background: var(--color-oe-navy);
+  border-radius: var(--radius-tarjeta);
+}
+.member-home-header h1 {
+  color: inherit;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  letter-spacing: -0.03em;
 }
 .member-home-header p {
-  margin-top: 0.5rem;
-  color: var(--tinta-suave);
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  color: var(--color-oe-sky);
+}
+.member-home-header p::first-letter {
+  text-transform: uppercase;
+}
+.member-home-art {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 57%;
+  width: clamp(9rem, 23vw, 17rem);
+  transform: translate(-50%, -50%) rotate(-12deg);
+  color: var(--color-oe-blue);
+  opacity: 0.22;
+  pointer-events: none;
+}
+.member-home-utilities {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.member-home-header a {
+  color: white;
+  text-decoration: none;
+}
+.member-home-header a:focus-visible {
+  outline-color: var(--color-oe-yellow);
+}
+.member-bell {
+  position: relative;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, white 15%, var(--color-oe-navy));
+}
+.member-bell:hover {
+  background: color-mix(in oklab, white 28%, var(--color-oe-navy));
+}
+.member-bell-count {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--color-oe-yellow);
+  color: var(--color-oe-navy);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
 }
 .member-home-saldo {
   display: flex;
+  min-height: 44px;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
   font-size: 0.875rem;
+}
+.member-home-saldo span {
+  color: var(--color-oe-sky);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .member-home-saldo strong {
   font-size: 1rem;
-  color: var(--titulo);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.member-home-priority {
+.member-todo-icon {
+  flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-  gap: 1.5rem;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--relleno);
 }
-.member-carnet-shortcut {
-  position: relative;
-  overflow: hidden;
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.5rem;
-  border-radius: 1.25rem;
-  background: var(--color-oe-navy);
-  color: var(--color-oe-paper);
-}
-.member-carnet-shortcut h2 {
-  color: inherit;
-}
-.member-carnet-shortcut .boton-calido {
-  align-self: start;
-}
-.member-section-heading {
+.member-play-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  padding: 1.25rem;
+  color: var(--titulo);
+  background: color-mix(in oklab, var(--color-oe-blue) 30%, var(--superficie));
+  border-radius: var(--radius-tarjeta);
+  text-decoration: none;
 }
-.member-section-heading > a {
-  font-size: 0.875rem;
+.member-play-link:hover {
+  background: color-mix(in oklab, var(--color-oe-blue) 42%, var(--superficie));
+}
+.member-play-link .text-tinta-secundaria {
+  color: inherit;
+}
+.member-ticket {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.125rem;
+  background: var(--color-oe-navy);
+  color: white;
+  border-radius: var(--radius-tarjeta);
+  text-align: center;
+}
+.member-ticket figure {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+.member-ticket-qr {
+  width: min(15rem, 100%, 47svh);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.member-ticket-info {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+  color: var(--color-oe-sky);
+}
+.member-ticket-info h2 {
+  color: white;
+}
+.member-attendance section > :last-child {
+  margin-top: auto;
+}
+.member-attendance [role="alert"],
+.member-attendance output.text-oe-orange {
+  color: var(--error);
+}
+@media (min-width: 640px) {
+  .member-ticket {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem;
+  }
+  .member-ticket-info {
+    justify-items: start;
+    gap: 0.625rem;
+    text-align: left;
+  }
+}
+@media (max-width: 639px) {
+  .member-ticket-info svg {
+    display: none;
+  }
+  .member-attendance :is(a, button, label.boton-secundario) {
+    justify-content: center;
+    width: 100%;
+  }
 }
 .member-agenda-list {
   display: flex;
@@ -318,9 +623,10 @@
   padding: 0;
 }
 .member-agenda-item {
-  border: 1px solid var(--borde);
-  border-radius: 0.875rem;
-  background: var(--fondo);
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+  box-shadow: var(--sombra-control);
 }
 .member-agenda-summary {
   display: flex;
@@ -361,25 +667,6 @@
 .member-agenda-preview-action {
   padding: 0 1rem 1rem;
 }
-.member-notices {
-  padding: 1rem;
-  border: 1px solid var(--borde);
-  border-left: 4px solid var(--color-oe-orange);
-  border-radius: 0.75rem;
-}
-.member-notices summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 600;
-}
-.member-notices ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
 .member-filter {
   display: flex;
   flex-wrap: wrap;
@@ -410,8 +697,10 @@
   font-size: 0.75rem;
 }
 @media (max-width: 1023px) {
+  html:has(.member-shell) {
+    scroll-padding-block-end: calc(6.5rem + env(safe-area-inset-bottom));
+  }
   .member-topbar-inner {
-    min-height: 64px;
     padding: 0.5rem 1rem;
   }
   .member-primary-nav {
@@ -421,50 +710,131 @@
     left: 0;
     right: 0;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
     gap: 0.125rem;
     padding: 0.375rem 0.375rem max(0.375rem, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--borde);
-    background: var(--fondo);
+    border-top: 1px solid var(--linea-tenue);
+    background: color-mix(in oklab, var(--superficie) 92%, transparent);
+    backdrop-filter: blur(12px);
   }
-  .member-primary-nav :is(a, button) {
+  .member-primary-nav a {
     min-width: 0;
     min-height: 56px;
     padding: 0.375rem 0.125rem;
     gap: 0.25rem;
     flex-direction: column;
-    border-radius: 0.625rem;
     font-size: 0.6875rem;
   }
+  .member-primary-nav a[aria-current="page"]:not([data-central]) {
+    background: transparent;
+  }
+  .member-primary-nav a[aria-current="page"]:not([data-central]) .member-tab-icon {
+    padding: 0.125rem 0.875rem;
+    border-radius: 999px;
+    background: var(--relleno);
+  }
+  /* En la barra de abajo, Asistencia sube y es redondo: el pulgar lo encuentra sin mirar. */
+  .member-primary-nav a[data-central] {
+    background: transparent;
+    color: var(--titulo);
+  }
+  .member-primary-nav a[data-central] .member-tab-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    margin-top: -1.25rem;
+    border-radius: 999px;
+    background: var(--accion-asistencia);
+    color: var(--accion-asistencia-tinta);
+    box-shadow: 0 6px 16px rgb(4 30 66 / 0.18);
+  }
+  .member-primary-nav a[data-central]:hover {
+    background: transparent;
+  }
+  .member-primary-nav a[data-central][aria-current="page"] {
+    box-shadow: none;
+  }
+  .member-primary-nav a[data-central][aria-current="page"] .member-tab-icon {
+    box-shadow: 0 0 0 2px var(--titulo);
+  }
   .member-content {
-    padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom));
-  }
-  .member-home-priority {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .member-carnet-shortcut {
-    padding: 1rem 1.25rem;
-  }
-  .member-menu {
-    max-height: calc(100dvh - 2rem);
+    padding: 1.125rem 1rem calc(7rem + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 639px) {
-  .member-shell h1 {
-    font-size: 2rem;
-  }
   .member-shell .cartel {
     padding: 1.25rem;
   }
   .member-home-header {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.125rem;
+    gap: 0.875rem;
   }
-  .member-home-saldo {
-    align-items: flex-start;
-    margin-top: 0.75rem;
+  .member-home-utilities {
+    justify-content: space-between;
+    flex-direction: row-reverse;
+  }
+  .member-home-art {
+    left: 88%;
+    top: 24%;
+    opacity: 0.25;
+  }
+  .member-home-header p,
+  .member-home-saldo strong {
+    font-size: 0.875rem;
+  }
+  .member-home,
+  .member-home-column,
+  .member-home-columns {
+    gap: 1.375rem;
   }
   .member-shell .member-points-summary h2 {
     font-size: 2rem;
+  }
+}
+
+/* En horizontal corto, la credencial necesita toda la altura disponible. */
+@media (max-height: 510px) and (max-width: 1023px) and (orientation: landscape) {
+  .member-content:has(.member-carnet) {
+    padding-top: 0.5rem;
+  }
+  .member-carnet > header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .member-ticket {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.625rem;
+    gap: 0.5rem 1.25rem;
+    justify-items: start;
+    align-items: center;
+  }
+  .member-ticket figure {
+    display: contents;
+  }
+  .member-ticket-qr {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    width: clamp(7rem, calc(100svh - 11.25rem), 14rem);
+  }
+  .member-ticket figcaption {
+    grid-area: 2 / 2;
+    text-align: left;
+    align-self: start;
+  }
+  .member-ticket-info {
+    grid-area: 1 / 2;
+    gap: 0.25rem;
+    text-align: left;
+    justify-items: start;
+  }
+  .member-ticket-info svg {
+    display: none;
   }
 }
 
@@ -488,4 +858,123 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* Transición entre pestañas de Mi OE: el contenido viejo se va rápido y el nuevo
+   llega con un fundido y un desplazamiento corto hacia arriba. La barra y la cabecera no se mueven,
+   y los clics no se pierden mientras dura. Con movimiento reducido no hay animación. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.mi-oe) {
+  animation-duration: 0s;
+}
+::view-transition-old(.mi-oe) {
+  animation: mi-oe-sale 120ms ease-in both;
+}
+::view-transition-new(.mi-oe) {
+  animation: mi-oe-entra 220ms ease-out 80ms both;
+}
+@keyframes mi-oe-sale {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mi-oe-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.mi-oe),
+  ::view-transition-new(.mi-oe) {
+    animation: none;
+  }
+}
+
+/* Ruta de permanencia: paradas unidas por un camino vertical; la lograda en el
+   acento, la cerrada atenuada y la meta al final. */
+.ruta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+}
+.ruta-camino {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ruta-parada {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+}
+.ruta-parada:last-child {
+  padding-bottom: 0;
+}
+.ruta-parada:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 1.5rem;
+  bottom: 0.25rem;
+  left: 0.6875rem;
+  width: 2px;
+  background: var(--superficie-borde);
+}
+.ruta-parada[data-estado="done"]:not(:last-child)::before {
+  background: var(--titulo);
+}
+.ruta-marca {
+  display: inline-flex;
+  flex: none;
+  color: var(--tinta-secundaria);
+}
+.ruta-parada[data-estado="done"] .ruta-marca {
+  color: var(--titulo);
+}
+.ruta-parada[data-estado="progress"] .ruta-marca {
+  color: var(--color-oe-orange);
+}
+.ruta-parada[data-estado="closed"] {
+  opacity: 0.6;
+}
+
+/* «Tu semestre en la OE» (ADR-173): la capa de marca dentro de Mi OE, con numerales grandes. */
+.semestre-tarjeta {
+  display: flex;
+  min-height: 9rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-cartel);
+  background: var(--color-oe-navy);
+  color: var(--color-oe-paper);
+}
+.semestre-tarjeta[data-tarjeta="points"],
+.semestre-tarjeta[data-tarjeta="games"] {
+  background: var(--color-oe-yellow);
+  color: var(--color-oe-navy);
+}
+.semestre-tarjeta[data-tarjeta="badges"] {
+  background: var(--color-oe-orange);
+  color: var(--color-oe-navy);
+}
+.semestre-numero {
+  font-size: 4rem;
+}
+.semestre-etiqueta {
+  font-weight: 600;
 }

@@ -1,0 +1,97 @@
+import type { AssemblyOverviewRow } from "@/modules/participation";
+import { Insignia } from "@/shared/brand";
+import { t, tLabels, tList } from "@/shared/copy";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { PlainTable } from "../../_kit/table";
+
+const FILTERS = ["todos", "cumplen", "no-cumplen", "ajustados"] as const;
+type Filter = (typeof FILTERS)[number];
+
+const MATCHES: Record<Filter, (row: AssemblyOverviewRow) => boolean> = {
+  todos: () => true,
+  cumplen: (row) => row.compliance.compliant,
+  "no-cumplen": (row) => !row.compliance.compliant,
+  ajustados: (row) => row.requirement.adjusted,
+};
+
+function FilterNav({ base, filter }: { base: string; filter: Filter }) {
+  const filterLabels = tLabels("T-639", FILTERS);
+  return (
+    <nav aria-label={tList("T-638")[5]} className="flex flex-wrap gap-2">
+      {FILTERS.map((key) => (
+        <Link
+          key={key}
+          href={`${base}&filtro=${key}`}
+          aria-current={key === filter ? "page" : undefined}
+          className={`rounded-full px-3 py-1 text-sm font-semibold ${
+            key === filter ? "bg-oe-navy text-oe-paper" : "border border-borde text-titulo"
+          }`}
+        >
+          {filterLabels[key] ?? key}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function ComplianceRow({ row, base }: { row: AssemblyOverviewRow; base: string }) {
+  const [yes, no, meets, failing, adjusted] = tList("T-642");
+  const { requirement, compliance } = row;
+  const election = compliance.boardElectionAttended ? yes : no;
+  return (
+    <tr className="border-borde border-t">
+      <td className="font-semibold">
+        {row.anonymized ? (
+          t("T-223")
+        ) : (
+          <Link href={`/admin/personas/${row.personId}?pestana=participacion`}>{row.name}</Link>
+        )}
+        {requirement.adjusted ? (
+          <span className="ml-2 text-xs text-tinta-suave">{adjusted}</span>
+        ) : null}
+      </td>
+      <td className="tabular-nums">{requirement.requiredOrdinary}</td>
+      <td className="tabular-nums">{compliance.ordinaryAttended}</td>
+      <td>{requirement.requiresBoardElection ? election : "—"}</td>
+      <td className="tabular-nums">
+        {requirement.requiresRunoff
+          ? `${compliance.runoffAttendedCount} / ${requirement.requiredRunoffs}`
+          : "—"}
+      </td>
+      <td>
+        <Insignia background={compliance.compliant ? "amarillo" : "naranja"}>
+          {compliance.compliant ? meets : failing}
+        </Insignia>
+      </td>
+      <td>
+        <Link href={`${base}&accion=ajustar&personId=${row.personId}`} className="boton-secundario">
+          {tList("T-640")[0]}
+        </Link>
+      </td>
+    </tr>
+  );
+}
+
+export function Compliance({
+  rows,
+  base,
+  requested,
+}: {
+  rows: AssemblyOverviewRow[];
+  base: string;
+  /** El filtro que pide la dirección; uno desconocido deja todas las filas. */
+  requested: string;
+}) {
+  const filter = FILTERS.find((item) => item === requested) ?? "todos";
+  const columns = tList("T-638");
+  return (
+    <section aria-label={columns[5]} className="flex flex-col gap-3">
+      <FilterNav base={base} filter={filter} />
+      <PlainTable label={tList("T-665")[0]} columns={columns} withActions>
+        {rows.filter(MATCHES[filter]).map((row) => (
+          <ComplianceRow key={row.personId} row={row} base={base} />
+        ))}
+      </PlainTable>
+    </section>
+  );
+}

@@ -17,17 +17,17 @@ export const TEAM_AREA_CODES = [
   "THE_GAMES",
 ] as const;
 
+const EXTRA_AREAS: Readonly<Record<string, readonly (typeof TEAM_AREA_CODES)[number][]>> = {
+  enfemenino: ["AGENDA_ACADEMICA"],
+  "dias-eafit": ["SEGURIDAD", "CARNIVAL", "THE_GAMES"],
+};
+
 /** Áreas de trabajo independientes de los cargos de dirección (ADR-065). */
 export function macroeventAreas(slug: string) {
-  const extra =
-    slug === "enfemenino"
-      ? ["AGENDA_ACADEMICA"]
-      : slug === "dias-eafit"
-        ? ["SEGURIDAD", "CARNIVAL", "THE_GAMES"]
-        : [];
-  return TEAM_AREA_CODES.filter(
-    (code) => COMMON.some((item) => item === code) || extra.includes(code),
-  ).map((code) => ({ code, label: teamAreaLabel(code) }));
+  return [...COMMON, ...(EXTRA_AREAS[slug] ?? [])].map((code) => ({
+    code,
+    label: teamAreaLabel(code),
+  }));
 }
 
 export function teamAreaLabel(code: string): string {

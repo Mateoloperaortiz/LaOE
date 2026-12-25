@@ -1,8 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import sourceManifest from "@/modules/participation/data/wordle/source-manifest.json";
 import allowedV1 from "@/modules/participation/data/wordle/versions/rla-es-2.9-oe-v1/allowed.json";
 import manifestV1 from "@/modules/participation/data/wordle/versions/rla-es-2.9-oe-v1/manifest.json";
@@ -12,12 +11,9 @@ import {
   WORDLE_ANSWERS,
   WORDLE_DICTIONARY_VERSION,
 } from "@/modules/participation/domain/wordle-dictionary";
-
-vi.mock("server-only", () => ({}));
+import { sha256Hex } from "@/shared/lib/sha256";
 
 const data = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
-const sha256 = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
-
 describe("diccionario versionado del Wordle", () => {
   it("ofrece cobertura amplia y respuestas editoriales únicas incluidas entre los intentos", () => {
     expect(allowedV1.length).toBeGreaterThanOrEqual(9_000);
@@ -101,10 +97,10 @@ describe("diccionario versionado del Wordle", () => {
     expect(sourceManifest.rlaEs.selectedLicense).toBe("MPL-1.1");
     expect(sourceManifest.frequencyWords.license).toBe("CC-BY-SA-4.0");
     for (const source of sourceManifest.files) {
-      expect(sha256(readFileSync(new URL(source.file, data))), source.file).toBe(source.sha256);
+      expect(sha256Hex(readFileSync(new URL(source.file, data))), source.file).toBe(source.sha256);
     }
     for (const [name, expected] of Object.entries(manifestV1.outputs)) {
-      expect(sha256(readFileSync(new URL(`versions/${manifestV1.version}/${name}`, data)))).toBe(
+      expect(sha256Hex(readFileSync(new URL(`versions/${manifestV1.version}/${name}`, data)))).toBe(
         expected,
       );
     }

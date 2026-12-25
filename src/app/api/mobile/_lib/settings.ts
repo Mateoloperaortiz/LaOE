@@ -1,0 +1,375 @@
+import { deviceName } from "@/app/_lib/device-name";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
+import { getEnv } from "@/env";
+import { getPreferences, listSubscriptionsFor } from "@/modules/comms";
+import {
+  type Actor,
+  getOrCreateCalendarToken,
+  hasPassword,
+  hasRecentStepUp,
+  listSessionsFor,
+} from "@/modules/identity";
+import {
+  CONSENT_PURPOSES,
+  canParticipate,
+  consentText,
+  getPersonRecord,
+  getSocialVisible,
+  isSelfManagedPurpose,
+  listConsents,
+} from "@/modules/people";
+import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
+import { mediaUrl } from "@/shared/lib/media";
+import { preferenceNames } from "./account-commands";
+import {
+  actionRow,
+  field,
+  link,
+  type MobileField,
+  type MobileRow,
+  type MobileScreen,
+  rowsOr,
+  selectField,
+  textRow,
+} from "./model";
+import { stepReturnKey } from "./step-return";
+
+const base = "/app/ajustes";
+const labels = () => tLabels("T-133", SETTINGS_SECTIONS);
+function yesNoField(name: string, label: string): MobileField {
+  const [yes, no] = tList("T-1058");
+  return selectField(name, label, [
+    { value: "true", label: yes },
+    { value: "false", label: no },
+  ]);
+}
+const passwordField = (name: string, label: string) => field(name, label, "password");
+
+export async function settingsScreen(actor: Actor): Promise<MobileScreen> {
+  const names = labels();
+  return {
+    title: t("T-418"),
+    subtitle: t("T-1633"),
+    sections: [
+      {
+        id: "settings",
+        rows: SETTINGS_SECTIONS.filter(
+          (s) => s !== "calendario" || canParticipate(actor.membershipStatus),
+        ).map((s) => link(`${base}/${s}`, names[s])),
+      },
+    ],
+  };
+}
+
+export async function ownDataScreen(actor: Actor): Promise<MobileScreen> {
+  const person = await getPersonRecord(actor.personId);
+  const save = t("T-253");
+  const upload = actionRow(
+    "photo",
+    t("T-403"),
+    {
+      id: "settings.photo",
+      label: t("T-1620"),
+      fields: [{ name: "assetId", type: "photo", label: t("T-1621"), required: true }],
+    },
+    t("T-408"),
+  );
+  const photo = [upload];
+  if (person?.photoAssetId) {
+    upload.image = mediaUrl(person.photoAssetId, 480);
+    upload.avatar = true;
+    photo.push(actionRow("remove", t("T-409"), { id: "settings.photo.remove", label: t("T-409") }));
+  }
+  return {
+    title: labels()["mis-datos"],
+    sections: [
+      { id: "photo", rows: photo },
+      {
+        id: "contact",
+        title: t("T-1630"),
+        rows: [
+          textRow("email", t("T-406"), actor.email),
+          actionRow("contact", t("T-134"), {
+            id: "contact",
+            label: save,
+            values: {
+              phone: person?.phone ?? "",
+              personalEmail: person?.personalEmail ?? "",
+              cardUid: person?.cardUid ?? "",
+            },
+            fields: [
+              { name: "phone", type: "text", label: t("T-404") },
+              { name: "personalEmail", type: "text", label: t("T-405") },
+              { name: "cardUid", type: "text", label: t("T-4100") },
+            ],
+          }),
+        ],
+      },
+      {
+        id: "record",
+        title: t("T-2014"),
+        rows: [
+          textRow("info", t("T-2015")),
+          textRow("type", t("T-2010"), person?.documentType ?? "—"),
+          textRow("document", t("T-2011"), person?.documentNumber ?? "—"),
+          textRow("epik", t("T-2012"), person?.epikId ?? "—"),
+          textRow("birth", t("T-2013"), person?.birthDate ? formatDay(person.birthDate) : "—"),
+        ],
+      },
+    ],
+  };
+}
+
+export async function notificationScreen(actor: Actor): Promise<MobileScreen> {
+  const [devices, prefs, social] = await Promise.all([
+    listSubscriptionsFor(actor.personId),
+    getPreferences(actor.personId),
+    getSocialVisible(actor.personId),
+  ]);
+  const [pushAnnouncements, pushPoints, pushReminders, emailCampaigns, pushWordle] =
+    tList("T-1080");
+  const names = {
+    pushAnnouncements,
+    pushPoints,
+    pushReminders,
+    emailCampaigns,
+    pushWordle,
+    pushGamerStreak: t("T-3451"),
+  };
+  const fields = preferenceNames.map((key) => yesNoField(key, names[key]));
+  const [deviceLabel, since, last] = tList("T-1076");
+  const [community, visible, explanation, save] = tList("T-4965");
+  const choices = tList("T-1058");
+  return {
+    title: labels().notificaciones,
+    subtitle: t("T-1063"),
+    sections: [
+      {
+        id: "native-push",
+        title: t("T-1074"),
+        rows: [],
+      },
+      {
+        id: "devices",
+        title: t("T-1074"),
+        rows: rowsOr(
+          devices.map((device) =>
+            actionRow(
+              device.id,
+              deviceName(device.userAgent, deviceLabel),
+              { id: "settings.device.remove", label: t("T-1077"), values: { id: device.id } },
+              `${since} · ${formatDate(device.createdAt)}\n${last} · ${formatDateTime(device.lastSeenAt)}`,
+            ),
+          ),
+          t("T-1075"),
+        ),
+      },
+      {
+        id: "preferences",
+        title: t("T-1079"),
+        rows: [
+          ...preferenceNames.map((name) =>
+            textRow(name, names[name], choices[prefs[name] ? 0 : 1]),
+          ),
+          actionRow("edit", t("T-253"), {
+            id: "settings.preferences",
+            label: t("T-253"),
+            fields,
+            values: Object.fromEntries(preferenceNames.map((k) => [k, String(prefs[k])])),
+          }),
+        ],
+      },
+      {
+        id: "community",
+        title: community,
+        rows: [
+          actionRow(
+            "visible",
+            visible,
+            {
+              id: "settings.social",
+              label: save,
+              values: { visible: String(social) },
+              fields: [yesNoField("visible", visible)],
+            },
+            explanation,
+          ),
+        ],
+      },
+    ],
+  };
+}
+
+export async function sessionsScreen(actor: Actor): Promise<MobileScreen> {
+  const [sessions, hasCurrentPassword] = await Promise.all([
+    listSessionsFor(actor.personId),
+    hasPassword(actor.personId),
+  ]);
+  const fields = [
+    ...(hasCurrentPassword ? [passwordField("current", t("T-2114"))] : []),
+    passwordField("password", t("T-2103")),
+    passwordField("confirmation", t("T-2104")),
+  ];
+  const title = t(hasCurrentPassword ? "T-2113" : "T-2112");
+  const passwordRow =
+    hasCurrentPassword || hasRecentStepUp(actor)
+      ? actionRow(
+          "password",
+          title,
+          { id: "settings.password", label: t("T-253"), fields },
+          t("T-2105"),
+        )
+      : link(`${base}/verificar?volver=sesiones`, title, t("T-2117"));
+  const rows: MobileRow[] = sessions.map((s) => ({
+    id: s.id,
+    title: deviceName(s.userAgent, t("T-234")),
+    detail: formatDateTime(s.lastSeenAt),
+    meta: s.id === actor.sessionId ? t("T-232") : undefined,
+  }));
+  if (sessions.length > 1)
+    rows.push(
+      actionRow("closeOthers", t("T-137"), { id: "settings.sessions.close", label: t("T-137") }),
+    );
+  return {
+    title: labels().sesiones,
+    sections: [
+      { id: "password", rows: [passwordRow] },
+      { id: "sessions", title: t("T-234"), rows },
+    ],
+  };
+}
+
+export function stepScreen(url: URL): MobileScreen {
+  const returnKey = stepReturnKey(url.searchParams.get("volver"));
+  const code = url.searchParams.get("codigo") === "1";
+  return {
+    title: t("T-2141"),
+    subtitle: t(code ? "T-055" : "T-2117"),
+    sections: [
+      {
+        id: "verify",
+        rows: code
+          ? [
+              actionRow("code", t("T-238"), {
+                id: "settings.step.code",
+                label: t("T-046"),
+                values: { volver: returnKey },
+                fields: [field("code", t("T-238"))],
+              }),
+              link(`${base}/verificar?volver=${returnKey}`, t("T-2133")),
+            ]
+          : [
+              actionRow("password", t("T-2094"), {
+                id: "settings.step.password",
+                label: t("T-2095"),
+                values: { volver: returnKey },
+                fields: [passwordField("stepUpPassword", t("T-2094"))],
+              }),
+              actionRow("send", t("T-2099"), {
+                id: "settings.step.request",
+                label: t("T-043"),
+                values: { volver: returnKey },
+              }),
+            ],
+      },
+    ],
+  };
+}
+
+export async function privacyScreen(actor: Actor, url: URL): Promise<MobileScreen> {
+  const [person, days] = await Promise.all([
+    getPersonRecord(actor.personId),
+    requireConfig("privacy.deletionDays"),
+  ]);
+  const confirm = url.searchParams.get("confirmar") === "1";
+  const privacy = `${base}/privacidad`;
+  const request = confirm
+    ? [
+        actionRow("confirm", t("T-415"), {
+          id: "settings.deletion",
+          label: t("T-417"),
+          values: { confirmed: "1" },
+        }),
+        link(privacy, t("T-254")),
+      ]
+    : [link(`${privacy}?confirmar=1`, t("T-136"))];
+  const deletion = person?.deletionRequestedAt
+    ? [textRow("requested", t("T-416", { fecha: formatDate(person.deletionRequestedAt), n: days }))]
+    : request;
+  return {
+    title: labels().privacidad,
+    sections: [
+      { id: "policy", rows: [link("/privacidad", t("T-865"))] },
+      {
+        id: "rights",
+        rows: [
+          link(hasRecentStepUp(actor) ? "/api/mis-datos" : `${base}/verificar`, t("T-135")),
+          ...deletion,
+        ],
+      },
+    ],
+  };
+}
+
+export async function consentSettingsScreen(actor: Actor): Promise<MobileScreen> {
+  const [states, policy] = await Promise.all([
+    listConsents(actor.personId),
+    getPrivacyPolicyState(),
+  ]);
+  const [grant, revoke] = tList("T-413");
+  const names = tLabels("T-516", CONSENT_PURPOSES);
+  const rows: MobileRow[] = [];
+  if (!policy.ready) rows.push(link("/privacidad", t("T-865"), t("T-1178")));
+  for (const state of states) {
+    const key = state.purpose;
+    if (!isSelfManagedPurpose(key)) continue;
+    const version = policy.version ?? "—";
+    const label = state.live ? revoke : grant;
+    rows.push({
+      id: key,
+      title: names[key] ?? key,
+      detail: consentText(key, policy.version),
+      meta: state.live
+        ? t("T-411", { fecha: formatDate(state.live.acceptedAt), v: state.live.policyVersion })
+        : t("T-412"),
+      action:
+        key !== "MEMBERSHIP" && (state.live || policy.ready)
+          ? {
+              id: "settings.consent",
+              label,
+              values: { purpose: key, intent: state.live ? "revoke" : "grant", version: version },
+            }
+          : undefined,
+    });
+    if (key === "MEMBERSHIP") rows.push(link(`${base}/privacidad`, t("T-414")));
+  }
+  return { title: labels().consentimientos, sections: [{ id: "consents", rows }] };
+}
+
+export async function calendarScreen(actor: Actor): Promise<MobileScreen | null> {
+  if (!canParticipate(actor.membershipStatus)) return null;
+  const token = await getOrCreateCalendarToken(actor.personId);
+  const path = `/api/ics/mi-agenda.ics?t=${encodeURIComponent(token)}`;
+  const url = new URL(path, getEnv().APP_URL);
+  return {
+    title: labels().calendario,
+    subtitle: t("T-1084"),
+    sections: [
+      {
+        id: "calendar",
+        rows: [
+          textRow("url", t("T-1085"), url.href),
+          link(path, t("T-1088")),
+          actionRow(
+            "rotate",
+            t("T-1089"),
+            { id: "settings.calendar.rotate", label: t("T-1089") },
+            t("T-1091"),
+          ),
+        ],
+      },
+    ],
+  };
+}

@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { saveSubscriptionAs, setPushSenderForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
+import { setPushSenderForTests } from "@/modules/comms";
 import {
   answerSurveyAs,
   closeOccasionAs,
@@ -18,7 +17,6 @@ import {
   occasionSurveyInvite,
   occasionSurveyResponse,
 } from "@/modules/participation/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -29,13 +27,11 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { acceptPushes, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { auditRows, messagesOf } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): una invitación por asistente aprobado al cerrar,
-// push con URL propia, una respuesta por invitación sin persona, ventana y agregados.
-
-const db = () => getDb();
 const fields = [
   { key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true },
   { key: "comentario", label: "Comentario", type: "TEXTAREA", required: false },
@@ -46,10 +42,11 @@ describe("encuesta tras la ocasión", () => {
   beforeEach(async () => {
     await truncateAll();
     pushed.length = 0;
-    setPushSenderForTests(async (subscription, payload) => {
-      pushed.push({ endpoint: subscription.endpoint, url: payload.url });
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(
+      acceptPushes((endpoint, { url }) => {
+        pushed.push({ endpoint, url });
+      }),
+    );
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
@@ -66,21 +63,14 @@ describe("encuesta tras la ocasión", () => {
     });
     const ana = await seedMember("ana.enc@eafit.edu.co");
     const bruno = await seedMember("bruno.enc@eafit.edu.co");
-    const pendiente = await seedMember("pendiente.enc@eafit.edu.co");
+    const pending = await seedMember("pendiente.enc@eafit.edu.co");
     await seedCommitteeMembership(ana, committeeId, termId);
-    await saveSubscriptionAs(
-      { personId: ana, ip: null },
-      {
-        endpoint: "https://fcm.googleapis.com/fcm/send/ana",
-        keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-      },
-      null,
-    );
+    await subscribeDevice(ana, fcmEndpoint("ana"));
     const { id } = await seedOccasion(termId, { title: "Integración", committeeId, points: 10 });
     await db().update(occasion).set({ surveyFormId: formId }).where(eq(occasion.id, id));
     await seedCheckIn(id, ana, "APPROVED");
     await seedCheckIn(id, bruno, "APPROVED");
-    await seedCheckIn(id, pendiente, "PENDING");
+    await seedCheckIn(id, pending, "PENDING");
     await closeOccasionAs(SYSTEM_ACTOR, id);
     // El cierre encola la invitación y esta encola el push.
     await drainOutbox();
@@ -91,12 +81,11 @@ describe("encuesta tras la ocasión", () => {
     expect(invites.map((row) => row.personId).sort()).toEqual([ana, bruno].sort());
     expect(pushed).toHaveLength(1);
     expect(pushed[0]?.url).toMatch(/^\/app\/encuesta\/[A-Za-z0-9_-]{24,}$/);
-    const rows = await db().select().from(message).where(eq(message.personId, ana));
+    const rows = await messagesOf(ana);
     expect(rows[0]).toMatchObject({
       kind: "SURVEY",
       subject: t("T-191", { actividad: "Integración" }).split(" · ")[0],
     });
-    // Un segundo cierre o reintento no crea ni manda nada más.
     const again = await createSurveyInvites(id);
     expect(again.created).toHaveLength(0);
     await drainOutbox();
@@ -112,8 +101,8 @@ describe("encuesta tras la ocasión", () => {
       actions: { createPerson: false },
     });
     const ana = await seedMember("ana.resp@eafit.edu.co");
-    const otra = await seedMember("otra.resp@eafit.edu.co");
-    const { id: created } = await createOccasionAs(SYSTEM_ACTOR, {
+    const other = await seedMember("otra.resp@eafit.edu.co");
+    const { id: occasionId } = await createOccasionAs(SYSTEM_ACTOR, {
       title: "Charla",
       kind: "ACTIVITY",
       category: "TALK",
@@ -127,14 +116,14 @@ describe("encuesta tras la ocasión", () => {
       committeeId,
       surveyFormId: formId,
     });
-    await db().update(occasion).set({ status: "OPEN" }).where(eq(occasion.id, created));
-    await seedCheckIn(created, ana, "APPROVED");
-    await closeOccasionAs(SYSTEM_ACTOR, created);
-    const { created: invites } = await createSurveyInvites(created);
+    await db().update(occasion).set({ status: "OPEN" }).where(eq(occasion.id, occasionId));
+    await seedCheckIn(occasionId, ana, "APPROVED");
+    await closeOccasionAs(SYSTEM_ACTOR, occasionId);
+    const { created: invites } = await createSurveyInvites(occasionId);
     const token = invites.find((item) => item.personId === ana)?.token ?? "";
     expect(token).not.toBe("");
 
-    expect((await getSurveyInviteForActor(otra, token)).state).toBe("NOT_FOUND");
+    expect((await getSurveyInviteForActor(other, token)).state).toBe("NOT_FOUND");
     const open = await getSurveyInviteForActor(ana, token);
     expect(open.state).toBe("OPEN");
     const invalid = await answerSurveyAs({ personId: ana, ip: null }, token, { calif: "9" });
@@ -151,21 +140,21 @@ describe("encuesta tras la ocasión", () => {
     });
     const responses = await db().select().from(occasionSurveyResponse);
     expect(responses).toHaveLength(1);
-    expect(responses[0]).toMatchObject({ occasionId: created, committeeId });
+    expect(responses[0]).toMatchObject({ occasionId: occasionId, committeeId });
     expect(responses[0]?.answers).toEqual({ calif: 5, comentario: "Muy bien" });
     expect(Object.keys(responses[0] ?? {})).not.toContain("personId");
-    const audits = await db().select().from(auditLog).where(eq(auditLog.action, "survey.answered"));
+    const audits = await auditRows("survey.answered");
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits[0]?.after)).not.toContain("Muy bien");
 
-    const summary = await surveySummary(created);
+    const summary = await surveySummary(occasionId);
     expect(summary).toMatchObject({ invited: 1, answered: 1, formTitle: "encuesta" });
     expect(summary?.questions[0]?.average).toBe(5);
     expect(summary?.questions[1]?.texts).toBeNull();
     const committee = await surveySummaryForCommittee(termId, committeeId);
     expect(committee.rows).toHaveLength(1);
     expect(committee.rows[0]).toMatchObject({
-      occasionId: created,
+      occasionId: occasionId,
       invited: 1,
       answered: 1,
       average: 5,
@@ -176,13 +165,13 @@ describe("encuesta tras la ocasión", () => {
     await db()
       .update(occasion)
       .set({ closedAt: new Date(Date.now() - 30 * 86_400_000) })
-      .where(eq(occasion.id, created));
-    const { created: late } = await createSurveyInvites(created);
+      .where(eq(occasion.id, occasionId));
+    const { created: late } = await createSurveyInvites(occasionId);
     expect(late).toHaveLength(0);
     const [inviteRow] = await db()
       .select()
       .from(occasionSurveyInvite)
-      .where(eq(occasionSurveyInvite.occasionId, created));
+      .where(eq(occasionSurveyInvite.occasionId, occasionId));
     await db()
       .update(occasionSurveyInvite)
       .set({ answeredAt: null })

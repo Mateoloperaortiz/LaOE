@@ -1,58 +1,105 @@
-/* ADR-043: extensión funcional de marca, confinada a Administración. */
+/* La Operación (ADR-159), con el aspecto sobrio de ADR-163. El marco es de escritorio: la barra lateral
+   va sobre el fondo con degradado y el contenido, en una superficie blanca. Esta hoja va sin capa y le
+   gana a las utilidades: el tamaño de botones, celdas y campos se cambia acá. */
 .admin-shell {
-  --radius-cartel: 0.75rem;
-  display: flex;
+  /* Acá los tokens de la marca valen lo de la capa funcional (ADR-188): una caja es una superficie
+     plana, separada por la línea neutra, con las esquinas de una tarjeta. */
+  --radius-cartel: var(--radius-tarjeta);
+  --borde: var(--linea);
+  --fondo: var(--superficie);
+  --fondo-suave: var(--panel);
+  --tinta-suave: var(--tinta-secundaria);
+  --ancho-barra: 15rem;
+  display: grid;
+  grid-template-columns: var(--ancho-barra) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
   flex: 1;
   min-height: 100dvh;
   min-width: 0;
-  background: var(--fondo);
+  padding: 0.75rem;
+  color: var(--tinta);
+  --nav-activo-fondo: var(--superficie);
+  --nav-activo-tinta: var(--titulo);
+  --nav-activo-sombra: var(--sombra-control);
+  --nav-sobre: color-mix(in oklab, var(--superficie) 55%, transparent);
+}
+.admin-shell[data-barra="recogida"] {
+  --ancho-barra: 4rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .admin-shell {
+    --nav-activo-fondo: var(--activo);
+    --nav-activo-tinta: var(--activo-tinta);
+  }
+}
+:root[data-theme="dark"] .admin-shell {
+  --nav-activo-fondo: var(--activo);
+  --nav-activo-tinta: var(--activo-tinta);
 }
 .admin-shell .textura-granito {
   background-image: none;
 }
+
+/* Títulos, botones y campos de las páginas, con el aspecto sobrio (ADR-163 reglas 3, 4 y 6). */
 .admin-shell h1 {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-family: var(--font-sans);
+  font-size: var(--text-pantalla);
+  line-height: var(--text-pantalla--line-height);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
   text-align: left;
   text-wrap: pretty;
+  color: var(--titulo);
 }
 .admin-shell h2 {
   font-family: var(--font-sans);
-  font-size: 1.125rem;
-  line-height: 1.4;
-  font-weight: 700;
+  font-size: var(--text-seccion);
+  line-height: var(--text-seccion--line-height);
+  font-weight: 600;
   text-transform: none;
   text-wrap: pretty;
 }
 .admin-shell h3 {
   font-size: 1rem;
   line-height: 1.5;
+  font-weight: 600;
 }
 .admin-shell .bg-white.text-oe-navy :is(h1, h2, h3) {
   color: var(--color-oe-navy);
 }
 .admin-shell .eyebrow {
-  font-size: 0.8125rem;
-  letter-spacing: 0.015em;
+  font-size: var(--text-etiqueta);
+  font-weight: 500;
+  letter-spacing: normal;
   text-transform: none;
 }
 .admin-shell :is(.boton-primario, .boton-secundario, .boton-calido) {
-  min-height: 44px;
-  border-radius: 0.625rem;
-  padding: 0.625rem 0.875rem;
+  min-height: var(--alto-control);
+  border-radius: var(--radius-control);
+  padding: 0.5rem 0.875rem;
   font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.4;
+  /* El fondo sale de un token que cambia con el tema: sin transición no queda a medio camino. */
+  transition: none;
 }
 .admin-shell .boton-secundario {
-  border-width: 1px;
-  border-color: var(--borde);
+  border: 0;
+  background: var(--relleno);
+  color: var(--titulo);
 }
-.admin-shell .boton-primario {
-  background: var(--color-oe-orange);
+.admin-shell .boton-secundario:hover {
+  background: color-mix(in oklab, var(--relleno) 90%, var(--titulo));
+}
+.admin-shell :is(.boton-primario, .boton-calido) {
   border-color: transparent;
-  color: var(--color-oe-navy);
+  background: var(--accion);
+  color: var(--accion-tinta);
+}
+.admin-shell :is(.boton-primario, .boton-calido):hover {
+  background: color-mix(in oklab, var(--accion) 88%, var(--accion-tinta));
 }
 .admin-shell :is(input, select, textarea) {
   max-width: 100%;
@@ -63,15 +110,20 @@
     select,
     textarea
   ) {
-  min-height: 44px;
+  min-height: var(--alto-control);
   min-width: 0;
-  border-width: 1px;
-  border-radius: 0.5rem;
-  font-size: 1rem;
+  border: 1px solid var(--campo-borde);
+  border-radius: var(--radius-control);
+  background-color: var(--superficie);
+  box-shadow: var(--campo-sombra);
+  font-size: 0.875rem;
 }
 .admin-shell :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--titulo);
   outline-offset: 2px;
+}
+.admin-shell :is(input, select, textarea)[aria-invalid="true"] {
+  border: 2px solid var(--error);
 }
 .admin-shell :is(button, input, select, textarea):disabled {
   cursor: wait;
@@ -79,9 +131,6 @@
 }
 .admin-shell :is(fieldset, form) {
   min-width: 0;
-}
-.admin-shell fieldset:disabled :is(input, select, textarea) {
-  cursor: wait;
 }
 .admin-shell :is(label, legend) {
   line-height: 1.5;
@@ -93,144 +142,367 @@
 .admin-shell :is(.text-oe-blue, .text-oe-orange) {
   color: var(--titulo);
 }
+/* Un error se dice con el color de error, sobre su fondo (ADR-158 regla 4). */
 .admin-shell [role="alert"].text-oe-orange {
-  border-left: 2px solid var(--color-oe-orange);
+  border-left: 2px solid var(--error);
   padding: 0.75rem;
-  background: var(--fondo-suave);
+  background: var(--error-fondo);
+  color: var(--error);
 }
 .admin-shell .boton-secundario.text-oe-orange {
-  border-color: var(--color-oe-orange);
+  box-shadow: inset 0 0 0 1px var(--color-oe-orange);
 }
 .admin-shell :is(section, div, form).bg-fondo-suave {
-  background-color: var(--fondo);
+  background-color: var(--panel);
 }
 .admin-shell :is(.text-display-md, .text-display-lg):not(h1) {
   font-size: 1.5rem;
   line-height: 1.35;
 }
+/* El peso máximo de la capa funcional es 600 (ADR-163 regla 3). */
+.admin-shell :is(strong, b, th, legend, .font-bold, .font-extrabold, .font-black) {
+  font-weight: 600;
+}
+/* La insignia de contorno y los avisos usan las líneas neutras, no el azul ni el naranja de la marca
+   (ADR-163 regla 4). Un aviso de error lleva el color de error. */
+.admin-shell :is(.border-oe-blue-soft, .border-oe-orange) {
+  border-color: var(--linea-fuerte);
+}
+.admin-shell [role="alert"].border-oe-orange {
+  border-color: var(--error);
+  background-color: var(--error-fondo);
+  color: var(--error);
+}
+/* Las cifras de una pantalla de trabajo van en la familia de contenido (ADR-163 regla 3): 30/36 en
+   peso 600. El numeral condensado queda para los momentos de marca. */
+.admin-shell .font-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.admin-shell .font-display:is(.text-display-md, .text-display-lg, .panorama-cifra-valor) {
+  font-size: var(--text-cifra);
+  line-height: var(--text-cifra--line-height);
+}
+
+/* La barra lateral: va sobre el fondo, sin superficie ni borde (ADR-163 regla 9). */
 .admin-sidebar {
   position: sticky;
-  top: 0;
+  top: 0.75rem;
   display: flex;
-  flex: 0 0 256px;
   flex-direction: column;
-  width: 256px;
-  height: 100dvh;
+  gap: 0.875rem;
+  height: calc(100dvh - 1.5rem);
+  min-width: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
-  border-right: 1px solid var(--borde);
-  background: var(--color-oe-navy);
-  color: var(--color-oe-paper);
+  padding: 0.375rem 0.25rem;
 }
 .admin-brand {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
-  padding: 1.25rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.375rem 0 0.5rem;
 }
-.admin-shell .admin-brand {
-  color: var(--color-oe-paper);
-  font-size: 0.875rem;
-  font-weight: 700;
+.admin-brand-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--titulo);
+  text-decoration: none;
 }
-.admin-brand .logo-mascara {
+.admin-brand-name strong {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+.admin-brand-name span {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--tinta-sobre-fondo);
+}
+.admin-collapse {
+  display: flex;
+  width: 2rem;
+  height: 2rem;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  color: var(--tinta-sobre-fondo);
+}
+.admin-collapse:hover {
+  background: var(--nav-sobre);
+  color: var(--titulo);
 }
 .admin-navigation {
-  padding: 0.5rem 0.75rem 1.5rem;
-}
-.admin-shell .admin-navigation a {
   display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.625rem 0.875rem;
-  border-left: 3px solid transparent;
-  border-radius: 0.375rem;
-  color: var(--color-oe-paper);
-  font-size: 0.875rem;
-  line-height: 1.5;
-  text-decoration: none;
-  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 0.125rem;
 }
-.admin-shell .admin-navigation a:hover {
-  background: color-mix(in oklab, var(--color-oe-blue) 12%, transparent);
+.admin-nav-section {
+  margin: 0.625rem 0 0.25rem;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  color: var(--tinta-sobre-fondo);
 }
-.admin-shell .admin-navigation a[aria-current="page"] {
-  border-left-color: var(--color-oe-blue);
-  background: color-mix(in oklab, var(--color-oe-blue) 20%, transparent);
-  color: var(--color-oe-paper);
-  font-weight: 700;
-}
-.admin-nav-group {
-  margin-top: 0.5rem;
-}
-.admin-nav-group-toggle {
+.admin-shell :is(.admin-nav-link, .admin-nav-group-toggle) {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.875rem;
-  color: var(--color-oe-blue-soft);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
-.admin-nav-group-toggle:hover {
-  color: var(--color-oe-paper);
+.admin-shell :is(.admin-nav-link, .admin-nav-group-toggle):hover {
+  background: var(--nav-sobre);
+}
+.admin-nav-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--tinta-sobre-fondo);
+}
+.admin-nav-label {
+  flex: 1;
+  min-width: 0;
+}
+.admin-nav-chevron {
+  display: flex;
+  color: var(--tinta-sobre-fondo);
+  transition: transform 150ms ease;
+}
+.admin-nav-group-toggle[aria-expanded="true"] .admin-nav-chevron {
+  transform: rotate(90deg);
 }
 .admin-nav-items {
-  margin: 0;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  margin: 0.125rem 0 0.375rem;
+  padding: 0 0 0 2.125rem;
   list-style: none;
 }
 .admin-nav-items[hidden] {
   display: none;
 }
-.admin-workspace {
-  flex: 1;
-  min-width: 0;
+.admin-nav-items a {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-control);
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
 }
+.admin-nav-items a:hover {
+  background: var(--nav-sobre);
+}
+.admin-shell .admin-nav-group-toggle[data-active="true"] {
+  color: var(--titulo);
+  font-weight: 600;
+}
+.admin-shell[data-barra="recogida"] .admin-sidebar .admin-nav-group-toggle[data-active="true"] {
+  background: var(--nav-activo-fondo);
+  box-shadow: var(--nav-activo-sombra);
+  color: var(--nav-activo-tinta);
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .admin-shell .admin-sidebar .admin-nav-group-toggle[data-active="true"] {
+    background: var(--nav-activo-fondo);
+    box-shadow: var(--nav-activo-sombra);
+    color: var(--nav-activo-tinta);
+  }
+}
+.admin-shell :is(.admin-nav-link, .admin-nav-items a)[aria-current="page"] {
+  background: var(--nav-activo-fondo);
+  box-shadow: var(--nav-activo-sombra);
+  color: var(--nav-activo-tinta);
+  font-weight: 600;
+}
+.admin-shell .admin-nav-group-toggle[data-active="true"] .admin-nav-icon,
+.admin-shell .admin-nav-link[aria-current="page"] .admin-nav-icon {
+  color: var(--nav-activo-tinta);
+}
+
+/* El riel: la barra recogida a iconos, a pedido de la persona o entre 1024 y 1279 px (ADR-159 regla 1).
+   En el riel, cada espacio abre el menú completo en el cajón. */
+.admin-shell[data-barra="recogida"] .admin-sidebar
+  :is(.admin-brand-name, .admin-nav-section, .admin-nav-chevron),
+.admin-shell[data-barra="recogida"] .admin-sidebar .admin-nav-items {
+  display: none;
+}
+.admin-shell[data-barra="recogida"] .admin-sidebar .admin-brand {
+  justify-content: center;
+  padding: 0;
+}
+.admin-shell[data-barra="recogida"] .admin-sidebar :is(.admin-nav-link, .admin-nav-group-toggle) {
+  justify-content: center;
+  padding: 0;
+}
+.admin-shell[data-barra="recogida"] .admin-sidebar .admin-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .admin-shell {
+    --ancho-barra: 4rem;
+  }
+  .admin-shell
+    .admin-sidebar
+    :is(.admin-brand-name, .admin-nav-section, .admin-nav-chevron, .admin-collapse),
+  .admin-shell .admin-sidebar .admin-nav-items {
+    display: none;
+  }
+  .admin-shell .admin-brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .admin-shell .admin-sidebar :is(.admin-nav-link, .admin-nav-group-toggle) {
+    justify-content: center;
+    padding: 0;
+  }
+  .admin-shell .admin-sidebar .admin-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* El contenido va en una superficie blanca de esquinas de 20 px, a 12 px del borde (ADR-163 regla 9). */
+.admin-workspace {
+  display: flex;
+  min-width: 0;
+  min-height: calc(100dvh - 1.5rem);
+  flex-direction: column;
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-marco);
+  background: var(--superficie);
+  box-shadow: var(--sombra-flota);
+}
+/* La barra de arriba va fija: si el enlace a Mi OE se sale de la vista, volver a subir hasta él deja un
+   desplazamiento suave a medias que sigue en la página siguiente. */
 .admin-topbar {
   position: sticky;
-  z-index: 30;
   top: 0;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
+  min-height: 3.25rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 72px;
-  padding: 0.75rem 2rem;
-  border-bottom: 1px solid var(--borde);
-  background: var(--fondo);
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--linea-tenue);
+  border-radius: var(--radius-marco) var(--radius-marco) 0 0;
+  background: var(--superficie);
 }
 .admin-topbar-label {
-  color: var(--tinta-suave);
   font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--titulo);
 }
 .admin-utilities {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  min-width: 0;
   margin-left: auto;
 }
+.admin-utilities > * {
+  white-space: nowrap;
+}
 .admin-utilities > button {
-  flex-shrink: 0;
-  border-radius: 0.625rem;
-  border-width: 1px;
-  border-color: var(--borde);
+  min-height: var(--alto-control);
+}
+.admin-shell .admin-utilities > button.rounded-full {
+  width: var(--alto-control);
+  height: var(--alto-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--relleno);
+}
+/* Lo que comparten los controles de la barra, los paneles que se abren debajo y sus filas. */
+.admin-desk,
+.admin-menu-button,
+.admin-account > summary,
+.admin-create > summary {
+  min-height: var(--alto-control);
+  align-items: center;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.admin-account > summary::-webkit-details-marker,
+.admin-create > summary::-webkit-details-marker,
+:is(.admin-columns, .admin-views) > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-account-menu,
+.admin-create-menu,
+.admin-columns-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+  box-shadow: var(--sombra-flota);
+}
+.admin-account-menu :is(a, button),
+.admin-create-menu a {
+  display: flex;
+  min-height: var(--alto-control);
+  align-items: center;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.admin-desk {
+  display: inline-flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--relleno);
+  color: var(--titulo);
+  text-decoration: none;
+}
+.admin-desk:hover {
+  background: color-mix(in oklab, var(--relleno) 90%, var(--titulo));
+}
+.admin-desk-count {
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--accion);
+  color: var(--accion-tinta);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .admin-content {
   width: 100%;
   max-width: 1536px;
   min-width: 0;
   margin: 0 auto;
-  padding: 2rem;
+  padding: 1.5rem 1.75rem 2rem;
 }
 .admin-content:focus {
   outline: none;
@@ -243,84 +515,70 @@
 }
 .admin-account > summary {
   display: flex;
-  align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.625rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  background: var(--relleno);
+  color: var(--titulo);
   list-style: none;
   cursor: pointer;
 }
-.admin-account > summary::-webkit-details-marker {
+.admin-account-icon {
   display: none;
 }
 .admin-account-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
   z-index: 40;
   width: 13rem;
   padding: 0.375rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.75rem;
-  background: var(--fondo);
-  box-shadow: 0 8px 24px #001f3e18;
 }
 .admin-account-menu :is(a, button) {
-  display: flex;
-  align-items: center;
   width: 100%;
-  min-height: 44px;
-  border-radius: 0.375rem;
-  padding: 0.625rem;
-  font-size: 0.875rem;
   text-align: left;
 }
 .admin-account-menu :is(a, button):hover {
-  background: var(--fondo-suave);
+  background: var(--relleno);
 }
 .admin-menu-button {
   display: none;
-  align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  padding: 0 0.75rem;
+  background: var(--relleno);
+  color: var(--titulo);
 }
 .admin-drawer {
   position: fixed;
   inset: 0 auto 0 0;
-  width: min(320px, 90vw);
+  width: min(20rem, 90vw);
   max-width: none;
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0.75rem;
   border: 0;
-  background: var(--color-oe-navy);
-  color: var(--color-oe-paper);
+  border-right: 1px solid var(--superficie-borde);
+  color: var(--tinta);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .admin-drawer::backdrop {
-  background: #001f3e99;
+  background: #001f3e66;
 }
 .admin-drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 1rem;
-  border-bottom: 1px solid #94b6f055;
-  font-size: 0.875rem;
-  font-weight: 700;
+  padding: 0.25rem 0.25rem 0.75rem 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--titulo);
 }
 .admin-drawer-header button {
-  min-height: 44px;
-  padding: 0.5rem;
+  min-height: var(--alto-control);
+  padding: 0 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--relleno);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 body:has(.admin-shell dialog[open]) {
   overflow: hidden;
@@ -332,9 +590,9 @@ body:has(.admin-shell dialog[open]) {
   left: 0.5rem;
   transform: translateY(-200%);
   padding: 0.75rem 1rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.5rem;
-  background: var(--fondo);
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-control);
+  background: var(--superficie);
 }
 .admin-skip-link:focus {
   transform: none;
@@ -351,14 +609,74 @@ body:has(.admin-shell dialog[open]) {
 .admin-resource-header h1 {
   margin: 0;
 }
+/* Búsqueda y herramientas comparten la primera fila en escritorio. Los filtros
+   se abren debajo y las opciones nunca dependen del ancho de su disparador. */
 .admin-resource-toolbar {
-  border: 1px solid var(--borde);
-  border-radius: 0.75rem;
-  padding: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  min-width: 0;
+}
+.admin-resource-search {
+  max-width: 36rem;
+}
+.admin-resource-tools {
+  position: relative;
+  display: flex;
+  grid-area: 1 / 2;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-filter-disclosure,
+.admin-chips {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-resource-tools .admin-columns-panel {
+  max-height: min(65dvh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 767.98px) {
+  .admin-resource-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-resource-search {
+    max-width: none;
+  }
+  .admin-resource-tools {
+    grid-area: auto;
+    gap: 0.375rem;
+  }
+  .admin-resource-tools :is(.admin-views, .admin-columns) {
+    position: static;
+  }
+  .admin-resource-tools .admin-columns-panel {
+    left: 0;
+    width: 100%;
+  }
+  .admin-resource-tools :is(.admin-views, .admin-columns, a.boton-secundario) {
+    flex: 1 1 auto;
+  }
+  .admin-resource-tools :is(summary, a).boton-secundario {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+    gap: 0.25rem;
+  }
+  .admin-shell .admin-resource-search :is(input[type="search"], button) {
+    min-height: 2.75rem;
+  }
+  .admin-resource-tools summary svg {
+    display: none;
+  }
 }
 .admin-empty-state {
-  border: 1px dashed var(--borde);
-  border-radius: 0.75rem;
+  border: 1px dashed var(--linea);
+  border-radius: var(--radius-tarjeta);
   padding: 2rem;
   text-align: center;
 }
@@ -366,8 +684,8 @@ body:has(.admin-shell dialog[open]) {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  border-top: 1px solid var(--borde);
-  background: var(--fondo);
+  border-top: 1px solid var(--linea-tenue);
+  background: var(--superficie);
   padding-top: 1rem;
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
@@ -381,85 +699,172 @@ body:has(.admin-shell dialog[open]) {
 }
 .admin-shell table {
   width: 100%;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 .admin-shell th {
-  padding: 0.75rem 1rem;
-  background: var(--fondo-suave);
+  padding: 0.625rem 0.875rem;
+  background: var(--panel);
+  color: var(--tinta-secundaria);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   text-transform: none;
 }
 .admin-shell td {
-  padding: 0.875rem 1rem;
+  padding: 0.625rem 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.admin-shell .admin-cell-badge {
+  justify-self: start;
+  overflow-wrap: break-word;
 }
 .admin-shell tbody tr:last-child td {
   border-bottom: 0;
 }
 .admin-shell tbody tr:hover {
-  background: color-mix(in oklab, var(--fondo-suave) 30%, transparent);
+  background: var(--panel);
 }
 .admin-shell td :is(.boton-secundario, .boton-calido) {
   font-size: 0.8125rem;
 }
+/* Las acciones de una fila van en una sola línea desde 640 px. Si se parten, el ancho de la columna
+   depende del botón más largo y una etiqueta que cambia al enviar («Guardando…») rehace todas las
+   filas: la tabla se encoge y la página salta. */
+@media (min-width: 640px) {
+  .admin-shell .admin-table-actions > div {
+    flex-wrap: nowrap;
+  }
+  .admin-shell .admin-table-actions :is(a, button, summary) {
+    white-space: nowrap;
+  }
+}
 .admin-shell :is(.admin-table-region, .admin-matrix) {
   overflow-x: auto;
-  border: 1px solid var(--borde);
-  border-radius: 0.75rem;
+  border: 1px solid var(--linea-tenue);
+  border-radius: var(--radius-tarjeta);
 }
-.admin-shell :is(.admin-matrix) table {
+.admin-shell .admin-matrix table {
   min-width: 42rem;
 }
 .admin-dashboard section {
   min-width: 0;
 }
-.admin-dashboard section:first-child {
-  border-top: 3px solid var(--color-oe-blue);
-}
-@media (max-width: 1023px) {
-  .admin-sidebar {
-    display: none;
-  }
+
+/* Por debajo de 1280 px, el menú completo está en el cajón; por debajo de 1024, no hay barra lateral. */
+@media (max-width: 1279.98px) {
   .admin-menu-button {
     display: inline-flex;
   }
+}
+@media (min-width: 1280px) {
   .admin-topbar-label {
     display: none;
   }
+}
+@media (max-width: 1023.98px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .admin-sidebar {
+    display: none;
+  }
+  .admin-workspace {
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .admin-topbar {
-    min-height: 64px;
-    gap: 0.5rem;
-    padding: 0.625rem 1rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0;
   }
   .admin-content {
-    padding: 1.5rem;
+    padding: 1.25rem 1.25rem 2rem;
+  }
+  /* Favoritos es un patrón de escritorio (ADR-167 regla 3) y «Crear» queda solo con su icono. */
+  .admin-utilities .admin-favorite {
+    display: none;
+  }
+  .admin-utilities .admin-create > summary {
+    padding-inline: 0.625rem;
+  }
+  .admin-create-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Una sola fila de utilidades. El contador va sobre la bandeja para reservar su ancho
+   antes de que termine de cargar la Mesa. */
+@media (max-width: 767.98px) {
+  .admin-topbar {
+    --toque: clamp(2.5rem, 12vw, 2.75rem);
+    --separacion: clamp(2px, 1.25vw - 2px, 8px);
+    gap: var(--separacion);
+    padding: 0.5rem clamp(4px, 4vw - 8px, 1rem);
+  }
+  .admin-topbar-label,
+  .admin-account > summary > :last-child {
+    display: none;
+  }
+  .admin-utilities {
+    gap: var(--separacion);
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .admin-account-icon {
+    display: inline-block;
+  }
+  .admin-account-label,
+  .admin-desk-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .admin-shell .admin-utilities > a.boton-secundario {
+    min-height: var(--toque);
+    padding-inline: 0.4rem;
+  }
+  .admin-shell .admin-utilities > button.rounded-full,
+  .admin-shell .admin-utilities > button.boton-secundario,
+  .admin-shell .admin-menu-button,
+  .admin-shell
+    .admin-utilities
+    :is(.admin-desk, .admin-create > summary, .admin-account > summary) {
+    width: var(--toque);
+    min-height: var(--toque);
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .admin-desk {
+    position: relative;
+  }
+  .admin-desk-count {
+    position: absolute;
+    top: -0.25rem;
+    right: -0.125rem;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
   }
 }
 @media (max-width: 639px) {
-  .admin-shell h1 {
-    font-size: 1.75rem;
-  }
   .admin-content {
     padding: 1.25rem 1rem 2rem;
   }
   .admin-shell :is(.p-6, .p-8) {
     padding: 1rem;
-  }
-  .admin-topbar {
-    gap: 0.375rem;
-  }
-  .admin-utilities {
-    gap: 0.375rem;
-  }
-  .admin-account > summary {
-    padding-inline: 0.5rem;
-  }
-  .admin-shell .admin-utilities > .boton-secundario {
-    padding-inline: 0.625rem;
   }
   .admin-shell :is(.admin-resource-table, .admin-data-table) {
     display: block;
@@ -479,7 +884,7 @@ body:has(.admin-shell dialog[open]) {
   .admin-shell :is(.admin-resource-table, .admin-data-table) tr {
     display: grid;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--borde);
+    border-bottom: 1px solid var(--linea-tenue);
   }
   .admin-shell :is(.admin-resource-table, .admin-data-table) tr:last-child {
     border-bottom: 0;
@@ -496,9 +901,12 @@ body:has(.admin-shell dialog[open]) {
   }
   .admin-shell :is(.admin-resource-table, .admin-data-table) td::before {
     content: attr(data-label);
-    color: var(--tinta-suave);
+    color: var(--tinta-secundaria);
     font-size: 0.75rem;
     font-weight: 500;
+  }
+  .admin-shell .admin-resource-table td[data-label] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
   }
   .admin-shell :is(.admin-resource-table, .admin-data-table) td:first-child {
     display: block;
@@ -543,4 +951,696 @@ body:has(.admin-shell dialog[open]) {
 .admin-shell summary:focus-visible {
   outline: 2px solid var(--color-oe-orange);
   outline-offset: 3px;
+}
+
+/* «Crear», la estrella y el mapa de atajos (ADR-167 reglas 1 a 3). El menú «Crear» se abre como el de
+   la cuenta; la estrella es un botón de icono del alto de los controles. */
+.admin-create {
+  position: relative;
+}
+.admin-create > summary {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--accion);
+  color: var(--accion-tinta);
+  list-style: none;
+  cursor: pointer;
+}
+.admin-create-menu {
+  z-index: 40;
+  width: min(15rem, 100vw - 2rem);
+  max-height: min(70vh, 28rem);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.375rem;
+  list-style: none;
+}
+@media (max-width: 1023.98px) {
+  .admin-create {
+    position: static;
+  }
+  .admin-create-menu {
+    top: 100%;
+    right: auto;
+    left: clamp(0.5rem, 100% - 21rem, 100% - 16rem);
+  }
+}
+.admin-create-menu a:hover,
+.admin-create-menu a:focus-visible {
+  background: var(--relleno);
+}
+.admin-favorite {
+  display: inline-flex;
+  min-width: var(--alto-control);
+  min-height: var(--alto-control);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  color: var(--titulo);
+}
+.admin-favorite:hover {
+  background: var(--relleno);
+}
+.admin-favorite[aria-pressed="true"] {
+  color: var(--color-oe-orange);
+}
+.admin-shortcuts-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.admin-shortcuts-list > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.admin-shortcuts-list dd {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.admin-shortcuts kbd {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--relleno);
+  color: var(--titulo);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Fichas de filtro, columnas y celda en edición (ADR-167 reglas 4 y 5). */
+.admin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-chip {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--relleno);
+  color: var(--titulo);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.admin-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--superficie-borde);
+}
+.admin-columns,
+.admin-views {
+  position: relative;
+}
+:is(.admin-columns, .admin-views) > summary {
+  list-style: none;
+}
+.admin-columns-panel {
+  z-index: 30;
+  display: flex;
+  width: 16rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+.admin-inline-cell {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.admin-inline-trigger {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  color: var(--tinta-secundaria);
+  opacity: 0;
+}
+.admin-table-row:hover .admin-inline-trigger,
+.admin-table-row:focus-within .admin-inline-trigger,
+.admin-inline-trigger:focus-visible {
+  opacity: 1;
+}
+.admin-inline-trigger:hover {
+  background: var(--relleno);
+  color: var(--titulo);
+}
+@media (hover: none) {
+  .admin-inline-trigger {
+    opacity: 1;
+  }
+}
+.admin-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Imprimir (ADR-167 regla 6): la hoja lleva solo el contenido. El marco, los botones y los
+   formularios no salen; los enlaces se leen como texto. */
+@media print {
+  .admin-sidebar,
+  .admin-topbar,
+  .admin-drawer,
+  .admin-skip-link,
+  [data-no-imprimir],
+  [data-imprime-solo] > :not([data-imprimir]),
+  .admin-content nav,
+  .admin-content form,
+  .admin-content button {
+    display: none;
+  }
+  .admin-shell,
+  .admin-workspace,
+  .admin-content {
+    display: block;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #000;
+  }
+  .admin-content a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .admin-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+  }
+  .admin-content th,
+  .admin-content td {
+    border-bottom: 1px solid #999;
+    padding: 4pt 6pt;
+  }
+  .admin-content tr {
+    break-inside: avoid;
+  }
+}
+
+/* Mesa y bandejas comparten el recuento. Cada grupo usa el ancho que tiene
+   disponible para colocar la fecha, incluso con la barra lateral recogida. */
+.admin-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--titulo);
+}
+.admin-group-title > span {
+  min-width: 1.5rem;
+  border-radius: 1rem;
+  padding: 0.125rem 0.5rem;
+  background: var(--relleno);
+  color: var(--tinta-secundaria);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.admin-desk-sections {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+.admin-desk-section {
+  container: pendientes / inline-size;
+}
+.admin-desk-section:only-child {
+  max-width: 56rem;
+}
+.admin-desk-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.125rem 0.875rem;
+  min-height: 3.5rem;
+  margin-inline: -0.5rem;
+  padding: 0.875rem 0.5rem;
+  color: var(--titulo);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.admin-desk-item:hover,
+.admin-desk-item:focus-visible {
+  background: var(--panel);
+}
+.admin-desk-item > svg {
+  grid-column: -2;
+}
+@container pendientes (max-width: 40rem) {
+  .admin-desk-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .admin-desk-date {
+    grid-area: 2 / 1;
+  }
+  .admin-desk-item > svg {
+    grid-row: 1 / 3;
+  }
+}
+
+/* Con un panel abierto importa el ancho de la lista, no el de la ventana.
+   Las tablas con controles en la cabecera conservan su desplazamiento. */
+.admin-shell [data-stackable] {
+  container: listado / inline-size;
+}
+@container listado (max-width: 48rem) {
+  .admin-shell [data-work-table],
+  .admin-shell [data-work-table] tbody {
+    display: block;
+  }
+  .admin-shell [data-work-table] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .admin-shell [data-work-table] tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem 0.75rem;
+    padding: 1rem;
+    border-color: var(--linea-tenue);
+  }
+  .admin-shell [data-work-table] td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    text-align: left;
+  }
+  .admin-shell [data-work-table] td > * {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+  .admin-shell [data-work-table] td:first-child {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .admin-shell [data-work-table] td:not(:first-child)::before {
+    content: attr(data-label);
+    color: var(--tinta-secundaria);
+    font-size: 0.8125rem;
+  }
+  .admin-shell .admin-approval-list tbody tr {
+    position: relative;
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  .admin-shell .admin-approval-list td[data-column="que"] {
+    flex-basis: 100%;
+  }
+  .admin-approval-list td[data-column="que"] a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .admin-approval-list tr:focus-within {
+    background: var(--panel);
+  }
+  .admin-shell
+    .admin-approval-list
+    td:is([data-column="tipo"], [data-column="comite"], [data-column="fecha"]) {
+    order: 1;
+    flex-basis: 100%;
+    color: var(--tinta-secundaria);
+  }
+  .admin-shell .admin-approval-list td:not([data-column="riesgo"])::before {
+    display: none;
+  }
+}
+@media (max-width: 767.98px) {
+  .admin-shell [data-stackable] {
+    max-height: none;
+  }
+}
+.admin-approval-link {
+  text-decoration: underline;
+  text-decoration-color: var(--linea);
+}
+.admin-approval-link:hover {
+  text-decoration-color: currentColor;
+}
+.admin-approvals > section {
+  top: 4.5rem;
+  max-height: calc(100dvh - 5.5rem);
+  box-shadow: none;
+}
+.admin-approvals :is(dl, dd, h2, p) {
+  overflow-wrap: anywhere;
+}
+.admin-approvals dl {
+  grid-template-columns: minmax(5rem, 32%) minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+}
+.admin-approval-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--linea-tenue);
+}
+.admin-approval-form h3 {
+  color: var(--titulo);
+}
+.admin-approval-form [value="REJECTED"] {
+  color: var(--error);
+}
+@media (max-width: 767.98px) {
+  .admin-approvals > dialog > div {
+    scroll-padding-top: min(8rem, 33dvh);
+  }
+  .admin-approvals > dialog > div > div:first-child {
+    flex-shrink: 0;
+    max-height: 33dvh;
+    overflow: auto;
+    position: sticky;
+    top: -1.25rem;
+    z-index: 1;
+    margin: -1.25rem -1.25rem 0;
+    padding: 1.25rem 1.25rem 0.75rem;
+    background: var(--superficie);
+    border-bottom: 1px solid var(--linea-tenue);
+  }
+  .admin-approval-form :is(button, select) {
+    min-height: 2.75rem;
+  }
+}
+
+/* Modo de campo (ADR-168): tarjetas con la acción principal abajo, zonas táctiles de 44 px y, con una
+   sola ocasión abierta, una barra fija abajo para escanear. El aviso de la Mesa solo sale en el celular. */
+.admin-campo-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+}
+.admin-campo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.admin-campo-acciones > :is(a, form, button) {
+  flex: 1 1 10rem;
+}
+.admin-campo-acciones :is(a, button) {
+  display: inline-flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+}
+.admin-campo-vacio {
+  padding: 1rem;
+  border-radius: var(--radius-tarjeta);
+  background: var(--relleno);
+}
+.admin-campo-barra {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--fondo) 70%, transparent);
+}
+.admin-campo-barra a {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+}
+.admin-campo-aviso {
+  display: none;
+}
+@media (max-width: 1023.98px) {
+  .admin-campo-aviso {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Panorama por rol (ADR-169 regla 2): bloques sobre la superficie y una cuadrícula de cifras que se
+   acomoda al ancho. */
+.panorama-bloque {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  /* Con el texto al 200 % en un celular, una palabra larga («Comunicaciones») no saca la página de su ancho. */
+  overflow-wrap: anywhere;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+}
+.panorama-titulo {
+  color: var(--titulo);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.panorama-cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.panorama-cifra,
+.panorama-cifra-enlace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.panorama-cifra-enlace {
+  border-radius: var(--radius-control);
+}
+.panorama-cifra-enlace:hover .panorama-cifra-label {
+  text-decoration: underline;
+}
+.panorama-cifra-valor {
+  color: var(--titulo);
+}
+.panorama-cifra-label {
+  color: var(--tinta-secundaria);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Calendario (ADR-169 regla 1): siete columnas, de lunes a domingo; cada capa con su color de borde. */
+.admin-calendar-switch {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: var(--radius-control);
+  background: var(--relleno);
+}
+.admin-calendar-switch a {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-radius: calc(var(--radius-control) - 2px);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.admin-calendar-switch a[aria-current="page"] {
+  background: var(--superficie);
+  color: var(--titulo);
+}
+.admin-calendar-layer {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-left: 4px solid var(--capa);
+  border-radius: var(--radius-control);
+  background: var(--relleno);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+[data-capa="ACTIVITY"] {
+  --capa: var(--color-oe-blue);
+}
+[data-capa="ASSEMBLY"] {
+  --capa: var(--color-oe-orange);
+}
+[data-capa="EDITION_SESSION"] {
+  --capa: var(--color-oe-yellow);
+}
+[data-capa="EDITION"] {
+  --capa: var(--color-oe-navy);
+}
+[data-capa="RESERVATION"] {
+  --capa: var(--color-oe-orange-soft);
+}
+/* La junta por áreas (ADR-197 regla 6): el color acompaña al nombre del área, nunca lo reemplaza. */
+[data-capa="BOARD"] {
+  --capa: var(--color-oe-navy);
+}
+[data-capa="BOARD"][data-area="PRESIDENT"] {
+  --capa: var(--color-oe-orange);
+}
+[data-capa="BOARD"][data-area="VP_ADMIN"] {
+  --capa: var(--color-oe-yellow);
+}
+[data-capa="BOARD"][data-area="VP_FINANCE"] {
+  --capa: var(--color-oe-blue);
+}
+[data-capa="BOARD"][data-area="VP_PUBLIC_RELATIONS"] {
+  --capa: var(--color-oe-orange-soft);
+}
+[data-capa="BOARD"][data-area="VP_COMMUNICATIONS"] {
+  --capa: var(--color-oe-yellow-soft);
+}
+[data-capa="BOARD"][data-area="VP_GH"] {
+  --capa: var(--color-oe-blue-soft);
+}
+.admin-calendar-cruce {
+  border-radius: 9999px;
+  padding: 0 0.375rem;
+  background: var(--color-oe-orange);
+  color: var(--color-oe-ink);
+  font-size: 0.6875rem;
+}
+.admin-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie-borde);
+}
+.admin-calendar-weekday {
+  padding: 0.5rem;
+  background: var(--superficie);
+  color: var(--tinta-secundaria);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.admin-calendar-day {
+  display: flex;
+  min-width: 0;
+  min-height: 7rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background: var(--superficie);
+}
+.admin-calendar[data-vista="semana"] .admin-calendar-day {
+  min-height: 16rem;
+}
+.admin-calendar-day[data-fuera="true"] {
+  background: var(--fondo);
+}
+.admin-calendar-day[data-fuera="true"] .admin-calendar-date {
+  color: var(--tinta-secundaria);
+}
+.admin-calendar-date {
+  color: var(--titulo);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.admin-calendar-day[data-hoy="true"] .admin-calendar-date {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--accion);
+  color: var(--accion-tinta);
+}
+.admin-calendar-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0.375rem;
+  border-left: 3px solid var(--capa);
+  border-radius: 0.375rem;
+  background: var(--relleno);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.admin-calendar-item:hover {
+  text-decoration: underline;
+}
+.admin-calendar-time {
+  color: var(--tinta-secundaria);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .admin-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-calendar-weekday {
+    display: none;
+  }
+  .admin-calendar-day,
+  .admin-calendar[data-vista="semana"] .admin-calendar-day {
+    min-height: 0;
+  }
+  .admin-calendar[data-vista="mes"] .admin-calendar-day[data-fuera="true"] {
+    display: none;
+  }
+}
+
+/* La ficha de la persona (ADR-169 regla 3): actividad al centro y propiedades a la derecha desde 1280 px. */
+.persona-ficha {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 80rem) {
+  .persona-ficha {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+  }
+}
+.persona-ficha-propiedades {
+  padding: 1rem;
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+}
+
+/* Vistas guardadas (ADR-170 regla 1): la que coincide con lo que se mira va marcada. */
+.admin-view-link {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.admin-view-link:hover {
+  background: var(--relleno);
+}
+.admin-view-link[aria-current="page"] {
+  background: var(--relleno);
+  color: var(--titulo);
+  font-weight: 600;
 }

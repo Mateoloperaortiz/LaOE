@@ -30,6 +30,8 @@ Una app, una base de datos, un bucket, un admin y un proveedor de correo. Todo l
 
 ## Cómo correr en local
 
+Para compilar Mi OE en iPhone, Android, iPad o tablet, sigue la [guía del cliente nativo](mobile/app/README.md).
+
 Requisitos: Node 24 (`.node-version`), npm 11, `uv` (gestiona Python 3.12 para el extractor) y [OrbStack](https://orbstack.dev) (provee `docker` y `docker compose`).
 
 ```bash

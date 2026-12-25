@@ -1,45 +1,17 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: los casos son código fuente escrito como texto.
 import { describe, expect, it } from "vitest";
-import { countByKey, expectReasonedOnce, sourceFiles, type TextFile } from "../helpers/ratchet";
+import {
+  countByKey,
+  databaseTestFiles,
+  expectReasonedOnce,
+  type TextFile,
+} from "../helpers/ratchet";
 
-// Una membresía inactiva de una prueba sale de la fábrica (`seedMemberships`, que siembra la fila que
-// deja una baja y lanza si la persona no es egresada) o del comando de la baja (`endMembershipAs`).
-// Un `update(membership)` suelto que le escribe `status: "INACTIVE"` arma lo que ninguna baja deja:
-// sin último semestre, con la época del carné sin subir y la persona todavía de miembro, y la prueba
-// queda en verde sobre eso (DT-382, ADR-128 regla 7). Por eso esta prueba lee el código: fuera de la
-// fábrica no admite esa escritura si no está en su lista de excepciones.
-//
-// Lo mismo vale para la fecha de salida (DT-397, ADR-129 regla 10): la escribe la baja, y la fábrica
-// la recibe en `exit.endedAt`. Un `update` suelto que la reescribe puede dejar a alguien saliendo
-// antes de su término de ingreso, como pasaba en `tests/integration/alumni.test.ts`.
-//
-// Lee todo `tests/` menos la fábrica, que es la que siembra, y las unitarias, que no tocan la base y
-// traen escrituras de muestra en sus cadenas (las de este archivo).
-//
-// Cuenta cuatro cosas. Las dos primeras son las que busca; las otras dos son lo que no se deja leer, y
-// caen igual, porque podrían ser lo mismo escrito de otra manera:
-//
-// - `INACTIVE`: el `.set({ … })` que sigue a `.update(membership)` escribe `status: "INACTIVE"`.
-// - `exitDate`: ese `.set({ … })` no toca el estado y nombra `endedAt` con algo que no es `null`: una
-//   fecha, la clave sola (`{ endedAt }`) o la clave entre comillas. Borrarla (`endedAt: null`) no
-//   cuenta: es la vuelta a activa, que no arma una salida.
-// - `unreadable`, lo que no se lee: ese `.set(` no recibe un objeto literal, trae un `...`, o le escribe a `status` algo
-//   que no es un texto entre comillas dobles (una variable, `{ status }`, una clave entre corchetes);
-//   o al `.update(membership)` no le sigue un `.set(`.
-// - `SQL`: un `update membership set …` escrito a mano que nombra `status`, o `ended_at` con algo que
-//   no es `null`, también con `only`, con un alias, con un comentario antes de la tabla o con la tabla
-//   interpolada (`update ${membership} set`). Si lo interpolado no es la tabla por ninguno de sus
-//   nombres, cae como `unreadable`.
-//
-// `membership` es la tabla de `modules/people/schema`, tomada con `@/` o con una ruta relativa, con
-// ese nombre o con el que el archivo le ponga: `membership as m` en un `import`, `membership: m` al
-// desestructurar un `import("…")`, o `espacio.membership` si toma el schema entero. No sigue a la
-// tabla por una variable ni por un parámetro (`const tabla = membership`), por un `require` ni
-// reexportada por otro archivo, ni a un `status` que llegue armado desde otra función.
-//
-// No comparte su cuenta con `npm run audit:metrics`, y por eso el lector vive acá y no en
-// `scripts/lib/test-suite-metrics.ts`.
-
-const NOT_SCANNED_DIRS = ["tests/factories/", "tests/unit/"];
+// Una membresía inactiva sale de la fábrica (`seedMemberships`) o de la baja (`endMembershipAs`):
+// un `update(membership)` suelto que escribe `status: "INACTIVE"` o una fecha de salida arma lo que
+// ninguna baja deja, y la prueba queda en verde sobre eso (ADR-128, ADR-129). Lo que el lector no
+// puede leer cae igual, pero no sigue a la tabla por una variable, un parámetro, un `require` ni
+// otro archivo que la reexporte.
 
 interface Finding {
   path: string;
@@ -49,9 +21,7 @@ interface Finding {
 
 interface Exception {
   path: string;
-  /** Cuántas escrituras de esas quedan en el archivo. */
   writes: number;
-  /** Por qué no pasan por la fábrica ni por la baja, en una frase. */
   reason: string;
 }
 
@@ -118,10 +88,8 @@ function sqlWritesExitDate(written: string): boolean {
 const PEOPLE_SCHEMA = String.raw`["'][^"'\n]*modules\/people\/schema(?:\.[cm]?[jt]s)?["']`;
 
 /**
- * Los nombres con los que el archivo tiene a mano la tabla `membership` de people, como trozos de una
- * expresión regular: el suyo; el que le ponga un `import { membership as m }` o un
- * `const { membership: m } = await import("…")`, y `espacio.membership` si toma el schema entero, con
- * `import * as espacio` o con `const espacio = await import("…")`.
+ * Trozos de expresión regular con los nombres que la tabla `membership` tiene en el archivo: el
+ * suyo, el alias que le ponga un import y `espacio.membership` si toma el schema entero.
  */
 function membershipNames(text: string): string[] {
   const names = new Set(["membership"]);
@@ -201,19 +169,12 @@ function inactiveMembershipWrites(files: TextFile[]): Finding[] {
   return found;
 }
 
-/** Los archivos de código de `tests/` menos la fábrica y las unitarias. */
-function scannedSources(): TextFile[] {
-  return sourceFiles("tests").filter(
-    ({ path }) => !NOT_SCANNED_DIRS.some((dir) => path.startsWith(dir)),
-  );
-}
-
 const sample = (text: string) => inactiveMembershipWrites([{ path: "muestra.ts", text }]);
 const writesOf = (text: string) => sample(text).map(({ write }) => write);
 
 describe("la membresía inactiva de una prueba", () => {
   it("sale de la fábrica o del comando de la baja, con su fecha de salida: fuera de la fábrica quedan solo los `update` de la lista de excepciones, ni uno más ni uno menos", () => {
-    const counts = countByKey(inactiveMembershipWrites(scannedSources()), ({ path }) => path);
+    const counts = countByKey(inactiveMembershipWrites(databaseTestFiles()), ({ path }) => path);
 
     expect(counts).toEqual(
       Object.fromEntries(EXCEPTIONS.map(({ path, writes }) => [path, writes])),
@@ -225,14 +186,12 @@ describe("la membresía inactiva de una prueba", () => {
   });
 
   it("el lector recorre las pruebas de integración, las de la E2E y sus ayudantes, y deja fuera la fábrica y las unitarias", () => {
-    const paths = scannedSources().map(({ path }) => path);
+    const paths = databaseTestFiles().map(({ path }) => path);
 
     expect(paths).toContain("tests/integration/membership-concurrency.test.ts");
     expect(paths).toContain("tests/e2e/acceso.spec.ts");
     expect(paths).toContain("tests/helpers/locks.ts");
-    expect(paths.filter((path) => NOT_SCANNED_DIRS.some((dir) => path.startsWith(dir)))).toEqual(
-      [],
-    );
+    expect(paths.filter((path) => /^tests\/(factories|unit)\//.test(path))).toEqual([]);
   });
 });
 

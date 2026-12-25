@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildIcs } from "@/modules/events/domain/ics-pure";
 import { agendaEntries } from "@/modules/participation/domain/agenda-pure";
 
-// ICS personal (ADR-038 regla 12): una entrada por ocasión y por edición con UID propio, ordenadas.
-
 describe("agendaEntries", () => {
   const base = "https://oeeafit.com";
   const host = "oeeafit.com";
@@ -61,7 +59,7 @@ describe("agendaEntries", () => {
     expect(ics).toContain("DTSTART:20260912T230000Z");
   });
 
-  // DT-129 (#164): el título y el lugar de una ocasión los escribe quien la organiza.
+  // El título y el lugar de una ocasión los escribe quien la organiza.
   it("una ocasión con un retorno de carro en el título o el lugar no mete propiedades en el calendario personal", () => {
     const entries = agendaEntries(
       [

@@ -1,0 +1,135 @@
+import type { Metadata } from "next";
+import { PlainTable } from "@/app/admin/_kit/table";
+import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
+import { requireAdminActor } from "@/modules/identity";
+import { boardSeatLabel } from "@/modules/people";
+import { BOARD_COMMITTEE_STATES, boardComposition } from "@/modules/permanence";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { Badge } from "@/shared/ui/Badge";
+import { Banner } from "@/shared/ui/Banner";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+
+// Solo ADMIN, porque lleva nombres (ADR-194); el panel de la junta (`/admin/junta`) es de agregados
+// para BOARD (ADR-036).
+
+const [title] = tList("T-5078");
+export const metadata: Metadata = { title };
+
+const STATE_TONE = {
+  OK: "success",
+  MISSING: "error",
+  NO_LEADER: "warning",
+  OTHER_LEADER: "warning",
+} as const;
+
+type Seat = Awaited<ReturnType<typeof boardComposition>>["seats"][number];
+
+function Holders({ holders }: { holders: Seat["holders"] }) {
+  const [vacant, inactive] = tList("T-5081");
+  if (holders.length === 0) {
+    return (
+      <Badge tone="error" className="whitespace-nowrap">
+        {vacant}
+      </Badge>
+    );
+  }
+  return (
+    <ul className="flex list-none flex-col gap-1 p-0">
+      {holders.map((holder) => (
+        <li key={holder.personId} className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/personas/${holder.personId}`} className="underline">
+            {holder.name}
+          </Link>
+          {holder.operational ? null : (
+            <Badge tone="warning" className="whitespace-nowrap">
+              {inactive}
+            </Badge>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SeatRow({ seat }: { seat: Seat }) {
+  const [committee] = seat.committees;
+  const name = committee ? `${committee.name} (${committee.code})` : "—";
+  return (
+    <tr className="border-borde border-t align-top">
+      <th scope="row" className="text-left">
+        {boardSeatLabel(seat.kind)}
+      </th>
+      <td>
+        <Holders holders={seat.holders} />
+      </td>
+      <td>
+        {committee?.groupId ? (
+          <Link href={`/admin/permanencia/grupos/${committee.groupId}`} className="underline">
+            {name}
+          </Link>
+        ) : (
+          name
+        )}
+      </td>
+      <td>
+        {committee?.leader ? (
+          <Link href={`/admin/personas/${committee.leader.personId}`} className="underline">
+            {committee.leader.name}
+          </Link>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td>
+        {committee ? (
+          <Badge tone={STATE_TONE[committee.state]} className="whitespace-nowrap">
+            {tLabels("T-5080", BOARD_COMMITTEE_STATES)[committee.state]}
+          </Badge>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+export default async function BoardCompositionPage({
+  searchParams,
+}: PageProps<"/admin/junta/composicion">) {
+  await requireAdminActor("/admin/junta/composicion");
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
+  const [heading, intro] = tList("T-5078");
+  const [, , one, other, upToDate, seedMissing] = tList("T-5081");
+  if (!term) {
+    return <ScreenHeader title={heading} description={t("T-827")} />;
+  }
+  const { seats, issues } = await boardComposition(term.id);
+  const missing = seats.some((seat) => seat.committees.some((item) => item.state === "MISSING"));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <ScreenHeader
+        title={heading}
+        description={intro}
+        actions={<TermFilter action="/admin/junta/composicion" term={term} terms={terms} />}
+      />
+      {issues === 0 ? (
+        <Banner tone="success" title={upToDate} />
+      ) : (
+        <Banner tone="warning" title={formatCount(issues, { one, other })}>
+          {missing ? (
+            <Link href="/admin/permanencia/grupos" className="underline">
+              {seedMissing}
+            </Link>
+          ) : null}
+        </Banner>
+      )}
+      <PlainTable label={heading} columns={tList("T-5079")}>
+        {seats.map((seat) => (
+          <SeatRow key={seat.kind} seat={seat} />
+        ))}
+      </PlainTable>
+    </div>
+  );
+}

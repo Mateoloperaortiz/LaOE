@@ -56,6 +56,8 @@
   --radius-tarjeta: 1.25rem;
   --radius-marco: 1.25rem;
   --radius-barra: 1.5rem;
+  /* Alto mínimo de un control: 44 px en Mi OE y el modo de campo; 40 px en la Operación. */
+  --alto-control: 2.75rem;
 }
 
 /* Tokens semánticos: cambian con el tema; los carteles no. */
@@ -81,10 +83,9 @@
   --color-aviso-fondo: var(--aviso-fondo);
   --color-info-fondo: var(--info-fondo);
   --color-estado-tinta: var(--estado-tinta);
-  /* Aspecto sobrio (ADR-163 reglas 4, 5 y 11): neutros nuevos, la acción, lo elegido y lo que flota. */
+  /* Aspecto sobrio (ADR-163 reglas 4, 5 y 11): neutros, la acción, lo elegido y lo que flota. */
   --color-relleno: var(--relleno);
   --color-linea-tenue: var(--linea-tenue);
-  --color-linea-campo: var(--linea-campo);
   --color-panel: var(--panel);
   --color-tinta-sobre-fondo: var(--tinta-sobre-fondo);
   --color-superficie-borde: var(--superficie-borde);
@@ -139,6 +140,8 @@
   --flota-tinta: #f6f6f6;
   --sombra-flota: 0 1px 2px rgb(0 31 62 / 0.04), 0 12px 32px rgb(0 31 62 / 0.07);
   --sombra-control: 0 1px 2px rgb(0 31 62 / 0.05), 0 6px 16px rgb(0 31 62 / 0.06);
+  --campo-borde: transparent;
+  --campo-sombra: var(--sombra-control);
   /* Fondo: del azul claro al papel, con cierre crema. La Operación cambia los tonos del medio. */
   --sobrio-desde: #dce6f4;
   --sobrio-medio-1: #edf1f6;
@@ -197,6 +200,8 @@
     --flota-tinta: #f6f6f6;
     --sombra-flota: none;
     --sombra-control: none;
+    --campo-borde: #24456a;
+    --campo-sombra: none;
     --sobrio-desde: #03203e;
     --sobrio-medio-1: #001a35;
     --sobrio-medio-2: #001a35;
@@ -248,6 +253,8 @@
   --flota-tinta: #f6f6f6;
   --sombra-flota: none;
   --sombra-control: none;
+  --campo-borde: #24456a;
+  --campo-sombra: none;
   --sobrio-desde: #03203e;
   --sobrio-medio-1: #001a35;
   --sobrio-medio-2: #001a35;
@@ -324,8 +331,7 @@
 }
 
 /* Títulos de la capa funcional (ADR-158 regla 2), con los pesos del aspecto sobrio: ninguno pasa de 600
-   (ADR-163 regla 3). Le ganan a la regla de base de h1 y h2, que sigue igual hasta que el marco nuevo
-   salga detrás de la bandera; así ninguna pantalla vieja cambia antes de tiempo. */
+   (ADR-163 regla 3). Le ganan a la regla de base de h1 y h2. */
 @utility titulo-pantalla {
   font-family: var(--font-sans);
   font-size: var(--text-pantalla);
@@ -410,6 +416,27 @@
   box-shadow: var(--sombra-control);
 }
 
+/* Campo de formulario (ADR-163 regla 6): superficie, borde del área y sombra del área. Un
+   campo con error lleva el borde de error en los dos temas. */
+@utility campo {
+  min-height: var(--alto-control);
+  border: 1px solid var(--campo-borde);
+  border-radius: var(--radius-control);
+  background-color: var(--superficie);
+  box-shadow: var(--campo-sombra);
+  color: var(--tinta);
+  &::placeholder {
+    color: var(--tinta-secundaria);
+  }
+  &[aria-invalid="true"] {
+    border: 2px solid var(--error);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
 /* Superficie navy que flota: barras de acción y avisos (ADR-163 reglas 8 y 11). */
 @utility superficie-flotante {
   border: 1px solid var(--flota-linea);
@@ -432,6 +459,9 @@
   --text-secundario--line-height: 1.125rem;
   --radius-control: 0.625rem;
   --radius-tarjeta: 1rem;
+  --alto-control: 2.5rem;
+  --campo-borde: var(--linea-campo);
+  --campo-sombra: none;
   --sobrio-medio-1: var(--sobrio-medio-1-escritorio);
   --sobrio-medio-2: var(--sobrio-medio-2-escritorio);
   --sobrio-angulo: 155deg;
@@ -537,7 +567,7 @@
   --cartel-fondo: var(--color-oe-navy);
   --cartel-tinta: var(--color-oe-paper);
   --cartel-grano: var(--grano-claro);
-  /* En oscuro el fondo también es navy: el borde del tema recorta el cartel (revisión de la fase 3). */
+  /* En oscuro el fondo también es navy: el borde del tema recorta el cartel. */
   border: 1px solid transparent;
 }
 @media (prefers-color-scheme: dark) {
@@ -601,6 +631,17 @@
     0.06em 0.06em 0 var(--color-oe-navy),
     0.08em 0.08em 0 var(--color-oe-navy);
   animation: sello-entra 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* La hoja inferior sube desde abajo; con movimiento reducido no se anima (BottomSheet). */
+@keyframes hoja-sube {
+  from {
+    transform: translateY(1rem);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 @keyframes sello-entra {
   from {
@@ -715,4 +756,14 @@
     animation: none;
     transition: none;
   }
+}
+
+/* Suspende las transiciones del documento mientras cambia el tema para que ningún color quede a
+   medio camino entre claro y oscuro; ThemeToggle las devuelve apenas asienta el estilo nuevo. */
+:root[data-theme-changing],
+:root[data-theme-changing] *,
+:root[data-theme-changing] *::before,
+:root[data-theme-changing] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: debe suspender cualquier transición del documento, incluidas las reglas de hojas de área. */
+  transition: none !important;
 }

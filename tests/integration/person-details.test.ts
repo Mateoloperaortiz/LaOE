@@ -1,23 +1,18 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import {
+  anonymizePersonAs,
+  createPersonAs,
+  requestDeletionAs,
+  updateOwnContactAs,
+  updatePersonAs,
+} from "@/modules/people";
 import { peopleResource } from "@/modules/people/admin";
 import { listDirectory, listInternalRoster } from "@/modules/people/domain/directory";
-import { anonymizePerson } from "@/modules/people/domain/membership";
-import {
-  collectPersonalData,
-  ownContactSchema,
-  requestDeletion,
-  updateOwnContact,
-} from "@/modules/people/domain/own-data";
-import {
-  createPerson,
-  getPersonRecord,
-  listPeople,
-  personInputSchema,
-  updatePerson,
-} from "@/modules/people/domain/persons";
+import { collectPersonalData, ownContactSchema } from "@/modules/people/domain/own-data";
+import { getPersonRecord, listPeople, personInputSchema } from "@/modules/people/domain/persons";
 import { person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
@@ -36,42 +31,30 @@ const basics = {
   email: "datos.sinteticos@eafit.edu.co",
   kind: "STUDENT" as const,
 };
+const noDetails = { documentType: null, documentNumber: null, epikId: null, birthDate: null };
 
 describe("datos privados del integrante", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("conserva campos omitidos al editar, actualiza uno y permite el borrado explícito", async () => {
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createPerson(ctx, { ...basics, ...details }),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updatePerson(ctx, id, { ...basics, program: "Derecho" }),
-    );
+    const { id } = await createPersonAs(SYSTEM_ACTOR, { ...basics, ...details });
+    await updatePersonAs(SYSTEM_ACTOR, id, { ...basics, program: "Derecho" });
     expect(await getPersonRecord(id)).toMatchObject({ ...details, program: "Derecho" });
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updatePerson(ctx, id, { ...basics, epikId: "00012345" }),
-    );
+    await updatePersonAs(SYSTEM_ACTOR, id, { ...basics, epikId: "00012345" });
     expect(await getPersonRecord(id)).toMatchObject({ ...details, epikId: "00012345" });
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      updatePerson(
-        ctx,
-        id,
-        personInputSchema.parse({
-          ...basics,
-          documentType: "",
-          documentNumber: "",
-          epikId: "",
-          birthDate: "",
-        }),
-      ),
+    await updatePersonAs(
+      SYSTEM_ACTOR,
+      id,
+      personInputSchema.parse({
+        ...basics,
+        documentType: "",
+        documentNumber: "",
+        epikId: "",
+        birthDate: "",
+      }),
     );
-    expect(await getPersonRecord(id)).toMatchObject({
-      documentType: null,
-      documentNumber: null,
-      epikId: null,
-      birthDate: null,
-    });
+    expect(await getPersonRecord(id)).toMatchObject(noDetails);
   });
 
   it("incluye datos en el export propio y ADMIN, conserva los datos al editar contacto y no los filtra al directorio", async () => {
@@ -79,25 +62,23 @@ describe("datos privados del integrante", () => {
     const committeeId = await seedCommittee("privado");
     const id = await seedMember(basics.email, basics);
     await seedCommitteeMembership(id, committeeId, termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) => updatePerson(ctx, id, { ...basics, ...details }));
-    await runCommand({ personId: id, ip: null }, (ctx) =>
-      updateOwnContact(
-        ctx,
-        id,
-        ownContactSchema.parse({
-          phone: "3001234567",
-          personalEmail: "sintetica@example.com",
-          documentNumber: "NO-DEBE-CAMBIAR",
-          documentType: "CE",
-          epikId: "NO-DEBE-CAMBIAR",
-          birthDate: "1990-01-01",
-        }),
-      ),
+    await updatePersonAs(SYSTEM_ACTOR, id, { ...basics, ...details });
+    await updateOwnContactAs(
+      { personId: id, ip: null },
+      ownContactSchema.parse({
+        cardUid: "00 11 22 33",
+        phone: "3001234567",
+        personalEmail: "sintetica@example.com",
+        documentNumber: "NO-DEBE-CAMBIAR",
+        documentType: "CE",
+        epikId: "NO-DEBE-CAMBIAR",
+        birthDate: "1990-01-01",
+      }),
     );
     expect((await collectPersonalData(id))?.person).toMatchObject(details);
-    const admin = await listPeople({ q: "", personIds: [id], page: 1, pageSize: 1 });
-    expect(admin.rows[0]).toMatchObject(details);
-    const row = admin.rows[0];
+    const listed = await listPeople({ q: "", personIds: [id], page: 1, pageSize: 1 });
+    expect(listed.rows[0]).toMatchObject(details);
+    const row = listed.rows[0];
     expect(row).toBeDefined();
     if (!row) throw new Error("No se encontró la persona sintética");
     expect(peopleResource.exportRow(row)).toMatchObject({
@@ -119,26 +100,16 @@ describe("datos privados del integrante", () => {
 
   it("anonimiza los cuatro campos y elimina su contenido de la auditoría", async () => {
     const id = await seedMember(basics.email, basics);
-    await runCommand(SYSTEM_ACTOR, (ctx) => updatePerson(ctx, id, { ...basics, ...details }));
-    await runCommand({ personId: id, ip: null }, (ctx) => requestDeletion(ctx, id));
-    await runCommand(SYSTEM_ACTOR, (ctx) => anonymizePerson(ctx, id));
+    await updatePersonAs(SYSTEM_ACTOR, id, { ...basics, ...details });
+    await requestDeletionAs({ personId: id, ip: null });
+    await anonymizePersonAs(SYSTEM_ACTOR, id);
     const [row] = await getDb().select().from(person).where(eq(person.id, id));
-    expect(row).toMatchObject({
-      documentType: null,
-      documentNumber: null,
-      epikId: null,
-      birthDate: null,
-    });
+    expect(row).toMatchObject(noDetails);
     const audits = await getDb().select().from(auditLog).where(eq(auditLog.entityId, id));
     const serialized = JSON.stringify(audits);
     for (const value of [details.documentNumber, details.epikId, details.birthDate]) {
       expect(serialized).not.toContain(value);
     }
-    expect((await collectPersonalData(id))?.person).toMatchObject({
-      documentType: null,
-      documentNumber: null,
-      epikId: null,
-      birthDate: null,
-    });
+    expect((await collectPersonalData(id))?.person).toMatchObject(noDetails);
   });
 });

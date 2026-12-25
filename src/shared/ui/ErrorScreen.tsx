@@ -1,32 +1,42 @@
 "use client";
 
 import { t } from "@/shared/copy/client";
+import { Button } from "@/shared/ui/Button";
+import { ErrorState } from "@/shared/ui/States";
 
-// Lo que dice la pantalla de error (T-033): qué pasó y qué hacer; nunca "¡OE OE OE!" en errores. La
-// pintan la raíz y cada área (ADR-122 regla 19), así que el texto está en un solo sitio. Qué dice y a
-// quién avisa es la decisión abierta 42.
-export function ErrorScreen({ reset }: { reset: () => void }) {
+type ErrorScreenProps = {
+  reset: () => void;
+  /** El área solo cambia el tamaño del botón: 44 px en Mi OE y fuera de las áreas, 40 en la Operación. */
+  area?: "mi-oe" | "operation";
+};
+
+// Lo que dice la pantalla de error (T-033), en la raíz y en cada área (ADR-122); nunca "¡OE OE
+// OE!". Qué dice y a quién avisa es la decisión abierta 42. La primera oración es el título; el
+// resto, la explicación.
+export function ErrorScreen({ reset, area = "mi-oe" }: ErrorScreenProps) {
   const [headline, ...rest] = t("T-033").split(". ");
   return (
-    <>
-      <h1 className="text-display-lg">{headline}.</h1>
-      <p className="text-lg">{rest.join(". ")}</p>
-      <button type="button" onClick={reset} className="boton-secundario">
-        {t("T-230")}
-      </button>
-    </>
+    <ErrorState
+      title={`${headline}.`}
+      titleAs="h1"
+      description={rest.join(". ")}
+      action={
+        <Button variant="secondary" area={area} onClick={reset}>
+          {t("T-230")}
+        </Button>
+      }
+    />
   );
 }
 
 /**
- * La pantalla de error de un área (/admin, /app; ADR-123 regla 21). Next la pinta dentro del layout
- * del área, así que su navegación sigue en su sitio y no lleva contenedor principal propio: ya lo abre
- * el shell del área.
+ * La pantalla de error de un área (/admin, /app). Next la pinta dentro del layout del área, así que
+ * no lleva contenedor principal propio.
  */
-export function AreaErrorScreen({ reset }: { reset: () => void }) {
+export function AreaErrorScreen({ reset, area = "mi-oe" }: ErrorScreenProps) {
   return (
-    <div className="flex max-w-2xl flex-col items-start gap-6 py-8">
-      <ErrorScreen reset={reset} />
+    <div className="max-w-2xl py-2">
+      <ErrorScreen reset={reset} area={area} />
     </div>
   );
 }

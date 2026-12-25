@@ -1,28 +1,28 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
   applyRosterImportAs,
   changeMembershipStatusAs,
-  createRosterPreviewAs,
   reactivateMembershipAs,
 } from "@/modules/people";
-import { membership, person } from "@/modules/people/schema";
+import { membership } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedTerm } from "../factories";
-import { holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
+import { firstThenSecond, holdPerson, outcome, rejectionsOf } from "../helpers/locks";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
 import { truncateAll } from "./db";
 
-// ADR-120 regla 3, los otros dos caminos del ciclo de membresía: cambiar el estado y reactivar hacen
-// cola detrás de una importación del roster que ya pasó por la persona, igual que anonimizar y dar de
-// baja (`roster-anonymize-locks.test.ts`). Deciden con lo que la importación confirmó, y ninguno
-// responde con un error sin traducir.
+// Cambiar el estado y reactivar hacen cola detrás de una importación del roster que ya pasó por la
+// persona, igual que anonimizar y dar de baja (`roster-anonymize-locks.test.ts`), y deciden con lo
+// que la importación confirmó (ADR-120).
 
-const SALE = "prueba.sale@eafit.edu.co";
-const SIGUE = "prueba.sigue@eafit.edu.co";
+const LEAVING_EMAIL = "prueba.sale@eafit.edu.co";
+const STAYING_EMAIL = "prueba.sigue@eafit.edu.co";
 
-async function estadoDe(personId: string) {
+async function statusOf(personId: string) {
   const [row] = await getDb()
     .select({ status: membership.status })
     .from(membership)
@@ -31,40 +31,26 @@ async function estadoDe(personId: string) {
 }
 
 /** El roster ya dio de baja a la persona y espera la fila siguiente; el comando llega detrás. */
-async function detrasDeLaImportacion(
+async function behindTheImport(
   command: (admin: { personId: string; ip: null }, personId: string) => Promise<unknown>,
 ) {
   const termId = await seedTerm();
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  const sale = await seedMember(SALE);
-  const sigue = await seedMember(SIGUE);
-  const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${SALE};Retirado`, `${SIGUE};Activo`].join("\r\n")}\r\n`,
-  );
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
+  const leaving = await seedMember(LEAVING_EMAIL);
+  const staying = await seedMember(STAYING_EMAIL);
+  const { jobId } = await previewRoster(
+    admin.personId,
     termId,
-  });
+    rosterCsv([`${LEAVING_EMAIL};Retirado`, `${STAYING_EMAIL};Activo`], "CORREO;ESTADO"),
+  );
   // La importación es una sola transacción: da de baja a la primera persona y se queda esperando la
   // fila de la segunda, que alguien retiene, con el candado del ciclo de la primera todavía tomado.
-  const held = await holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, sigue)).for("update"),
+  const results = await firstThenSecond(
+    await holdPerson(staying),
+    () => applyRosterImportAs(admin, jobId),
+    () => command(admin, leaving),
   );
-  let results: PromiseSettledResult<unknown>[];
-  try {
-    const importing = applyRosterImportAs(admin, jobId);
-    await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-    const acting = command(admin, sale);
-    await vi.waitFor(async () => expect(await waitingForLock()).toBe(2), { timeout: 5_000 });
-    held.release();
-    results = await Promise.allSettled([importing, acting]);
-  } finally {
-    held.release();
-    await held.done;
-  }
-  return { results, sale };
+  return { results, leaving };
 }
 
 describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja", () => {
@@ -72,23 +58,23 @@ describe("cambiar el estado o reactivar a quien el roster acaba de dar de baja",
   afterAll(() => closeDb());
 
   it("el cambio de estado que llega detrás responde, con un error de dominio, que esa persona ya está de baja", async () => {
-    const { results, sale } = await detrasDeLaImportacion((admin, personId) =>
+    const { results, leaving } = await behindTheImport((admin, personId) =>
       changeMembershipStatusAs(admin, personId, { to: "HONORARY", reason: "Pasa a honoraria" }),
     );
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
-    const [, rejected] = results as [unknown, PromiseRejectedResult];
-    expect(rejected.reason).toBeInstanceOf(DomainError);
-    expect((rejected.reason as Error).message).toBe(t("T-3258"));
-    expect(await estadoDe(sale)).toBe("INACTIVE");
+    const [error] = rejectionsOf(results);
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error).toMatchObject({ message: t("T-3258") });
+    expect(await statusOf(leaving)).toBe("INACTIVE");
   });
 
   it("la reactivación que llega detrás la deja activa, sin error", async () => {
-    const { results, sale } = await detrasDeLaImportacion((admin, personId) =>
+    const { results, leaving } = await behindTheImport((admin, personId) =>
       reactivateMembershipAs(admin, personId, { reason: "Vuelve" }),
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await estadoDe(sale)).toBe("ACTIVE");
+    expect(await statusOf(leaving)).toBe("ACTIVE");
   });
 });

@@ -1,0 +1,270 @@
+import { createId } from "@paralleldrive/cuid2";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { closeDb, getDb } from "@/db/client";
+import {
+  decideBudgetApprovalAs,
+  getBudgetSummary,
+  pendingBudgetApprovals,
+  recordPurchasePaymentAs,
+  requestBudgetDraftApprovalAs,
+  requestPurchaseAs,
+  requestTransferAs,
+} from "@/modules/finance";
+import {
+  approveBudgetAs,
+  createBudgetAs,
+  openBudgetAs,
+  setBudgetLinesAs,
+  updateBudgetAs,
+} from "@/modules/finance/domain/budgets";
+import { submitPrerequestAs } from "@/modules/finance/domain/movements";
+import { person } from "@/modules/people/schema";
+import { t } from "@/shared/copy";
+import {
+  seedAppointment,
+  seedApprovedBudgetEvent,
+  seedCommittee,
+  seedMember,
+  seedTerm,
+} from "../factories";
+import { seedAppointee } from "../factories/appointee";
+import { openDraftBudget } from "../factories/open-budget";
+import { onlyDecidedBy } from "../helpers/decided-by";
+import { requestedNotices } from "../helpers/records";
+import { truncateAll } from "./db";
+
+const now = new Date("2026-09-13T15:00:00Z");
+const vpOnly = onlyDecidedBy("VP_FINANCE");
+
+async function fixture() {
+  const termId = await seedTerm("2026-2");
+  const committeeId = await seedCommittee("teatro", "Teatro");
+  const actor = { personId: await seedMember("finanzas@eafit.edu.co"), ip: null };
+  const vp = { personId: await seedMember("vpfin@eafit.edu.co"), ip: null };
+  const presidentId = await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT");
+  return { termId, committeeId, actor, vp, president: { personId: presidentId, ip: null } };
+}
+describe("avales de la VP Financiera", () => {
+  beforeEach(truncateAll);
+  afterAll(closeDb);
+  it("hasta la compra de un centavo necesita el aval de la VP antes de registrar el pago", async () => {
+    const f = await fixture();
+    await seedAppointment(f.vp.personId, f.termId, "VP_FINANCE");
+    const scope = { committeeId: f.committeeId };
+    const { id: budgetId } = await createBudgetAs(f.actor, { ...scope, year: 2026 });
+    const [lineId] = await openDraftBudget(
+      budgetId,
+      [{ name: "Escenario", assigned: 50 }],
+      f.actor,
+    );
+    await submitPrerequestAs(f.actor, { budgetId, month: "2026-09" }, scope);
+    const input = {
+      requestId: createId(),
+      budgetId,
+      lineId,
+      plannedOn: "2026-09-13",
+      amount: 0.01,
+      description: "Cinta de muestra",
+      supplier: "Proveedor de prueba",
+    };
+    const [req, resent] = await Promise.all([
+      requestPurchaseAs(f.actor, input, scope, now),
+      requestPurchaseAs(f.actor, input, scope, now),
+    ]);
+    expect(resent.id).toBe(req.id);
+    const payment = { budgetId, purchaseId: req.id, paidOn: "2026-09-13" };
+    await expect(recordPurchasePaymentAs(f.actor, payment, scope, now)).rejects.toThrow(
+      t("T-5167"),
+    );
+    const other = await requestPurchaseAs(f.actor, { ...input, requestId: createId() }, scope, now);
+    expect(other.id).not.toBe(req.id);
+    await decideBudgetApprovalAs(
+      f.vp,
+      other.id,
+      { decision: "REJECTED", note: "Se canceló la segunda compra" },
+      now,
+    );
+    await expect(
+      recordPurchasePaymentAs(f.actor, { ...payment, purchaseId: other.id }, scope, now),
+    ).rejects.toThrow(t("T-5167"));
+    await expect(
+      decideBudgetApprovalAs(f.president, req.id, { decision: "APPROVED" }, now),
+    ).rejects.toThrow(vpOnly);
+    await decideBudgetApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now);
+    await expect(
+      recordPurchasePaymentAs(f.actor, payment, { committeeId: "otro-comite" }, now),
+    ).rejects.toThrow(t("T-032"));
+    for (const paidOn of ["2026-09-12", "2026-09-14"])
+      await expect(
+        recordPurchasePaymentAs(f.actor, { ...payment, paidOn }, scope, now),
+      ).rejects.toThrow(t("T-5168"));
+    await expect(
+      recordPurchasePaymentAs(
+        f.actor,
+        { ...payment, paidOn: "2026-10-01" },
+        scope,
+        new Date("2026-10-01T15:00:00Z"),
+      ),
+    ).rejects.toThrow(t("T-2292", { mes: "2026-10" }));
+    expect((await getBudgetSummary(budgetId))?.expenses).toHaveLength(0);
+    const [paid, retry] = await Promise.all([
+      recordPurchasePaymentAs(f.actor, payment, scope, now),
+      recordPurchasePaymentAs(f.actor, payment, scope, now),
+    ]);
+    expect(retry.id).toBe(paid.id);
+    const summary = await getBudgetSummary(budgetId);
+    expect(summary?.expenses).toMatchObject([
+      { id: paid.id, amount: 0.01, supplier: input.supplier },
+    ]);
+    expect(summary?.totals.available).toBe(49.99);
+    const [decider] = await getDb()
+      .select({ fullName: person.fullName })
+      .from(person)
+      .where(eq(person.id, f.vp.personId));
+    expect(summary?.budgetApprovals.find((r) => r.id === req.id)).toMatchObject({
+      expenseId: paid.id,
+      decidedById: f.vp.personId,
+      decidedByName: decider?.fullName,
+      decidedAs: "HOLDER",
+      decidedAt: now,
+    });
+    expect(await requestPurchaseAs(f.actor, input, scope, now)).toEqual(req);
+    await expect(requestPurchaseAs(f.actor, { ...input, amount: 3 }, scope, now)).rejects.toThrow(
+      t("T-5169"),
+    );
+  });
+  it("revalida el saldo bajo candado y aplica una sola vez el traslado que la VP aprueba", async () => {
+    const f = await fixture();
+    await seedAppointment(f.vp.personId, f.termId, "VP_FINANCE");
+    const { id } = await createBudgetAs(f.actor, { committeeId: f.committeeId, year: 2026 });
+    const [fromLineId, toLineId] = await openDraftBudget(
+      id,
+      [
+        { name: "Luces", assigned: 100 },
+        { name: "Sonido", assigned: 20 },
+      ],
+      f.actor,
+    );
+    const event = await seedApprovedBudgetEvent({
+      title: "Obra",
+      committeeId: f.committeeId,
+      budgetId: id,
+      eventOn: "2026-09-30",
+      decidedAt: now,
+    });
+    const ask = (reason: string) =>
+      requestTransferAs(
+        f.actor,
+        {
+          budgetId: id,
+          fromLineId,
+          toLineId,
+          amount: 80,
+          reason,
+          approvalId: event.id,
+        },
+        { committeeId: f.committeeId },
+        now,
+      );
+    const [a, again, b] = await Promise.all([
+      ask("Primer ensayo"),
+      ask("Primer ensayo"),
+      ask("Segundo ensayo"),
+    ]);
+    expect(again.id).toBe(a.id);
+    expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
+    await expect(
+      decideBudgetApprovalAs(f.president, a.id, { decision: "APPROVED" }, now),
+    ).rejects.toThrow(vpOnly);
+    const decisions = await Promise.allSettled(
+      [a, b].map((req) => decideBudgetApprovalAs(f.vp, req.id, { decision: "APPROVED" }, now)),
+    );
+    expect(decisions.filter((d) => d.status === "fulfilled")).toHaveLength(1);
+    const current = await getBudgetSummary(id);
+    expect(current?.lines.map((l) => l.available)).toEqual([20, 100]);
+    expect(current?.transfers).toHaveLength(1);
+    const approved = current?.budgetApprovals.find((r) => r.status === "APPROVED");
+    expect(approved).toMatchObject({
+      decidedAs: "HOLDER",
+      decidedById: f.vp.personId,
+      transferId: current?.transfers[0]?.id,
+    });
+    const [pending] = await pendingBudgetApprovals();
+    if (!approved || !pending) throw new Error("Faltan decisiones");
+    await expect(
+      decideBudgetApprovalAs(f.vp, approved.id, { decision: "APPROVED" }, now),
+    ).rejects.toThrow(t("T-2296"));
+    await decideBudgetApprovalAs(
+      f.vp,
+      pending.id,
+      { decision: "REJECTED", note: "Saldo insuficiente" },
+      now,
+    );
+    const notices = await requestedNotices();
+    expect(notices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ recipients: [{ personId: f.vp.personId }] }),
+        expect.objectContaining({ recipients: [{ personId: f.actor.personId }] }),
+      ]),
+    );
+  });
+  it("el extraordinario conserva las dos aprobaciones, el motivo y la propuesta de cada solicitud", async () => {
+    const f = await fixture();
+    const values = {
+      committeeId: f.committeeId,
+      year: 2026,
+      kind: "EXTRAORDINARY" as const,
+      title: "Función adicional",
+      submittedOn: "2026-09-11",
+    };
+    const { id } = await createBudgetAs(f.actor, values);
+    const ask = () =>
+      requestBudgetDraftApprovalAs(f.actor, id, { committeeId: f.committeeId }, now);
+    await expect(ask()).rejects.toThrow(t("T-2291"));
+    await setBudgetLinesAs(f.actor, id, { lines: [{ name: "Teatro", assigned: 500 }] });
+    await expect(
+      approveBudgetAs(f.actor, id, { approver: "VP_FINANCE", on: "2026-09-11" }),
+    ).rejects.toThrow(t("T-5163"));
+    const [a, b] = await Promise.all([ask(), ask()]);
+    expect(b.id).toBe(a.id);
+    await expect(
+      decideBudgetApprovalAs(f.actor, a.id, { decision: "APPROVED" }, now),
+    ).rejects.toThrow(vpOnly);
+    await expect(
+      updateBudgetAs(f.actor, id, { ...values, title: "Otra propuesta" }),
+    ).rejects.toThrow(t("T-5161"));
+    await expect(
+      decideBudgetApprovalAs(f.president, a.id, { decision: "REJECTED" }, now),
+    ).rejects.toThrow(t("T-5087"));
+    await decideBudgetApprovalAs(
+      f.president,
+      a.id,
+      { decision: "REJECTED", note: "Falta cotización" },
+      now,
+    );
+    const again = await ask();
+    expect(again.id).not.toBe(a.id);
+    await decideBudgetApprovalAs(f.president, again.id, { decision: "APPROVED" }, now);
+    await expect(openBudgetAs(f.actor, id)).rejects.toThrow(t("T-2290"));
+    await approveBudgetAs(f.actor, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-09-14" });
+    await updateBudgetAs(f.actor, id, { ...values, title: "Segunda función" });
+    expect((await getBudgetSummary(id))?.budget.vpFinanceApprovedOn).toBeNull();
+    const last = await ask();
+    await decideBudgetApprovalAs(f.president, last.id, { decision: "APPROVED" }, now);
+    await openBudgetAs(f.actor, id);
+    await expect(
+      setBudgetLinesAs(f.actor, id, { lines: [{ name: "Teatro", assigned: 1500 }] }),
+    ).rejects.toThrow(t("T-5164"));
+    const summary = await getBudgetSummary(id);
+    expect(summary?.budget).toMatchObject({
+      status: "OPEN",
+      vpFinanceApprovedOn: "2026-09-13",
+      studentDevelopmentApprovedOn: "2026-09-14",
+    });
+    expect(summary?.budgetApprovals.find((r) => r.id === again.id)).toMatchObject({
+      decidedAs: "PRESIDENCY",
+      proposal: { title: "Función adicional" },
+    });
+  });
+});

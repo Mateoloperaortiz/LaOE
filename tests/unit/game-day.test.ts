@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { dayKeyFor, nextDayAt } from "@/modules/participation/domain/gamification-pure";
-import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
+import {
+  GAMES_FIRST_DAY,
+  gameEditionFor,
+  nextDayAt,
+} from "@/modules/participation/domain/gamification-pure";
+import { APP_TIME_ZONE, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 
-// DT-010: los juegos traían dos cálculos del día civil y dos de «cuándo empieza el siguiente». Esta
-// propiedad los compara sobre un año de instantes y en cada medianoche de Colombia: es la que permitió
-// dejar uno solo, y la que avisa si la zona de la app deja de ser UTC−5 todo el año.
-//
-// Desde el ciclo 7 (ADR-119 regla 6) el código solo tiene el cálculo por zona. La resta fija que traían
-// Wordle y Panal quedó acá, copiada tal cual de `wordleDay` y `nextWordleAt`, como referencia.
+// El día de los juegos y «cuándo empieza el siguiente» se calculan por la zona de la app (ADR-119).
+// Acá se comparan con la resta fija de cinco horas, sobre un año de instantes y en cada medianoche de
+// Colombia: avisa si la zona deja de ser UTC−5 todo el año.
 
 /** El día por la resta fija de cinco horas (la referencia) y el día por la zona (el del código). */
 const dayByFixedOffset = (at: Date): string =>
@@ -98,9 +99,8 @@ describe("el día civil de los juegos", () => {
     expect(wrong).toEqual([]);
   });
 
-  // DT-270: las pantallas del Wordle y del Panal anclaban el día de la partida al mediodía con el
-  // desfase escrito a mano (`T12:00:00-05:00`) para mostrarlo como fecha. El mediodía de la zona es el
-  // mismo instante, y con él la fecha que se muestra es la del día de la partida.
+  // Para mostrar el día de una partida como fecha se lo ancla al mediodía de la zona: tiene que ser el
+  // mismo instante que con el desfase fijo, y la fecha que se muestra, la de ese día.
   it("el mediodía con que las pantallas muestran el día es el mismo por el desfase fijo y por la zona", () => {
     const shown = new Intl.DateTimeFormat("es-CO", {
       timeZone: APP_TIME_ZONE,
@@ -121,5 +121,26 @@ describe("el día civil de los juegos", () => {
       })
       .filter((item) => !item.same || !item.shown);
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("gameEditionFor: el número de edición de los juegos del día (plan maestro §4.2)", () => {
+  it("el día en que abrió la biblioteca es la edición 1 y cada día suma una", () => {
+    expect(gameEditionFor(GAMES_FIRST_DAY)).toBe(1);
+    expect(gameEditionFor("2026-09-19")).toBe(2);
+    expect(gameEditionFor("2026-10-18")).toBe(31);
+  });
+
+  it("cruza el cambio de año y de mes sin saltarse ni repetir un número", () => {
+    const days: string[] = [];
+    for (let at = Date.parse("2026-12-25T00:00:00Z"); days.length < 14; at += 86_400_000) {
+      days.push(new Date(at).toISOString().slice(0, 10));
+    }
+    const editions = days.map(gameEditionFor);
+    expect(editions.slice(1).map((n, i) => n - (editions[i] ?? 0))).toEqual(new Array(13).fill(1));
+  });
+
+  it("un día anterior a la biblioteca no tiene edición", () => {
+    expect(gameEditionFor("2026-09-17")).toBe(0);
   });
 });

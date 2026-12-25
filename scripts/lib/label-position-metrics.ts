@@ -1,20 +1,10 @@
 import ts from "typescript";
-import type { TextFile } from "./test-suite-metrics";
+import { lineOf, nodesIn, parse, type TextFile, unwrap } from "./ts-source";
 
-// Las lecturas por posición de una lista del catálogo de textos (spec #242, ADR-126 regla 11): la
-// etiqueta de un valor de un enum se lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las
-// formas viejas, que emparejan dos secuencias por su posición. Lo comparten la prueba
-// `tests/unit/label-positions.test.ts`, que las compara con su lista de excepciones, y la fila de
-// `npm run audit:metrics`. Solo lee texto, archivo por archivo y sin tipos: quien llama decide qué
-// archivos le pasa.
-//
-// Qué es una lista del catálogo, para lo que sigue: una llamada a `tList(…)`, se importe con el nombre
-// que se importe; lo que sale de ella con un método que devuelve otra lista (`map`, `slice`, `filter`,
-// `concat`, `toSorted`, `toReversed`, `sort`, `reverse`), con `[...lista]` o con `Array.from(lista)`;
-// una variable del archivo que guarda una de esas, al nacer o después; o la propiedad de un objeto
-// literal del archivo que la guarda, leída con punto o desestructurada. Una lista que llega por
-// parámetro o por props no se sigue, ni un `tList` envuelto en una función propia: de la primera no
-// se sabe si es del catálogo, y por eso su recorrido tiene forma y cuenta propias (`paramTraversal`).
+// Las lecturas por posición de una lista del catálogo de textos (ADR-126): la etiqueta de un valor se
+// lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas que emparejan dos secuencias por
+// su posición. Lee texto archivo por archivo, sin tipos: una lista que llega por parámetro o un `tList`
+// envuelto en una función propia no se siguen.
 
 /**
  * - `indexOf`: el subíndice trae un `indexOf` o un `findIndex` (`lista[ENUM.indexOf(valor)]`).
@@ -25,7 +15,7 @@ import type { TextFile } from "./test-suite-metrics";
  * - `computedIndex`: cualquier otro subíndice que no sea un número escrito, sobre una lista del catálogo.
  * - `recordByNumber`: un número escrito de subíndice de un `Record` de `tLabels`, que da `undefined`.
  * - `paramTraversal`: en un `.tsx`, el índice de un recorrido lee una lista que llega por parámetro o
- *   por props mientras recorre otra secuencia (ADR-128 regla 10). Sin tipos no se sabe si es una lista
+ *   por props mientras recorre otra secuencia (ADR-128). Sin tipos no se sabe si es una lista
  *   de textos: por eso no suma a `traversal`, que es solo de listas del catálogo.
  */
 export const POSITIONAL_FORMS = [
@@ -71,10 +61,10 @@ const LIST_METHODS = new Set([
   "reverse",
 ]);
 /** Las funciones del catálogo: reciben una lista o un código y no emparejan por su cuenta. */
-const CATALOG = new Set(["t", "tList", "tLabels", "pairCopyLabels", "labelsFromProps"]);
-const RECORDS = new Set(["tLabels", "labelsFromProps"]);
+const CATALOG_FUNCTIONS = new Set(["t", "tList", "tLabels", "pairCopyLabels", "labelsFromProps"]);
+const RECORD_FUNCTIONS = new Set(["tLabels", "labelsFromProps"]);
 /** Hasta dónde se sigue una variable que guarda otra. */
-const DEPTH = 4;
+const MAX_DEPTH = 4;
 
 type Origin = "literal" | "search" | "stored" | "traversal" | "positions" | "param" | "other";
 
@@ -95,14 +85,14 @@ function isSource(file: TextFile): boolean {
   return /\.tsx?$/.test(file.path) && !file.path.endsWith(".generated.ts");
 }
 
-function parse(file: TextFile): ts.SourceFile {
-  return ts.createSourceFile(
-    file.path,
-    file.text,
-    ts.ScriptTarget.ES2022,
-    true,
-    file.path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+function firstFound<T>(items: Iterable<T>, find: (item: T) => ts.Node | undefined) {
+  for (const item of items) {
+    const found = find(item);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
 }
 
 const ALIASES = new WeakMap<ts.SourceFile, Map<string, string>>();
@@ -133,19 +123,6 @@ function importedName(identifier: ts.Identifier): string {
   return aliases.get(identifier.text) ?? identifier.text;
 }
 
-function unwrap(node: ts.Expression): ts.Expression {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isAsExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isNonNullExpression(current)
-  ) {
-    current = current.expression;
-  }
-  return current;
-}
-
 function isFunction(node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
@@ -155,25 +132,13 @@ function bound(pattern: ts.BindingName, name: string, owner: ts.Node): ts.Node |
   if (ts.isIdentifier(pattern)) {
     return pattern.text === name ? owner : undefined;
   }
-  for (const element of pattern.elements) {
-    if (ts.isBindingElement(element)) {
-      const found = bound(element.name, name, element);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
+  return firstFound<ts.ArrayBindingElement>(pattern.elements, (element) =>
+    ts.isBindingElement(element) ? bound(element.name, name, element) : undefined,
+  );
 }
 
 function declaredIn(list: ts.VariableDeclarationList, name: string): ts.Node | undefined {
-  for (const declaration of list.declarations) {
-    const found = bound(declaration.name, name, declaration);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
+  return firstFound(list.declarations, (declaration) => bound(declaration.name, name, declaration));
 }
 
 function importedAs(statement: ts.ImportDeclaration, name: string): ts.Node | undefined {
@@ -188,117 +153,114 @@ function importedAs(statement: ts.ImportDeclaration, name: string): ts.Node | un
   return bindings && bindings.name.text === name ? bindings : undefined;
 }
 
+function declaredBy(statement: ts.Statement, name: string): ts.Node | undefined {
+  if (ts.isVariableStatement(statement)) {
+    return declaredIn(statement.declarationList, name);
+  }
+  if (ts.isFunctionDeclaration(statement)) {
+    return statement.name?.text === name ? statement : undefined;
+  }
+  return ts.isImportDeclaration(statement) ? importedAs(statement, name) : undefined;
+}
+
+/** Lo que un ámbito declara con ese nombre, sin mirar los de afuera. */
+function declaredInScope(scope: ts.Node, name: string): ts.Node | undefined {
+  if (ts.isFunctionLike(scope)) {
+    return firstFound(scope.parameters, (parameter) => bound(parameter.name, name, parameter));
+  }
+  if (ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope)) {
+    const { initializer } = scope;
+    return initializer && ts.isVariableDeclarationList(initializer)
+      ? declaredIn(initializer, name)
+      : undefined;
+  }
+  return ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isCaseOrDefaultClause(scope)
+    ? firstFound<ts.Statement>(scope.statements, (statement) => declaredBy(statement, name))
+    : undefined;
+}
+
 /**
  * Dónde se declara un nombre, subiendo por los ámbitos que lo encierran: un parámetro, una variable,
  * una función o un import. Sin tipos: lo que no se declara en el archivo no se encuentra.
  */
 function declarationOf(identifier: ts.Identifier): ts.Node | undefined {
-  const name = identifier.text;
   for (let scope: ts.Node | undefined = identifier.parent; scope; scope = scope.parent) {
-    if (ts.isFunctionLike(scope)) {
-      for (const parameter of scope.parameters) {
-        const found = bound(parameter.name, name, parameter);
-        if (found) {
-          return found;
-        }
-      }
-    }
-    if (
-      (ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope)) &&
-      scope.initializer &&
-      ts.isVariableDeclarationList(scope.initializer)
-    ) {
-      const found = declaredIn(scope.initializer, name);
-      if (found) {
-        return found;
-      }
-    }
-    if (ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isCaseOrDefaultClause(scope)) {
-      for (const statement of scope.statements) {
-        let found: ts.Node | undefined;
-        if (ts.isVariableStatement(statement)) {
-          found = declaredIn(statement.declarationList, name);
-        } else if (ts.isFunctionDeclaration(statement)) {
-          found = statement.name?.text === name ? statement : undefined;
-        } else if (ts.isImportDeclaration(statement)) {
-          found = importedAs(statement, name);
-        }
-        if (found) {
-          return found;
-        }
-      }
+    const found = declaredInScope(scope, identifier.text);
+    if (found) {
+      return found;
     }
   }
   return undefined;
 }
 
-/** El índice que una iteración le pasa a su callback, el contador de un `for` o el de `.entries()`. */
-function isTraversalIndex(declaration: ts.Node): boolean {
+function storedValue(name: ts.Identifier): ts.Expression | undefined {
+  const declaration = declarationOf(name);
+  return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
+    ? unwrap(declaration.initializer)
+    : undefined;
+}
+
+/** Un recorrido por índice; `sequence` es lo que recorre, que de un contador de `for` no se sabe. */
+interface Traversal {
+  sequence?: ts.Expression;
+}
+
+/** El recorrido de una iteración (`lista.map`, `lista.reduce`, `Array.from(lista, …)`) por su índice. */
+function callbackTraversal(index: ts.ParameterDeclaration): Traversal | undefined {
+  const callback = index.parent;
+  const call = callback.parent;
+  if (
+    !isFunction(callback) ||
+    !ts.isCallExpression(call) ||
+    !ts.isPropertyAccessExpression(call.expression)
+  ) {
+    return undefined;
+  }
+  const position = callback.parameters.indexOf(index);
+  const method = call.expression.name.text;
+  const [first, second] = call.arguments;
+  if (method === "from") {
+    return first && second === callback && position === 1 ? { sequence: first } : undefined;
+  }
+  const passesIndex =
+    (ITERATIONS.has(method) && position === 1) || (FOLDS.has(method) && position === 2);
+  return first === callback && passesIndex ? { sequence: call.expression.expression } : undefined;
+}
+
+/** El recorrido de `for (const [index, …] of lista.entries())` por su índice. */
+function entriesTraversal(index: ts.BindingElement): Traversal | undefined {
+  const pattern = index.parent;
+  const loop = pattern.parent.parent.parent;
+  return ts.isArrayBindingPattern(pattern) &&
+    pattern.elements[0] === index &&
+    ts.isForOfStatement(loop) &&
+    ts.isCallExpression(loop.expression) &&
+    ts.isPropertyAccessExpression(loop.expression.expression) &&
+    loop.expression.expression.name.text === "entries"
+    ? { sequence: loop.expression.expression.expression }
+    : undefined;
+}
+
+/** El recorrido del que un nombre es el índice o el contador, si lo es de alguno. */
+function traversalOf(declaration: ts.Node): Traversal | undefined {
   if (ts.isParameter(declaration)) {
-    const callback = declaration.parent;
-    const call = callback.parent;
-    if (!isFunction(callback) || !ts.isCallExpression(call)) {
-      return false;
-    }
-    const position = callback.parameters.indexOf(declaration);
-    const callee = call.expression;
-    if (!ts.isPropertyAccessExpression(callee)) {
-      return false;
-    }
-    const method = callee.name.text;
-    if (method === "from") {
-      return call.arguments[1] === callback && position === 1;
-    }
-    return (
-      call.arguments[0] === callback &&
-      ((ITERATIONS.has(method) && position === 1) || (FOLDS.has(method) && position === 2))
-    );
+    return callbackTraversal(declaration);
   }
   if (ts.isVariableDeclaration(declaration)) {
-    return ts.isForStatement(declaration.parent.parent);
+    return ts.isForStatement(declaration.parent.parent) ? {} : undefined;
   }
-  if (ts.isBindingElement(declaration) && ts.isArrayBindingPattern(declaration.parent)) {
-    const loop = declaration.parent.parent.parent.parent;
-    return (
-      declaration.parent.elements[0] === declaration &&
-      ts.isForOfStatement(loop) &&
-      ts.isCallExpression(loop.expression) &&
-      ts.isPropertyAccessExpression(loop.expression.expression) &&
-      loop.expression.expression.name.text === "entries"
-    );
-  }
-  return false;
-}
-
-/** La secuencia que recorre un índice de recorrido: la del callback o la de `.entries()`. */
-function traversedBy(declaration: ts.Node): ts.Expression | undefined {
-  if (ts.isParameter(declaration)) {
-    const call = declaration.parent.parent;
-    if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
-      return undefined;
-    }
-    return call.expression.name.text === "from" ? call.arguments[0] : call.expression.expression;
-  }
-  if (ts.isBindingElement(declaration)) {
-    const loop = declaration.parent.parent.parent.parent;
-    return ts.isForOfStatement(loop) &&
-      ts.isCallExpression(loop.expression) &&
-      ts.isPropertyAccessExpression(loop.expression.expression)
-      ? loop.expression.expression.expression
-      : undefined;
-  }
-  return undefined;
+  return ts.isBindingElement(declaration) ? entriesTraversal(declaration) : undefined;
 }
 
 /**
- * Lo que el archivo le asigna a una variable después de declararla, y si además la hace avanzar
- * (`+=`, `++`). Una constante no se busca: su único valor es el de su declaración.
+ * Los valores de una variable: el que recibió al nacer y los que el archivo le asigna después, y si
+ * además la hace avanzar (`+=`, `++`). A una constante no se le buscan asignaciones.
  */
-function reassigned(
-  declaration: ts.VariableDeclaration,
-  source: ts.SourceFile,
-): { values: ts.Expression[]; stepped: boolean } {
-  const values: ts.Expression[] = [];
+function valuesOf(declaration: ts.VariableDeclaration): {
+  values: ts.Expression[];
+  stepped: boolean;
+} {
+  const values = declaration.initializer ? [declaration.initializer] : [];
   let stepped = false;
   if (
     !ts.isVariableDeclarationList(declaration.parent) ||
@@ -310,7 +272,7 @@ function reassigned(
     const target = unwrap(expression);
     return ts.isIdentifier(target) && declarationOf(target) === declaration;
   };
-  const visit = (node: ts.Node) => {
+  for (const node of nodesIn(declaration.getSourceFile())) {
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
@@ -330,9 +292,7 @@ function reassigned(
     ) {
       stepped = true;
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  }
   return { values, stepped };
 }
 
@@ -352,7 +312,6 @@ function functionOf(
   return undefined;
 }
 
-/** Lo que devuelve una función: su cuerpo si es una expresión, o lo que sigue a cada `return`. */
 function returnsOf(fn: ts.FunctionLikeDeclaration): ts.Expression[] {
   if (!fn.body) {
     return [];
@@ -377,126 +336,108 @@ function returnsOf(fn: ts.FunctionLikeDeclaration): ts.Expression[] {
 /** Una constante que guarda a mano la posición de cada valor: un objeto literal de números. */
 function keepsPositions(expression: ts.Expression): boolean {
   const target = unwrap(expression);
-  if (!ts.isIdentifier(target)) {
-    return false;
-  }
-  const declaration = declarationOf(target);
-  if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer) {
-    return false;
-  }
-  const initializer = unwrap(declaration.initializer);
+  const stored = ts.isIdentifier(target) ? storedValue(target) : undefined;
   return (
-    ts.isObjectLiteralExpression(initializer) &&
-    initializer.properties.length > 0 &&
-    initializer.properties.every(
+    !!stored &&
+    ts.isObjectLiteralExpression(stored) &&
+    stored.properties.length > 0 &&
+    stored.properties.every(
       (property) => ts.isPropertyAssignment(property) && ts.isNumericLiteral(property.initializer),
     )
   );
 }
 
-/** De dónde sale un subíndice. Un número escrito, o una condición que elige entre números, es `literal`. */
-function originsOf(
-  expression: ts.Expression,
-  source: ts.SourceFile,
-  depth = 0,
-  trace: Trace = { origins: new Set(), receivers: [], params: [], traversed: [] },
-): Trace {
-  const node = unwrap(expression);
-  const again = (inner: ts.Expression) => originsOf(inner, source, depth, trace);
-  if (ts.isNumericLiteral(node)) {
-    trace.origins.add("literal");
-  } else if (ts.isPrefixUnaryExpression(node)) {
-    again(node.operand);
-  } else if (ts.isConditionalExpression(node)) {
-    again(node.whenTrue);
-    again(node.whenFalse);
-  } else if (ts.isBinaryExpression(node)) {
-    again(node.left);
-    again(node.right);
-  } else if (ts.isCallExpression(node)) {
-    const callee = node.expression;
-    if (ts.isPropertyAccessExpression(callee) && SEARCHES.has(callee.name.text)) {
-      trace.origins.add("search");
-      trace.receivers.push(compact(callee.expression.getText(source)));
-    } else {
-      const fn = ts.isIdentifier(callee) ? functionOf(declarationOf(callee)) : undefined;
-      const returned =
-        fn && depth < DEPTH
-          ? returnsOf(fn).map((value) => originsOf(value, source, depth + 1).origins)
-          : [];
-      if (returned.some((origins) => origins.has("search") || origins.has("stored"))) {
-        trace.origins.add("stored");
-        trace.receivers.push("?");
-      } else {
-        // Una búsqueda envuelta en otra llamada (`Math.max(0, ORDER.indexOf(valor))`) sigue siendo
-        // la posición de un valor: cuenta como si estuviera sola en el subíndice.
-        const searched = node.arguments
-          .map((argument) => originsOf(argument, source, depth))
-          .filter((inner) => inner.origins.has("search") || inner.origins.has("stored"));
-        for (const inner of searched) {
-          trace.origins.add(inner.origins.has("search") ? "search" : "stored");
-          trace.receivers.push(...inner.receivers);
-        }
-        if (searched.length === 0) {
-          trace.origins.add("other");
-        }
-      }
-    }
-  } else if (ts.isElementAccessExpression(node)) {
-    trace.origins.add(keepsPositions(node.expression) ? "positions" : "other");
-  } else if (ts.isIdentifier(node)) {
-    const declaration = declarationOf(node);
-    if (declaration && isTraversalIndex(declaration)) {
-      trace.origins.add("traversal");
-      const sequence = traversedBy(declaration);
-      if (sequence) {
-        trace.traversed.push(sequence);
-      }
-    } else if (declaration && ts.isParameter(declaration)) {
-      trace.origins.add("param");
-      trace.params.push(declaration);
-    } else if (
-      declaration &&
-      ts.isVariableDeclaration(declaration) &&
-      !(declaration.initializer && isFunction(unwrap(declaration.initializer))) &&
-      depth < DEPTH
-    ) {
-      // El valor con el que nació y los que el archivo le asigna después: un `let index = -1` que
-      // más abajo recibe un `indexOf` guarda esa búsqueda igual que una constante.
-      const { values, stepped } = reassigned(declaration, source);
-      const written = declaration.initializer ? [declaration.initializer, ...values] : values;
-      if (written.length === 0 || stepped) {
-        trace.origins.add("other");
-      }
-      for (const value of written) {
-        const inner = originsOf(value, source, depth + 1);
-        if (inner.origins.has("search") || inner.origins.has("stored")) {
-          trace.origins.add("stored");
-          trace.receivers.push(...inner.receivers);
-        } else {
-          for (const origin of inner.origins) {
-            trace.origins.add(origin);
-          }
-          trace.params.push(...inner.params);
-          trace.traversed.push(...inner.traversed);
-        }
-      }
-    } else {
-      trace.origins.add("other");
-    }
-  } else {
-    trace.origins.add("other");
-  }
-  return trace;
+function traced(origin: Origin, found: Partial<Omit<Trace, "origins">> = {}): Trace {
+  return { origins: new Set([origin]), receivers: [], params: [], traversed: [], ...found };
 }
 
-function called(expression: ts.Expression, names: ReadonlySet<string>): boolean {
+function merged(traces: Trace[]): Trace {
+  return {
+    origins: new Set(traces.flatMap(({ origins }) => [...origins])),
+    receivers: traces.flatMap(({ receivers }) => receivers),
+    params: traces.flatMap(({ params }) => params),
+    traversed: traces.flatMap(({ traversed }) => traversed),
+  };
+}
+
+function searches({ origins }: Trace): boolean {
+  return origins.has("search") || origins.has("stored");
+}
+
+/** De dónde sale un subíndice. Un número escrito, o una condición que elige entre números, es `literal`. */
+function originsOf(expression: ts.Expression, depth = 0): Trace {
   const node = unwrap(expression);
-  return (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    names.has(importedName(node.expression))
-  );
+  const either = (...parts: ts.Expression[]) => merged(parts.map((part) => originsOf(part, depth)));
+  if (ts.isNumericLiteral(node)) {
+    return traced("literal");
+  }
+  if (ts.isPrefixUnaryExpression(node)) {
+    return either(node.operand);
+  }
+  if (ts.isConditionalExpression(node)) {
+    return either(node.whenTrue, node.whenFalse);
+  }
+  if (ts.isBinaryExpression(node)) {
+    return either(node.left, node.right);
+  }
+  if (ts.isCallExpression(node)) {
+    return callOrigins(node, depth);
+  }
+  if (ts.isElementAccessExpression(node)) {
+    return traced(keepsPositions(node.expression) ? "positions" : "other");
+  }
+  return ts.isIdentifier(node) ? nameOrigins(node, depth) : traced("other");
+}
+
+function callOrigins(call: ts.CallExpression, depth: number): Trace {
+  const callee = call.expression;
+  if (ts.isPropertyAccessExpression(callee) && SEARCHES.has(callee.name.text)) {
+    return traced("search", { receivers: [compact(callee.expression.getText())] });
+  }
+  const fn = ts.isIdentifier(callee) ? functionOf(declarationOf(callee)) : undefined;
+  if (
+    fn &&
+    depth < MAX_DEPTH &&
+    returnsOf(fn).some((value) => searches(originsOf(value, depth + 1)))
+  ) {
+    return traced("stored", { receivers: ["?"] });
+  }
+  // Una búsqueda envuelta en otra llamada (`Math.max(0, ORDER.indexOf(valor))`) sigue siendo la
+  // posición de un valor: cuenta como si estuviera sola en el subíndice.
+  const searched = call.arguments.map((argument) => originsOf(argument, depth)).filter(searches);
+  return searched.length === 0
+    ? traced("other")
+    : merged(
+        searched.map(({ origins, receivers }) =>
+          traced(origins.has("search") ? "search" : "stored", { receivers }),
+        ),
+      );
+}
+
+function nameOrigins(name: ts.Identifier, depth: number): Trace {
+  const declaration = declarationOf(name);
+  const traversal = declaration && traversalOf(declaration);
+  if (traversal) {
+    return traced("traversal", { traversed: traversal.sequence ? [traversal.sequence] : [] });
+  }
+  if (declaration && ts.isParameter(declaration)) {
+    return traced("param", { params: [declaration] });
+  }
+  if (
+    !declaration ||
+    !ts.isVariableDeclaration(declaration) ||
+    functionOf(declaration) ||
+    depth >= MAX_DEPTH
+  ) {
+    return traced("other");
+  }
+  // Un `let index = -1` que más abajo recibe un `indexOf` guarda esa búsqueda igual que una constante.
+  const { values, stepped } = valuesOf(declaration);
+  const traces = values.map((value) => {
+    const inner = originsOf(value, depth + 1);
+    return searches(inner) ? traced("stored", { receivers: inner.receivers }) : inner;
+  });
+  return merged(values.length === 0 || stepped ? [traced("other"), ...traces] : traces);
 }
 
 function isArrayFrom(callee: ts.Expression): boolean {
@@ -510,14 +451,10 @@ function isArrayFrom(callee: ts.Expression): boolean {
 
 /** Si `holder` es un objeto literal, o la variable del archivo que lo guarda, con una lista en `key`. */
 function holdsLabelList(holder: ts.Expression, key: string, depth: number): boolean {
-  let literal = unwrap(holder);
-  if (ts.isIdentifier(literal)) {
-    const declaration = declarationOf(literal);
-    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
-      literal = unwrap(declaration.initializer);
-    }
-  }
+  const node = unwrap(holder);
+  const literal = ts.isIdentifier(node) ? storedValue(node) : node;
   return (
+    !!literal &&
     ts.isObjectLiteralExpression(literal) &&
     literal.properties.some(
       (property) =>
@@ -532,23 +469,11 @@ function holdsLabelList(holder: ts.Expression, key: string, depth: number): bool
 /** Si la expresión es una lista del catálogo de textos, hasta donde se puede seguir en el archivo. */
 function isLabelList(expression: ts.Expression, depth = 0): boolean {
   const node = unwrap(expression);
-  if (depth > DEPTH) {
+  if (depth > MAX_DEPTH) {
     return false;
   }
   if (ts.isCallExpression(node)) {
-    const callee = node.expression;
-    if (ts.isIdentifier(callee)) {
-      return importedName(callee) === "tList";
-    }
-    if (isArrayFrom(callee)) {
-      const [copied] = node.arguments;
-      return !!copied && isLabelList(copied, depth);
-    }
-    return (
-      ts.isPropertyAccessExpression(callee) &&
-      LIST_METHODS.has(callee.name.text) &&
-      isLabelList(callee.expression, depth)
-    );
+    return returnsLabelList(node, depth);
   }
   if (ts.isArrayLiteralExpression(node)) {
     // `[...lista]` sigue siendo la lista, con las piezas en su posición o corridas.
@@ -563,51 +488,63 @@ function isLabelList(expression: ts.Expression, depth = 0): boolean {
     return isLabelList(node.left, depth) || isLabelList(node.right, depth);
   }
   if (ts.isIdentifier(node)) {
-    const declaration = declarationOf(node);
-    if (declaration && ts.isVariableDeclaration(declaration)) {
-      // El valor con el que nació y los que el archivo le asigna después.
-      const { values } = reassigned(declaration, declaration.getSourceFile());
-      const written = declaration.initializer ? [declaration.initializer, ...values] : values;
-      return written.some((value) => isLabelList(value, depth + 1));
-    }
-    if (
-      declaration &&
-      ts.isBindingElement(declaration) &&
-      ts.isObjectBindingPattern(declaration.parent)
-    ) {
-      // `const { kinds } = { kinds: tList(…) }`: la propiedad de un objeto literal, desestructurada.
-      const holder = declaration.parent.parent;
-      const key = declaration.propertyName ?? declaration.name;
-      return (
-        ts.isVariableDeclaration(holder) &&
-        !!holder.initializer &&
-        (ts.isIdentifier(key) || ts.isStringLiteralLike(key)) &&
-        holdsLabelList(holder.initializer, key.text, depth + 1)
-      );
-    }
+    return namesLabelList(node, depth);
+  }
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    holdsLabelList(node.expression, node.name.text, depth + 1)
+  );
+}
+
+function returnsLabelList(
+  { expression: callee, arguments: args }: ts.CallExpression,
+  depth: number,
+) {
+  if (ts.isIdentifier(callee)) {
+    return importedName(callee) === "tList";
+  }
+  if (isArrayFrom(callee)) {
+    return args[0] !== undefined && isLabelList(args[0], depth);
+  }
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    LIST_METHODS.has(callee.name.text) &&
+    isLabelList(callee.expression, depth)
+  );
+}
+
+function namesLabelList(name: ts.Identifier, depth: number): boolean {
+  const declaration = declarationOf(name);
+  if (!declaration) {
     return false;
   }
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
-    return holdsLabelList(node.expression, node.name.text, depth + 1);
+  if (ts.isVariableDeclaration(declaration)) {
+    return valuesOf(declaration).values.some((value) => isLabelList(value, depth + 1));
   }
-  return false;
+  if (!ts.isBindingElement(declaration) || !ts.isObjectBindingPattern(declaration.parent)) {
+    return false;
+  }
+  // `const { kinds } = { kinds: tList(…) }`: la propiedad de un objeto literal, desestructurada.
+  const holder = declaration.parent.parent;
+  const key = declaration.propertyName ?? declaration.name;
+  return (
+    ts.isVariableDeclaration(holder) &&
+    !!holder.initializer &&
+    (ts.isIdentifier(key) || ts.isStringLiteralLike(key)) &&
+    holdsLabelList(holder.initializer, key.text, depth + 1)
+  );
 }
 
 /** Si la expresión es un `Record` de `tLabels`, o la variable del archivo que lo guarda. */
 function isLabelRecord(expression: ts.Expression): boolean {
   const node = unwrap(expression);
-  if (called(node, RECORDS)) {
-    return true;
-  }
-  if (!ts.isIdentifier(node)) {
-    return false;
-  }
-  const declaration = declarationOf(node);
+  const value = ts.isIdentifier(node) ? storedValue(node) : node;
   return (
-    !!declaration &&
-    ts.isVariableDeclaration(declaration) &&
-    !!declaration.initializer &&
-    called(declaration.initializer, RECORDS)
+    !!value &&
+    ts.isCallExpression(value) &&
+    ts.isIdentifier(value.expression) &&
+    RECORD_FUNCTIONS.has(importedName(value.expression))
   );
 }
 
@@ -643,7 +580,7 @@ function arrivesByParameter(expression: ts.Expression, depth = 0): boolean {
   while (ts.isPropertyAccessExpression(node)) {
     node = listBase(node.expression);
   }
-  if (!ts.isIdentifier(node) || depth > DEPTH) {
+  if (!ts.isIdentifier(node) || depth > MAX_DEPTH) {
     return false;
   }
   let owner = declarationOf(node);
@@ -686,139 +623,135 @@ function onlyLiteral(origins: ReadonlySet<Origin>): boolean {
  */
 function pairsByItself(callee: ts.Expression): boolean {
   if (ts.isIdentifier(callee)) {
-    return !CATALOG.has(importedName(callee));
+    return !CATALOG_FUNCTIONS.has(importedName(callee));
   }
   return ts.isPropertyAccessExpression(callee) && !isArrayFrom(callee);
 }
 
+/** Cómo se llama en el archivo la función de un parámetro; nada si sale exportada o no tiene nombre. */
+function privateHelper(helper: ts.SignatureDeclaration): ts.Node | undefined {
+  let named: ts.Node | undefined;
+  let statement: ts.Node | undefined;
+  if (ts.isFunctionDeclaration(helper)) {
+    named = helper;
+    statement = helper;
+  } else if (isFunction(helper) && ts.isVariableDeclaration(helper.parent)) {
+    named = helper.parent;
+    statement = helper.parent.parent.parent;
+  }
+  const modifiers =
+    statement && ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  return modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    ? undefined
+    : named;
+}
+
+type FoundRead = [node: ts.Node, form: PositionalForm];
+
+/**
+ * Un ayudante que recibe la posición por parámetro (`const label = (index: number) => lista[index]`)
+ * no empareja nada mientras sus llamadas le pasen un número escrito. Se mira cada llamada: la que le
+ * pasa otra cosa cae ahí, con su forma. Si no se puede seguir (sale del archivo, no tiene nombre),
+ * cae la lectura.
+ */
+function readsThroughHelper(
+  access: ts.Expression,
+  parameter: ts.ParameterDeclaration,
+): FoundRead[] {
+  const named = privateHelper(parameter.parent);
+  if (!named) {
+    return [[access, "computedIndex"]];
+  }
+  const position = parameter.parent.parameters.indexOf(parameter);
+  const calls = [...nodesIn(access.getSourceFile())].filter(ts.isCallExpression);
+  return calls.flatMap((call): FoundRead[] => {
+    const argument = call.arguments[position];
+    if (
+      !argument ||
+      !ts.isIdentifier(call.expression) ||
+      declarationOf(call.expression) !== named
+    ) {
+      return [];
+    }
+    const { origins } = originsOf(argument);
+    return onlyLiteral(origins) ? [] : [[call, formOf(origins)]];
+  });
+}
+
+/** Si leer `target` con el índice con que se recorre `traversed` empareja dos secuencias. */
+function traversalForm(target: ts.Expression, traversed: ts.Expression[]): PositionalForm | null {
+  // El recorrido inverso: recorre las etiquetas y lee con su índice el orden, que no es del catálogo.
+  if (traversed.some((sequence) => isLabelList(sequence))) {
+    return "traversal";
+  }
+  if (!target.getSourceFile().fileName.endsWith(".tsx") || !arrivesByParameter(target)) {
+    return null;
+  }
+  // En un componente, una lista que llega por parámetro o por props se lee con el índice con que se
+  // recorre otra secuencia. Recorrer la lista y leerla con su propio índice no empareja nada, y de
+  // un contador de `for` no se sabe qué recorre: ninguno de los dos cuenta.
+  const base = (list: ts.Expression) => compact(listBase(list).getText());
+  return traversed.some((sequence) => base(sequence) !== base(target)) ? "paramTraversal" : null;
+}
+
+/** Una lectura de `target` en la posición `subscript`: `target[subscript]` o `target.at(subscript)`. */
+function readAt(node: ts.Expression, target: ts.Expression, subscript: ts.Expression): FoundRead[] {
+  const { origins, receivers, params, traversed } = originsOf(subscript);
+  if (onlyLiteral(origins)) {
+    return ts.isElementAccessExpression(node) && isLabelRecord(target)
+      ? [[node, "recordByNumber"]]
+      : [];
+  }
+  const form = formOf(origins);
+  if (form === "indexOf" || form === "storedIndex") {
+    // Buscar una posición en una lista y leer esa misma lista no empareja dos secuencias.
+    const name = compact(target.getText());
+    return receivers.every((receiver) => receiver === name) ? [] : [[node, form]];
+  }
+  if (form === "positionConstant") {
+    return [[node, form]];
+  }
+  if (isLabelList(target)) {
+    return form === "computedIndex" && params.length > 0
+      ? params.flatMap((parameter) => readsThroughHelper(node, parameter))
+      : [[node, form]];
+  }
+  const paired = form === "traversal" ? traversalForm(target, traversed) : null;
+  return paired ? [[node, paired]] : [];
+}
+
+/** Lo que un nodo lee por posición, sin entrar a los que tiene adentro. */
+function readsAtNode(node: ts.Node): FoundRead[] {
+  if (ts.isElementAccessExpression(node)) {
+    return readAt(node, node.expression, node.argumentExpression);
+  }
+  if (!ts.isCallExpression(node)) {
+    return [];
+  }
+  const { expression: callee, arguments: args } = node;
+  const [first] = args;
+  if (
+    first &&
+    args.length === 1 &&
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === "at"
+  ) {
+    return readAt(node, callee.expression, first);
+  }
+  const pairs =
+    args.length > 1 && pairsByItself(callee) && args.some((argument) => isLabelList(argument));
+  return pairs ? [[node, "zip"]] : [];
+}
+
 function readsIn(file: TextFile): PositionalRead[] {
-  const source = parse(file);
   const found: PositionalRead[] = [];
-  const report = (node: ts.Node, form: PositionalForm) => {
-    found.push({
-      path: file.path,
-      line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-      form,
-      read: compact(node.getText(source)),
-    });
-  };
-  const calls: ts.CallExpression[] = [];
-  const collect = (node: ts.Node) => {
-    if (ts.isCallExpression(node)) {
-      calls.push(node);
-    }
-    ts.forEachChild(node, collect);
-  };
-  collect(source);
-
-  /**
-   * Un ayudante que recibe la posición por parámetro (`const label = (index: number) => lista[index]`)
-   * no empareja nada mientras sus llamadas le pasen un número escrito. Se mira cada llamada: la que le
-   * pasa otra cosa cae ahí, con su forma. Si no se puede seguir (sale del archivo, no tiene nombre),
-   * cae la lectura.
-   */
-  const throughHelper = (access: ts.Expression, parameter: ts.ParameterDeclaration) => {
-    const helper = parameter.parent;
-    const named = ts.isFunctionDeclaration(helper)
-      ? helper
-      : isFunction(helper) && ts.isVariableDeclaration(helper.parent)
-        ? helper.parent
-        : undefined;
-    const statement = named && ts.isVariableDeclaration(named) ? named.parent.parent : named;
-    const exported =
-      !!statement &&
-      ts.canHaveModifiers(statement) &&
-      !!ts
-        .getModifiers(statement)
-        ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
-    if (!named || exported) {
-      report(access, "computedIndex");
-      return;
-    }
-    const position = helper.parameters.indexOf(parameter);
-    for (const call of calls) {
-      const argument = call.arguments[position];
-      if (
-        argument &&
-        ts.isIdentifier(call.expression) &&
-        declarationOf(call.expression) === named
-      ) {
-        const { origins } = originsOf(argument, source);
-        if (!onlyLiteral(origins)) {
-          report(call, formOf(origins));
-        }
-      }
-    }
-  };
-
-  /** Una lectura de `target` en la posición `subscript`: `target[subscript]` o `target.at(subscript)`. */
-  const read = (node: ts.Expression, target: ts.Expression, subscript: ts.Expression) => {
-    const { origins, receivers, params, traversed } = originsOf(subscript, source);
-    const list = isLabelList(target);
-    if (onlyLiteral(origins)) {
-      if (ts.isElementAccessExpression(node) && isLabelRecord(target)) {
-        report(node, "recordByNumber");
-      }
-      return;
-    }
-    const form = formOf(origins);
-    if (form === "indexOf" || form === "storedIndex") {
-      // Buscar una posición en una lista y leer esa misma lista no empareja dos secuencias.
-      const name = compact(target.getText(source));
-      if (!receivers.every((receiver) => receiver === name)) {
-        report(node, form);
-      }
-    } else if (form === "positionConstant") {
-      report(node, form);
-    } else if (list && form === "computedIndex" && params.length > 0) {
-      for (const parameter of params) {
-        throughHelper(node, parameter);
-      }
-    } else if (list) {
-      report(node, form);
-    } else if (form === "traversal" && traversed.some((sequence) => isLabelList(sequence))) {
-      // El recorrido inverso: recorre las etiquetas y lee con su índice el orden, que no es del catálogo.
-      report(node, form);
-    } else if (form === "traversal" && file.path.endsWith(".tsx") && arrivesByParameter(target)) {
-      // DT-375: en un componente, una lista que llega por parámetro o por props se lee con el índice
-      // con que se recorre otra secuencia. Así emparejaba sus tipos `DocumentUploader.tsx` (DT-368).
-      // Recorrer la lista y leerla con su propio índice no empareja nada, y de un contador de `for`
-      // no se sabe qué recorre: ninguno de los dos cuenta.
-      const list = compact(listBase(target).getText(source));
-      if (traversed.some((sequence) => compact(listBase(sequence).getText(source)) !== list)) {
-        report(node, "paramTraversal");
-      }
-    }
-  };
-
   const visit = (node: ts.Node) => {
     ts.forEachChild(node, visit);
-    if (ts.isElementAccessExpression(node)) {
-      read(node, node.expression, node.argumentExpression);
-      return;
-    }
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "at" &&
-      node.arguments.length === 1
-    ) {
-      const [subscript] = node.arguments;
-      if (subscript) {
-        read(node, node.expression.expression, subscript);
-      }
-      return;
-    }
-    if (
-      ts.isCallExpression(node) &&
-      node.arguments.length > 1 &&
-      pairsByItself(node.expression) &&
-      node.arguments.some((argument) => isLabelList(argument))
-    ) {
-      report(node, "zip");
+    for (const [read, form] of readsAtNode(node)) {
+      found.push({ path: file.path, line: lineOf(read), form, read: compact(read.getText()) });
     }
   };
-  visit(source);
+  visit(parse(file));
   return found.sort((a, b) => a.line - b.line);
 }
 
@@ -827,7 +760,10 @@ export function positionalLabelReads(files: TextFile[]): PositionalRead[] {
   return files.filter(isSource).flatMap(readsIn);
 }
 
-/** Cuántas hay de cada forma: la fila de `npm run audit:metrics`. */
+/**
+ * Cuántas hay de cada forma. `npm run audit:metrics` imprime todas menos `paramTraversal`, que solo
+ * mira la prueba.
+ */
 export function positionalLabelCounts(files: TextFile[]): Record<PositionalForm, number> {
   const counts = Object.fromEntries(POSITIONAL_FORMS.map((form) => [form, 0])) as Record<
     PositionalForm,
@@ -863,34 +799,30 @@ function writtenValues(expression: ts.Expression, depth = 0): string[] | null {
     }
     return values;
   }
-  if (!ts.isIdentifier(node) || depth > DEPTH) {
+  if (!ts.isIdentifier(node) || depth > MAX_DEPTH) {
     return null;
   }
-  const declaration = declarationOf(node);
-  return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
-    ? writtenValues(declaration.initializer, depth + 1)
-    : null;
+  const stored = storedValue(node);
+  return stored ? writtenValues(stored, depth + 1) : null;
 }
 
 /**
  * Cómo se llama el orden donde se declaró: el nombre de afuera si el import lo renombra, o el de la
  * tupla que una constante del archivo solo guarda. Así un orden no pasa por otro con llamarse igual.
  */
-function declaredOrder(expression: ts.Expression, source: ts.SourceFile, depth = 0): string {
+function declaredOrder(expression: ts.Expression, depth = 0): string {
   const node = unwrap(expression);
-  if (ts.isIdentifier(node) && depth <= DEPTH) {
+  if (ts.isIdentifier(node) && depth <= MAX_DEPTH) {
     const declaration = declarationOf(node);
     if (declaration && ts.isImportSpecifier(declaration) && declaration.propertyName) {
       return declaration.propertyName.text;
     }
-    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
-      const initializer = unwrap(declaration.initializer);
-      if (ts.isIdentifier(initializer) || ts.isPropertyAccessExpression(initializer)) {
-        return declaredOrder(initializer, source, depth + 1);
-      }
+    const stored = storedValue(node);
+    if (stored && (ts.isIdentifier(stored) || ts.isPropertyAccessExpression(stored))) {
+      return declaredOrder(stored, depth + 1);
     }
   }
-  return compact(node.getText(source));
+  return compact(node.getText());
 }
 
 /**
@@ -900,7 +832,6 @@ function declaredOrder(expression: ts.Expression, source: ts.SourceFile, depth =
  */
 export function labelCalls(files: TextFile[]): LabelCall[] {
   return files.filter(isSource).flatMap((file) => {
-    const source = parse(file);
     const found: LabelCall[] = [];
     const visit = (node: ts.Node) => {
       ts.forEachChild(node, visit);
@@ -915,14 +846,14 @@ export function labelCalls(files: TextFile[]): LabelCall[] {
       if (order) {
         found.push({
           path: file.path,
-          line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+          line: lineOf(node),
           code: code && ts.isStringLiteralLike(code) ? code.text : null,
-          order: declaredOrder(order, source),
+          order: declaredOrder(order),
           values: writtenValues(order),
         });
       }
     };
-    visit(source);
+    visit(parse(file));
     return found;
   });
 }
@@ -934,7 +865,7 @@ export function labelCalls(files: TextFile[]): LabelCall[] {
  * - `none`: no tiene respaldo.
  */
 export const FALLBACK_SHAPES = ["raw", "empty", "other", "none"] as const;
-export type FallbackShape = (typeof FALLBACK_SHAPES)[number];
+type FallbackShape = (typeof FALLBACK_SHAPES)[number];
 
 export interface LabelFallback {
   path: string;
@@ -945,15 +876,12 @@ export interface LabelFallback {
 }
 
 /**
- * El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps`: lo que
- * el sitio muestra cuando el valor no tiene etiqueta. La migración de la spec #242 no cambió ninguno
- * y qué se muestra ahí espera una decisión (ADR-126 regla 3): quien llama los compara con su cuenta
- * por archivo. Como lo demás, lee sin tipos: ve el `Record` leído en la llamada o en la variable del
- * archivo que lo guarda, no el que llega por parámetro, por props o en la propiedad de un objeto.
+ * El respaldo de cada lectura por valor de un `Record` de `tLabels` o de `labelsFromProps`: lo que el
+ * sitio muestra cuando el valor no tiene etiqueta. No ve el `Record` que llega por parámetro, por
+ * props o en la propiedad de un objeto.
  */
 export function labelFallbacks(files: TextFile[]): LabelFallback[] {
   return files.filter(isSource).flatMap((file) => {
-    const source = parse(file);
     const found: LabelFallback[] = [];
     const visit = (node: ts.Node) => {
       ts.forEachChild(node, visit);
@@ -975,23 +903,23 @@ export function labelFallbacks(files: TextFile[]): LabelFallback[] {
         parent.left === outer
           ? unwrap(parent.right)
           : undefined;
-      const key = compact(unwrap(node.argumentExpression).getText(source));
+      const key = compact(unwrap(node.argumentExpression).getText());
       let shape: FallbackShape = "other";
       if (!fallback) {
         shape = "none";
       } else if (ts.isStringLiteralLike(fallback) && fallback.text === "") {
         shape = "empty";
-      } else if (compact(fallback.getText(source)) === key) {
+      } else if (compact(fallback.getText()) === key) {
         shape = "raw";
       }
       found.push({
         path: file.path,
-        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+        line: lineOf(node),
         shape,
-        read: compact(node.getText(source)),
+        read: compact(node.getText()),
       });
     };
-    visit(source);
+    visit(parse(file));
     return found;
   });
 }

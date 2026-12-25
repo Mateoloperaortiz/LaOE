@@ -1,38 +1,23 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import type { CommandContext, Executor } from "@/db/tx";
+import { writtenRow } from "@/db/rows";
+import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { appointmentChanged } from "@/domain-events/people";
-import { getMacroeventEdition, listEditionRefs, macroeventRoleCodes } from "@/modules/events";
-import { findTermContaining, listAllTerms, type TermRow } from "@/modules/terms";
-import { t, tLabels, tList } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
+import { editionLabel, getEditionRef, listEditionRefs } from "@/modules/events";
+import { listAllTerms } from "@/modules/terms";
+import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { scopeId } from "@/shared/lib/scope-id";
-import { appointment, committee, macroeventRole, membership, person } from "../schema";
-import { assertNoInhabilities, BOARD_KINDS, type Override } from "./inhabilities";
+import { appointment, committee, macroeventRole } from "../schema";
+import { APPOINTMENT_KINDS, type AppointmentKind, isBoardSeat } from "./appointment-kinds";
+import { assertNoInhabilities, type Override } from "./inhabilities";
 import { lockMacroeventGovernance } from "./macroevent-lock";
+import { lockMembershipCycles } from "./wallet-member";
 
-// Cargos de junta y de GH (ADR-034, punto 13): visibles, con historia por término; no otorgan permisos.
-// Desde ADR-060 (regla 9) también los cargos de la mesa directiva de un macroevento: llevan la edición
-// y el cargo del catálogo `macroevent_role`, con un titular y una codirección por cargo, y se nombran
-// desde la edición, no desde la Persona 360.
-
-export type AppointmentKind = (typeof appointment.$inferSelect)["kind"];
-
-export const APPOINTMENT_KINDS = [
-  "PRESIDENT",
-  "VP_GH",
-  "VP_PUBLIC_RELATIONS",
-  "VP_ADMIN",
-  "VP_FINANCE",
-  "VP_COMMUNICATIONS",
-  "GH_HEAD",
-  "GH_DIRECTOR",
-  "MACROEVENT_DIRECTOR",
-  "OTHER",
-] as const satisfies readonly AppointmentKind[];
+// Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Y los de
+// la mesa directiva de un macroevento (ADR-060), que se nombran desde la edición.
 
 /** Los que se nombran desde la Persona 360; el de macroevento sale de la edición. */
 export const BOARD_APPOINTMENT_KINDS: readonly AppointmentKind[] = APPOINTMENT_KINDS.filter(
@@ -41,17 +26,7 @@ export const BOARD_APPOINTMENT_KINDS: readonly AppointmentKind[] = APPOINTMENT_K
 
 export const appointmentInputSchema = z
   .object({
-    kind: z.enum([
-      "PRESIDENT",
-      "VP_GH",
-      "VP_PUBLIC_RELATIONS",
-      "VP_ADMIN",
-      "VP_FINANCE",
-      "VP_COMMUNICATIONS",
-      "GH_HEAD",
-      "GH_DIRECTOR",
-      "OTHER",
-    ]),
+    kind: z.enum(APPOINTMENT_KINDS).exclude(["MACROEVENT_DIRECTOR"]),
     termId: z.string().trim().min(1),
     committeeId: z.string().trim().min(1).optional(),
     title: z.string().trim().max(80).optional(),
@@ -62,30 +37,6 @@ export const appointmentInputSchema = z
   });
 
 export type AppointmentInput = z.infer<typeof appointmentInputSchema>;
-
-/** Cargos de la mesa directiva de un macroevento (Regl. art. 42 a 44), en el orden del catálogo. */
-export const MACROEVENT_ROLE_CODES = [
-  "GENERAL",
-  "LOGISTICA",
-  "FINANZAS",
-  "RELACIONES_PUBLICAS",
-  "MERCADEO",
-  "GESTION_HUMANA",
-  "THE_GAMES",
-  "CARNIVAL",
-  "SEGURIDAD",
-  "AGENDA_ACADEMICA",
-] as const;
-
-export const macroeventDirectorInputSchema = z.object({
-  editionId: z.string().trim().min(1),
-  termId: z.string().trim().min(1),
-  personId: z.string().trim().min(1),
-  roleCode: z.enum(MACROEVENT_ROLE_CODES),
-  coDirector: z.boolean().default(false),
-});
-
-export type MacroeventDirectorInput = z.input<typeof macroeventDirectorInputSchema>;
 
 export interface AppointmentLabelInput {
   kind: AppointmentKind;
@@ -126,11 +77,21 @@ export interface AppointmentView {
   createdAt: Date;
 }
 
-/** "Evento · Edición" por id de edición, para etiquetar cargos de macroevento. */
-export async function editionLabelsFor(ids: Iterable<string | null>): Promise<Map<string, string>> {
-  const unique = [...new Set([...ids].filter((id): id is string => id !== null))];
-  const refs = await listEditionRefs(unique);
-  return new Map([...refs.values()].map((ref) => [ref.id, `${ref.eventName} · ${ref.name}`]));
+export async function withEditionLabels<Row extends { editionId: string | null }>(
+  rows: readonly Row[],
+): Promise<Array<Row & { editionLabel: string | null }>> {
+  const editions = await listEditionRefs(rows.map((row) => row.editionId));
+  return rows.map((row) => {
+    const edition = editions.get(row.editionId ?? "");
+    return { ...row, editionLabel: edition ? editionLabel(edition) : null };
+  });
+}
+
+export function appointmentLabelInput(
+  item: Required<AppointmentLabelInput>,
+): Required<AppointmentLabelInput> {
+  const { kind, title, roleLabel, editionLabel, coDirector } = item;
+  return { kind, title, roleLabel, editionLabel, coDirector };
 }
 
 export async function listAppointments(personId: string): Promise<AppointmentView[]> {
@@ -155,16 +116,9 @@ export async function listAppointments(personId: string): Promise<AppointmentVie
       .where(eq(appointment.personId, personId)),
     listAllTerms(),
   ]);
-  const editions = await editionLabelsFor(rows.map((row) => row.editionId));
   const termById = new Map(terms.map((term) => [term.id, term]));
-  return rows
-    .map((row) => ({
-      ...row,
-      termCode: termById.get(row.termId)?.code ?? "",
-      committeeName: row.committeeName ?? null,
-      editionLabel: row.editionId ? (editions.get(row.editionId) ?? null) : null,
-      roleLabel: row.roleLabel ?? null,
-    }))
+  return (await withEditionLabels(rows))
+    .map((row) => ({ ...row, termCode: termById.get(row.termId)?.code ?? "" }))
     .sort(
       (a, b) =>
         (termById.get(b.termId)?.startsOn ?? "").localeCompare(
@@ -173,14 +127,44 @@ export async function listAppointments(personId: string): Promise<AppointmentVie
     );
 }
 
+export async function insertAppointment(
+  ctx: CommandContext,
+  values: typeof appointment.$inferInsert,
+  seat?: { editionId: string; roleCode: string; coDirector: boolean },
+): Promise<{ id: string }> {
+  const row = await writtenRow(
+    ctx.tx
+      .insert(appointment)
+      .values({ ...values, ...seat })
+      .returning({ id: appointment.id }),
+  );
+  await ctx.audit({
+    action: "appointment.added",
+    entityType: "appointment",
+    entityId: row.id,
+    after: { ...values, ...seat },
+  });
+  await ctx.emit(
+    eventOf(appointmentChanged, {
+      actorId: ctx.actor.personId,
+      personId: values.personId,
+      action: "ADDED",
+      kind: values.kind,
+      termId: values.termId,
+      ...seat,
+    }),
+  );
+  return row;
+}
+
 export async function addAppointment(
   ctx: CommandContext,
   personId: string,
   input: AppointmentInput,
   override?: Override,
 ): Promise<{ id: string }> {
-  // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060 regla 11).
-  if ((BOARD_KINDS as readonly string[]).includes(input.kind)) {
+  // Junta y mesa de un comité no conviven (Regl. art. 11; ADR-060).
+  if (isBoardSeat(input.kind)) {
     await assertNoInhabilities(ctx, {
       personId,
       termId: input.termId,
@@ -190,38 +174,18 @@ export async function addAppointment(
       override,
     });
   }
-  const values = {
+  return insertAppointment(ctx, {
     personId,
     kind: input.kind,
     termId: input.termId,
     committeeId: input.committeeId ?? null,
     title: input.title ?? null,
-  };
-  const [row] = await ctx.tx.insert(appointment).values(values).returning({ id: appointment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el cargo");
-  }
-  await ctx.audit({
-    action: "appointment.added",
-    entityType: "appointment",
-    entityId: row.id,
-    after: values,
   });
-  await ctx.emit(
-    eventOf(appointmentChanged, {
-      actorId: ctx.actor.personId,
-      personId,
-      action: "ADDED",
-      kind: input.kind,
-      termId: input.termId,
-    }),
-  );
-  return row;
 }
 
 /**
  * De quién es el cargo que se quita: la persona de la ficha o la edición de la mesa del macroevento
- * (ADR-122 regla 1). Es uno de los dos, nunca los dos ni ninguno.
+ * (ADR-122). Es uno de los dos, nunca los dos ni ninguno.
  */
 export type AppointmentOwner = { personId: string } | { editionId: string };
 
@@ -244,20 +208,26 @@ function ownsAppointment(
 }
 
 /**
- * Quita un cargo desde la página de su dueño, que es obligatorio (ADR-122 regla 1): el cargo de otra
- * persona, o el que no es de esa mesa, responde como uno que no existe.
+ * Quita un cargo desde la página de su dueño, que es obligatorio: el cargo de otra persona, o el
+ * que no es de esa mesa, responde como uno que no existe.
  */
 export async function removeAppointment(
   ctx: CommandContext,
   id: string,
   owner: AppointmentOwner,
 ): Promise<void> {
-  const [reference] = await ctx.tx.select().from(appointment).where(eq(appointment.id, id));
+  // La lectura preliminar solo identifica a la persona y la mesa; no toma filas antes de los candados.
+  const [reference] = await ctx.tx
+    .select({ personId: appointment.personId, editionId: appointment.editionId })
+    .from(appointment)
+    .where(eq(appointment.id, id));
   if (!reference || !ownsAppointment(reference, owner)) throw new DomainError(t("T-032"));
   if (reference.editionId) {
-    const edition = await getMacroeventEdition(reference.editionId, ctx.tx);
+    const edition = await getEditionRef(reference.editionId, ctx.tx);
     if (edition) await lockMacroeventGovernance(ctx.tx, edition.eventId);
   }
+  // Quien reserva u opera bajo ese cargo termina primero (ADR-150); después se relee el dueño bajo la barrera.
+  await lockMembershipCycles(ctx.tx, [reference.personId, ctx.actor.personId]);
   const [row] = await ctx.tx.select().from(appointment).where(eq(appointment.id, id)).for("update");
   if (!row || !ownsAppointment(row, owner)) throw new DomainError(t("T-032"));
   await ctx.tx.delete(appointment).where(eq(appointment.id, id));
@@ -276,220 +246,5 @@ export async function removeAppointment(
       termId: row.termId,
       editionId: row.editionId,
     }),
-  );
-}
-
-// Mesa directiva de un macroevento (ADR-060 regla 9).
-
-export interface MacroeventRoleRow {
-  code: string;
-  label: string;
-  sortOrder: number;
-}
-
-export async function listMacroeventRoles(eventSlug?: string): Promise<MacroeventRoleRow[]> {
-  const codes = eventSlug ? macroeventRoleCodes(eventSlug) : MACROEVENT_ROLE_CODES;
-  const rows = await getDb()
-    .select()
-    .from(macroeventRole)
-    .where(inArray(macroeventRole.code, [...codes]))
-    .orderBy(asc(macroeventRole.sortOrder));
-  return eventSlug ? rows.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code)) : rows;
-}
-
-export interface MacroeventBoardRow {
-  id: string;
-  personId: string;
-  fullName: string;
-  roleCode: string;
-  roleLabel: string;
-  coDirector: boolean;
-  termId: string;
-}
-
-/** La mesa de una edición en el orden del catálogo, el titular antes que la codirección. */
-export async function listMacroeventBoard(editionId: string): Promise<MacroeventBoardRow[]> {
-  const rows = await getDb()
-    .select({
-      id: appointment.id,
-      personId: appointment.personId,
-      fullName: person.fullName,
-      roleCode: macroeventRole.code,
-      roleLabel: macroeventRole.label,
-      coDirector: appointment.coDirector,
-      termId: appointment.termId,
-    })
-    .from(appointment)
-    .innerJoin(person, eq(person.id, appointment.personId))
-    .innerJoin(macroeventRole, eq(macroeventRole.code, appointment.roleCode))
-    .where(eq(appointment.editionId, editionId))
-    .orderBy(asc(macroeventRole.sortOrder), asc(appointment.coDirector));
-  return rows.map((row) => ({ ...row, fullName: row.fullName ?? "" }));
-}
-
-/** Si la persona es titular o codirección de un cargo en la mesa de una edición. Lo relee el dominio
- *  de `competition` dentro de su transacción (ADR-089 regla 10). */
-export async function isMacroeventDirector(
-  personId: string,
-  editionId: string,
-  roleCode: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
-  const [row] = await exec
-    .select({ id: appointment.id })
-    .from(appointment)
-    .where(
-      and(
-        eq(appointment.personId, personId),
-        eq(appointment.editionId, editionId),
-        eq(appointment.roleCode, roleCode),
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
-}
-
-/** Las ediciones en cuya mesa la persona tiene un cargo dado (ADR-089 regla 10). */
-export async function listDirectedEditionIds(
-  personId: string,
-  roleCode: string,
-  exec: Executor = getDb(),
-): Promise<string[]> {
-  const rows = await exec
-    .select({ editionId: appointment.editionId })
-    .from(appointment)
-    .where(and(eq(appointment.personId, personId), eq(appointment.roleCode, roleCode)));
-  return rows.flatMap((row) => (row.editionId ? [row.editionId] : []));
-}
-
-/**
- * El término de la mesa de una edición: el que contiene su fecha en Bogotá. Si todavía no existe no
- * hay mesa que nombrar: no se cae al vigente, donde las inhabilidades y el directorio del término de
- * la edición no la verían (ADR-118 regla 9).
- */
-export async function requireEditionTerm(startsAt: Date): Promise<TermRow> {
-  const term = await findTermContaining(dateKeyIn(APP_TIME_ZONE, startsAt));
-  if (!term) {
-    throw new DomainError(t("T-3244"));
-  }
-  return term;
-}
-
-/**
- * Nombra a alguien en la mesa de una edición: solo un miembro activo, un titular y una codirección por
- * cargo y una sola persona por cargo en la edición (Regl. art. 27 par. 3, aplicado a macroeventos).
- * Las guardas cruzadas con comités y junta llegan con la regla 11.
- */
-export async function addMacroeventDirector(
-  ctx: CommandContext,
-  raw: MacroeventDirectorInput,
-  override?: Override,
-): Promise<{ id: string }> {
-  const input = macroeventDirectorInputSchema.parse(raw);
-  const edition = await getMacroeventEdition(input.editionId, ctx.tx);
-  if (!edition || !macroeventRoleCodes(edition.eventSlug).includes(input.roleCode)) {
-    throw new DomainError(t("T-2351"), "roleCode");
-  }
-  await lockMacroeventGovernance(ctx.tx, edition.eventId);
-  const [titularTomado, codireccionTomada, soloActivos, yaEnLaMesa] = tList("T-2271");
-  const [member] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, input.personId))
-    .limit(1);
-  if (member?.status !== "ACTIVE") {
-    throw new DomainError(soloActivos ?? "");
-  }
-  const current = await ctx.tx
-    .select({
-      personId: appointment.personId,
-      roleCode: appointment.roleCode,
-      coDirector: appointment.coDirector,
-    })
-    .from(appointment)
-    .where(eq(appointment.editionId, input.editionId));
-  if (current.some((row) => row.personId === input.personId)) {
-    throw new DomainError(yaEnLaMesa ?? "");
-  }
-  if (
-    current.some((row) => row.roleCode === input.roleCode && row.coDirector === input.coDirector)
-  ) {
-    throw new DomainError((input.coDirector ? codireccionTomada : titularTomado) ?? "");
-  }
-  // Topes entre comités y macroeventos (Regl. art. 27 par. 3 y 4; ADR-060 regla 11).
-  await assertNoInhabilities(ctx, {
-    personId: input.personId,
-    termId: input.termId,
-    replacing: [{ kind: "MACROEVENT", scopeId: input.editionId }],
-    wanted: [
-      {
-        kind: "MACROEVENT",
-        scopeId: input.editionId,
-        roleCode: input.roleCode,
-        coDirector: input.coDirector,
-      },
-    ],
-    override,
-  });
-  const values = {
-    personId: input.personId,
-    kind: "MACROEVENT_DIRECTOR" as const,
-    termId: input.termId,
-    editionId: input.editionId,
-    roleCode: input.roleCode,
-    coDirector: input.coDirector,
-  };
-  const [row] = await ctx.tx.insert(appointment).values(values).returning({ id: appointment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el cargo de macroevento");
-  }
-  await ctx.audit({
-    action: "appointment.added",
-    entityType: "appointment",
-    entityId: row.id,
-    after: values,
-  });
-  await ctx.emit(
-    eventOf(appointmentChanged, {
-      actorId: ctx.actor.personId,
-      personId: input.personId,
-      action: "ADDED",
-      kind: values.kind,
-      termId: input.termId,
-      editionId: input.editionId,
-      roleCode: input.roleCode,
-      coDirector: input.coDirector,
-    }),
-  );
-  return row;
-}
-
-/** Cargos de macroevento vivos de varias personas en un término (para inhabilidades y elegibilidad). */
-export async function listMacroeventDirectorsForTerm(
-  termId: string,
-  personIds: readonly string[],
-): Promise<Array<{ personId: string; editionId: string; roleCode: string; coDirector: boolean }>> {
-  if (personIds.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select({
-      personId: appointment.personId,
-      editionId: appointment.editionId,
-      roleCode: appointment.roleCode,
-      coDirector: appointment.coDirector,
-    })
-    .from(appointment)
-    .where(
-      and(
-        eq(appointment.termId, termId),
-        eq(appointment.kind, "MACROEVENT_DIRECTOR"),
-        inArray(appointment.personId, [...personIds]),
-      ),
-    );
-  return rows.flatMap((row) =>
-    row.editionId && row.roleCode
-      ? [{ ...row, editionId: row.editionId, roleCode: row.roleCode }]
-      : [],
   );
 }

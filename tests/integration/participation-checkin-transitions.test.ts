@@ -25,35 +25,21 @@ import {
 import type { CheckInStatus } from "@/modules/participation/domain/check-in-pure";
 import { transitionCheckIn } from "@/modules/participation/domain/check-in-transition";
 import { occasion, pointEntry, reward } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// Matriz de caracterización de DT-008 (ADR-109 regla 3): qué deja cada camino de una asistencia
-// (registro propio, organizador, decidir, cancelar la ocasión y excusa) en cada cambio de estado.
-// Las dos celdas que ADR-119 regla 5 cambió están dichas donde van: cancelar la ocasión audita cada
-// asistencia que anula, y la excusa audita con el id de la asistencia.
-// Cada celda mira lo mismo: la fila (con quién la decidió y si quedó con fecha de decisión), el
-// ledger, la auditoría de la asistencia, sus eventos con nombre, clave y payload, el premio reservado
-// y el reto presencial. El lote de la consola tiene sus dos celdas: decide con el mismo `decide` que
-// la decisión suelta, y lo que le pasa (el motivo) llega por otro camino. Toda ocasión de la matriz
-// lleva un booster de la persona apuntado y un reto presencial, para que los dos ganchos del premio
-// (ADR-067 reglas 3 y 4) tengan algo que decidir en cada transición.
-//
-// Lo que ya estaba cubierto y esta matriz no repite:
-// - participation-checkin.test.ts: el orden de las validaciones del registro propio, los errores de
-//   transición (T-676, T-609, T-601, T-673) y los 500 registros simultáneos con un solo recálculo.
-// - participation-checkin-decision-concurrency.test.ts: dos decisiones a la vez (ADR-116) y el lote.
-// - requests-excuse-rewards.test.ts: la excusa deja cerrar el semestre y no copia el motivo de la
-//   persona a la auditoría del premio.
-// - gamification-boosters.test.ts y gamification-challenges.test.ts: los montos del extra, el cupo,
-//   la bandera apagada, la ventana del reto y revivir un premio liberado con el booster vuelto a
-//   apuntar.
-// - participation-occasions.test.ts: la auditoría y el recálculo de abrir, cerrar y cancelar la ocasión.
+// Qué deja cada camino de una asistencia en cada cambio de estado (ADR-109, ADR-119). Toda ocasión
+// de la matriz lleva un booster apuntado y un reto presencial, para que los dos ganchos del premio
+// (ADR-067) tengan algo que decidir. El lote tiene celdas propias porque el motivo le llega por
+// otro camino. No repite lo que cubren otras pruebas: los rechazos del registro propio y los
+// errores de transición van en `participation-checkin.test.ts`, dos decisiones a la vez en
+// `participation-checkin-decision-concurrency.test.ts` y los montos del extra en
+// `gamification-boosters.test.ts`.
 
 const TITLE = "Taller de prueba";
 const POINTS = 10;
@@ -65,13 +51,13 @@ const CANCEL_REASON = "Registro duplicado";
 const OCCASION_CANCEL_REASON = "Se canceló el evento";
 const EXCUSE_REASON = "Turno que no se puede mover";
 
-const CHECK_IN_EVENTS = [
+const CHECK_IN_EVENTS: readonly string[] = [
   checkinApproved.type,
   checkinPending.type,
   checkinCancelled.type,
   checkinExcused.type,
   scoreRecompute.type,
-] as readonly string[];
+];
 
 async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
   const termId = await seedTerm();
@@ -79,7 +65,7 @@ async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
   const personId = await seedMember("miembro.matriz@eafit.edu.co");
   const admin = { personId: adminId, ip: null };
   const member = { personId, ip: null };
-  await setConfigAs(admin, "gamification.enabled", true);
+  await enableGamification(admin.personId);
   const occasion = await seedOccasion(termId, { title: TITLE, points: POINTS, approval });
   await seedChallenge(termId, {
     kind: "PRESENTIAL",
@@ -104,10 +90,8 @@ async function setup(approval: "AUTO" | "MANUAL", targeted = true) {
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
-// Los pasos con los que se llega a cada celda y con los que se sale de ella.
-
-async function registerSelf(f: Fixture, member = f.member): Promise<void> {
-  const result = await checkInSelfAs(member, { publicId: f.occasion.publicId });
+async function registerSelf(f: Fixture, boosterId: string | null = null): Promise<void> {
+  const result = await checkInSelfAs(f.member, { publicId: f.occasion.publicId, boosterId });
   if (!result.ok) throw new Error(`el registro propio no entró: ${result.reason}`);
 }
 
@@ -130,7 +114,16 @@ async function decide(
   await decideInOwnOccasion(f.admin, { checkInId: row.id, decision, reason });
 }
 
-/** El lote de la consola (`decideManyAs`), con la asistencia de la persona como único elemento. */
+async function registerAndReject(f: Fixture): Promise<void> {
+  await registerSelf(f);
+  await decide(f, "REJECT", REJECT_REASON);
+}
+
+async function registerAndCancel(f: Fixture): Promise<void> {
+  await registerSelf(f);
+  await decide(f, "CANCEL", CANCEL_REASON);
+}
+
 async function decideBatch(
   f: Fixture,
   decision: "APPROVE" | "REJECT",
@@ -150,8 +143,6 @@ async function excuse(f: Fixture): Promise<void> {
   await decideRequestAs(f.admin, created.id, { decision: "APPROVED" });
 }
 
-// Lo que se mira en cada celda.
-
 interface PersonState {
   row: {
     status: string;
@@ -170,14 +161,13 @@ interface PersonState {
 
 interface Effects {
   audit: { action: string; entityId: string; before: unknown; after: unknown }[];
-  events: { type: string; dedupeKey: string | null; payload: unknown }[];
+  events: { type: string; dedupeKey: string | null; payload: Record<string, unknown> }[];
 }
 
 const byText = (a: unknown, b: unknown) => JSON.stringify(a).localeCompare(JSON.stringify(b));
 /** Los eventos se ordenan por tipo y persona: el payload vuelve de la base con otro orden de claves. */
 const byEvent = (a: Effects["events"][number], b: Effects["events"][number]) => {
-  const key = (item: Effects["events"][number]) =>
-    `${item.type}|${(item.payload as { personId?: string }).personId ?? ""}`;
+  const key = (item: Effects["events"][number]) => `${item.type}|${item.payload.personId ?? ""}`;
   return key(a).localeCompare(key(b));
 };
 
@@ -189,6 +179,11 @@ async function mark() {
     getDb().select({ id: pointEntry.id }).from(pointEntry),
   ]);
   return new Set([...audits, ...events, ...entries].map((item) => item.id));
+}
+
+function deciderOf(f: Fixture, decidedById: string | null): string {
+  if (decidedById === null) return "nadie";
+  return decidedById === f.admin.personId ? "gh" : "otro";
 }
 
 async function personState(f: Fixture, personId: string, seen: Set<string>): Promise<PersonState> {
@@ -206,8 +201,7 @@ async function personState(f: Fixture, personId: string, seen: Set<string>): Pro
     row: row && {
       status: row.status,
       source: row.source,
-      decidedBy:
-        row.decidedById === null ? "nadie" : row.decidedById === f.admin.personId ? "gh" : "otro",
+      decidedBy: deciderOf(f, row.decidedById),
       decidedAt: row.decidedAt === null ? "nulo" : "escrito",
       reason: row.reason,
     },
@@ -241,9 +235,7 @@ async function effects(seen: Set<string>): Promise<Effects> {
   };
 }
 
-// Lo que se espera, dicho con las palabras de la tabla.
-
-/** Lo que el paso deja: la celda conoce la asistencia y el motivo con que quedó escrita. */
+/** `reason` es el motivo con que quedó escrita la asistencia. */
 interface Cell {
   f: Fixture;
   checkInId: string;
@@ -263,16 +255,18 @@ function facts(f: Fixture, personId: string, source: string) {
   };
 }
 
-const approved = (c: Cell, source: string) => [
+const recomputeEvent = (f: Fixture) => ({
+  type: scoreRecompute.type,
+  dedupeKey: `score:${f.occasion.id}`,
+  payload: { occasionId: f.occasion.id },
+});
+
+const approvedEvents = (c: Cell, source: string) => [
   { type: checkinApproved.type, dedupeKey: null, payload: facts(c.f, c.f.personId, source) },
-  {
-    type: scoreRecompute.type,
-    dedupeKey: `score:${c.f.occasion.id}`,
-    payload: { occasionId: c.f.occasion.id },
-  },
+  recomputeEvent(c.f),
 ];
 
-const created = (c: Cell, status: string, source: string) => ({
+const createdAudit = (c: Cell, status: string, source: string) => ({
   action: "checkin.created",
   entityId: c.checkInId,
   before: null,
@@ -286,7 +280,7 @@ const created = (c: Cell, status: string, source: string) => ({
   },
 });
 
-const decided = (
+const decidedAudit = (
   c: Cell,
   action: string,
   from: string,
@@ -300,25 +294,136 @@ const decided = (
   after: { status: to, reason, reversed },
 });
 
-const prize = (source: "CHALLENGE" | "CHECKIN", status: string, reason: string | null = null) => ({
+const rewardRow = (
+  source: "CHALLENGE" | "CHECKIN",
+  status: string,
+  reason: string | null = null,
+) => ({
   source,
   status,
   reason,
 });
 
-/** Motivos automáticos con que el reto presencial cierra su entrega (ADR-067 regla 3, ADR-111). */
-const notApproved = t("T-2579", { actividad: TITLE });
-const annulled = (motivo: string) => t("T-2580", { actividad: TITLE, motivo });
-const excusedDelivery = t("T-3205", { actividad: TITLE });
+/** Motivos automáticos con que el reto presencial cierra su entrega (ADR-111). */
+const notApprovedReason = t("T-2579", { actividad: TITLE });
+const annulledReason = (reason: string) => t("T-2580", { actividad: TITLE, motivo: reason });
+const excusedChallengeReason = t("T-3205", { actividad: TITLE });
 /** El premio de la asistencia excusada se libera con el estado, no con el texto de la persona. */
-const excusedLabel = tList("T-597")[4] ?? "";
+const excusedLabel = tList("T-597")[4];
 
-const WON: PersonState["ledger"] = [
-  ["BOOST", BOOST],
-  ["CHALLENGE", CHALLENGE_POINTS],
-  ["CHECKIN", POINTS],
-];
-const WON_BALANCE = POINTS + BOOST + CHALLENGE_POINTS;
+type Expected = { person: PersonState } & Effects;
+
+const expectedRow = (
+  status: CheckInStatus,
+  changes: Partial<NonNullable<PersonState["row"]>> = {},
+): PersonState["row"] => ({
+  status,
+  source: "SELF_QR",
+  decidedBy: "gh",
+  decidedAt: "escrito",
+  reason: null,
+  ...changes,
+});
+
+const WON: Omit<PersonState, "row"> = {
+  ledger: [
+    ["BOOST", BOOST],
+    ["CHALLENGE", CHALLENGE_POINTS],
+    ["CHECKIN", POINTS],
+  ],
+  balance: POINTS + BOOST + CHALLENGE_POINTS,
+  rewards: [rewardRow("CHALLENGE", "GRANTED"), rewardRow("CHECKIN", "GRANTED")],
+  challenge: [{ status: "COMPLETED", reason: null }],
+};
+
+/** El rechazo devolvió el booster sin objetivo: la reaprobación no tiene extra que revivir. */
+const WON_AFTER_REJECTION: Omit<PersonState, "row"> = {
+  ledger: [
+    ["CHALLENGE", CHALLENGE_POINTS],
+    ["CHECKIN", POINTS],
+  ],
+  balance: POINTS + CHALLENGE_POINTS,
+  rewards: [rewardRow("CHALLENGE", "GRANTED"), rewardRow("CHECKIN", "RELEASED", REJECT_REASON)],
+  challenge: [{ status: "COMPLETED", reason: null }],
+};
+
+/** Lo que queda tras un rechazo; el premio de la asistencia se libera con el motivo de GH. */
+const lost = (reason: string): Omit<PersonState, "row"> => ({
+  ledger: [],
+  balance: 0,
+  rewards: [
+    rewardRow("CHALLENGE", "RELEASED", notApprovedReason),
+    rewardRow("CHECKIN", "RELEASED", reason),
+  ],
+  challenge: [{ status: "REJECTED", reason: notApprovedReason }],
+});
+
+const ANNULLED: Pick<PersonState, "balance" | "rewards" | "challenge"> = {
+  balance: 0,
+  rewards: [
+    rewardRow("CHALLENGE", "REVERSED", annulledReason(CANCEL_REASON)),
+    rewardRow("CHECKIN", "REVERSED", CANCEL_REASON),
+  ],
+  challenge: [{ status: "ANNULLED", reason: annulledReason(CANCEL_REASON) }],
+};
+
+const bornApproved = (c: Cell): Expected => ({
+  person: { row: expectedRow("APPROVED", { decidedBy: "nadie" }), ...WON },
+  audit: [createdAudit(c, "APPROVED", "SELF_QR")],
+  events: approvedEvents(c, "SELF_QR"),
+});
+
+const pendingApproved = (c: Cell): Expected => ({
+  person: { row: expectedRow("APPROVED"), ...WON },
+  audit: [decidedAudit(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
+  events: approvedEvents(c, "SELF_QR"),
+});
+
+const rejectedApproved = (c: Cell): Expected => ({
+  person: { row: expectedRow("APPROVED"), ...WON_AFTER_REJECTION },
+  audit: [decidedAudit(c, "checkin.approve", "REJECTED", "APPROVED", null, 0)],
+  events: approvedEvents(c, "SELF_QR"),
+});
+
+const pendingRejected = (c: Cell): Expected => ({
+  person: { row: expectedRow("REJECTED", { reason: REJECT_REASON }), ...lost(REJECT_REASON) },
+  audit: [decidedAudit(c, "checkin.reject", "PENDING", "REJECTED", REJECT_REASON, 0)],
+  events: [],
+});
+
+/** Sin motivo de GH, los dos premios se liberan con el de la asistencia no aprobada. */
+const pendingRejectedWithoutReason = (c: Cell): Expected => ({
+  person: { row: expectedRow("REJECTED"), ...lost(notApprovedReason) },
+  audit: [decidedAudit(c, "checkin.reject", "PENDING", "REJECTED", null, 0)],
+  events: [],
+});
+
+/** La excusa sobre una asistencia en `from`, o sobre ninguna: escribe la causal y avisa como ADMIN. */
+const excused = (
+  c: Cell,
+  from: CheckInStatus | null,
+  rest: Omit<PersonState, "row">,
+): Expected => ({
+  person: {
+    row: expectedRow("EXCUSED", { source: from === null ? "ADMIN" : "SELF_QR", reason: c.reason }),
+    ...rest,
+  },
+  audit: [
+    {
+      action: "checkin.excused",
+      entityId: c.checkInId,
+      before: from && { status: from },
+      after: { status: "EXCUSED", reason: c.reason },
+    },
+  ],
+  events: [
+    {
+      type: checkinExcused.type,
+      dedupeKey: null,
+      payload: { ...facts(c.f, c.f.personId, "ADMIN"), reason: c.reason },
+    },
+  ],
+});
 
 interface Case {
   name: string;
@@ -327,80 +432,36 @@ interface Case {
   targeted?: boolean;
   arrange?: (f: Fixture) => Promise<void>;
   act: (f: Fixture) => Promise<void>;
-  expected: (c: Cell) => { person: PersonState } & Effects;
+  expected: (c: Cell) => Expected;
 }
 
 const CASES: Case[] = [
   {
     name: "registro propio con aprobación automática: nace aprobado, acredita y entrega los dos premios",
     approval: "AUTO",
-    act: (f) => registerSelf(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "nadie",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [created(c, "APPROVED", "SELF_QR")],
-      events: approved(c, "SELF_QR"),
-    }),
+    act: registerSelf,
+    expected: bornApproved,
   },
   {
     name: "registro propio que elige el booster al registrarse: lo apunta y lo consume en el mismo paso",
     approval: "AUTO",
     targeted: false,
-    act: async (f) => {
-      const result = await checkInSelfAs(f.member, {
-        publicId: f.occasion.publicId,
-        boosterId: f.boosterId,
-      });
-      if (!result.ok) throw new Error(`el registro propio no entró: ${result.reason}`);
-    },
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "nadie",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [created(c, "APPROVED", "SELF_QR")],
-      events: approved(c, "SELF_QR"),
-    }),
+    act: (f) => registerSelf(f, f.boosterId),
+    expected: bornApproved,
   },
   {
     name: "registro propio con aprobación manual: queda pendiente, sin puntos y con los dos premios reservados",
     approval: "MANUAL",
-    act: (f) => registerSelf(f),
+    act: registerSelf,
     expected: (c) => ({
       person: {
-        row: {
-          status: "PENDING",
-          source: "SELF_QR",
-          decidedBy: "nadie",
-          decidedAt: "nulo",
-          reason: null,
-        },
+        row: expectedRow("PENDING", { decidedBy: "nadie", decidedAt: "nulo" }),
         ledger: [],
         balance: 0,
-        rewards: [prize("CHALLENGE", "RESERVED"), prize("CHECKIN", "RESERVED")],
+        rewards: [rewardRow("CHALLENGE", "RESERVED"), rewardRow("CHECKIN", "RESERVED")],
         challenge: [{ status: "PENDING", reason: null }],
       },
-      audit: [created(c, "PENDING", "SELF_QR")],
+      audit: [createdAudit(c, "PENDING", "SELF_QR")],
       events: [
         {
           type: checkinPending.type,
@@ -413,457 +474,137 @@ const CASES: Case[] = [
   {
     name: "el organizador registra a quien no tenía asistencia: nace aprobada aunque la ocasión sea manual",
     approval: "MANUAL",
-    act: (f) => registerByHost(f),
+    act: registerByHost,
     expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "HOST",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [created(c, "APPROVED", "HOST")],
-      events: approved(c, "HOST"),
+      person: { row: expectedRow("APPROVED", { source: "HOST" }), ...WON },
+      audit: [createdAudit(c, "APPROVED", "HOST")],
+      events: approvedEvents(c, "HOST"),
     }),
   },
   {
     name: "el organizador registra a quien estaba rechazado: lo reaprueba como una decisión, con el origen que tenía",
     approval: "MANUAL",
-    arrange: async (f) => {
-      await registerSelf(f);
-      await decide(f, "REJECT", REJECT_REASON);
-    },
-    act: (f) => registerByHost(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        // El rechazo devolvió el booster sin objetivo: la reaprobación no tiene extra que revivir.
-        ledger: [
-          ["CHALLENGE", CHALLENGE_POINTS],
-          ["CHECKIN", POINTS],
-        ],
-        balance: POINTS + CHALLENGE_POINTS,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "RELEASED", REJECT_REASON)],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [decided(c, "checkin.approve", "REJECTED", "APPROVED", null, 0)],
-      events: approved(c, "SELF_QR"),
-    }),
+    arrange: registerAndReject,
+    act: registerByHost,
+    expected: rejectedApproved,
   },
   {
     name: "el organizador registra a quien estaba pendiente: lo aprueba como una decisión",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
-    act: (f) => registerByHost(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [decided(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
-      events: approved(c, "SELF_QR"),
-    }),
+    arrange: registerSelf,
+    act: registerByHost,
+    expected: pendingApproved,
   },
   {
     name: "aprobar una pendiente: acredita, confirma los dos premios y pide el recálculo",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decide(f, "APPROVE"),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [decided(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
-      events: approved(c, "SELF_QR"),
-    }),
+    expected: pendingApproved,
   },
   {
     name: "rechazar una pendiente: no toca el libro, no avisa y libera los dos premios",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decide(f, "REJECT", REJECT_REASON),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "REJECTED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: REJECT_REASON,
-        },
-        ledger: [],
-        balance: 0,
-        rewards: [
-          prize("CHALLENGE", "RELEASED", notApproved),
-          prize("CHECKIN", "RELEASED", REJECT_REASON),
-        ],
-        challenge: [{ status: "REJECTED", reason: notApproved }],
-      },
-      audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", REJECT_REASON, 0)],
-      events: [],
-    }),
+    expected: pendingRejected,
   },
   {
     name: "el lote aprueba una pendiente: deja lo mismo que la aprobación suelta",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decideBatch(f, "APPROVE"),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: WON,
-        balance: WON_BALANCE,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "GRANTED")],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [decided(c, "checkin.approve", "PENDING", "APPROVED", null, 0)],
-      events: approved(c, "SELF_QR"),
-    }),
+    expected: pendingApproved,
   },
   {
     name: "el lote rechaza una pendiente con su motivo: lo deja en la fila y en la auditoría, no avisa y libera los dos premios",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decideBatch(f, "REJECT", REJECT_REASON),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "REJECTED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: REJECT_REASON,
-        },
-        ledger: [],
-        balance: 0,
-        rewards: [
-          prize("CHALLENGE", "RELEASED", notApproved),
-          prize("CHECKIN", "RELEASED", REJECT_REASON),
-        ],
-        challenge: [{ status: "REJECTED", reason: notApproved }],
-      },
-      audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", REJECT_REASON, 0)],
-      events: [],
-    }),
+    expected: pendingRejected,
   },
   {
     name: "rechazar una pendiente sin motivo: libera el premio de la asistencia con el texto de la asistencia no aprobada, no con el de una evidencia",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decide(f, "REJECT"),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "REJECTED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: [],
-        balance: 0,
-        // Sin motivo de GH, los dos premios se liberan con el de la asistencia no aprobada.
-        rewards: [
-          prize("CHALLENGE", "RELEASED", notApproved),
-          prize("CHECKIN", "RELEASED", notApproved),
-        ],
-        challenge: [{ status: "REJECTED", reason: notApproved }],
-      },
-      audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", null, 0)],
-      events: [],
-    }),
+    expected: pendingRejectedWithoutReason,
   },
   {
     name: "el lote rechaza una pendiente sin motivo: deja lo mismo que el rechazo suelto sin motivo",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decideBatch(f, "REJECT"),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "REJECTED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: [],
-        balance: 0,
-        // Sin motivo de GH, los dos premios se liberan con el de la asistencia no aprobada.
-        rewards: [
-          prize("CHALLENGE", "RELEASED", notApproved),
-          prize("CHECKIN", "RELEASED", notApproved),
-        ],
-        challenge: [{ status: "REJECTED", reason: notApproved }],
-      },
-      audit: [decided(c, "checkin.reject", "PENDING", "REJECTED", null, 0)],
-      events: [],
-    }),
+    expected: pendingRejectedWithoutReason,
   },
   {
     name: "reaprobar una rechazada: acredita y revive el premio del reto",
     approval: "MANUAL",
-    arrange: async (f) => {
-      await registerSelf(f);
-      await decide(f, "REJECT", REJECT_REASON);
-    },
+    arrange: registerAndReject,
     act: (f) => decide(f, "APPROVE"),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "APPROVED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: null,
-        },
-        ledger: [
-          ["CHALLENGE", CHALLENGE_POINTS],
-          ["CHECKIN", POINTS],
-        ],
-        balance: POINTS + CHALLENGE_POINTS,
-        rewards: [prize("CHALLENGE", "GRANTED"), prize("CHECKIN", "RELEASED", REJECT_REASON)],
-        challenge: [{ status: "COMPLETED", reason: null }],
-      },
-      audit: [decided(c, "checkin.approve", "REJECTED", "APPROVED", null, 0)],
-      events: approved(c, "SELF_QR"),
-    }),
+    expected: rejectedApproved,
   },
   {
     name: "anular una aprobada: revierte el crédito y los dos premios, avisa y pide el recálculo",
     approval: "AUTO",
-    arrange: (f) => registerSelf(f),
+    arrange: registerSelf,
     act: (f) => decide(f, "CANCEL", CANCEL_REASON),
     expected: (c) => ({
       person: {
-        row: {
-          status: "CANCELLED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: CANCEL_REASON,
-        },
+        row: expectedRow("CANCELLED", { reason: CANCEL_REASON }),
         ledger: [
           ["REVERSAL", -POINTS],
           ["REVERSAL", -BOOST],
           ["REVERSAL", -CHALLENGE_POINTS],
         ],
-        balance: 0,
-        rewards: [
-          prize("CHALLENGE", "REVERSED", annulled(CANCEL_REASON)),
-          prize("CHECKIN", "REVERSED", CANCEL_REASON),
-        ],
-        challenge: [{ status: "ANNULLED", reason: annulled(CANCEL_REASON) }],
+        ...ANNULLED,
       },
-      audit: [decided(c, "checkin.cancel", "APPROVED", "CANCELLED", CANCEL_REASON, POINTS)],
+      audit: [decidedAudit(c, "checkin.cancel", "APPROVED", "CANCELLED", CANCEL_REASON, POINTS)],
       events: [
         {
           type: checkinCancelled.type,
           dedupeKey: null,
           payload: { ...facts(c.f, c.f.personId, "SELF_QR"), reason: CANCEL_REASON },
         },
-        {
-          type: scoreRecompute.type,
-          dedupeKey: `score:${c.f.occasion.id}`,
-          payload: { occasionId: c.f.occasion.id },
-        },
+        recomputeEvent(c.f),
       ],
     }),
   },
   {
     name: "excusa de quien no tenía asistencia: la crea excusada con origen ADMIN y no toca premios",
     approval: "MANUAL",
-    act: (f) => excuse(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "EXCUSED",
-          source: "ADMIN",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: c.reason,
-        },
-        ledger: [],
-        balance: 0,
-        rewards: [],
-        challenge: [],
-      },
-      audit: [
-        {
-          action: "checkin.excused",
-          entityId: c.checkInId,
-          before: null,
-          after: { status: "EXCUSED", reason: c.reason },
-        },
-      ],
-      events: [
-        {
-          type: checkinExcused.type,
-          dedupeKey: null,
-          payload: { ...facts(c.f, c.f.personId, "ADMIN"), reason: c.reason },
-        },
-      ],
-    }),
+    act: excuse,
+    expected: (c) => excused(c, null, { ledger: [], balance: 0, rewards: [], challenge: [] }),
   },
   {
     name: "excusa sobre una pendiente: libera los dos premios con su motivo propio y el evento dice ADMIN",
     approval: "MANUAL",
-    arrange: (f) => registerSelf(f),
-    act: (f) => excuse(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "EXCUSED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: c.reason,
-        },
+    arrange: registerSelf,
+    act: excuse,
+    expected: (c) =>
+      excused(c, "PENDING", {
         ledger: [],
         balance: 0,
         rewards: [
-          prize("CHALLENGE", "RELEASED", excusedDelivery),
-          prize("CHECKIN", "RELEASED", excusedLabel),
+          rewardRow("CHALLENGE", "RELEASED", excusedChallengeReason),
+          rewardRow("CHECKIN", "RELEASED", excusedLabel),
         ],
-        challenge: [{ status: "REJECTED", reason: excusedDelivery }],
-      },
-      audit: [
-        {
-          action: "checkin.excused",
-          entityId: c.checkInId,
-          before: { status: "PENDING" },
-          after: { status: "EXCUSED", reason: c.reason },
-        },
-      ],
-      events: [
-        {
-          type: checkinExcused.type,
-          dedupeKey: null,
-          payload: { ...facts(c.f, c.f.personId, "ADMIN"), reason: c.reason },
-        },
-      ],
-    }),
+        challenge: [{ status: "REJECTED", reason: excusedChallengeReason }],
+      }),
   },
   {
     name: "excusa sobre una rechazada: deja los premios como los dejó el rechazo",
     approval: "MANUAL",
-    arrange: async (f) => {
-      await registerSelf(f);
-      await decide(f, "REJECT", REJECT_REASON);
-    },
-    act: (f) => excuse(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "EXCUSED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: c.reason,
-        },
-        ledger: [],
-        balance: 0,
-        rewards: [
-          prize("CHALLENGE", "RELEASED", notApproved),
-          prize("CHECKIN", "RELEASED", REJECT_REASON),
-        ],
-        challenge: [{ status: "REJECTED", reason: notApproved }],
-      },
-      audit: [
-        {
-          action: "checkin.excused",
-          entityId: c.checkInId,
-          before: { status: "REJECTED" },
-          after: { status: "EXCUSED", reason: c.reason },
-        },
-      ],
-      events: [
-        {
-          type: checkinExcused.type,
-          dedupeKey: null,
-          payload: { ...facts(c.f, c.f.personId, "ADMIN"), reason: c.reason },
-        },
-      ],
-    }),
+    arrange: registerAndReject,
+    act: excuse,
+    expected: (c) => excused(c, "REJECTED", lost(REJECT_REASON)),
   },
   {
     name: "excusa sobre una anulada: deja el libro y los premios como los dejó la anulación",
     approval: "AUTO",
-    arrange: async (f) => {
-      await registerSelf(f);
-      await decide(f, "CANCEL", CANCEL_REASON);
-    },
-    act: (f) => excuse(f),
-    expected: (c) => ({
-      person: {
-        row: {
-          status: "EXCUSED",
-          source: "SELF_QR",
-          decidedBy: "gh",
-          decidedAt: "escrito",
-          reason: c.reason,
-        },
-        ledger: [],
-        balance: 0,
-        rewards: [
-          prize("CHALLENGE", "REVERSED", annulled(CANCEL_REASON)),
-          prize("CHECKIN", "REVERSED", CANCEL_REASON),
-        ],
-        challenge: [{ status: "ANNULLED", reason: annulled(CANCEL_REASON) }],
-      },
-      audit: [
-        {
-          action: "checkin.excused",
-          entityId: c.checkInId,
-          before: { status: "CANCELLED" },
-          after: { status: "EXCUSED", reason: c.reason },
-        },
-      ],
-      events: [
-        {
-          type: checkinExcused.type,
-          dedupeKey: null,
-          payload: { ...facts(c.f, c.f.personId, "ADMIN"), reason: c.reason },
-        },
-      ],
-    }),
+    arrange: registerAndCancel,
+    act: excuse,
+    expected: (c) => excused(c, "CANCELLED", { ledger: [], ...ANNULLED }),
   },
 ];
 
@@ -871,15 +612,15 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
-  it.each(CASES)("$name", async (cell) => {
-    const f = await setup(cell.approval, cell.targeted ?? true);
-    await cell.arrange?.(f);
+  it.each(CASES)("$name", async (testCase) => {
+    const f = await setup(testCase.approval, testCase.targeted);
+    await testCase.arrange?.(f);
     // El recálculo del puntaje admite un solo pendiente por ocasión: con el outbox en reposo, el
     // que pida el paso se ve.
     await drainOutbox();
     const seen = await mark();
 
-    await cell.act(f);
+    await testCase.act(f);
 
     const row = await findCheckIn(f.occasion.id, f.personId);
     if (!row) throw new Error("el paso no dejó asistencia");
@@ -888,7 +629,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       // auditoría y el evento.
       expect(row.reason).toContain(EXCUSE_REASON);
     }
-    const expected = cell.expected({ f, checkInId: row.id, reason: row.reason });
+    const expected = testCase.expected({ f, checkInId: row.id, reason: row.reason });
     expect({ person: await personState(f, f.personId, seen), ...(await effects(seen)) }).toEqual(
       expected,
     );
@@ -906,46 +647,34 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       cancelledCheckIns: 2,
     });
 
-    const reason = annulled(OCCASION_CANCEL_REASON);
+    const reason = annulledReason(OCCASION_CANCEL_REASON);
     expect(await personState(f, f.personId, seen)).toEqual({
-      row: {
-        status: "CANCELLED",
-        source: "SELF_QR",
-        decidedBy: "gh",
-        decidedAt: "escrito",
-        reason: OCCASION_CANCEL_REASON,
-      },
+      row: expectedRow("CANCELLED", { reason: OCCASION_CANCEL_REASON }),
       ledger: [],
       balance: 0,
       rewards: [
-        prize("CHALLENGE", "RELEASED", reason),
-        prize("CHECKIN", "RELEASED", OCCASION_CANCEL_REASON),
+        rewardRow("CHALLENGE", "RELEASED", reason),
+        rewardRow("CHECKIN", "RELEASED", OCCASION_CANCEL_REASON),
       ],
       challenge: [{ status: "REJECTED", reason }],
     });
     expect(await personState(f, otherId, seen)).toEqual({
-      row: {
-        status: "CANCELLED",
-        source: "HOST",
-        decidedBy: "gh",
-        decidedAt: "escrito",
-        reason: OCCASION_CANCEL_REASON,
-      },
+      row: expectedRow("CANCELLED", { reason: OCCASION_CANCEL_REASON, source: "HOST" }),
       ledger: [
         ["REVERSAL", -POINTS],
         ["REVERSAL", -CHALLENGE_POINTS],
       ],
       balance: 0,
-      rewards: [prize("CHALLENGE", "REVERSED", reason)],
+      rewards: [rewardRow("CHALLENGE", "REVERSED", reason)],
       challenge: [{ status: "ANNULLED", reason }],
     });
-    const cancelled = (personId: string, source: string) => ({
+    const cancelledEvent = (personId: string, source: string) => ({
       type: checkinCancelled.type,
       dedupeKey: null,
       payload: { ...facts(f, personId, source), reason: OCCASION_CANCEL_REASON },
     });
     expect(await effects(seen)).toEqual({
-      // ADR-119 regla 5: cada asistencia anulada queda auditada con su id, como una anulación suelta.
+      // ADR-119: cada asistencia anulada queda auditada con su id, como una anulación suelta.
       audit: [
         {
           action: "checkin.cancel",
@@ -961,21 +690,17 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
         },
       ].sort(byText),
       events: [
-        cancelled(f.personId, "SELF_QR"),
-        cancelled(otherId, "HOST"),
-        {
-          type: scoreRecompute.type,
-          dedupeKey: `score:${f.occasion.id}`,
-          payload: { occasionId: f.occasion.id },
-        },
+        cancelledEvent(f.personId, "SELF_QR"),
+        cancelledEvent(otherId, "HOST"),
+        recomputeEvent(f),
       ].sort(byEvent),
     });
   });
 
-  // ADR-119 regla 4: la transición valida el cambio ella misma, antes de escribir. Los cinco caminos
-  // validan antes con su propio error (T-676, T-601, T-2223), así que por los comandos públicos este
-  // rechazo no se alcanza: se prueba por el módulo interno, que es donde un llamador nuevo que olvide
-  // validar dejaría una excusada aprobada y con puntos.
+  // ADR-119: la transición valida el cambio ella misma, antes de escribir. Los cinco caminos
+  // validan antes con su propio error (T-676, T-601, T-2223), así que por los comandos públicos
+  // este rechazo no se alcanza: se prueba por el módulo interno, que es donde un llamador nuevo que
+  // olvide validar dejaría una excusada aprobada y con puntos.
   describe("la transición rechaza el cambio que la tabla no admite", () => {
     interface Refused {
       name: string;
@@ -989,38 +714,32 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       {
         name: "una excusada no vuelve a quedar aprobada",
         approval: "MANUAL",
-        arrange: (f) => excuse(f),
+        arrange: excuse,
         to: "APPROVED",
       },
       {
         name: "una anulada no vuelve a quedar aprobada",
         approval: "AUTO",
-        arrange: async (f) => {
-          await registerSelf(f);
-          await decide(f, "CANCEL", CANCEL_REASON);
-        },
+        arrange: registerAndCancel,
         to: "APPROVED",
       },
       {
         name: "una pendiente no se anula con una decisión: eso es solo de cancelar la ocasión",
         approval: "MANUAL",
-        arrange: (f) => registerSelf(f),
+        arrange: registerSelf,
         to: "CANCELLED",
       },
       {
         name: "la marca de cancelar la ocasión no anula una rechazada",
         approval: "MANUAL",
-        arrange: async (f) => {
-          await registerSelf(f);
-          await decide(f, "REJECT", REJECT_REASON);
-        },
+        arrange: registerAndReject,
         to: "CANCELLED",
         occasionCancelled: true,
       },
       {
         name: "la marca de cancelar la ocasión solo anula: no aprueba una pendiente",
         approval: "MANUAL",
-        arrange: (f) => registerSelf(f),
+        arrange: registerSelf,
         to: "APPROVED",
         occasionCancelled: true,
       },
@@ -1033,8 +752,11 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
       const seen = await mark();
       const before = await personState(f, f.personId, seen);
       const current = await findCheckIn(f.occasion.id, f.personId);
-      const [row] = await getDb().select().from(occasion).where(eq(occasion.id, f.occasion.id));
-      if (!current || !row) throw new Error("falta la asistencia o la ocasión de la celda");
+      const [occasionRow] = await getDb()
+        .select()
+        .from(occasion)
+        .where(eq(occasion.id, f.occasion.id));
+      if (!current || !occasionRow) throw new Error("falta la asistencia o la ocasión de la celda");
       const settings = await loadGamificationSettings();
 
       await expect(
@@ -1042,7 +764,7 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
           transitionCheckIn(
             ctx,
             {
-              occasion: row,
+              occasion: occasionRow,
               personId: f.personId,
               current,
               to: refused.to,
@@ -1055,7 +777,6 @@ describe("una asistencia cambia de estado: qué deja cada camino", () => {
         ),
       ).rejects.toThrow(`Una asistencia ${current.status} no pasa a ${refused.to}`);
 
-      // Nada quedó escrito: ni la fila, ni el ledger, ni la auditoría, ni un evento, ni el premio.
       expect(await personState(f, f.personId, seen)).toEqual(before);
       expect(await effects(seen)).toEqual({ audit: [], events: [] });
     });

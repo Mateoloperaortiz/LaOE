@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { savePrivacyPolicyVersionAction } from "@/app/admin/sistema/politica/actions";
 import type { Actor } from "@/modules/identity";
-import type { FormState } from "@/shared/admin-kit";
 import { t } from "@/shared/copy";
+import { EMPTY_FORM, formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -11,21 +11,9 @@ const state = vi.hoisted(() => ({
   ip: vi.fn(),
   revalidate: vi.fn(),
 }));
-vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
 vi.mock("@/modules/content", () => ({ findPublicPage: state.page }));
-// Lo que la action toma de `identity` va nombrado, con el código de verdad: un archivo esparcido
-// entero le tapaba a knip los exports sin uso de `guards.ts` y `errors.ts` (DT-356).
-vi.mock("@/modules/identity", async () => {
-  const { assertAdmin, hasRecentStepUp } = await import("@/modules/identity/domain/guards");
-  const { ForbiddenError } = await import("@/modules/identity/domain/errors");
-  return { assertAdmin, ForbiddenError, getActor: state.actor, hasRecentStepUp };
-});
+vi.mock("@/modules/identity/current", () => ({ getActor: state.actor }));
 vi.mock("@/modules/system", async () => {
   const { isPrivacyPolicyReady, privacyPolicyVersionSchema } = await import(
     "@/modules/system/domain/privacy-pure"
@@ -39,7 +27,6 @@ vi.mock("@/modules/system", async () => {
 vi.mock("@/shared/lib/request", () => ({ clientIp: state.ip }));
 
 const path = "/admin/sistema/politica";
-const initial: FormState = { ok: false, message: null, errors: {}, values: {} };
 function actor(overrides: Partial<Actor> = {}): Actor {
   return {
     personId: "admin-sintetico",
@@ -52,14 +39,13 @@ function actor(overrides: Partial<Actor> = {}): Actor {
     otpVerifiedAt: new Date(),
     sessionLastSeenAt: new Date(),
     sessionRemembered: false,
+    access: "MEMBER",
     isAdmin: true,
     ...overrides,
   };
 }
 function save(version: string) {
-  const form = new FormData();
-  form.set("version", version);
-  return savePrivacyPolicyVersionAction(initial, form);
+  return savePrivacyPolicyVersionAction(EMPTY_FORM, formData({ version }));
 }
 
 beforeEach(() => {

@@ -1,30 +1,25 @@
 import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { checkIn, occasion } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
-import { legacyAlias } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
+import { getDb } from "@/db/client";
+import { checkIn } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
-import { drenarOutbox } from "./outbox";
+import { currentTerm, E2E_CODE, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
-// El "listo cuando" del QR (10-verificacion): sin sesión → ingreso → vuelve al QR → puntos acreditados.
-// Contexto sin sesión: la persona escanea el QR con el celular limpio.
+// Sin sesión: la persona escanea el QR con el celular limpio.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 const PUBLIC_ID = "e2eqr00001";
 const LEGACY_ID = "e2elegacy1";
+/** El éxito sin el cierre de marca, que la pantalla pinta aparte como sello. */
+const success = t("T-092", { n: 20 }).replace(t("T-037"), "").trim();
+
+let occasionId = "";
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: PUBLIC_ID,
@@ -37,15 +32,8 @@ test.beforeEach(async () => {
     checkInOpensAt: new Date(now - 3_600_000),
     checkInClosesAt: new Date(now + 3_600_000),
   });
-  await db.delete(legacyAlias).where(eq(legacyAlias.path, `/asamblea/${LEGACY_ID}`));
-  await seedAlias(`/asamblea/${LEGACY_ID}`, row.id);
-});
-
-test.afterEach(async () => {
-  await drenarOutbox();
-  const db = getDb();
-  await db.delete(legacyAlias).where(eq(legacyAlias.path, `/asamblea/${LEGACY_ID}`));
-  await closeDb();
+  occasionId = row.id;
+  await seedAlias(`/asamblea/${LEGACY_ID}`, occasionId);
 });
 
 test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una sola vez", async ({
@@ -58,19 +46,19 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
   await expect(page).toHaveURL(/\/ingresar\/codigo\?next=%2Fa%2Fe2eqr00001$/);
   await page.getByLabel(t("T-042")).fill(E2E_MEMBER_EMAIL);
   await page.getByRole("button", { name: t("T-043") }).click();
-  await page.getByLabel(t("T-238")).fill(CODE);
+  await page.getByLabel(t("T-238")).fill(E2E_CODE);
   await page.getByRole("button", { name: t("T-046") }).click();
   await expect(page).toHaveURL(new RegExp(`/a/${PUBLIC_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e-Integración por QR");
   await expect(page.getByText(t("T-529", { n: 20 }))).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.getByRole("button", { name: t("T-091") }).click();
   await expect(page).toHaveURL(new RegExp(`/a/${PUBLIC_ID}\\?r=puntos$`));
-  await expect(page.getByText(t("T-092", { n: 20 }).replace(t("T-037"), "").trim())).toBeVisible();
+  await expect(page.getByText(success)).toBeVisible();
   await expect(page.getByText(t("T-037"))).toBeVisible();
   await expect(page.getByRole("link", { name: t("T-531") })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // El mismo enlace otra vez: ya registrado, sin segundo crédito.
   await page.goto(`/a/${PUBLIC_ID}`);
@@ -85,20 +73,18 @@ test("sin sesión el QR lleva a entrar, vuelve solo y acredita los puntos una so
   await expect(page.getByText(t("T-527"))).toBeVisible();
 });
 
-// DT-289, ADR-120 regla 6: el `r` de la dirección elige el texto de una asistencia que existe y
-// que dice lo mismo. Escrito a mano no inventa un registro ni le cambia el estado al que hay.
+// ADR-120: el `r` de la dirección elige el texto de una asistencia que existe y que dice lo
+// mismo. Escrito a mano no inventa un registro ni le cambia el estado al que hay.
 test.describe("la dirección de un resultado, abierta a mano", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-  const exito = t("T-092", { n: 20 }).replace(t("T-037"), "").trim();
-
   test("sin asistencia no pinta el sello ni el éxito: ofrece registrarse", async ({ page }) => {
-    for (const resultado of ["puntos", "registrado", "pendiente"]) {
-      await page.goto(`/a/${PUBLIC_ID}?r=${resultado}`);
+    for (const result of ["puntos", "registrado", "pendiente"]) {
+      await page.goto(`/a/${PUBLIC_ID}?r=${result}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e-Integración por QR");
-      await expect(page.getByText(t("T-037")), `sello con r=${resultado}`).toHaveCount(0);
-      await expect(page.getByText(exito), `éxito con r=${resultado}`).toHaveCount(0);
-      await expect(page.locator("[data-resultado]"), `mensaje con r=${resultado}`).toHaveCount(0);
+      await expect(page.getByText(t("T-037")), `sello con r=${result}`).toHaveCount(0);
+      await expect(page.getByText(success), `éxito con r=${result}`).toHaveCount(0);
+      await expect(page.locator("[data-resultado]"), `mensaje con r=${result}`).toHaveCount(0);
       await expect(page.getByRole("link", { name: t("T-531") })).toHaveCount(0);
       await expect(page.getByRole("button", { name: t("T-091") })).toBeVisible();
     }
@@ -107,33 +93,22 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
   test("con una asistencia pendiente o rechazada dice su estado, no el de la dirección", async ({
     page,
   }) => {
-    const db = getDb();
-    const [who] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    const [row] = await db
-      .select({ id: occasion.id })
-      .from(occasion)
-      .where(eq(occasion.publicId, PUBLIC_ID));
-    if (!who || !row) throw new Error("sin miembro o sin ocasión");
-    const attendance = {
-      id: await seedCheckIn(row.id, who.id, "PENDING", { source: "SELF_QR" }),
-    };
+    const member = await memberPerson();
+    const attendanceId = await seedCheckIn(occasionId, member.id, "PENDING", { source: "SELF_QR" });
 
     await page.goto(`/a/${PUBLIC_ID}?r=puntos`);
     await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-094"));
     await expect(page.getByText(t("T-037"))).toHaveCount(0);
-    await expect(page.getByText(exito)).toHaveCount(0);
+    await expect(page.getByText(success)).toHaveCount(0);
 
     // La pendiente que acaba de nacer conserva su pantalla: el texto y el camino a los puntos.
     await page.goto(`/a/${PUBLIC_ID}?r=pendiente`);
     await expect(page.locator('[data-resultado="pendiente"]')).toHaveText(t("T-094"));
     await expect(page.getByRole("link", { name: t("T-531") })).toBeVisible();
 
-    await db.update(checkIn).set({ status: "REJECTED" }).where(eq(checkIn.id, attendance.id));
-    for (const resultado of ["puntos", "registrado", "pendiente"]) {
-      await page.goto(`/a/${PUBLIC_ID}?r=${resultado}`);
+    await getDb().update(checkIn).set({ status: "REJECTED" }).where(eq(checkIn.id, attendanceId));
+    for (const result of ["puntos", "registrado", "pendiente"]) {
+      await page.goto(`/a/${PUBLIC_ID}?r=${result}`);
       await expect(page.locator('[data-resultado="estado"]')).toHaveText(t("T-532"));
       await expect(page.getByText(t("T-037"))).toHaveCount(0);
       await expect(page.getByRole("link", { name: t("T-531") })).toHaveCount(0);

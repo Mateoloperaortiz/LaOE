@@ -12,13 +12,12 @@ import {
 } from "@/modules/permanence";
 import { permanenceDecision } from "@/modules/permanence/schema";
 import { seedTerm } from "../factories";
-import { type ClosingWorld, closingWorld, type Profile } from "../helpers/closing-world";
+import { CLOSING_ARRIVALS, CLOSING_DRIFTS } from "../helpers/closing-drifts";
+import { closingWorld } from "../helpers/closing-world";
 import { truncateAll } from "./db";
 
-// El motivo automático con que el cierre de permanencia propuso una decisión se guarda con la decisión
-// (ADR-128 regla 1; DT-392). Va por el camino de verdad, contra Postgres: el cierre propone sobre los
-// snapshots, GH confirma con los comandos del módulo, y lo que quedó guardado se lee por las filas del
-// cierre, que traen la decisión confirmada de cada comité y la de la persona.
+// ADR-128: el motivo automático de la propuesta se guarda con la decisión. Se lee por las filas del
+// cierre, que traen la decisión de cada comité y la de la persona.
 
 describe("el motivo con que el cierre propuso se guarda con la decisión confirmada", () => {
   beforeEach(truncateAll);
@@ -128,19 +127,15 @@ describe("el motivo con que el cierre propuso se guarda con la decisión confirm
     await closePoints();
     await confirmAllProposedAs(actor, termId);
     const otherTermId = await seedTerm("2025-1");
-    const [own, ofAnother, ofAnotherTerm] = [
-      await getPersonPermanence(exits, termId),
-      await getPersonPermanence(stays, termId),
-      await getPersonPermanence(exits, otherTermId),
-    ];
+    const own = await getPersonPermanence(exits, termId);
+    const ofAnother = await getPersonPermanence(stays, termId);
+    const ofAnotherTerm = await getPersonPermanence(exits, otherTermId);
     if (!own || !ofAnother || !ofAnotherTerm) {
       throw new Error("falta una vista de permanencia");
     }
 
-    // Con la vista de esa persona en ese término responde, y trae el motivo de su salida.
     const decisions = await listPersonDecisions(exits, termId, own);
     expect(decisions.find((decision) => decision.committeeId === null)?.proposalReason).toBe(5);
-    // Con la de otra persona o la de otro término no resuelve nada: lanza antes de leer.
     const refusal = "no es el de esa persona en ese término";
     await expect(listPersonDecisions(exits, termId, ofAnother)).rejects.toThrow(refusal);
     await expect(listPersonDecisions(exits, termId, ofAnotherTerm)).rejects.toThrow(refusal);
@@ -149,12 +144,10 @@ describe("el motivo con que el cierre propuso se guarda con la decisión confirm
   });
 });
 
-// LA TABLA DE COMPARACIÓN (ticket 346, criterio 3). Recorre cada salida que el cierre sabe proponer y
-// cada cosa que puede cambiar después de confirmar, con los comandos de verdad, y compara lo que la
-// lectura de la Persona 360 devuelve (`listPersonDecisions` sobre el resultado de `getPersonPermanence`,
-// como la llama la pestaña) con (a) el motivo con que se propuso y (b) lo que mostraba la pestaña antes
-// del ciclo 16, que es lo que hay en producción. Lo hace dos veces: con el motivo guardado, y con las
-// decisiones como quedaron las confirmadas antes de la columna, sin él.
+// Por cada salida que el cierre sabe proponer y cada cambio posterior, compara lo que devuelve
+// `listPersonDecisions` con (a) el motivo con que se propuso y (b) lo que mostraba la pestaña
+// cuando el motivo no se guardaba. Corre con el motivo guardado y sin él, como quedaron las
+// decisiones anteriores a la columna.
 
 const KINDS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 type Kind = (typeof KINDS)[number];
@@ -170,67 +163,21 @@ const REASONS = [
 ] as const;
 
 /**
- * (b) Lo que mostraba la pestaña antes del ciclo 16 (`TabPermanencia.tsx` en `refactor/ciclo-15`): la
- * posición de lo propuesto en su lista de decisiones y, para la salida de la OE, el 3 o el 4 según
- * `mandatory.met` del resultado que la pestaña muestra.
+ * (b) Lo que mostraba la pestaña cuando el motivo no se guardaba: la posición de lo propuesto en su
+ * lista de decisiones y, para la salida de la OE, el 3 o el 4 según `mandatory.met` del resultado que
+ * la pestaña muestra.
  */
-function shownBeforeCycle16(mandatoryMet: boolean, proposed: Kind): number {
+function shownByOldTab(mandatoryMet: boolean, proposed: Kind): number {
   if (proposed === "EXIT_OE") {
     return mandatoryMet ? 3 : 4;
   }
   return KINDS.indexOf(proposed);
 }
 
-/** Con qué llega cada persona al cierre: la que continúa y cada salida, sola y de a dos causas. */
-const ARRIVALS: ReadonlyArray<{ name: string; profile: Profile }> = [
-  { name: "continúa", profile: { level: "MEETS" } },
-  { name: "sin comité", profile: { level: "BELOW" } },
-  { name: "asamblea perdida", profile: { level: "MEETS", attends: false } },
-  { name: "sanciones", profile: { level: "MEETS", sanctioned: true } },
-  { name: "asamblea perdida y sin comité", profile: { level: "BELOW", attends: false } },
-  { name: "sanciones y sin comité", profile: { level: "BELOW", sanctioned: true } },
-  {
-    name: "asamblea perdida y sanciones",
-    profile: { level: "MEETS", attends: false, sanctioned: true },
-  },
-];
-
-/** Lo que puede cambiar después de confirmar, cada cosa con su comando y solo para quien aplica. */
-const DRIFTS: ReadonlyArray<{
-  name: string;
-  applies: (profile: Profile) => boolean;
-  apply: (w: ClosingWorld, personId: string) => Promise<unknown>;
-}> = [
-  { name: "nada cambia", applies: () => true, apply: async () => {} },
-  {
-    name: "le ajustan el requisito",
-    applies: () => true,
-    apply: (w, personId) => w.adjustRequirement(personId),
-  },
-  {
-    name: "le revocan la falta grave",
-    applies: (profile) => profile.sanctioned === true,
-    apply: (w, personId) => w.revokeMajor(personId),
-  },
-  {
-    name: "lo sancionan después",
-    applies: (profile) => !profile.sanctioned,
-    apply: (w, personId) => w.sanction(personId),
-  },
-  {
-    name: "su comité deja de cumplir",
-    applies: (profile) => profile.level === "MEETS",
-    apply: (w, personId) => w.setLevel(personId, "BELOW"),
-  },
-  {
-    name: "su comité pasa a cumplir",
-    applies: (profile) => profile.level === "BELOW",
-    apply: (w, personId) => w.setLevel(personId, "MEETS"),
-  },
-];
+const DRIFTS = Object.values(CLOSING_DRIFTS);
 
 /** Cada caso de la tabla: una persona, veterana o nueva con la inducción pendiente, y un cambio. */
-const CASES = ARRIVALS.flatMap(({ name, profile }) =>
+const CASES = Object.values(CLOSING_ARRIVALS).flatMap(({ name, profile }) =>
   [false, true].flatMap((isNew) =>
     DRIFTS.filter((drift) => drift.applies(profile)).map((drift) => ({
       name: `${name} (${isNew ? "nuevo" : "veterano"}) · ${drift.name}`,
@@ -241,57 +188,56 @@ const CASES = ARRIVALS.flatMap(({ name, profile }) =>
 );
 
 interface Line {
-  /** Lo que se propuso y quedó confirmado. */
   proposed: Kind;
   /** (a) El motivo con que se propuso. */
   atConfirm: number;
-  /** Lo que la lectura devuelve. */
   shown: number;
-  /** (b) Lo que mostraba la pestaña antes del ciclo 16. */
+  /** (b) Lo que mostraba la pestaña cuando el motivo no se guardaba. */
   before: number;
-  /** Lo que el cierre propone hoy, y con qué motivo. */
   nowProposed: Kind;
   nowReason: number;
 }
 
 /**
- * Arma el mundo entero de la tabla, confirma en bloque, aplica a cada persona su cambio y lee dos veces:
- * con el término abierto, que resuelve en vivo, y con el término cerrado, que lee el resultado congelado.
- * Con `saved` en falso las decisiones quedan sin el motivo de la propuesta, como las confirmadas antes
- * de la migración 0051, que no se rellenaron.
+ * Lee dos veces: con el término abierto, que resuelve en vivo, y cerrado, que lee el resultado
+ * congelado. Con `saved` en falso las decisiones quedan sin el motivo de la propuesta, como las
+ * anteriores a la migración 0051, que no se rellenaron.
  */
 async function observe(saved: boolean) {
-  const w = await closingWorld();
-  const people: string[] = [];
-  for (const [index, item] of CASES.entries()) {
-    people.push(await w.member(`caso${index}.tabla@eafit.edu.co`, item.profile));
+  const world = await closingWorld();
+  const people: Array<{ personId: string; drift: (typeof DRIFTS)[number] }> = [];
+  for (const [index, { profile, drift }] of CASES.entries()) {
+    people.push({
+      personId: await world.member(`caso${index}.tabla@eafit.edu.co`, profile),
+      drift,
+    });
   }
-  await w.closePoints();
+  await world.closePoints();
   const proposals = async () =>
-    new Map((await listClosingRows(w.termId)).rows.map((row) => [row.personId, row]));
+    new Map((await listClosingRows(world.termId)).rows.map((row) => [row.personId, row]));
   const confirmed = await proposals();
-  expect(await confirmAllProposedAs(w.actor, w.termId)).toBe(CASES.length);
+  expect(await confirmAllProposedAs(world.actor, world.termId)).toBe(CASES.length);
   if (!saved) {
     await getDb()
       .update(permanenceDecision)
       .set({ proposalReason: null })
-      .where(eq(permanenceDecision.termId, w.termId));
+      .where(eq(permanenceDecision.termId, world.termId));
   }
-  for (const [index, item] of CASES.entries()) {
-    await item.drift.apply(w, people[index] as string);
+  for (const { personId, drift } of people) {
+    await drift.apply(world, personId);
   }
-  await recomputeSnapshots(w.termId);
+  await recomputeSnapshots(world.termId);
 
   async function read() {
     const now = await proposals();
     const lines: Array<{ committee: Line; person: Line }> = [];
-    for (const personId of people) {
+    for (const { personId } of people) {
       const [before, today] = [confirmed.get(personId), now.get(personId)];
-      const view = await getPersonPermanence(personId, w.termId);
+      const view = await getPersonPermanence(personId, world.termId);
       if (!before || !today || !view) {
         throw new Error("el cierre o la Persona 360 no traen a la persona");
       }
-      const decisions = await listPersonDecisions(personId, w.termId, view);
+      const decisions = await listPersonDecisions(personId, world.termId, view);
       const [committee, person] = [
         decisions.find((decision) => decision.committeeId !== null),
         decisions.find((decision) => decision.committeeId === null),
@@ -306,7 +252,7 @@ async function observe(saved: boolean) {
           proposed: committee.proposed,
           atConfirm: committeeBefore.reason,
           shown: committee.proposalReason,
-          before: shownBeforeCycle16(met, committee.proposed),
+          before: shownByOldTab(met, committee.proposed),
           nowProposed: committeeToday.proposed,
           nowReason: committeeToday.reason,
         },
@@ -314,7 +260,7 @@ async function observe(saved: boolean) {
           proposed: person.proposed,
           atConfirm: before.personReason,
           shown: person.proposalReason,
-          before: shownBeforeCycle16(met, person.proposed),
+          before: shownByOldTab(met, person.proposed),
           nowProposed: today.personProposed,
           nowReason: today.personReason,
         },
@@ -324,7 +270,7 @@ async function observe(saved: boolean) {
   }
 
   const open = await read();
-  await closeTermPermanenceAs(w.actor, w.termId);
+  await closeTermPermanenceAs(world.actor, world.termId);
   const closed = await read();
   return CASES.map((item, index) => {
     const [whenOpen, whenClosed] = [open[index], closed[index]];
@@ -335,22 +281,26 @@ async function observe(saved: boolean) {
   });
 }
 
-type Row = readonly [string, string, string, string, Kind];
+type Row = readonly [
+  name: string,
+  atConfirm: string,
+  before: string,
+  shown: string,
+  nowProposed: Kind,
+];
 
 /**
- * Los casos donde una decisión SIN motivo guardado no muestra el motivo con que se propuso o no muestra
- * lo que mostraba la pestaña de antes. Cada fila: el caso, el motivo de la propuesta (a), lo que
- * mostraba la pestaña antes del ciclo 16 (b), lo que la lectura muestra, y lo que el cierre propone hoy.
- * Los 30 casos que no están acá muestran el motivo de su propuesta, igual que antes. Sin el motivo
- * guardado no hay de dónde sacar por qué se propuso cuando los hechos cambian: los tres últimos grupos
- * son lo que deja el respaldo de las filas viejas (DT-401).
+ * Los casos donde una decisión sin motivo guardado no muestra el motivo con que se propuso o no
+ * muestra lo que mostraba la pestaña de antes; los otros 30 muestran el de su propuesta, igual que
+ * antes. Sin el motivo guardado no hay de dónde sacarlo cuando los hechos cambian: los tres últimos
+ * grupos son lo que deja el respaldo de las filas viejas.
  */
 const WITHOUT_SAVED_REASON: Record<
   "proposalReasonNow" | "sameAsBefore" | "todaysCause" | "todaysCauseLosesProposalReason",
   readonly Row[]
 > = {
-  // Muestra el motivo de la propuesta, y la pestaña de antes mostraba otro: los dos defectos que
-  // arregló el ticket 340 (la salida por sanciones y el nuevo con la inducción pendiente).
+  // Muestra el motivo de la propuesta, y la pestaña de antes mostraba otro: la salida por sanciones y
+  // el nuevo con la inducción pendiente.
   proposalReasonNow: [
     ["sin comité (nuevo) · nada cambia", "sin comité", "asamblea perdida", "sin comité", "EXIT_OE"],
     [
@@ -505,8 +455,7 @@ const WITHOUT_SAVED_REASON: Record<
     ],
   ],
   // Lo mismo, y acá la pestaña de antes SÍ mostraba el motivo de la propuesta: los tres casos donde
-  // una fila vieja deja de mostrarlo. Cumplen lo que pide el ticket (hoy se sigue proponiendo la
-  // salida y se muestra su causa de hoy), y no se distinguen de los de arriba sin el motivo guardado:
+  // una fila vieja deja de mostrarlo. No se distinguen de los de arriba sin el motivo guardado:
   // «sin comité, y lo sancionan después» llega a la lectura igual que «sanciones y sin comité».
   todaysCauseLosesProposalReason: [
     [
@@ -555,19 +504,17 @@ describe("la tabla de comparación del motivo de una decisión: al confirmar, an
   it("sin el motivo guardado, cada decisión muestra lo que mostraba la pestaña antes del ciclo 16, salvo donde hoy se sigue proponiendo lo decidido, que muestra el motivo de hoy", async () => {
     const cases = await observe(false);
     expect(cases).toHaveLength(56);
-    const notable = {
-      proposalReasonNow: [] as Row[],
-      sameAsBefore: [] as Row[],
-      todaysCause: [] as Row[],
-      todaysCauseLosesProposalReason: [] as Row[],
+    const notable: Record<keyof typeof WITHOUT_SAVED_REASON, Row[]> = {
+      proposalReasonNow: [],
+      sameAsBefore: [],
+      todaysCause: [],
+      todaysCauseLosesProposalReason: [],
     };
     for (const item of cases) {
       // Cerrar el término no cambia nada: congela el resultado que ya se mostraba.
       expect(item.closed, item.name).toEqual(item.open);
       for (const line of [item.open.committee, item.open.person]) {
         const label = `${item.name} · ${line.proposed}`;
-        // Lo que el ticket pide: donde difiere de la pestaña de antes, hoy se sigue proponiendo lo
-        // decidido, y lo que muestra es el motivo de hoy.
         if (line.shown !== line.before) {
           expect(line.nowProposed, label).toBe(line.proposed);
           expect(line.shown, label).toBe(line.nowReason);

@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getObjectStream } from "@/shared/adapters/storage";
+import { pageCount } from "@/shared/lib/pages";
 import {
   galleryAlbum,
   galleryAlbumPhoto,
@@ -18,8 +19,12 @@ import {
   galleryVariant,
 } from "./gallery-pure";
 
+/** La colección que abre Fotos, en la web y en la app. */
+export const CURRENT_GALLERY_COLLECTION = "dias-2026";
+
 // La ruta o página compone sesión y consentimiento. Estas lecturas solo proyectan lo publicado.
-function publishedRelation(collectionId: string) {
+
+function inPublishedAlbum(collectionId: string) {
   return sql<boolean>`exists (
     select 1 from ${galleryAlbumPhoto}
     join ${galleryAlbum} on ${galleryAlbum.id} = ${galleryAlbumPhoto.albumId}
@@ -89,7 +94,7 @@ export async function getGalleryCollection(slug: string): Promise<GalleryCollect
             and(
               eq(galleryPhoto.id, collection.heroPhotoId),
               eq(galleryPhoto.status, "READY"),
-              publishedRelation(collection.id),
+              inPublishedAlbum(collection.id),
             ),
           )
           .limit(1)
@@ -102,7 +107,7 @@ export async function getGalleryCollection(slug: string): Promise<GalleryCollect
         and(
           eq(galleryFeaturedPhoto.collectionId, collection.id),
           eq(galleryPhoto.status, "READY"),
-          publishedRelation(collection.id),
+          inPublishedAlbum(collection.id),
         ),
       )
       .orderBy(asc(galleryFeaturedPhoto.sortOrder), asc(galleryFeaturedPhoto.id))
@@ -178,7 +183,7 @@ export async function getGalleryAlbum(
     photos: photos.map((item) => galleryPhotoView(item.photo)),
     page,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(photoCount / pageSize)),
+    totalPages: pageCount(photoCount, pageSize),
   };
 }
 

@@ -1,13 +1,21 @@
 import { z } from "zod";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 
-// Reglas puras de la normativa (ADR-034 regla 9): el PDF firmado como objeto propio del bucket y los
-// artículos como JSON del extractor (`scripts/normativa-extract.py`, formato `oe-normativa/1`).
+// Los artículos llegan en el JSON de `scripts/normativa-extract.py`, formato `oe-normativa/2`; el
+// `/1` se sigue leyendo (ADR-034).
 
 export const DOCUMENT_CONTENT_TYPE = "application/pdf";
 export const DOCUMENT_MIN_BYTES = 1024;
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 export const DOCUMENT_KEY_PATTERN = /^documents\/[a-z0-9]{10,40}\.pdf$/;
-export const DOCUMENT_KINDS = ["ESTATUTOS", "REGLAMENTO", "ACTA", "OTRO"] as const;
+// El protocolo de crisis es el documento que enlaza el semáforo rojo de un aval (ADR-197).
+export const DOCUMENT_KINDS = [
+  "ESTATUTOS",
+  "REGLAMENTO",
+  "ACTA",
+  "OTRO",
+  "PROTOCOLO_CRISIS",
+] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export const ARTICLES_FORMAT = "oe-normativa/2";
 
@@ -15,16 +23,8 @@ export function documentKey(id: string): string {
   return `documents/${id}.pdf`;
 }
 
-/** Los primeros bytes de todo PDF: `%PDF-`. */
 export function isPdfHeader(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 5 &&
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d
-  );
+  return [..."%PDF-"].every((char, index) => bytes[index] === char.charCodeAt(0));
 }
 
 const keySchema = z
@@ -41,7 +41,7 @@ const unitFields = {
   pages: pageSchema.default([]),
 };
 
-export const documentBlockSchema = z.discriminatedUnion("type", [
+const documentBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: textSchema }),
   z
     .object({
@@ -72,6 +72,14 @@ export const documentBlockSchema = z.discriminatedUnion("type", [
 
 export type DocumentBlock = z.infer<typeof documentBlockSchema>;
 
+export function imageAssetIds(units: { blocks: DocumentBlock[] }[]): string[] {
+  return uniqueIds(
+    units.flatMap((unit) =>
+      unit.blocks.map((block) => (block.type === "image" ? block.assetId : undefined)),
+    ),
+  );
+}
+
 /** Única derivación del cuerpo buscable: texto, relaciones de tabla y descripción de imagen. */
 export function blocksText(blocks: DocumentBlock[]): string {
   return blocks
@@ -88,7 +96,7 @@ export function blocksText(blocks: DocumentBlock[]): string {
     .join("\n\n");
 }
 
-export const articleSchema = z.object({
+const articleSchema = z.object({
   ...unitFields,
   number: z.string().trim().min(1).max(20),
   body: z.string().trim().min(1).max(20_000),
@@ -136,7 +144,7 @@ const sourceFields = {
   pages: z.number().int().positive().max(500).optional(),
 };
 
-export const articlesJsonSchema = z
+const articlesJsonSchema = z
   .discriminatedUnion("format", [
     z.object({
       ...sourceFields,
@@ -159,43 +167,29 @@ export const articlesJsonSchema = z
     const chapters = new Map<string, string>();
     const closedChapters = new Set<string>();
     let previousChapter = "";
-    units.forEach((article, index) => {
-      if (seen.has(article.key)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field, index, "key"],
-          message: `clave repetida: ${article.key}`,
-        });
+    units.forEach((unit, index) => {
+      const report = (path: [string, ...number[]], message: string) =>
+        ctx.addIssue({ code: "custom", path: [field, index, ...path], message });
+      if (seen.has(unit.key)) {
+        report(["key"], `clave repetida: ${unit.key}`);
       }
-      seen.add(article.key);
+      seen.add(unit.key);
       if (value.format !== ARTICLES_FORMAT) return;
-      const oldTitle = chapters.get(article.chapterKey);
-      if (oldTitle !== undefined && oldTitle !== article.chapterTitle) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field, index, "chapterTitle"],
-          message: "títulos distintos para el mismo capítulo",
-        });
+      const oldTitle = chapters.get(unit.chapterKey);
+      if (oldTitle !== undefined && oldTitle !== unit.chapterTitle) {
+        report(["chapterTitle"], "títulos distintos para el mismo capítulo");
       }
-      chapters.set(article.chapterKey, article.chapterTitle);
-      if (article.chapterKey !== previousChapter) {
-        if (closedChapters.has(article.chapterKey)) {
-          ctx.addIssue({
-            code: "custom",
-            path: [field, index, "chapterKey"],
-            message: "capítulo interrumpido por otro capítulo",
-          });
+      chapters.set(unit.chapterKey, unit.chapterTitle);
+      if (unit.chapterKey !== previousChapter) {
+        if (closedChapters.has(unit.chapterKey)) {
+          report(["chapterKey"], "capítulo interrumpido por otro capítulo");
         }
         closedChapters.add(previousChapter);
-        previousChapter = article.chapterKey;
+        previousChapter = unit.chapterKey;
       }
-      article.pages.forEach((page, pageIndex) => {
-        if (page > value.pages || (pageIndex > 0 && page <= (article.pages[pageIndex - 1] ?? 0))) {
-          ctx.addIssue({
-            code: "custom",
-            path: [field, index, "pages", pageIndex],
-            message: "páginas fuera del PDF, repetidas o desordenadas",
-          });
+      unit.pages.forEach((page, pageIndex) => {
+        if (page > value.pages || (pageIndex > 0 && page <= (unit.pages[pageIndex - 1] ?? 0))) {
+          report(["pages", pageIndex], "páginas fuera del PDF, repetidas o desordenadas");
         }
       });
     });
@@ -229,9 +223,9 @@ export interface ArticlesJson {
   articles: (z.infer<typeof unitSchema> & { body: string })[];
 }
 
-export type ParsedArticles = { ok: true; data: ArticlesJson } | { ok: false; detail: string };
+type ParsedArticles = { ok: true; data: ArticlesJson } | { ok: false; detail: string };
 
-/** Lee el JSON del extractor; el detalle del error es la primera falla, con su ruta. */
+/** El detalle del error es la primera falla, con su ruta. */
 export function parseArticlesJson(raw: string): ParsedArticles {
   let value: unknown;
   try {
@@ -242,22 +236,20 @@ export function parseArticlesJson(raw: string): ParsedArticles {
   const parsed = articlesJsonSchema.safeParse(value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const path = issue?.path.map(String).join(".") ?? "";
-    return {
-      ok: false,
-      detail: path ? `${path}: ${issue?.message ?? ""}` : (issue?.message ?? ""),
-    };
+    const path = issue?.path.map(String).join(".");
+    const message = issue?.message ?? "";
+    return { ok: false, detail: path ? `${path}: ${message}` : message };
   }
   return { ok: true, data: parsed.data };
 }
 
-export interface ChapterGroup<T extends { chapterKey: string; chapterTitle: string }> {
+interface ChapterGroup<T extends { chapterKey: string; chapterTitle: string }> {
   key: string;
   title: string;
   articles: T[];
 }
 
-/** Agrupa los artículos por capítulo conservando el orden de aparición (índice del lector). */
+/** Conserva el orden de aparición, que es el del índice del lector. */
 export function chaptersOf<T extends { chapterKey: string; chapterTitle: string }>(
   articles: T[],
 ): ChapterGroup<T>[] {

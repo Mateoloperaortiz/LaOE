@@ -115,7 +115,7 @@ describe("base de la jornada", () => {
   });
 
   it("dos bases con el mismo «Base N» no valen por nombre", () => {
-    const twice = [
+    const twice: StaffBase[] = [
       { id: "a", day: 1, orderIndex: 0, name: "Base 2" },
       { id: "b", day: 1, orderIndex: 1, name: "Base 2" },
     ];

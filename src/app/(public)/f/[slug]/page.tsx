@@ -1,124 +1,133 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import type { SearchParams } from "@/app/_lib/search";
 import { excerpt } from "@/modules/content";
-import { getEdition } from "@/modules/events";
-import { getPublicForm, HONEYPOT_FIELD } from "@/modules/forms";
-import { getActor } from "@/modules/identity";
+import { editionLabel, getEdition } from "@/modules/events";
+import {
+  getPublicForm,
+  HONEYPOT_FIELD,
+  isTicketCode,
+  type PublicForm,
+  REJECTION_COPY,
+} from "@/modules/forms";
+import { type Actor, getActor, loginUrl } from "@/modules/identity";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
-import { BarraTitulo, Elemento, SelloOE } from "@/shared/brand";
+import { SelloOE } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
+import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { FormularioPublico } from "./FormularioPublico";
+import { Afiche } from "../../_ui/Afiche";
+import { Notice } from "../../_ui/Notice";
+import { SubmissionForm } from "./SubmissionForm";
 
-// Formulario propio (ADR-013, ADR-037): público sin sesión o de miembros con sesión; cerrado, agotado
-// o fuera de ventana muestra su aviso; al enviar, el texto de gracias del formulario o T-859.
+// Formulario propio (ADR-013, ADR-037): público sin sesión, o de miembros con sesión.
 
 export const dynamic = "force-dynamic";
 
-const SLUG = /^[a-z0-9-]{2,60}$/;
-
-async function cargar(slug: string) {
-  return SLUG.test(slug) ? getPublicForm(slug) : null;
-}
-
 export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const formulario = await cargar(slug);
-  if (!formulario) {
+  const form = await getPublicForm(slug);
+  if (!form) {
     return {};
   }
   return {
-    ...paginaMetadata({
-      title: formulario.title,
-      description: excerpt(formulario.description, 160),
-      path: `/f/${formulario.slug}`,
+    ...pageMetadata({
+      title: form.title,
+      description: excerpt(form.description, 160),
+      path: `/f/${form.slug}`,
     }),
     robots: { index: false },
   };
 }
 
-function Aviso({ children }: { children: string }) {
+type Receipt = Awaited<ReturnType<typeof loadReceipt>>;
+
+async function loadReceipt({ parsedActions: { editionId } }: PublicForm, search: SearchParams) {
+  const { entrada: ticketCode } = search;
+  return {
+    edition: search.inscrito === "1" && editionId ? await getEdition(editionId) : null,
+    // La entrada recién emitida (ADR-187): solo un código con la forma de los que genera la casa.
+    ticketCode: typeof ticketCode === "string" && isTicketCode(ticketCode) ? ticketCode : null,
+  };
+}
+
+function SubmittedMessage({
+  thanks,
+  receipt: { edition, ticketCode },
+}: {
+  thanks: string | null;
+  receipt: Receipt;
+}) {
+  const [viewTicket, keepIt] = tList("T-5032");
   return (
-    <div className="flex max-w-2xl items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-      <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-      <p className="text-lg">{children}</p>
-    </div>
+    <section aria-live="polite" className="flex max-w-2xl flex-col gap-4">
+      {thanks ? <Markdown source={thanks} /> : <p className="text-display-md">{t("T-859")}</p>}
+      {edition ? <p className="text-lg">{t("T-867", { edición: editionLabel(edition) })}</p> : null}
+      {edition && ticketCode ? (
+        <p className="flex flex-col gap-1">
+          <Link
+            href={`/entrada/${ticketCode}`}
+            className="self-start text-lg font-semibold underline"
+          >
+            {viewTicket}
+          </Link>
+          <span>{keepIt}</span>
+        </p>
+      ) : null}
+      <SelloOE size="md" />
+    </section>
   );
 }
 
-export default async function FormularioPage({ params, searchParams }: PageProps<"/f/[slug]">) {
+function FormContent({
+  form,
+  actor,
+  receipt,
+  policyReady,
+}: {
+  form: PublicForm;
+  actor: Actor | null;
+  receipt: Receipt | null;
+  policyReady: boolean;
+}) {
+  if (actor?.membershipStatus === "ON_LEAVE") return <Notice>{t("T-2041")}</Notice>;
+  if (receipt) return <SubmittedMessage thanks={form.thanks} receipt={receipt} />;
+  if (form.state !== "OPEN") return <Notice>{t(REJECTION_COPY[form.state])}</Notice>;
+  if (form.consentRequired && !policyReady) return <PrivacyPolicyNotice />;
+  return (
+    <SubmissionForm
+      slug={form.slug}
+      fields={form.parsedFields}
+      isPublic={form.audience === "PUBLIC"}
+      consentRequired={form.consentRequired}
+      honeypotName={HONEYPOT_FIELD}
+      memberLine={actor ? t("T-872", { nombre: actor.name, correo: actor.email }) : null}
+    />
+  );
+}
+
+export default async function FormPage({ params, searchParams }: PageProps<"/f/[slug]">) {
   const { slug } = await params;
   const search = await searchParams;
-  const formulario = await cargar(slug);
-  if (!formulario) {
+  const form = await getPublicForm(slug);
+  if (!form) {
     notFound();
   }
   const actor = await getActor();
   const policy = await getPrivacyPolicyState();
-  if (formulario.audience === "MEMBERS" && !actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(`/f/${slug}`)}`);
+  if (form.audience === "MEMBERS" && !actor) {
+    redirect(loginUrl(`/f/${slug}`));
   }
-  const [firstName, lastName, email] = tList("T-851");
-  const enviado = search.ok === "1";
-  const edicion =
-    enviado && search.inscrito === "1" && formulario.parsedActions.editionId
-      ? await getEdition(formulario.parsedActions.editionId)
-      : null;
+  const receipt = search.ok === "1" ? await loadReceipt(form, search) : null;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="flex flex-col gap-4">
-        <BarraTitulo nivel="h1" color="azul" className="self-start">
-          {formulario.title}
-        </BarraTitulo>
-        {formulario.description ? <Markdown source={formulario.description} /> : null}
-      </header>
-      {actor?.membershipStatus === "ON_LEAVE" ? (
-        <Aviso>{t("T-2041")}</Aviso>
-      ) : enviado ? (
-        <section aria-live="polite" className="flex max-w-2xl flex-col gap-4">
-          {formulario.thanks ? (
-            <Markdown source={formulario.thanks} />
-          ) : (
-            <p className="text-display-md">{t("T-859")}</p>
-          )}
-          {edicion ? (
-            <p className="text-lg">
-              {t("T-867", { edición: `${edicion.eventName} · ${edicion.name}` })}
-            </p>
-          ) : null}
-          <SelloOE tamano="md" />
-        </section>
-      ) : formulario.state === "FULL" ? (
-        <Aviso>{t("T-861")}</Aviso>
-      ) : formulario.state === "CLOSED" ? (
-        <Aviso>{t("T-860")}</Aviso>
-      ) : formulario.consentRequired && !policy.ready ? (
-        <PrivacyPolicyNotice />
-      ) : (
-        <FormularioPublico
-          slug={formulario.slug}
-          fields={formulario.parsedFields}
-          isPublic={formulario.audience === "PUBLIC"}
-          consentRequired={formulario.consentRequired}
-          honeypotName={HONEYPOT_FIELD}
-          memberLine={actor ? t("T-872", { nombre: actor.name, correo: actor.email }) : null}
-          labels={{
-            firstName,
-            lastName,
-            email,
-            requiredNote: t("T-866"),
-            consent: t("T-154"),
-            policyLink: t("T-865"),
-            submit: t("T-852"),
-            honeypot: t("T-873"),
-            multiHelp: t("T-870"),
-            dateHelp: t("T-871"),
-            required: t("T-853"),
-          }}
-        />
-      )}
-    </div>
+    <>
+      <Afiche variant="azul" title={form.title} />
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
+        {form.description ? <Markdown source={form.description} /> : null}
+        <FormContent form={form} actor={actor} receipt={receipt} policyReady={policy.ready} />
+      </div>
+    </>
   );
 }

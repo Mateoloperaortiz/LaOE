@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ collection: string; album: string }> },
+  { params }: RouteContext<"/api/fotos/colecciones/[collection]/albumes/[album]">,
 ) {
   const denied = await galleryAccessDenied();
   if (denied) return denied;

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Cron } from "croner";
-import { asc, eq, isNull, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
@@ -8,7 +8,7 @@ import { mediaBackfill } from "@/domain-events/content";
 import { getEnv } from "@/env";
 import { SCHEDULE } from "@/jobs/schedule";
 import { enqueueScheduled } from "@/jobs/scheduler";
-import { confirmUploadAs, getMedia, prepareUpload, resolveMediaRedirect } from "@/modules/content";
+import { getMedia, resolveMediaRedirect } from "@/modules/content";
 import {
   BACKFILL_BATCH,
   BACKFILL_PAUSE_MS,
@@ -16,28 +16,24 @@ import {
 } from "@/modules/content/domain/media-backfill";
 import { processMedia } from "@/modules/content/domain/media-process";
 import { mediaAsset } from "@/modules/content/schema";
-import { lockPersonAnonymization } from "@/modules/people";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { seedMediaAsset, seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { uploadMedia } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Lo que se entrega de un medio (ADR-114 regla 8), por la interfaz pública de `content` y contra Garage
-// en local: se sube como sube el navegador, se procesa por el outbox y se descarga lo que firma el 302.
+// Lo que se entrega de un medio (ADR-114), contra Garage en local: se sube como el navegador, se
+// procesa por el outbox y se descarga lo que firma el 302.
 
 const keys: string[] = [];
 
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
-
-/** El modelo del teléfono que viaja en el EXIF de las fotos de prueba. */
 const PHONE = "Telefono-de-prueba-XZ";
 
 /** Una foto como sale de un teléfono: JPEG con marca, modelo y ubicación en el EXIF. */
-async function phonePhoto(width: number, height: number): Promise<Buffer> {
+function phonePhoto(width: number, height: number): Promise<Buffer> {
   return sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
     .withExif({
       IFD0: { Make: "Marca de prueba", Model: PHONE },
@@ -52,29 +48,8 @@ async function phonePhoto(width: number, height: number): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Sube como hace el navegador, confirma y procesa por el outbox. Devuelve el id del medio. */
-async function upload(
-  personId: string,
-  purpose: "media" | "photo",
-  bytes: Buffer,
-  contentType: "image/jpeg" | "image/png",
-): Promise<string> {
-  const visibility = purpose === "photo" ? "PRIVATE" : "PUBLIC";
-  const prepared = await prepareUpload(
-    { filename: "imagen", contentType, byteSize: bytes.byteLength, visibility, purpose },
-    { personId },
-  );
-  keys.push(prepared.key);
-  await uploadAsBrowser(prepared, { bytes, contentType, filename: "imagen" });
-  const { id } = await confirmUploadAs(
-    { personId, ip: null },
-    { key: prepared.key, filename: "imagen", visibility, purpose },
-    purpose === "photo" ? { by: "SELF" } : { by: "ADMIN" },
-    ownerCheck,
-  );
-  await drainOutbox();
-  keys.push(...Object.values((await getMedia(id))?.variants ?? {}).map((variant) => variant.key));
-  return id;
+function uploadPhoto(personId: string, bytes: Buffer): Promise<{ id: string }> {
+  return uploadMedia(personId, "photo", { bytes, contentType: "image/jpeg" }, keys);
 }
 
 async function assetOf(id: string) {
@@ -85,7 +60,6 @@ async function assetOf(id: string) {
   return asset;
 }
 
-/** La dirección que se firma para quien pide el medio con sesión. */
 async function signed(id: string, width: number | null): Promise<string> {
   const result = await resolveMediaRedirect(id, width, { authenticated: true });
   if (result.status !== 302) {
@@ -94,7 +68,6 @@ async function signed(id: string, width: number | null): Promise<string> {
   return result.url;
 }
 
-/** Lo que recibe quien pide el medio con sesión: la dirección que se firmó y los bytes que entrega. */
 async function delivered(id: string, width: number | null): Promise<{ url: string; body: Buffer }> {
   const url = await signed(id, width);
   const response = await fetch(url);
@@ -102,7 +75,6 @@ async function delivered(id: string, width: number | null): Promise<{ url: strin
   return { url, body: Buffer.from(await response.arrayBuffer()) };
 }
 
-/** Qué metadatos trae lo entregado: el bloque EXIF, el XMP y el modelo del teléfono en claro. */
 async function metadataOf(body: Buffer): Promise<{ exif: boolean; xmp: boolean; phone: boolean }> {
   const metadata = await sharp(body).metadata();
   return {
@@ -118,8 +90,8 @@ const NONE = { exif: false, xmp: false, phone: false };
 const WIDTHS = [null, 1, 96, 479, 480, 700, 960, 1600, 9999, 0, -5, 0.5, Number.NaN, Infinity];
 
 /**
- * Deja un medio como quedaba procesado antes de ADR-114 regla 8: listo, con sus variantes de ancho y
- * sin la completa. No hay comando que produzca ese estado: es el de las filas que ya existen.
+ * Deja un medio como las filas procesadas antes de ADR-114: listo, con sus variantes de ancho y sin
+ * la completa. Ningún comando produce ese estado.
  */
 async function asProcessedBefore(id: string): Promise<void> {
   const { full, ...ladder } = (await assetOf(id)).variants;
@@ -130,8 +102,8 @@ async function asProcessedBefore(id: string): Promise<void> {
 }
 
 /**
- * Un medio de antes, escrito a mano con un id que fija su lugar en el recorrido del relleno. `bytes`
- * es lo que hay en el bucket bajo su clave; null si el objeto ya no está.
+ * El `id` fija su lugar en el recorrido del relleno. `bytes` es lo que hay en el bucket bajo su
+ * clave; null si el objeto ya no está.
  */
 async function oldAsset(
   id: string,
@@ -169,14 +141,6 @@ async function withFullVariant(): Promise<string[]> {
   return rows.filter((row) => "full" in row.variants).map((row) => row.id);
 }
 
-async function pendingEvents(): Promise<Array<{ type: string; payload: unknown }>> {
-  return getDb()
-    .select({ type: outbox.eventType, payload: outbox.payload })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
-}
-
-/** El instante en que ya venció la pausa entre dos lotes. */
 function afterPause(): Date {
   return new Date(Date.now() + BACKFILL_PAUSE_MS + 1_000);
 }
@@ -194,7 +158,7 @@ describe("lo que se entrega de un medio", () => {
     const photo = await phonePhoto(1200, 800);
     // La foto que se sube sí los trae: si no, la prueba no dice nada.
     expect(await metadataOf(photo)).toEqual({ exif: true, xmp: false, phone: true });
-    const id = await upload(member, "photo", photo, "image/jpeg");
+    const { id } = await uploadPhoto(member, photo);
     const asset = await assetOf(id);
 
     const { url, body } = await delivered(id, null);
@@ -205,7 +169,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("una foto de menos de 480 píxeles de ancho tampoco, se pida con el ancho que se pida", async () => {
     const member = await seedMember("foto.chica@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(300, 400), "image/jpeg");
+    const { id } = await uploadPhoto(member, await phonePhoto(300, 400));
     const asset = await assetOf(id);
 
     // 480 es el ancho con el que la piden el directorio, la tarjeta de la persona y Mi OE.
@@ -218,7 +182,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("al procesar un medio queda su variante completa, del tamaño del original, y las de ancho se eligen como antes", async () => {
     const admin = await seedMember("portada@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(1200, 800), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
     const asset = await assetOf(id);
 
     expect(Object.keys(asset.variants).sort()).toEqual(["full", "w480", "w960"]);
@@ -241,11 +205,10 @@ describe("lo que se entrega de un medio", () => {
     expect(await signed(id, 100)).toContain(`variants/${id}/w480.webp`);
     expect(await signed(id, 1200)).toContain(`variants/${id}/w960.webp`);
     expect(await signed(id, 4000)).toContain(`variants/${id}/w960.webp`);
-    // El original no se firma con ningún ancho.
     for (const width of WIDTHS) {
       expect(await signed(id, width)).not.toContain(asset.objectKey);
     }
-    const body = (await delivered(id, null)).body;
+    const { body } = await delivered(id, null);
     expect(await sharp(body).metadata()).toMatchObject({
       format: "webp",
       width: 1200,
@@ -264,7 +227,7 @@ describe("lo que se entrega de un medio", () => {
       .jpeg({ quality: 80 })
       .toBuffer();
     expect((await sharp(sideways).metadata()).orientation).toBe(6);
-    const id = await upload(member, "photo", sideways, "image/jpeg");
+    const { id } = await uploadPhoto(member, sideways);
 
     expect((await assetOf(id)).variants.full).toMatchObject({ width: 600, height: 400 });
     const metadata = await sharp((await delivered(id, null)).body).metadata();
@@ -281,7 +244,7 @@ describe("lo que se entrega de un medio", () => {
     })
       .jpeg()
       .toBuffer();
-    const id = await upload(member, "photo", big, "image/jpeg");
+    const { id } = await uploadPhoto(member, big);
     const asset = await assetOf(id);
 
     expect(asset).toMatchObject({ status: "READY", error: null, width: 3000, height: 4000 });
@@ -294,7 +257,7 @@ describe("lo que se entrega de un medio", () => {
 
   it("una imagen más ancha de lo que admite un WebP queda lista, con la completa reducida al mismo lado", async () => {
     const admin = await seedMember("panoramica@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(17_000, 40), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(17_000, 40) }, keys);
     const asset = await assetOf(id);
 
     expect(asset).toMatchObject({ status: "READY", error: null, width: 17_000, height: 40 });
@@ -326,7 +289,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes se sirve como antes hasta que el relleno le escribe su variante completa, y desde ahí su original no se entrega", async () => {
     const member = await seedMember("foto.de.antes@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(1200, 800), "image/jpeg");
+    const { id } = await uploadPhoto(member, await phonePhoto(1200, 800));
     await asProcessedBefore(id);
     const { objectKey } = await assetOf(id);
 
@@ -355,7 +318,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("un medio de antes con la variante completa anotada en nulo cuenta como sin ella: el relleno se la escribe y su original deja de entregarse", async () => {
     const member = await seedMember("foto.con.nulo@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(600, 400), "image/jpeg");
+    const { id } = await uploadPhoto(member, await phonePhoto(600, 400));
     await asProcessedBefore(id);
     // Ningún comando escribe ese nulo: es un estado del JSON guardado, no del tipo.
     await getDb()
@@ -376,7 +339,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("repetir el relleno no vuelve a trabajar sobre un medio que ya tiene su variante", async () => {
     const member = await seedMember("foto.repetida@eafit.edu.co");
-    const id = await upload(member, "photo", await phonePhoto(600, 400), "image/jpeg");
+    const { id } = await uploadPhoto(member, await phonePhoto(600, 400));
     await asProcessedBefore(id);
     await startBackfill();
     await drainOutbox();
@@ -408,7 +371,10 @@ describe("el relleno de los medios procesados antes", () => {
     // El primer lote, por id, y el siguiente agendado con el cursor en el último que tomó.
     expect(await withFullVariant()).toEqual(ids.slice(0, BACKFILL_BATCH));
     expect(await pendingEvents()).toEqual([
-      { type: "media.backfill", payload: { cursor: ids[BACKFILL_BATCH - 1] } },
+      expect.objectContaining({
+        eventType: "media.backfill",
+        payload: { cursor: ids[BACKFILL_BATCH - 1] },
+      }),
     ]);
     // Todavía no venció la pausa: drenar de nuevo no lo adelanta.
     expect(await drainOutbox()).toEqual({ processed: 0, failed: 0 });
@@ -444,7 +410,6 @@ describe("el relleno de los medios procesados antes", () => {
     expect(await withFullVariant()).toEqual([good.id]);
     expect(await metadataOf((await delivered(good.id, null)).body)).toEqual(NONE);
     for (const item of stuck) {
-      // Sigue listo, sin error y servido desde su original, como antes del cambio.
       const asset = await assetOf(item.id);
       expect(asset).toMatchObject({ status: "READY", error: null });
       expect(asset.variants).toEqual({});
@@ -482,7 +447,7 @@ describe("el relleno de los medios procesados antes", () => {
 
   it("dos pasadas y varios procesos a la vez sobre el mismo medio dejan una sola variante completa y conservan las de ancho", async () => {
     const admin = await seedMember("portada.de.antes@eafit.edu.co");
-    const id = await upload(admin, "media", await noisePng(1200, 800), "image/png");
+    const { id } = await uploadMedia(admin, "media", { bytes: await noisePng(1200, 800) }, keys);
     const ladder = (await assetOf(id)).variants;
     await asProcessedBefore(id);
 
@@ -496,7 +461,9 @@ describe("el relleno de los medios procesados antes", () => {
       { queued: 1, more: false },
       { queued: 1, more: false },
     ]);
-    expect(await pendingEvents()).toEqual([{ type: "media.process", payload: { assetId: id } }]);
+    expect(await pendingEvents()).toEqual([
+      expect.objectContaining({ eventType: "media.process", payload: { assetId: id } }),
+    ]);
 
     // Y si igual corren varios a la vez, cada uno suma la completa sin pisar lo que había.
     const outcomes = await Promise.all(Array.from({ length: 4 }, () => processMedia(id)));

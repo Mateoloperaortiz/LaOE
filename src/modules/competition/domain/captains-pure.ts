@@ -1,13 +1,12 @@
-import { cleanTeamName, splitLine, teamKey } from "./schedule-import-pure";
+import { cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Los capitanes de la hoja de inscripción de la OE (ADR-095): tres columnas, Equipo, Nombre y
-// Celular, pegadas desde la hoja de cálculo. Aquí se leen, se resuelve cada equipo contra los de la
-// competencia y se comprueba que todo cuadre. Una fila con más columnas se rechaza: la hoja completa
-// trae cédula y datos de salud, que la casa no guarda.
+// La hoja de inscripción de la OE trae Equipo, Nombre y Celular (ADR-095). Una fila con más
+// columnas se rechaza: la hoja completa trae cédula y datos de salud, que la casa no guarda.
 
 export const MAX_CAPTAINS_TEXT = 20_000;
-export const MAX_CAPTAINS_PER_TEAM = 2;
-export const MAX_CAPTAIN_NAME = 80;
+const MAX_CAPTAINS_PER_TEAM = 2;
+const MAX_CAPTAIN_NAME = 80;
 
 export type CaptainsProblem =
   | { kind: "COLUMNS"; line: number }
@@ -18,13 +17,7 @@ export type CaptainsProblem =
   | { kind: "TOO_MANY"; line: number; team: string }
   | { kind: "EMPTY" };
 
-export interface CaptainsTeam {
-  id: string;
-  number: number;
-  name: string;
-}
-
-export interface ParsedCaptain {
+interface ParsedCaptain {
   teamId: string;
   /** 1 o 2, en el orden de la hoja. */
   position: number;
@@ -42,65 +35,44 @@ export function normalizePhone(value: string): string | null | undefined {
   return /^\d{10}$/.test(digits) ? digits : undefined;
 }
 
-/** El equipo de una celda: por número («7» o «Equipo 7») o por nombre. */
-export function resolveTeam(
-  cell: string,
-  teams: readonly CaptainsTeam[],
-): CaptainsTeam | undefined {
-  const match = /^(?:equipo\s*)?(\d{1,2})$/i.exec(cleanTeamName(cell));
-  if (match?.[1]) return teams.find((team) => team.number === Number(match[1]));
-  const key = teamKey(cell);
-  return teams.find((team) => teamKey(team.name) === key);
+function readCaptain(
+  line: number,
+  cells: readonly string[],
+  teams: readonly NumberedTeam[],
+): { team: NumberedTeam; name: string; phone: string | null } | CaptainsProblem {
+  const [teamCell = "", nameCell = "", phoneCell = ""] = cells;
+  if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
+  const name = cleanCell(nameCell);
+  if (cleanCell(teamCell) === "" || name === "") return { kind: "COLUMNS", line };
+  const team = resolveTeam(teamCell, teams);
+  if (!team) return { kind: "TEAM", line, team: cleanCell(teamCell) };
+  if (name.length > MAX_CAPTAIN_NAME) return { kind: "NAME", line };
+  const phone = normalizePhone(phoneCell);
+  if (phone === undefined) return { kind: "PHONE", line };
+  return { team, name, phone };
 }
 
-/** Lee la hoja pegada. Devuelve los capitanes o, si algo no cuadra, todos los problemas con su
- *  línea: entra la hoja completa o nada. */
+/** Si algo no cuadra, devuelve todos los problemas con su línea: entra la hoja completa o nada. */
 export function parseCaptainsSheet(
   text: string,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
 ): { captains: ParsedCaptain[] | null; problems: CaptainsProblem[] } {
   const problems: CaptainsProblem[] = [];
   const captains: ParsedCaptain[] = [];
   const perTeam = new Map<string, number>();
-  let firstLine = true;
-  for (const [index, raw] of text.split(/\r?\n/).entries()) {
-    if (raw.trim() === "") continue;
-    const line = index + 1;
-    const cells = splitLine(raw);
-    // Las celdas vacías del final no cuentan: la hoja las agrega al copiar una selección más ancha.
-    while (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
-    const [teamCell = "", nameCell = "", phoneCell = ""] = cells;
-    const isFirst = firstLine;
-    firstLine = false;
+  for (const [index, { line, cells }] of sheetRows(text).entries()) {
     // La primera fila puede ser el encabezado: dice «Equipo» y no trae un celular.
-    if (isFirst && teamKey(teamCell) === "equipo" && !/\d/.test(phoneCell)) continue;
-    if (cells.length > 3) {
-      problems.push({ kind: "EXTRA_COLUMNS", line });
+    if (index === 0 && teamKey(cells[0] ?? "") === "equipo" && !/\d/.test(cells[2] ?? "")) continue;
+    const row = readCaptain(line, cells, teams);
+    if ("kind" in row) {
+      problems.push(row);
       continue;
     }
-    const name = cleanTeamName(nameCell);
-    if (cleanTeamName(teamCell) === "" || name === "") {
-      problems.push({ kind: "COLUMNS", line });
-      continue;
-    }
-    const team = resolveTeam(teamCell, teams);
-    if (!team) {
-      problems.push({ kind: "TEAM", line, team: cleanTeamName(teamCell) });
-      continue;
-    }
-    if (name.length > MAX_CAPTAIN_NAME) {
-      problems.push({ kind: "NAME", line });
-      continue;
-    }
-    const phone = normalizePhone(phoneCell);
-    if (phone === undefined) {
-      problems.push({ kind: "PHONE", line });
-      continue;
-    }
+    const { team, name, phone } = row;
     const position = (perTeam.get(team.id) ?? 0) + 1;
     perTeam.set(team.id, position);
     if (position > MAX_CAPTAINS_PER_TEAM) {
-      problems.push({ kind: "TOO_MANY", line, team: `${team.number} ${team.name}` });
+      problems.push({ kind: "TOO_MANY", line, team: teamLabel(team) });
       continue;
     }
     captains.push({ teamId: team.id, position, name, phone });

@@ -1,0 +1,127 @@
+import { useState } from "react";
+import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
+import { isTabletDevice } from "../tabletDevice";
+import { useSubmit } from "./useSubmit";
+
+export type AvailabilityState = ReturnType<typeof useAvailability>;
+type Send = ReturnType<typeof useSubmit>["send"];
+
+export function halfHours(start: number, end: number) {
+  return Array.from({ length: (end - start) / 30 }, (_, i) => start + i * 30);
+}
+
+function useOwnSlots(data: AvailabilityPanelData, day: number, send: Send, reload: () => void) {
+  const [slots, setSlots] = useState(() => new Set(data.slots));
+  const [bulk, setBulk] = useState(false);
+  const [start, setStart] = useState(data.startMinute);
+  const [end, setEnd] = useState(data.endMinute);
+  function toggle(slot: number) {
+    setSlots((before) => {
+      const next = new Set(before);
+      if (!next.delete(slot)) next.add(slot);
+      return next;
+    });
+  }
+  function changeRange(operation: "add" | "delete") {
+    setSlots((before) => {
+      const next = new Set(before);
+      for (const minute of halfHours(start, end)) next[operation](day * 48 + minute / 30);
+      return next;
+    });
+  }
+  return {
+    slots,
+    dirty: [...slots].sort((a, b) => a - b).join(",") !== data.slots.join(","),
+    bulk,
+    toggleBulk: () => setBulk(!bulk),
+    start,
+    setStart,
+    end,
+    setEnd,
+    toggle,
+    changeRange,
+    save: (id: "availability.save" | "availability.withdraw") =>
+      void send(
+        id,
+        {
+          termId: data.termId,
+          pollId: data.pollId ?? "",
+          revision: data.revision,
+          slots: JSON.stringify([...slots]),
+        },
+        reload,
+      ),
+  };
+}
+
+function usePollDraft(data: AvailabilityPanelData, send: Send, open: (path: string) => void) {
+  const [visible, setVisible] = useState(false);
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState(data.today);
+  const [dates, setDates] = useState<string[]>([]);
+  const [from, setFrom] = useState(480);
+  const [until, setUntil] = useState(1200);
+  return {
+    visible,
+    toggle: () => setVisible(!visible),
+    title,
+    setTitle,
+    date,
+    setDate,
+    dates,
+    addDate: () => setDates([...dates, date].sort()),
+    removeDate: (day: string) => setDates(dates.filter((v) => v !== day)),
+    from,
+    setFrom,
+    until,
+    setUntil,
+    create() {
+      if (!data.group) return;
+      void send(
+        "availability.create",
+        {
+          title,
+          termId: data.termId,
+          groupType: data.group.type,
+          groupId: data.group.id,
+          dates: JSON.stringify(dates),
+          startMinute: String(from),
+          endMinute: String(until),
+        },
+        open,
+      );
+    },
+  };
+}
+
+/** Todo vive aquí y no en cada panel: girar la tableta los vuelve a montar en otra columna. */
+export function useAvailability(
+  data: AvailabilityPanelData,
+  open: (path: string) => void,
+  reload: () => void,
+) {
+  const { send, busy, message } = useSubmit();
+  const [day, setDay] = useState(0);
+  const [compare, setCompare] = useState(false);
+  const [inspected, setInspected] = useState<number | null>(null);
+  const [wide, setWide] = useState(false);
+  const [allDays, setAllDays] = useState(isTabletDevice);
+  const showAll = allDays && wide;
+  return {
+    busy,
+    message,
+    day,
+    setDay,
+    comparison: compare ? data.comparison : null,
+    setCompare,
+    inspected,
+    setInspected,
+    wide,
+    setWide,
+    showAll,
+    toggleAll: () => setAllDays(!showAll),
+    own: useOwnSlots(data, day, send, reload),
+    poll: usePollDraft(data, send, open),
+    closePoll: () => void send("availability.close", { pollId: data.pollId ?? "" }, reload),
+  };
+}

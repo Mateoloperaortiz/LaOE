@@ -1,50 +1,48 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { pointEntry, sudokuRun } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { copyExact, copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
+import { waitForHydration } from "./hydration";
+import { expectNoOverflow } from "./overflow";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
-test.afterAll(() => closeDb());
 
-const [FACIL, MEDIO, DIFICIL] = tList("T-2681");
-const [SIN_AYUDAS, CON_AYUDAS] = tList("T-2683");
-type Dificultad = typeof FACIL | typeof MEDIO | typeof DIFICIL;
-type Modo = typeof SIN_AYUDAS | typeof CON_AYUDAS;
+const [EASY, MEDIUM, HARD] = tList("T-2681");
+const [UNASSISTED, ASSISTED] = tList("T-2683");
+type Difficulty = typeof EASY | typeof MEDIUM | typeof HARD;
+type Mode = typeof UNASSISTED | typeof ASSISTED;
 
-async function partidas() {
+async function runs() {
   return getDb().select().from(sudokuRun).orderBy(sudokuRun.createdAt);
 }
 
-async function creditos() {
+async function credits() {
   return getDb().select().from(pointEntry).where(eq(pointEntry.kind, "SUDOKU"));
 }
 
 /** La opción es un radio oculto dentro de su etiqueta: se elige pulsando la etiqueta. */
-function opcion(page: Page, nombre: Dificultad | Modo) {
-  return page.locator("#sudoku label").filter({ hasText: new RegExp(`^${nombre}`) });
+function option(page: Page, name: Difficulty | Mode) {
+  return page.locator("#sudoku label").filter({ hasText: new RegExp(`^${name}`) });
 }
 
 /**
- * Abre el juego y espera a que React tome el formulario. Los radios son controlados: un clic que
- * llega antes de la hidratación se pierde cuando React repone su estado inicial, y la prueba
- * empezaría un Fácil creyendo que pidió un Difícil. La marca es la que React deja en el nodo.
+ * Abre el juego y espera a que React tome el formulario. Los radios son controlados: un clic
+ * adelantado se pierde cuando React repone su estado inicial, y la prueba empezaría un Fácil
+ * creyendo que pidió un Difícil.
  */
-async function abrir(page: Page) {
+async function open(page: Page) {
   await page.goto("/app/juegos/sudoku");
-  await page.waitForFunction(() => {
-    const nodo = document.querySelector("#sudoku form, #sudoku button");
-    return nodo !== null && Object.keys(nodo).some((key) => key.startsWith("__reactProps$"));
-  });
+  await waitForHydration(page, "#sudoku form, #sudoku button");
 }
 
-function casilla(page: Page, cell: number) {
-  const fila = Math.floor(cell / 9) + 1;
-  const columna = (cell % 9) + 1;
-  return page.getByRole("gridcell", { name: copyExact("T-2697", { fila, columna }) });
+function cellInput(page: Page, cell: number) {
+  const row = Math.floor(cell / 9) + 1;
+  const column = (cell % 9) + 1;
+  return page.getByRole("gridcell", { name: copyExact("T-2697", { fila: row, columna: column }) });
 }
 
 /**
@@ -52,35 +50,34 @@ function casilla(page: Page, cell: number) {
  * fila de la base, que es lo único que conoce la solución: la prueba juega con ella, como la de
  * integración, así que ningún crédito depende de la suerte ni de un solver propio.
  */
-async function empezar(page: Page, dificultad: Dificultad, modo: Modo) {
-  const juego = page.locator("#sudoku");
-  await opcion(page, dificultad).click();
-  await opcion(page, modo).click();
-  await juego
+async function start(page: Page, difficulty: Difficulty, mode: Mode) {
+  const game = page.locator("#sudoku");
+  await option(page, difficulty).click();
+  await option(page, mode).click();
+  await game
     .getByRole("button", {
       name: new RegExp(`${copyExact("T-2687").source}|${copyExact("T-2711").source}`),
     })
     .click();
   await expect(page.getByRole("grid", { name: t("T-2696") })).toBeVisible();
-  const run = (await partidas()).at(-1);
+  const run = (await runs()).at(-1);
   if (!run || run.status !== "IN_PROGRESS") throw new Error("La partida no nació");
   return run;
 }
 
-/** Escribe con el teclado físico las casillas vacías, menos las que se pidan dejar. */
-async function resolver(
+async function solve(
   page: Page,
   run: { givens: string; solution: string },
-  dejar: number[] = [],
+  leaveOut: number[] = [],
 ) {
   for (let cell = 0; cell < 81; cell += 1) {
-    if (run.givens[cell] !== "0" || dejar.includes(cell)) continue;
-    await casilla(page, cell).click();
-    await page.keyboard.press(run.solution[cell] as string);
+    if (run.givens[cell] !== "0" || leaveOut.includes(cell)) continue;
+    await cellInput(page, cell).click();
+    await page.keyboard.press(run.solution.charAt(cell));
   }
 }
 
-function vacias(givens: string): number[] {
+function emptyCells(givens: string): number[] {
   return Array.from(givens, (digit, cell) => (digit === "0" ? cell : -1)).filter(
     (cell) => cell >= 0,
   );
@@ -90,21 +87,20 @@ test("la biblioteca suma la tarjeta del Sudoku", async ({ page }) => {
   await page.goto("/app/juegos");
   await expect(page.getByRole("link", { name: copyPattern("T-2675") })).toBeVisible();
   await expect(page.getByText(tList("T-2623")[0])).toHaveCount(5);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.getByRole("link", { name: copyPattern("T-2675") }).click();
   await expect(page).toHaveURL(/\/app\/juegos\/sudoku$/);
   await expect(page.getByRole("heading", { name: t("T-2675"), level: 1 })).toBeVisible();
   // Leer no reparte tableros: la partida nace al pulsar.
-  expect(await partidas()).toHaveLength(0);
+  expect(await runs()).toHaveLength(0);
 });
 
 test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador", async ({
   page,
 }) => {
   // Los cuerpos se leen desde Node con `route.fetch`: `response.text()` depende del búfer del
-  // navegador y en el runner de CI devolvió vacío para las acciones, lo que dejaba esta prueba
-  // comprobando nada. Por eso también se exige abajo que el inicio haya traído las dadas.
-  const cuerpos: string[] = [];
+  // navegador y puede volver vacío. Por eso también se exige abajo que el inicio haya traído las dadas.
+  const bodies: string[] = [];
   // Solo los POST de las acciones del juego. La página y sus refrescos siguen su camino: retenerlos
   // retrasa la hidratación y confunde al cliente de Next; lo que mandan se lee aparte, más abajo.
   await page.route(
@@ -115,193 +111,184 @@ test("un Difícil sin ayudas acredita 6 sin que la solución llegue al navegador
         return;
       }
       const response = await route.fetch();
-      cuerpos.push(await response.text());
+      bodies.push(await response.text());
       await route.fulfill({ response });
     },
   );
-  await abrir(page);
-  const juego = page.locator("#sudoku");
-  await expect(juego.getByText(t("T-2685"))).toBeVisible();
-  await opcion(page, DIFICIL).click();
-  await expect(juego.getByText(t("T-2686", { premio: t("T-3479", { n: 6 }) }))).toBeVisible();
-  const run = await empezar(page, DIFICIL, SIN_AYUDAS);
+  await open(page);
+  const game = page.locator("#sudoku");
+  await expect(game.getByText(t("T-2685"))).toBeVisible();
+  await option(page, HARD).click();
+  await expect(game.getByText(t("T-2686", { premio: t("T-3479", { n: 6 }) }))).toBeVisible();
+  const run = await start(page, HARD, UNASSISTED);
   expect(run).toMatchObject({ difficulty: "HARD", assisted: false });
   // Sin ayudas no hay botón de pista ni marca de error.
-  await expect(juego.getByRole("button", { name: tList("T-2701")[3] })).toHaveCount(0);
+  await expect(game.getByRole("button", { name: tList("T-2701")[3] })).toHaveCount(0);
 
   // Un repetido se marca solo: son las reglas, no la solución.
-  const [primera] = vacias(run.givens);
-  if (primera === undefined) throw new Error("Tablero sin casillas vacías");
-  const fila = Math.floor(primera / 9) * 9;
-  const repetido = Array.from({ length: 9 }, (_, i) => run.givens[fila + i]).find((d) => d !== "0");
-  await casilla(page, primera).click();
-  await page.keyboard.press(repetido as string);
-  await expect(casilla(page, primera)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[2]}$`));
-  await expect(
-    juego.getByText(`El ${repetido} ya está en esa fila, columna o caja.`),
-  ).toBeVisible();
+  const [first] = emptyCells(run.givens);
+  if (first === undefined) throw new Error("Tablero sin casillas vacías");
+  const rowStart = Math.floor(first / 9) * 9;
+  const repeated = Array.from({ length: 9 }, (_, i) => run.givens[rowStart + i]).find(
+    (d) => d !== "0",
+  );
+  await cellInput(page, first).click();
+  await page.keyboard.press(repeated as string);
+  await expect(cellInput(page, first)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[2]}$`));
+  await expect(game.getByText(`El ${repeated} ya está en esa fila, columna o caja.`)).toBeVisible();
 
   // Con la partida abierta, lo que el servidor manda para pintar la página trae las dadas y nada
   // más. Se lee del DOM tras recargar: ahí quedan los datos que Next incrusta para hidratar.
   await page.reload();
-  await expect(juego.getByRole("button", { name: t("T-2692") })).toBeVisible();
-  const pagina = await page.content();
-  expect(pagina).toContain(run.givens);
-  expect(pagina).not.toContain(run.solution);
-  expect(pagina).not.toContain(run.seed);
-  await juego.getByRole("button", { name: t("T-2692") }).click();
+  await expect(game.getByRole("button", { name: t("T-2692") })).toBeVisible();
+  const content = await page.content();
+  expect(content).toContain(run.givens);
+  expect(content).not.toContain(run.solution);
+  expect(content).not.toContain(run.seed);
+  await game.getByRole("button", { name: t("T-2692") }).click();
 
-  await resolver(page, run);
-  await expect(juego.getByText(t("T-2708", { premio: t("T-3479", { n: 6 }) }))).toBeVisible({
+  await solve(page, run);
+  await expect(game.getByText(t("T-2708", { premio: t("T-3479", { n: 6 }) }))).toBeVisible({
     timeout: 15_000,
   });
-  const [guardada] = await partidas();
-  expect(guardada).toMatchObject({ status: "SOLVED", creditedPoints: 6 });
-  expect(await creditos()).toHaveLength(1);
+  const [saved] = await runs();
+  expect(saved).toMatchObject({ status: "SOLVED", creditedPoints: 6 });
+  expect(await credits()).toHaveLength(1);
 
-  // Ni el HTML ni las respuestas de las acciones trajeron la solución ni la semilla.
   await page.unrouteAll({ behavior: "ignoreErrors" });
-  const visto = [await page.content(), ...cuerpos].join("\n");
+  const seen = [await page.content(), ...bodies].join("\n");
   // El inicio y el cierre, como mínimo, y ninguno vacío: la comprobación no pasa en vacío.
-  expect(cuerpos.length).toBeGreaterThanOrEqual(2);
-  expect(cuerpos.every((cuerpo) => cuerpo.length > 0)).toBe(true);
-  expect(cuerpos.some((cuerpo) => cuerpo.includes(run.givens))).toBe(true);
-  expect(visto).not.toContain(run.solution);
-  expect(visto).not.toContain(run.seed);
+  expect(bodies.length).toBeGreaterThanOrEqual(2);
+  expect(bodies.every((body) => body.length > 0)).toBe(true);
+  expect(bodies.some((body) => body.includes(run.givens))).toBe(true);
+  expect(seen).not.toContain(run.solution);
+  expect(seen).not.toContain(run.seed);
 
   // El segundo tablero del día se resuelve igual y se guarda, pero no acredita otra vez.
-  const segunda = await empezar(page, FACIL, SIN_AYUDAS);
-  await resolver(page, segunda);
-  await expect(juego.getByText(t("T-2709"))).toBeVisible({
+  const second = await start(page, EASY, UNASSISTED);
+  await solve(page, second);
+  await expect(game.getByText(t("T-2709"))).toBeVisible({
     timeout: 15_000,
   });
-  expect(await partidas()).toHaveLength(2);
-  expect(await creditos()).toHaveLength(1);
-  await expect(juego.getByText(t("T-2720"))).toBeVisible();
+  expect(await runs()).toHaveLength(2);
+  expect(await credits()).toHaveLength(1);
+  await expect(game.getByText(t("T-2720"))).toBeVisible();
 });
 
 test("con ayudas marca el error al instante, da pistas y paga la mitad", async ({ page }) => {
-  await abrir(page);
-  const juego = page.locator("#sudoku");
-  await opcion(page, CON_AYUDAS).click();
-  await expect(juego.getByText(t("T-2686", { premio: t("T-3478", { n: 1 }) }))).toBeVisible();
-  const run = await empezar(page, FACIL, CON_AYUDAS);
+  await open(page);
+  const game = page.locator("#sudoku");
+  await option(page, ASSISTED).click();
+  await expect(game.getByText(t("T-2686", { premio: t("T-3478", { n: 1 }) }))).toBeVisible();
+  const run = await start(page, EASY, ASSISTED);
   expect(run).toMatchObject({ difficulty: "EASY", assisted: true });
-  const [una, otra] = vacias(run.givens);
-  if (una === undefined || otra === undefined) throw new Error("Tablero sin casillas vacías");
+  const [one, other] = emptyCells(run.givens);
+  if (one === undefined || other === undefined) throw new Error("Tablero sin casillas vacías");
 
-  // Un dígito que no es el de la solución se marca al instante, con su aviso.
-  const malo = String((Number(run.solution[una]) % 9) + 1);
-  await casilla(page, una).click();
-  await page.keyboard.press(malo);
-  await expect(casilla(page, una)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[3]}$`));
-  await expect(casilla(page, una)).toHaveAttribute("aria-invalid", "true");
+  const bad = String((Number(run.solution[one]) % 9) + 1);
+  await cellInput(page, one).click();
+  await page.keyboard.press(bad);
+  await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[3]}$`));
+  await expect(cellInput(page, one)).toHaveAttribute("aria-invalid", "true");
   // Borrarlo deja la casilla vacía: si se quedara, podría chocar con la pista de al lado.
   await page.keyboard.press("Backspace");
-  await expect(casilla(page, una)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[0]}$`));
+  await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`${tList("T-2698")[0]}$`));
 
-  // La pista revela la casilla elegida y la deja fija.
-  await casilla(page, otra).click();
-  await juego.getByRole("button", { name: tList("T-2701")[3] }).click();
-  await expect(casilla(page, otra)).toHaveAccessibleName(
-    new RegExp(`: ${run.solution[otra]}, pista$`),
+  await cellInput(page, other).click();
+  await game.getByRole("button", { name: tList("T-2701")[3] }).click();
+  await expect(cellInput(page, other)).toHaveAccessibleName(
+    new RegExp(`: ${run.solution[other]}, pista$`),
   );
-  await expect(casilla(page, otra)).toHaveAttribute("aria-readonly", "true");
-  await page.keyboard.press(malo);
-  await expect(casilla(page, otra)).toHaveAccessibleName(
-    new RegExp(`: ${run.solution[otra]}, pista$`),
+  await expect(cellInput(page, other)).toHaveAttribute("aria-readonly", "true");
+  await page.keyboard.press(bad);
+  await expect(cellInput(page, other)).toHaveAccessibleName(
+    new RegExp(`: ${run.solution[other]}, pista$`),
   );
 
-  await resolver(page, run, [otra]);
-  await expect(juego.getByText(t("T-2708", { premio: t("T-3478", { n: 1 }) }))).toBeVisible({
+  await solve(page, run, [other]);
+  await expect(game.getByText(t("T-2708", { premio: t("T-3478", { n: 1 }) }))).toBeVisible({
     timeout: 15_000,
   });
-  expect((await partidas())[0]).toMatchObject({ status: "SOLVED", creditedPoints: 1 });
+  expect((await runs())[0]).toMatchObject({ status: "SOLVED", creditedPoints: 1 });
 });
 
 test("recargar conserva dígitos y notas, y abandonar deja elegir otra dificultad", async ({
   page,
 }) => {
-  await abrir(page);
-  const juego = page.locator("#sudoku");
-  const run = await empezar(page, MEDIO, SIN_AYUDAS);
-  const [una, otra] = vacias(run.givens);
-  if (una === undefined || otra === undefined) throw new Error("Tablero sin casillas vacías");
-  await casilla(page, una).click();
-  await page.keyboard.press(run.solution[una] as string);
-  // Notas a lápiz con la tecla N; después deshacer quita la última.
-  await casilla(page, otra).click();
+  await open(page);
+  const game = page.locator("#sudoku");
+  const run = await start(page, MEDIUM, UNASSISTED);
+  const [one, other] = emptyCells(run.givens);
+  if (one === undefined || other === undefined) throw new Error("Tablero sin casillas vacías");
+  await cellInput(page, one).click();
+  await page.keyboard.press(run.solution.charAt(one));
+  await cellInput(page, other).click();
   await page.keyboard.press("n");
   await page.keyboard.press("1");
   await page.keyboard.press("5");
   await page.keyboard.press("9");
-  await expect(casilla(page, otra)).toHaveAccessibleName(
+  await expect(cellInput(page, other)).toHaveAccessibleName(
     new RegExp(`${copyPattern("T-2699", { notas: "1, 5, 9" }).source}$`),
   );
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(casilla(page, otra)).toHaveAccessibleName(
+  await expect(cellInput(page, other)).toHaveAccessibleName(
     new RegExp(`${copyPattern("T-2699", { notas: "1, 5" }).source}$`),
   );
-  // Las flechas mueven la selección dentro de la grilla.
-  await casilla(page, 40).click();
+  await cellInput(page, 40).click();
   await page.keyboard.press("ArrowRight");
-  await expect(casilla(page, 41)).toBeFocused();
-  await expect(casilla(page, 41)).toHaveAttribute("aria-selected", "true");
+  await expect(cellInput(page, 41)).toBeFocused();
+  await expect(cellInput(page, 41)).toHaveAttribute("aria-selected", "true");
 
   await page.reload();
-  await expect(juego.getByText(t("T-2691", { dificultad: MEDIO, modo: SIN_AYUDAS }))).toBeVisible();
-  await juego.getByRole("button", { name: t("T-2692") }).click();
-  await expect(casilla(page, una)).toHaveAccessibleName(new RegExp(`: ${run.solution[una]}$`));
-  await expect(casilla(page, otra)).toHaveAccessibleName(
+  await expect(game.getByText(t("T-2691", { dificultad: MEDIUM, modo: UNASSISTED }))).toBeVisible();
+  await game.getByRole("button", { name: t("T-2692") }).click();
+  await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`: ${run.solution[one]}$`));
+  await expect(cellInput(page, other)).toHaveAccessibleName(
     new RegExp(`${copyPattern("T-2699", { notas: "1, 5" }).source}$`),
   );
-  expect(await partidas()).toHaveLength(1);
+  expect(await runs()).toHaveLength(1);
 
-  await juego.getByRole("button", { name: t("T-2693") }).click();
-  await juego.getByRole("button", { name: tList("T-2695")[0] }).click();
-  await expect(juego.getByRole("button", { name: t("T-2687") })).toBeVisible();
-  expect((await partidas())[0]?.status).toBe("ABANDONED");
-  const nueva = await empezar(page, FACIL, SIN_AYUDAS);
-  expect(nueva.id).not.toBe(run.id);
-  expect(await creditos()).toHaveLength(0);
+  await game.getByRole("button", { name: t("T-2693") }).click();
+  await game.getByRole("button", { name: tList("T-2695")[0] }).click();
+  await expect(game.getByRole("button", { name: t("T-2687") })).toBeVisible();
+  expect((await runs())[0]?.status).toBe("ABANDONED");
+  const nextRun = await start(page, EASY, UNASSISTED);
+  expect(nextRun.id).not.toBe(run.id);
+  expect(await credits()).toHaveLength(0);
 });
 
 test("en móvil se juega con el teclado en pantalla y sin desbordar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await abrir(page);
-  const juego = page.locator("#sudoku");
-  await sinViolaciones(page);
-  const run = await empezar(page, FACIL, CON_AYUDAS);
-  const [una, otra, tercera] = vacias(run.givens);
-  if (una === undefined || otra === undefined || tercera === undefined) {
+  await open(page);
+  const game = page.locator("#sudoku");
+  await expectNoViolations(page);
+  const run = await start(page, EASY, ASSISTED);
+  const [one, other, third] = emptyCells(run.givens);
+  if (one === undefined || other === undefined || third === undefined) {
     throw new Error("Tablero sin casillas vacías");
   }
-  const teclado = juego.getByRole("group", { name: t("T-2700") });
-  await casilla(page, una).click();
-  await teclado.getByRole("button", { name: run.solution[una] as string, exact: true }).click();
-  await expect(casilla(page, una)).toHaveAccessibleName(new RegExp(`: ${run.solution[una]}$`));
+  const keypad = game.getByRole("group", { name: t("T-2700") });
+  await cellInput(page, one).click();
+  await keypad.getByRole("button", { name: run.solution.charAt(one), exact: true }).click();
+  await expect(cellInput(page, one)).toHaveAccessibleName(new RegExp(`: ${run.solution[one]}$`));
   // Un error, una nota y una pista: los tres estados que llevan marca propia, para que axe los vea.
-  await casilla(page, otra).click();
-  const malo = String((Number(run.solution[otra]) % 9) + 1);
-  await teclado.getByRole("button", { name: malo, exact: true }).click();
-  await casilla(page, tercera).click();
-  await teclado.getByRole("button", { name: tList("T-2701")[1] }).click();
-  await teclado.getByRole("button", { name: "3", exact: true }).click();
-  await teclado.getByRole("button", { name: "7", exact: true }).click();
-  await expect(casilla(page, tercera)).toHaveAccessibleName(
+  await cellInput(page, other).click();
+  const bad = String((Number(run.solution[other]) % 9) + 1);
+  await keypad.getByRole("button", { name: bad, exact: true }).click();
+  await cellInput(page, third).click();
+  await keypad.getByRole("button", { name: tList("T-2701")[1] }).click();
+  await keypad.getByRole("button", { name: "3", exact: true }).click();
+  await keypad.getByRole("button", { name: "7", exact: true }).click();
+  await expect(cellInput(page, third)).toHaveAccessibleName(
     new RegExp(`${copyPattern("T-2699", { notas: "3, 7" }).source}$`),
   );
 
-  const lado = await casilla(page, 0).evaluate((node) => node.getBoundingClientRect().width);
-  expect(lado).toBeGreaterThanOrEqual(34);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
-  await sinViolaciones(page);
+  const side = await cellInput(page, 0).evaluate((node) => node.getBoundingClientRect().width);
+  expect(side).toBeGreaterThanOrEqual(34);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/sudoku-movil-claro.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: "test-results/sudoku-movil-oscuro.png", fullPage: true });
 });

@@ -1,0 +1,61 @@
+import { type BoosterView, boosterName, boosterOptions } from "@/modules/participation";
+import { t, tList } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { setBoosterTargetAction } from "../../../boosters/actions";
+
+export function BoosterSelector({
+  challengeId,
+  available,
+  targeted,
+  saved,
+  error,
+}: {
+  challengeId: string;
+  available: readonly BoosterView[];
+  /** El que ya apunta a este reto. */
+  targeted: BoosterView | undefined;
+  saved: boolean;
+  error: string;
+}) {
+  const [, , , , apply, release] = tList("T-2420");
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="booster-titulo">
+      <h2 id="booster-titulo" className="eyebrow text-xs">
+        {t("T-2452")}
+      </h2>
+      {targeted ? (
+        <p className="text-sm font-semibold">
+          {t("T-2415", {
+            booster: boosterName(targeted.kind),
+          })}
+        </p>
+      ) : null}
+      <ActionForm action={setBoosterTargetAction} className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="target" value={`challenge:${challengeId}`} />
+        <input type="hidden" name="back" value={`/app/gh-points/retos/${challengeId}`} />
+        <input type="hidden" name="currentBoosterId" value={targeted?.id ?? ""} />
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          <select name="boosterId" defaultValue={targeted?.id ?? ""} className={controlClass}>
+            {boosterOptions(available).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" name="op" value="apuntar" className="boton-secundario">
+          {apply}
+        </button>
+        {targeted ? (
+          <button type="submit" name="op" value="quitar" className="boton-secundario text-sm">
+            {release}
+          </button>
+        ) : null}
+      </ActionForm>
+      <DoneNotice>{saved ? t("T-259") : null}</DoneNotice>
+      <ErrorNotice>{error}</ErrorNotice>
+    </section>
+  );
+}

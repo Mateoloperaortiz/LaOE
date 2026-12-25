@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { adjustRequirementAs } from "@/modules/participation";
 import {
@@ -17,79 +17,35 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
 import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra `permanence`
-// en sus cuatro superficies: el Desglose en `/app/permanencia` y en la pestaña Permanencia de la
-// Persona 360 (T-124), la celda «n / total» de la mesa de cumplimiento y la columna «n de total» de
-// su CSV. El Desglose y la mesa hacían esa cuenta cada uno a mano sobre `MandatoryView`, con la
-// fórmula de `requiredTotal` y `attendedRequired` de `participation` (DT-395). Acá queda fijado por
-// valor lo que muestran, antes de que pasen a llamarlas. Las pantallas se montan enteras contra
-// Postgres; solo se reemplaza quién tiene la sesión.
-//
-// La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036 regla 5): con el
-// término abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado;
-// con el término cerrado las cuatro leen el snapshot congelado.
+// La cuenta de obligatorias sale en cuatro superficies: el Desglose en `/app/permanencia` y en la
+// Persona 360, la mesa de cumplimiento y su CSV. La fuente no es la misma (ADR-036): con el término
+// abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
+// término cerrado las cuatro leen el congelado.
 
-const session = vi.hoisted(() => ({ member: "", admin: "" }));
-
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  const actor = (personId: string, isAdmin: boolean) => ({
-    personId,
-    sessionId: "sesion-test",
-    email: "sesion@test.dev",
-    name: "Persona Sintética",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE" as const,
-    permissions: isAdmin ? [{ code: "ADMIN" as const, committeeId: null }] : [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    isAdmin,
-    ip: null,
-  });
-  return {
-    ...mod,
-    requireActor: () => Promise.resolve(actor(session.member, false)),
-    requireAdminActor: () => Promise.resolve(actor(session.admin, true)),
-  };
-});
-
-const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
-const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabPermanencia } = await import("@/app/admin/personas/[id]/_ui/TabPermanencia");
-const { default: CumplimientoPage } = await import("@/app/admin/permanencia/cumplimiento/page");
-const { Desglose } = await import("@/modules/permanence/components/Desglose");
+const { default: PermanencePage } = await import("@/app/app/permanencia/page");
+const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
+const { PermanenceTab } = await import("@/app/admin/personas/[id]/_ui/PermanenceTab");
+const { default: CompliancePage } = await import("@/app/admin/permanencia/cumplimiento/page");
+const { PermanenceBreakdown } = await import("@/modules/permanence/components/PermanenceBreakdown");
 const { complianceResource } = await import("@/modules/permanence/admin");
 
 /** La cabecera «Obligatorias» del exporte de cumplimiento, la última de T-836. */
 const mandatoryHeader = tList("T-836").at(-1) ?? "";
 
-/**
- * La línea de T-124 del Desglose que montó una pantalla, como queda dibujada; nulo si el Desglose
- * no la trae, que es lo que pasa con quien no se evalúa.
- */
+/** Nulo si el Desglose no trae la línea, que es lo que pasa con quien no se evalúa. */
 function mandatoryLine(screen: ReactNode, where: string): string | null {
-  const desglose = elements(screen).find((item) => item.type === Desglose);
-  if (!desglose) {
+  const breakdown = elements(screen).find((item) => item.type === PermanenceBreakdown);
+  if (!breakdown) {
     throw new Error(`${where} no montó el Desglose`);
   }
-  return renderToStaticMarkup(desglose).match(copyPattern("T-124"))?.[0] ?? null;
+  return renderToStaticMarkup(breakdown).match(copyPattern("T-124"))?.[0] ?? null;
 }
 
 describe("las asambleas obligatorias que muestra permanencia: cuántas lleva firmadas y de cuántas, en el Desglose, en la mesa de cumplimiento y en su CSV", () => {
@@ -98,37 +54,35 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   beforeEach(async () => {
     await truncateAll();
     w = await closingWorld();
-    session.admin = w.actor.personId;
   });
   afterAll(closeDb);
 
-  /** Lo que lee el miembro en `/app/permanencia`. */
   async function memberReads(personId: string): Promise<string | null> {
-    session.member = personId;
-    const page = await PermanenciaPage({
+    session.actor = memberActor(personId);
+    const page = await PermanencePage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ semestre: w.termId }),
     });
     return mandatoryLine(page, "/app/permanencia");
   }
 
-  /** Lo que lee GH en la pestaña Permanencia de la Persona 360. */
   async function ghReadsInTab(personId: string): Promise<string | null> {
-    const page = await PersonaPage({
+    session.actor = adminActor(w.actor.personId);
+    const page = await PersonPage({
       params: Promise.resolve({ id: personId }),
       searchParams: Promise.resolve({ pestana: "permanencia", semestre: w.termId }),
     });
-    const tab = elements(page).find((item) => item.type === TabPermanencia);
+    const tab = elements(page).find((item) => item.type === PermanenceTab);
     if (!tab) {
       throw new Error("la Persona 360 no montó la pestaña de permanencia");
     }
-    const drawn = await TabPermanencia(tab.props as Parameters<typeof TabPermanencia>[0]);
+    const drawn = await PermanenceTab(tab.props as Parameters<typeof PermanenceTab>[0]);
     return mandatoryLine(drawn, "la pestaña de permanencia");
   }
 
-  /** La última celda de la fila de la persona en la mesa de cumplimiento. */
   async function ghReadsInTable(personId: string): Promise<unknown> {
-    const page = await CumplimientoPage({
+    session.actor = adminActor(w.actor.personId);
+    const page = await CompliancePage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ termId: w.termId }),
     });
@@ -147,7 +101,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       .at(-1)?.props.children;
   }
 
-  /** La columna «Obligatorias» de la fila de la persona en el exporte de cumplimiento. */
   async function ghReadsInCsv(personId: string): Promise<unknown> {
     const { rows } = await complianceResource.list({
       q: "",
@@ -156,13 +109,12 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       filters: { termId: w.termId },
     });
     const row = rows.find((item) => item.personId === personId);
-    if (!row || !complianceResource.exportRow) {
+    if (!row) {
       throw new Error("el exporte de cumplimiento no trae a la persona");
     }
     return complianceResource.exportRow(row)[mandatoryHeader];
   }
 
-  /** Las cuatro superficies, como están ahora mismo. */
   async function shown(personId: string) {
     return {
       memberPage: await memberReads(personId),
@@ -172,7 +124,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
     };
   }
 
-  /** Lo que dice cada superficie cuando la persona lleva `n` de `total`. */
   const says = (n: number, total: number) => ({
     memberPage: t("T-124", { n, total }),
     personTab: t("T-124", { n, total }),
@@ -198,7 +149,6 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
       checkInClosesAt: new Date("2024-10-15T23:00:00Z"),
     });
 
-  /** GH le ajusta el requisito a la persona, con motivo (ADR-024). */
   const adjust = (
     personId: string,
     requiredOrdinary: number,

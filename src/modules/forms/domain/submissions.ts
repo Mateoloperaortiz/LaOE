@@ -1,9 +1,11 @@
-import { and, count, desc, eq, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText, filterBy } from "@/db/filters";
+import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { registrationCreated, submissionReceived } from "@/domain-events/forms";
-import { getEdition } from "@/modules/events";
+import { getEditionRef } from "@/modules/events";
 import {
   addPersonTags,
   canParticipate,
@@ -21,6 +23,7 @@ import { editionRegistration, form, formSubmission } from "../schema";
 import type { FormView, PublicForm } from "./forms";
 import {
   type AnswerValue,
+  type FieldErrors,
   FORM_MAX_PER_IP,
   FORM_WINDOW_MS,
   formOpenState,
@@ -29,16 +32,16 @@ import {
   publicIdentitySchema,
   validateAnswers,
 } from "./pure";
+import { newTicket } from "./tickets";
 
-// Respuestas (ADR-013, ADR-037 reglas 3 y 4): vinculan o crean la persona por correo, registran el
-// consentimiento de tratamiento de datos y ejecutan solo las acciones declaradas; nunca crean miembros,
-// puntos ni check-ins. La tarjeta del pipeline la crea `crm` al drenar `submission.received`.
+// Una respuesta ejecuta solo las acciones declaradas y nunca crea miembros, puntos ni check-ins
+// (ADR-037). La tarjeta del pipeline la crea `crm` al drenar `submission.received`.
 
-export type SubmissionRecord = typeof formSubmission.$inferSelect;
+type SubmissionRecord = typeof formSubmission.$inferSelect;
 
 class ParticipationUnavailableError extends DomainError {}
 
-export interface CreateSubmissionInput {
+interface CreateSubmissionInput {
   form: FormView;
   personId: string | null;
   email: string;
@@ -51,13 +54,66 @@ export interface CreateSubmissionInput {
 }
 
 /**
- * Inserta la respuesta y ejecuta las acciones que necesitan persona (consentimiento, etiquetas,
- * inscripción) en la misma transacción; emite `submission.received` con payload autosuficiente.
+ * Inscribe a la persona y devuelve el código de su entrada, que sale solo aquí (ADR-187); nulo si ya
+ * estaba inscrita.
+ */
+async function registerInEdition(
+  ctx: CommandContext,
+  target: { editionId: string; personId: string; submissionId: string },
+): Promise<string | null> {
+  const ticket = newTicket();
+  const inserted = await ctx.tx
+    .insert(editionRegistration)
+    .values({ ...target, ticketHash: ticket.hash })
+    .onConflictDoNothing({
+      target: [editionRegistration.editionId, editionRegistration.personId],
+    })
+    .returning({ id: editionRegistration.id });
+  if (inserted.length === 0) {
+    return null;
+  }
+  const edition = await getEditionRef(target.editionId, ctx.tx);
+  await ctx.emit(
+    eventOf(registrationCreated, {
+      actorId: ctx.actor.personId,
+      personId: target.personId,
+      editionId: target.editionId,
+      editionName: edition?.name ?? "",
+      submissionId: target.submissionId,
+    }),
+  );
+  return ticket.code;
+}
+
+/** Devuelve el código de la entrada, si inscribió a la persona. */
+async function runPersonActions(
+  ctx: CommandContext,
+  input: CreateSubmissionInput,
+  personId: string,
+  submissionId: string,
+): Promise<string | null> {
+  const { tagIds, editionId } = input.form.parsedActions;
+  if (input.consentAcceptedAt) {
+    await recordConsent(ctx, personId, {
+      purpose: "DATA_PROCESSING",
+      source: "FORM",
+      ip: input.ip ?? null,
+    });
+  }
+  if (tagIds.length > 0) {
+    await addPersonTags(ctx, personId, tagIds);
+  }
+  return editionId ? registerInEdition(ctx, { editionId, personId, submissionId }) : null;
+}
+
+/**
+ * Inserta la respuesta y ejecuta sus acciones en la misma transacción; emite `submission.received`
+ * con payload autosuficiente.
  */
 export async function createSubmission(
   ctx: CommandContext,
   input: CreateSubmissionInput,
-): Promise<{ id: string; registered: boolean }> {
+): Promise<{ id: string; registered: boolean; ticket: string | null }> {
   const member = input.personId ? await getMembershipRef(input.personId, ctx.tx) : null;
   if (
     member?.status === "ON_LEAVE" ||
@@ -75,60 +131,24 @@ export async function createSubmission(
       ? await requirePrivacyPolicyVersion(ctx)
       : null;
   const policyVersion = input.consentAcceptedAt ? approvedVersion : null;
-  const [row] = await ctx.tx
-    .insert(formSubmission)
-    .values({
-      formId: input.form.id,
-      personId: input.personId,
-      email: input.email,
-      firstName: input.firstName ?? null,
-      lastName: input.lastName ?? null,
-      answers: input.answers,
-      consentAcceptedAt: input.consentAcceptedAt,
-      policyVersion,
-      ip: input.ip ?? null,
-      userAgent: input.userAgent?.slice(0, 300) ?? null,
-    })
-    .returning({ id: formSubmission.id });
-  if (!row) {
-    throw new Error("No se pudo guardar la respuesta");
-  }
-  let registered = false;
-  const actions = input.form.parsedActions;
-  if (input.personId) {
-    if (input.consentAcceptedAt) {
-      await recordConsent(ctx, input.personId, {
-        purpose: "DATA_PROCESSING",
-        source: "FORM",
+  const row = await writtenRow(
+    ctx.tx
+      .insert(formSubmission)
+      .values({
+        formId: input.form.id,
+        personId: input.personId,
+        email: input.email,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        answers: input.answers,
+        consentAcceptedAt: input.consentAcceptedAt,
+        policyVersion,
         ip: input.ip ?? null,
-      });
-    }
-    if (actions.tagIds.length > 0) {
-      await addPersonTags(ctx, input.personId, actions.tagIds);
-    }
-    if (actions.editionId) {
-      const inserted = await ctx.tx
-        .insert(editionRegistration)
-        .values({ editionId: actions.editionId, personId: input.personId, submissionId: row.id })
-        .onConflictDoNothing({
-          target: [editionRegistration.editionId, editionRegistration.personId],
-        })
-        .returning({ id: editionRegistration.id });
-      registered = inserted.length > 0;
-      if (registered) {
-        const edition = await getEdition(actions.editionId);
-        await ctx.emit(
-          eventOf(registrationCreated, {
-            actorId: ctx.actor.personId,
-            personId: input.personId,
-            editionId: actions.editionId,
-            editionName: edition?.name ?? "",
-            submissionId: row.id,
-          }),
-        );
-      }
-    }
-  }
+        userAgent: input.userAgent?.slice(0, 300) ?? null,
+      })
+      .returning({ id: formSubmission.id }),
+  );
+  const ticket = input.personId ? await runPersonActions(ctx, input, input.personId, row.id) : null;
   // Sin el correo: la entrada es de la entidad `form` y la anonimización no la limpia, así que el id de
   // la persona junto a su correo la volvería a identificar. El id de la respuesta ya nombra el hecho.
   await ctx.audit({
@@ -146,13 +166,13 @@ export async function createSubmission(
       formSlug: input.form.slug,
       personId: input.personId,
       email: input.email,
-      actions,
+      actions: input.form.parsedActions,
     }),
   );
-  return { id: row.id, registered };
+  return { id: row.id, registered: ticket !== null, ticket };
 }
 
-export interface SubmitInput {
+interface SubmitInput {
   identity?: { firstName: string; lastName: string; email: string };
   answers: Record<string, unknown>;
   consent: boolean;
@@ -162,37 +182,185 @@ export interface SubmitInput {
   userAgent?: string | null;
 }
 
-export type SubmitResult =
-  | { ok: true; submissionId: string | null; registered: boolean; honeypot: boolean }
+export const REJECTION_COPY = {
+  CLOSED: "T-860",
+  FULL: "T-861",
+  DUPLICATE: "T-862",
+  RATE_LIMITED: "T-863",
+  CONSENT: "T-858",
+  INVALID: "T-866",
+  POLICY_PENDING: "T-1178",
+} as const;
+
+interface SubmitRejection {
+  ok: false;
+  code: keyof typeof REJECTION_COPY;
+  errors: FieldErrors;
+}
+
+type SubmitResult =
   | {
-      ok: false;
-      code:
-        | "CLOSED"
-        | "FULL"
-        | "DUPLICATE"
-        | "RATE_LIMITED"
-        | "CONSENT"
-        | "INVALID"
-        | "POLICY_PENDING";
-      errors: Record<string, string>;
-    };
+      ok: true;
+      submissionId: string | null;
+      registered: boolean;
+      honeypot: boolean;
+      /** El código de la entrada, si inscribió a una edición: sale solo aquí. */
+      ticket: string | null;
+    }
+  | SubmitRejection;
+
+function rejected(code: SubmitRejection["code"], errors: FieldErrors = {}): SubmitRejection {
+  return { ok: false, code, errors };
+}
 
 async function countRecentByIp(ip: string, now: Date): Promise<number> {
   const since = new Date(now.getTime() - FORM_WINDOW_MS);
-  const [row] = await getDb()
-    .select({ n: count() })
+  return getDb().$count(
+    formSubmission,
+    and(eq(formSubmission.ip, ip), gt(formSubmission.createdAt, since)),
+  );
+}
+
+interface Submitter {
+  personId: string;
+  email: string;
+  firstName: string;
+}
+
+interface Identity {
+  ok: true;
+  personId: string | null;
+  firstName: string;
+  lastName: string | null;
+  email: string;
+}
+
+/** Quién responde: el actor en un formulario de miembros; en uno público, lo que escribió. */
+function readIdentity(
+  target: PublicForm,
+  actor: Submitter | null,
+  raw: SubmitInput["identity"],
+): Identity | SubmitRejection {
+  if (target.audience === "MEMBERS") {
+    if (!actor) {
+      return rejected("INVALID");
+    }
+    return {
+      ok: true,
+      personId: actor.personId,
+      firstName: actor.firstName,
+      lastName: null,
+      email: actor.email.toLowerCase(),
+    };
+  }
+  const parsed = publicIdentitySchema.safeParse(raw ?? {});
+  if (parsed.success) {
+    return { ok: true, personId: null, ...parsed.data };
+  }
+  const errors: FieldErrors = {};
+  for (const issue of parsed.error.issues) {
+    const key = String(issue.path[0] ?? "email");
+    errors[key] = key === "email" ? "T-854" : "T-853";
+  }
+  return rejected("INVALID", errors);
+}
+
+/** La persona del correo; si no existe, se crea solo cuando el formulario lo declara. */
+async function resolvePerson(
+  ctx: CommandContext,
+  target: PublicForm,
+  identity: Identity,
+  answers: Record<string, AnswerValue>,
+): Promise<string | null> {
+  if (!target.parsedActions.createPerson) {
+    return (await findPersonByEmail(identity.email, ctx.tx))?.id ?? null;
+  }
+  const person = await findOrCreatePersonFromForm(ctx, {
+    email: identity.email,
+    firstName: identity.firstName,
+    lastName: identity.lastName ?? "",
+    ...personDataFromAnswers(answers),
+  });
+  return person.id;
+}
+
+/** El rechazo de lo que lanzó `createSubmission`, ya revertida la transacción; otro error se relanza. */
+function rejectionOf(error: unknown): SubmitRejection {
+  if (error instanceof PrivacyPolicyPendingError) {
+    return rejected("POLICY_PENDING");
+  }
+  if (error instanceof ParticipationUnavailableError) {
+    return rejected("INVALID");
+  }
+  throw error;
+}
+
+/** Lo que rechaza la respuesta antes de abrir la transacción, o quién responde y qué. */
+async function checkSubmission(
+  actor: Submitter | null,
+  target: PublicForm,
+  input: SubmitInput,
+  now: Date,
+): Promise<
+  { ok: true; identity: Identity; answers: Record<string, AnswerValue> } | SubmitRejection
+> {
+  if (target.state !== "OPEN") {
+    return rejected(target.state);
+  }
+  if (actor && (await getMembershipRef(actor.personId))?.status === "ON_LEAVE") {
+    return rejected("INVALID");
+  }
+  const identity = readIdentity(target, actor, input.identity);
+  if (!identity.ok) {
+    return identity;
+  }
+  const checked = validateAnswers(target.parsedFields, input.answers);
+  if (!checked.ok) {
+    return rejected("INVALID", checked.errors);
+  }
+  const isPublic = target.audience === "PUBLIC";
+  if (isPublic && target.consentRequired && !input.consent) {
+    return rejected("CONSENT", { consent: "T-858" });
+  }
+  if (isPublic && input.ip && (await countRecentByIp(input.ip, now)) >= FORM_MAX_PER_IP) {
+    return rejected("RATE_LIMITED");
+  }
+  return { ok: true, identity, answers: checked.answers };
+}
+
+/** El tope, la ventana y la respuesta repetida, con el formulario bloqueado. */
+async function lockedRejection(
+  ctx: CommandContext,
+  formId: string,
+  email: string,
+  now: Date,
+): Promise<SubmitRejection | null> {
+  const [locked] = await ctx.tx.select().from(form).where(eq(form.id, formId)).for("update");
+  if (!locked) {
+    return rejected("CLOSED");
+  }
+  const submissionCount = await ctx.tx.$count(formSubmission, eq(formSubmission.formId, formId));
+  const state = formOpenState(locked, submissionCount, now);
+  if (state !== "OPEN") {
+    return rejected(state);
+  }
+  if (locked.allowMultiple) {
+    return null;
+  }
+  const [existing] = await ctx.tx
+    .select({ id: formSubmission.id })
     .from(formSubmission)
-    .where(and(eq(formSubmission.ip, ip), gt(formSubmission.createdAt, since)));
-  return row?.n ?? 0;
+    .where(and(eq(formSubmission.formId, formId), eq(formSubmission.email, email)))
+    .limit(1);
+  return existing ? rejected("DUPLICATE", { email: "T-862" }) : null;
 }
 
 /**
- * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. Honeypot lleno responde
- * "gracias" sin guardar; rate limit por IP; una respuesta por correo salvo `allowMultiple`; tope y
- * ventana comprobados con el formulario bloqueado. Todo lo demás en una transacción.
+ * Envío desde `/f/[slug]`: público sin sesión o de miembros con el actor. El campo trampa lleno
+ * responde "gracias" sin guardar.
  */
 export async function submitFormAs(
-  actor: { personId: string; email: string; firstName: string } | null,
+  actor: Submitter | null,
   target: PublicForm,
   input: SubmitInput,
   now = new Date(),
@@ -202,107 +370,38 @@ export async function submitFormAs(
       { formId: target.id, ip: input.ip },
       "formulario: campo trampa lleno, respuesta descartada",
     );
-    return { ok: true, submissionId: null, registered: false, honeypot: true };
+    return { ok: true, submissionId: null, registered: false, honeypot: true, ticket: null };
   }
-  if (target.state !== "OPEN") {
-    return { ok: false, code: target.state, errors: {} };
+  const checked = await checkSubmission(actor, target, input, now);
+  if (!checked.ok) {
+    return checked;
   }
-  if (actor && (await getMembershipRef(actor.personId))?.status === "ON_LEAVE") {
-    return { ok: false, code: "INVALID", errors: {} };
-  }
-  let identity: { firstName: string | null; lastName: string | null; email: string };
-  let personId: string | null = null;
-  if (target.audience === "MEMBERS") {
-    if (!actor) {
-      return { ok: false, code: "INVALID", errors: {} };
-    }
-    identity = { firstName: actor.firstName, lastName: null, email: actor.email.toLowerCase() };
-    personId = actor.personId;
-  } else {
-    const parsed = publicIdentitySchema.safeParse(input.identity ?? {});
-    if (!parsed.success) {
-      const errors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? "email");
-        errors[key] = key === "email" ? "T-854" : "T-853";
-      }
-      return { ok: false, code: "INVALID", errors };
-    }
-    identity = parsed.data;
-  }
-  const answers = validateAnswers(target.parsedFields, input.answers);
-  if (!answers.ok) {
-    return { ok: false, code: "INVALID", errors: answers.errors };
-  }
-  const needsConsent = target.audience === "PUBLIC" && target.consentRequired;
-  if (needsConsent && !input.consent) {
-    return { ok: false, code: "CONSENT", errors: { consent: "T-858" } };
-  }
-  if (target.audience === "PUBLIC" && input.ip) {
-    if ((await countRecentByIp(input.ip, now)) >= FORM_MAX_PER_IP) {
-      return { ok: false, code: "RATE_LIMITED", errors: {} };
-    }
-  }
+  const { identity, answers } = checked;
   const commandActor: Actor = { personId: actor?.personId ?? null, ip: input.ip };
   return runCommand(commandActor, async (ctx): Promise<SubmitResult> => {
-    const [locked] = await ctx.tx.select().from(form).where(eq(form.id, target.id)).for("update");
-    if (!locked) {
-      return { ok: false, code: "CLOSED", errors: {} };
-    }
-    const [current] = await ctx.tx
-      .select({ n: count() })
-      .from(formSubmission)
-      .where(eq(formSubmission.formId, target.id));
-    const state = formOpenState(locked, current?.n ?? 0, now);
-    if (state !== "OPEN") {
-      return { ok: false, code: state, errors: {} };
-    }
-    if (!locked.allowMultiple) {
-      const [existing] = await ctx.tx
-        .select({ id: formSubmission.id })
-        .from(formSubmission)
-        .where(and(eq(formSubmission.formId, target.id), eq(formSubmission.email, identity.email)))
-        .limit(1);
-      if (existing) {
-        return { ok: false, code: "DUPLICATE", errors: { email: "T-862" } };
-      }
-    }
-    if (!personId) {
-      if (target.parsedActions.createPerson) {
-        const created = await findOrCreatePersonFromForm(ctx, {
-          email: identity.email,
-          firstName: identity.firstName ?? "",
-          lastName: identity.lastName ?? "",
-          ...personDataFromAnswers(answers.answers),
-        });
-        personId = created.id;
-      } else {
-        personId = (await findPersonByEmail(identity.email))?.id ?? null;
-      }
+    const rejection = await lockedRejection(ctx, target.id, identity.email, now);
+    if (rejection) {
+      return rejection;
     }
     const created = await createSubmission(ctx, {
       form: target,
-      personId,
+      personId: identity.personId ?? (await resolvePerson(ctx, target, identity, answers)),
       email: identity.email,
       firstName: identity.firstName,
       lastName: identity.lastName,
-      answers: answers.answers,
-      consentAcceptedAt:
-        needsConsent || (target.audience === "PUBLIC" && input.consent) ? now : null,
-      ip: input.ip ?? null,
+      answers,
+      consentAcceptedAt: target.audience === "PUBLIC" && input.consent ? now : null,
+      ip: input.ip,
       userAgent: input.userAgent ?? null,
     });
-    return { ok: true, submissionId: created.id, registered: created.registered, honeypot: false };
-  }).catch((error: unknown): SubmitResult => {
-    // Fuera de runCommand: la persona y todos los efectos anteriores también se revierten.
-    if (error instanceof PrivacyPolicyPendingError) {
-      return { ok: false, code: "POLICY_PENDING", errors: {} };
-    }
-    if (error instanceof ParticipationUnavailableError) {
-      return { ok: false, code: "INVALID", errors: {} };
-    }
-    throw error;
-  });
+    return {
+      ok: true,
+      submissionId: created.id,
+      registered: created.registered,
+      honeypot: false,
+      ticket: created.ticket,
+    };
+  }).catch(rejectionOf);
 }
 
 export interface SubmissionListRow extends SubmissionRecord {
@@ -311,17 +410,21 @@ export interface SubmissionListRow extends SubmissionRecord {
   formSlug: string;
 }
 
-export interface SubmissionListParams {
+interface SubmissionListParams extends PageRequest {
   formId?: string | undefined;
   q: string;
-  page: number;
-  pageSize: number;
 }
 
-async function withPeople(rows: Array<SubmissionRecord & { formTitle: string; formSlug: string }>) {
-  const people = await getPeopleByIds(
-    rows.map((row) => row.personId).filter((id): id is string => id !== null),
-  );
+const listColumns = {
+  ...getTableColumns(formSubmission),
+  formTitle: form.title,
+  formSlug: form.slug,
+};
+
+async function withPeople(
+  rows: Array<Omit<SubmissionListRow, "personName">>,
+): Promise<SubmissionListRow[]> {
+  const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
     personName: row.personId ? (people.get(row.personId)?.fullName ?? null) : null,
@@ -330,81 +433,58 @@ async function withPeople(rows: Array<SubmissionRecord & { formTitle: string; fo
 
 export async function listSubmissions(
   params: SubmissionListParams,
-): Promise<{ rows: SubmissionListRow[]; total: number }> {
-  const conditions = [];
-  if (params.formId) {
-    conditions.push(eq(formSubmission.formId, params.formId));
-  }
-  if (params.q) {
-    const pattern = `%${params.q}%`;
-    conditions.push(
-      or(
-        ilike(formSubmission.email, pattern),
-        ilike(formSubmission.firstName, pattern),
-        ilike(formSubmission.lastName, pattern),
-      ),
-    );
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+): Promise<Page<SubmissionListRow>> {
+  const where = and(
+    filterBy(formSubmission.formId, params.formId),
+    containsText(params.q, formSubmission.email, formSubmission.firstName, formSubmission.lastName),
+  );
   const db = getDb();
-  const [rows, [total], target] = await Promise.all([
-    db
-      .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
-      .from(formSubmission)
-      .innerJoin(form, eq(form.id, formSubmission.formId))
-      .where(where)
-      .orderBy(desc(formSubmission.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(formSubmission).where(where),
+  const [{ rows, total }, target] = await Promise.all([
+    readPage(
+      params,
+      db
+        .select(listColumns)
+        .from(formSubmission)
+        .innerJoin(form, eq(form.id, formSubmission.formId))
+        .where(where)
+        .orderBy(desc(formSubmission.createdAt)),
+      db.$count(formSubmission, where),
+    ),
     params.formId
       ? db.select({ fields: form.fields }).from(form).where(eq(form.id, params.formId)).limit(1)
-      : Promise.resolve([]),
+      : [],
   ]);
   // Con el formulario fijado, cada fila lleva todas las claves de sus campos (el CSV sale parejo).
   const keys = target[0] ? parseFields(target[0].fields).map((field) => field.key) : null;
-  return {
-    rows: await withPeople(
-      rows.map((item) => ({
-        ...item.row,
-        answers: keys
-          ? Object.fromEntries(keys.map((key) => [key, item.row.answers[key] ?? null]))
-          : item.row.answers,
-        formTitle: item.formTitle,
-        formSlug: item.formSlug,
-      })),
-    ),
-    total: total?.n ?? 0,
-  };
+  const filled = keys
+    ? rows.map((row) => ({
+        ...row,
+        answers: Object.fromEntries(keys.map((key) => [key, row.answers[key] ?? null])),
+      }))
+    : rows;
+  return { rows: await withPeople(filled), total };
 }
 
 export async function getSubmission(id: string): Promise<SubmissionListRow | null> {
   const [row] = await getDb()
-    .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
+    .select(listColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.id, id))
     .limit(1);
-  if (!row) {
-    return null;
-  }
-  const [withPerson] = await withPeople([
-    { ...row.row, formTitle: row.formTitle, formSlug: row.formSlug },
-  ]);
-  return withPerson ?? null;
+  const [found] = await withPeople(row ? [row] : []);
+  return found ?? null;
 }
 
-/** Respuestas de una persona, de la más reciente a la más vieja (pestaña Formularios de la 360). */
+/** De la más reciente a la más vieja. */
 export async function listSubmissionsByPerson(personId: string): Promise<SubmissionListRow[]> {
   const rows = await getDb()
-    .select({ row: formSubmission, formTitle: form.title, formSlug: form.slug })
+    .select(listColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.personId, personId))
     .orderBy(desc(formSubmission.createdAt));
-  return withPeople(
-    rows.map((item) => ({ ...item.row, formTitle: item.formTitle, formSlug: item.formSlug })),
-  );
+  return withPeople(rows);
 }
 
 /** Al salir de la OE o anonimizar se borran las respuestas (ADR-030); devuelve cuántas. */
@@ -416,15 +496,10 @@ export async function deleteSubmissionsFor(exec: Executor, personId: string): Pr
   return rows.length;
 }
 
-/** Respuestas por id (las inscripciones a convocatorias muestran lo que respondió cada persona). */
 export async function getSubmissionsByIds(ids: string[]): Promise<Map<string, SubmissionRecord>> {
-  const map = new Map<string, SubmissionRecord>();
   if (ids.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb().select().from(formSubmission).where(inArray(formSubmission.id, ids));
-  for (const row of rows) {
-    map.set(row.id, row);
-  }
-  return map;
+  return new Map(rows.map((row) => [row.id, row]));
 }

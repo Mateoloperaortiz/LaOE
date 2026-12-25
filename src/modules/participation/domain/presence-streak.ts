@@ -1,22 +1,23 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
-import type { CommandContext, Executor } from "@/db/tx";
+import { requireFound, writtenRow } from "@/db/rows";
+import { type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { getPresenceMembershipHistory, listMembershipPersonIds } from "@/modules/people";
 import { requireConfigIn } from "@/modules/system";
 import { getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import {
   PRESENCE_PAUSE_REASONS,
+  PRESENCE_WEEK_STATUSES,
   type PresenceRecognitionSnapshot,
   type PresenceStreak,
+  type PresenceWeek,
 } from "../presence-types";
 import { checkIn, occasion, pointEntry, presenceBonus, termStanding } from "../schema";
-import { lockParticipationBatch } from "./batch-lock";
 import { getGamificationLaunch } from "./gamification-launch";
 import { weekKeyFor } from "./gamification-pure";
-import { creditPresenceBonus, reversePresenceBonus } from "./ledger";
+import { creditPresenceBonus, type PointEntryRow, reversePresenceBonus } from "./ledger";
+import { lockParticipationBatch, lockPersonRewards } from "./locks";
 import { presenceNoticeEffectiveAt } from "./presence-notice-policy";
 import { presenceStreakFromFacts } from "./presence-streak-pure";
 
@@ -25,7 +26,7 @@ const presenceRecognition = z.object({
   launched: z.boolean(),
   currentStreak: z.number().int().nonnegative(),
   longestStreak: z.number().int().nonnegative(),
-  weekStatus: z.enum(["COMPLETED", "PENDING", "PAUSED", "MISSED"]),
+  weekStatus: z.enum(PRESENCE_WEEK_STATUSES),
   weekKey: z.string(),
   bonus: z.number().int().nonnegative(),
   nextBonus: z.number().int().nonnegative(),
@@ -33,7 +34,7 @@ const presenceRecognition = z.object({
   weeks: z.array(
     z.object({
       weekKey: z.string(),
-      status: z.enum(["COMPLETED", "PENDING", "PAUSED", "MISSED"]),
+      status: z.enum(PRESENCE_WEEK_STATUSES),
       streak: z.number().int().nonnegative(),
       bonus: z.number().int().nonnegative(),
       pauseReasons: z.array(z.enum(PRESENCE_PAUSE_REASONS)).default([]),
@@ -68,8 +69,7 @@ async function readPresenceStreak(
   launchedAt: Date | null,
   now: Date,
 ): Promise<PresenceStreak> {
-  const term = await getTerm(termId, exec);
-  if (!term) throw new DomainError(t("T-032"));
+  const term = requireFound(await getTerm(termId, exec));
   const member = await getPresenceMembershipHistory(personId, termId, exec);
   const occasions = await exec
     .select({
@@ -99,31 +99,76 @@ async function readPresenceStreak(
 export async function getPresenceStreak(personId: string, termId: string): Promise<PresenceStreak> {
   const launch = await getGamificationLaunch();
   const launchedAt = launch.launchedAt ? new Date(launch.launchedAt) : null;
-  return getDb().transaction(
-    async (exec) => {
-      const term = await getTerm(termId, exec);
-      if (!term) throw new DomainError(t("T-032"));
-      if (term.pointsClosedAt) {
-        const [standing] = await exec
-          .select({ stats: termStanding.stats })
-          .from(termStanding)
-          .where(eq(termStanding.termId, termId));
-        const frozen = presenceStandingStats.parse(standing?.stats ?? {});
-        return (
-          frozen.presenceRecognitions?.find((row) => row.personId === personId)?.recognition ??
-          unavailableRecognition(term.pointsClosedAt)
-        );
-      }
-      return readPresenceStreak(exec, personId, termId, launchedAt, new Date());
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readSnapshot(async (exec) => {
+    const term = requireFound(await getTerm(termId, exec));
+    if (term.pointsClosedAt) {
+      const [standing] = await exec
+        .select({ stats: termStanding.stats })
+        .from(termStanding)
+        .where(eq(termStanding.termId, termId));
+      const frozen = presenceStandingStats.parse(standing?.stats ?? {});
+      return (
+        frozen.presenceRecognitions?.find((row) => row.personId === personId)?.recognition ??
+        unavailableRecognition(term.pointsClosedAt)
+      );
+    }
+    return readPresenceStreak(exec, personId, termId, launchedAt, new Date());
+  });
+}
+
+interface WeekHistory {
+  bonus: typeof presenceBonus.$inferSelect;
+  entry: PointEntryRow;
+  reversed: boolean;
+}
+
+/**
+ * Deja el bono de una semana en lo que hoy corresponde: revierte el crédito anterior y registra otro,
+ * conservando cada versión. Devuelve cuánto cambió el saldo.
+ */
+async function settleWeek(
+  ctx: CommandContext,
+  { personId, termId, weekKey }: { personId: string; termId: string; weekKey: string },
+  desired: PresenceWeek | undefined,
+  history: readonly WeekHistory[],
+): Promise<number> {
+  const live = history.filter((row) => !row.reversed);
+  if (live.length > 1) throw new Error("Más de un bono presencial vivo para la misma semana");
+  const current = live[0];
+  const points = desired?.bonus ?? 0;
+  const credited = current?.entry.points ?? 0;
+  if (credited === points) return 0;
+  const reason = t("T-3460", { semana: weekKey });
+  if (current) await reversePresenceBonus(ctx, current.entry, reason);
+  if (points > 0 && desired) {
+    const award = await writtenRow(
+      ctx.tx
+        .insert(presenceBonus)
+        .values({
+          personId,
+          termId,
+          weekKey,
+          version: (history.at(-1)?.bonus.version ?? 0) + 1,
+          streakWeeks: desired.streak,
+          points,
+        })
+        .returning({ id: presenceBonus.id }),
+    );
+    await creditPresenceBonus(ctx, { personId, termId, bonusId: award.id, points, reason });
+  }
+  await ctx.audit({
+    action: "presence-streak.reconciled",
+    entityType: "presence_bonus",
+    entityId: current?.bonus.id ?? `${personId}:${termId}:${weekKey}`,
+    before: { weekKey, points: credited },
+    after: { personId, termId, weekKey, points, streak: desired?.streak ?? 0 },
+  });
+  return points - credited;
 }
 
 /**
  * Primera asistencia, aprobación tardía y anulaciones usan la misma liquidación. El candado por
- * persona serializa semanas y correcciones; si cambia el importe, se revierte el crédito anterior
- * y se registra otro, conservando cada versión y todos los movimientos del libro.
+ * persona serializa semanas y correcciones.
  */
 export async function reconcilePresenceBonuses(
   ctx: CommandContext,
@@ -133,9 +178,7 @@ export async function reconcilePresenceBonuses(
 ): Promise<number> {
   const term = await lockOpenTermPoints(ctx.tx, termId);
   if (!term.gamePointsSeparated) return 0;
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-  );
+  await lockPersonRewards(ctx.tx, personId);
   const launch = await requireConfigIn(ctx, "gamification.launch");
   if (!launch.at || new Date(launch.at) > now) return 0;
   const launchedAt = new Date(launch.at);
@@ -158,39 +201,7 @@ export async function reconcilePresenceBonuses(
   for (const weekKey of [...keys].sort()) {
     const desired = state.weeks.find((week) => week.weekKey === weekKey);
     const history = previous.filter((row) => row.bonus.weekKey === weekKey);
-    const live = history.filter((row) => !row.reversed);
-    if (live.length > 1) throw new Error("Más de un bono presencial vivo para la misma semana");
-    const current = live[0];
-    const points = desired?.bonus ?? 0;
-    if ((current?.entry.points ?? 0) === points) continue;
-    const reason = t("T-3460", { semana: weekKey });
-    if (current) {
-      await reversePresenceBonus(ctx, current.entry, reason);
-      delta -= current.entry.points;
-    }
-    if (points > 0 && desired) {
-      const [award] = await ctx.tx
-        .insert(presenceBonus)
-        .values({
-          personId,
-          termId,
-          weekKey,
-          version: (history.at(-1)?.bonus.version ?? 0) + 1,
-          streakWeeks: desired.streak,
-          points,
-        })
-        .returning({ id: presenceBonus.id });
-      if (!award) throw new Error("No se pudo registrar el bono presencial");
-      await creditPresenceBonus(ctx, { personId, termId, bonusId: award.id, points, reason });
-      delta += points;
-    }
-    await ctx.audit({
-      action: "presence-streak.reconciled",
-      entityType: "presence_bonus",
-      entityId: current?.bonus.id ?? `${personId}:${termId}:${weekKey}`,
-      before: { weekKey, points: current?.entry.points ?? 0 },
-      after: { personId, termId, weekKey, points, streak: desired?.streak ?? 0 },
-    });
+    delta += await settleWeek(ctx, { personId, termId, weekKey }, desired, history);
   }
   return delta;
 }

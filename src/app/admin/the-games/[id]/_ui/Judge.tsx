@@ -1,50 +1,31 @@
 import {
   type JudgeMatchupPowers,
-  judgeStage,
-  LATE_START_SECONDS,
   type MatchupView,
-  type Outcome,
+  matchupStage,
+  OUTCOME_BUTTON_ORDER,
+  outcomeLabel,
   POWER_EFFECTS,
-  POWER_SLUGS,
-  POWER_TYPES,
-  type Power,
+  POWER_SIDES,
   type PowerEffect,
   type PowerSide,
+  powerName,
+  rivalOf,
+  rivalStartsAt,
+  teamOn,
 } from "@/modules/competition";
-import { CuentaRival } from "@/modules/competition/components/CuentaRival";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t, tLabels } from "@/shared/copy";
+import { RivalCountdown } from "@/modules/competition/components/RivalCountdown";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { judgePowerAction, judgeResultAction } from "../actions";
+import { formatPoints, outcomeInline, PowerMedal } from "./shared";
 
-// Un enfrentamiento en la pantalla del líder de base (ADR-089 regla 10, ADR-098 y ADR-106). La base
-// empieza con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que
-// recibe y los confirma con un aviso. Cada resultado pide confirmar, con el oficial que dejaría, y queda
-// bloqueado para el líder. Si alguien registró un poder, se confirma antes del resultado.
-
-const points = (value: number) => value.toLocaleString("es-CO");
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-
-export function powerLabel(power: Power): string {
-  return tLabels("T-3040", POWER_TYPES)[power] ?? power;
-}
+// Qué se ve en cada momento lo decide `matchupStage` (ADR-106).
 
 function effectLabel(effect: Exclude<PowerEffect, "APPLIED">): string {
   return tLabels("T-3047", POWER_EFFECTS)[effect] ?? effect;
-}
-
-export function PowerMedal({ power, size = 48 }: { power: Power; size?: number }) {
-  return (
-    // biome-ignore lint/performance/noImgElement: son archivos estáticos de 256 px, ya optimizados.
-    <img
-      src={`/the-games/poderes/${POWER_SLUGS[power]}.webp`}
-      alt=""
-      width={size}
-      height={size}
-      className="shrink-0"
-    />
-  );
 }
 
 function Team({ team }: { team: MatchupView["teamA"] }) {
@@ -61,10 +42,265 @@ function Team({ team }: { team: MatchupView["teamA"] }) {
   );
 }
 
-function Hidden({ values }: { values: Record<string, string> }) {
-  return Object.entries(values).map(([name, value]) => (
-    <input key={name} type="hidden" name={name} value={value} />
-  ));
+type PowerUse = JudgeMatchupPowers["uses"][number];
+type FormIds = { competitionId: string; matchupId: string };
+
+/** Se puede quitar antes de confirmar. */
+function RegisteredPower({ ids, use }: { ids: FormIds; use: PowerUse }) {
+  return (
+    <div className="flex items-center gap-3">
+      <PowerMedal power={use.power} />
+      <div className="flex min-w-0 flex-col">
+        <span className="font-semibold">{powerName(use.power)}</span>
+        <span className="text-sm text-tinta-suave">
+          {t("T-3102", { hora: formatTime(use.receivedAt) })}
+        </span>
+        {use.state !== "ACTIVE" ? <span className="text-sm">{effectLabel(use.state)}</span> : null}
+      </div>
+      <ActionForm action={judgePowerAction} className="ml-auto">
+        <HiddenFields values={{ ...ids, operation: "withdraw", useId: use.id }} />
+        <SubmitButton className="boton-secundario min-h-11">{t("T-3103")}</SubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
+function PowerCards({
+  ids,
+  team,
+  available,
+}: {
+  ids: FormIds;
+  team: MatchupView["teamA"];
+  available: JudgeMatchupPowers["available"][PowerSide];
+}) {
+  if (available.length === 0) return <p className="text-sm text-tinta-suave">{t("T-3097")}</p>;
+  return (
+    <ul className="flex flex-col gap-2">
+      {available.map((item) => (
+        <li key={item.power}>
+          <details className="rounded-lg border border-borde p-3">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+              <PowerMedal power={item.power} size={40} />
+              {t("T-3098", { poder: powerName(item.power), n: item.count })}
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <p>{t("T-3099", { poder: powerName(item.power), equipo: team.name })}</p>
+              <p className="text-sm text-tinta-suave">{t("T-3100")}</p>
+              <ActionForm action={judgePowerAction}>
+                <HiddenFields
+                  values={{
+                    ...ids,
+                    operation: "declare",
+                    teamId: team.id,
+                    teamName: team.name,
+                    power: item.power,
+                  }}
+                />
+                <SubmitButton className="boton-primario min-h-11 w-full">
+                  {t("T-3101")}
+                </SubmitButton>
+              </ActionForm>
+            </div>
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OpenPowers({
+  ids,
+  matchup,
+  powers,
+}: {
+  ids: FormIds;
+  matchup: MatchupView;
+  powers: JudgeMatchupPowers | undefined;
+}) {
+  return (
+    <>
+      <section className="flex flex-col gap-4" aria-labelledby={`poderes-${matchup.id}`}>
+        <h3 id={`poderes-${matchup.id}`} className="font-semibold">
+          {t("T-3096")}
+        </h3>
+        {POWER_SIDES.map((side) => {
+          const team = teamOn(matchup, side);
+          const use = powers?.uses.find((item) => item.side === side);
+          const available = powers?.available[side] ?? [];
+          return (
+            <div key={side} className="flex flex-col gap-2">
+              <p className="font-semibold">{team.name}</p>
+              {use ? (
+                <RegisteredPower ids={ids} use={use} />
+              ) : (
+                <PowerCards ids={ids} team={team} available={available} />
+              )}
+            </div>
+          );
+        })}
+      </section>
+      <details className="rounded-lg border-2 border-borde p-3">
+        <summary className="boton-primario flex min-h-14 cursor-pointer items-center justify-center text-lg">
+          {t("T-3104")}
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <p className="font-semibold">{t("T-3105")}</p>
+          <ActionForm action={judgePowerAction}>
+            <HiddenFields values={{ ...ids, operation: "start" }} />
+            <SubmitButton className="boton-primario min-h-11 w-full">{t("T-3106")}</SubmitButton>
+          </ActionForm>
+        </div>
+      </details>
+    </>
+  );
+}
+
+function ClosedPowers({
+  matchup,
+  uses,
+  serverNow,
+}: {
+  matchup: MatchupView;
+  uses: PowerUse[];
+  serverNow: string;
+}) {
+  const playingSince = matchup.outcome ? null : matchup.startedAt;
+  return (
+    <>
+      {playingSince ? (
+        <p className="text-sm text-tinta-suave">
+          {t("T-3107", { hora: formatTime(playingSince) })}
+        </p>
+      ) : null}
+      {uses.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {uses.map((use) => (
+            <li key={use.id} className="flex items-center gap-3">
+              <PowerMedal power={use.power} size={40} />
+              <span className="flex flex-col">
+                <span className="font-semibold">
+                  {t("T-3118", {
+                    poder: powerName(use.power),
+                    equipo: teamOn(matchup, use.side).name,
+                  })}
+                </span>
+                {use.state !== "ACTIVE" ? (
+                  <span className="text-sm text-tinta-suave">{effectLabel(use.state)}</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {playingSince
+        ? uses
+            .filter((use) => use.power === "LATE_START" && use.state === "ACTIVE")
+            .map((use) => (
+              <RivalCountdown
+                key={use.id}
+                startsAt={rivalStartsAt(playingSince).toISOString()}
+                serverNow={serverNow}
+                labels={{
+                  waiting: t("T-3108", { equipo: rivalOf(matchup, use.side).name }),
+                  ready: t("T-3109", { equipo: rivalOf(matchup, use.side).name }),
+                }}
+              />
+            ))
+        : null}
+      {uses
+        .filter((use) => use.power === "ONE_PLAYER_DOWN" && use.state === "ACTIVE")
+        .map((use) => (
+          <p key={use.id} className="rounded-lg border-2 border-oe-orange px-3 py-2 font-semibold">
+            {t("T-3110", { equipo: rivalOf(matchup, use.side).name })}
+          </p>
+        ))}
+    </>
+  );
+}
+
+/** Un botón por resultado, que muestra el oficial que dejaría y pide confirmar. */
+function ResultChoices({
+  ids,
+  matchup,
+  preview,
+  powersOpen,
+}: {
+  ids: FormIds;
+  matchup: MatchupView;
+  preview: JudgeMatchupPowers["preview"];
+  powersOpen: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {OUTCOME_BUTTON_ORDER.map((outcome) => {
+        const label = outcomeLabel(matchup, outcome);
+        const choice = preview?.[outcome];
+        return (
+          <details key={outcome} name={`resultado-${matchup.id}`}>
+            <summary className="boton-secundario flex min-h-14 w-full cursor-pointer items-center justify-center text-lg">
+              {label}
+            </summary>
+            <div className="mt-2 flex flex-col gap-3 rounded-lg border-2 border-oe-orange p-3">
+              <p className="font-semibold">
+                {t("T-3196", { resultado: outcomeInline(matchup, outcome) })}
+              </p>
+              {choice ? (
+                <p className="text-sm">
+                  {t("T-3111", {
+                    resultado: outcomeInline(matchup, choice.official),
+                    puntosA: formatPoints(choice.points.a),
+                    puntosB: formatPoints(choice.points.b),
+                  })}
+                </p>
+              ) : null}
+              {powersOpen ? <p className="text-sm">{t("T-3197")}</p> : null}
+              <ActionForm action={judgeResultAction}>
+                <HiddenFields values={{ ...ids, outcome, label }} />
+                <SubmitButton className="boton-primario min-h-14 w-full text-lg">
+                  {t("T-3198")}
+                </SubmitButton>
+              </ActionForm>
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+function PowerOutcome({
+  matchup,
+  detail,
+}: {
+  matchup: MatchupView;
+  detail: NonNullable<MatchupView["powerDetail"]>;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg bg-oe-yellow-soft px-3 py-2 text-oe-navy">
+      <p className="font-semibold">
+        {t("T-3112", {
+          cancha: outcomeInline(matchup, detail.sporting),
+          oficial: outcomeInline(matchup, detail.official),
+        })}
+      </p>
+      {POWER_SIDES.map((side) => {
+        const row = detail.teams[side];
+        return (
+          <p key={side}>
+            {row.bonus > 0
+              ? t("T-3113", {
+                  equipo: teamOn(matchup, side).name,
+                  total: formatPoints(row.total),
+                  base: formatPoints(row.base),
+                  bono: formatPoints(row.bonus),
+                })
+              : t("T-3114", { equipo: teamOn(matchup, side).name, total: formatPoints(row.total) })}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 export function JudgeMatchup({
@@ -72,39 +308,16 @@ export function JudgeMatchup({
   matchup,
   powers,
   serverNow,
-  macroLabel,
 }: {
   competitionId: string;
   matchup: MatchupView;
   powers: JudgeMatchupPowers | undefined;
   serverNow: string;
-  macroLabel: string;
 }) {
-  const teams: Record<PowerSide, MatchupView["teamA"]> = { A: matchup.teamA, B: matchup.teamB };
-  const rivalOf = (side: PowerSide) => (side === "A" ? matchup.teamB : matchup.teamA);
   const uses = powers?.uses ?? [];
   const normal = matchup.base.kind === "NORMAL";
-  const stage = judgeStage({
-    normal,
-    powersClosed: matchup.startedAt !== null,
-    recorded: matchup.outcome !== null,
-    declared: uses.length,
-    available: (powers?.available.A.length ?? 0) + (powers?.available.B.length ?? 0),
-  });
-  const resultOf = (outcome: Outcome) =>
-    lowerFirst(
-      outcome === "DRAW"
-        ? t("T-2847")
-        : t("T-2846", { equipo: outcome === "A_WIN" ? matchup.teamA.name : matchup.teamB.name }),
-    );
-  const options = [
-    { outcome: "A_WIN" as const, label: t("T-2846", { equipo: matchup.teamA.name }) },
-    { outcome: "DRAW" as const, label: t("T-2847") },
-    { outcome: "B_WIN" as const, label: t("T-2846", { equipo: matchup.teamB.name }) },
-  ];
-  const recorded = options.find((option) => option.outcome === matchup.outcome);
-  const base = { competitionId, matchupId: matchup.id };
-  const detail = matchup.powerDetail;
+  const stage = matchupStage(matchup, powers);
+  const ids = { competitionId, matchupId: matchup.id };
   return (
     <section
       id={`m-${matchup.id}`}
@@ -113,221 +326,35 @@ export function JudgeMatchup({
     >
       <p className="text-sm text-tinta-suave">
         {matchup.base.name}
-        {normal ? "" : ` · ${macroLabel}`}
+        {normal ? "" : ` · ${tList("T-2824")[1]}`}
       </p>
       <Team team={matchup.teamA} />
       <Team team={matchup.teamB} />
 
       {stage.powers ? (
-        <>
-          <section className="flex flex-col gap-4" aria-labelledby={`poderes-${matchup.id}`}>
-            <h3 id={`poderes-${matchup.id}`} className="font-semibold">
-              {t("T-3096")}
-            </h3>
-            {(["A", "B"] as const).map((side) => {
-              const team = teams[side];
-              const own = uses.find((use) => use.side === side);
-              const available = powers?.available[side] ?? [];
-              return (
-                <div key={side} className="flex flex-col gap-2">
-                  <p className="font-semibold">{team.name}</p>
-                  {own ? (
-                    <div className="flex items-center gap-3">
-                      <PowerMedal power={own.power} />
-                      <div className="flex min-w-0 flex-col">
-                        <span className="font-semibold">{powerLabel(own.power)}</span>
-                        <span className="text-sm text-tinta-suave">
-                          {t("T-3102", { hora: formatTime(own.receivedAt) })}
-                        </span>
-                        {own.state !== "ACTIVE" ? (
-                          <span className="text-sm">{effectLabel(own.state)}</span>
-                        ) : null}
-                      </div>
-                      <ActionForm action={judgePowerAction} className="ml-auto">
-                        <Hidden values={{ ...base, operation: "withdraw", useId: own.id }} />
-                        <AdminSubmitButton className="boton-secundario min-h-11">
-                          {t("T-3103")}
-                        </AdminSubmitButton>
-                      </ActionForm>
-                    </div>
-                  ) : available.length === 0 ? (
-                    <p className="text-sm text-tinta-suave">{t("T-3097")}</p>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {available.map((item) => (
-                        <li key={item.power}>
-                          <details className="rounded-lg border border-borde p-3">
-                            <summary className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-                              <PowerMedal power={item.power} size={40} />
-                              {t("T-3098", { poder: powerLabel(item.power), n: item.count })}
-                            </summary>
-                            <div className="mt-3 flex flex-col gap-3">
-                              <p>
-                                {t("T-3099", { poder: powerLabel(item.power), equipo: team.name })}
-                              </p>
-                              <p className="text-sm text-tinta-suave">{t("T-3100")}</p>
-                              <ActionForm action={judgePowerAction}>
-                                <Hidden
-                                  values={{
-                                    ...base,
-                                    operation: "declare",
-                                    teamId: team.id,
-                                    teamName: team.name,
-                                    power: item.power,
-                                  }}
-                                />
-                                <AdminSubmitButton className="boton-primario min-h-11 w-full">
-                                  {t("T-3101")}
-                                </AdminSubmitButton>
-                              </ActionForm>
-                            </div>
-                          </details>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-          <details className="rounded-lg border-2 border-borde p-3">
-            <summary className="boton-primario flex min-h-14 cursor-pointer items-center justify-center text-lg">
-              {t("T-3104")}
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              <p className="font-semibold">{t("T-3105")}</p>
-              <ActionForm action={judgePowerAction}>
-                <Hidden values={{ ...base, operation: "start" }} />
-                <AdminSubmitButton className="boton-primario min-h-11 w-full">
-                  {t("T-3106")}
-                </AdminSubmitButton>
-              </ActionForm>
-            </div>
-          </details>
-        </>
+        <OpenPowers ids={ids} matchup={matchup} powers={powers} />
       ) : (
-        <>
-          {matchup.startedAt && !matchup.outcome ? (
-            <p className="text-sm text-tinta-suave">
-              {t("T-3107", { hora: formatTime(matchup.startedAt) })}
-            </p>
-          ) : null}
-          {uses.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {uses.map((use) => (
-                <li key={use.id} className="flex items-center gap-3">
-                  <PowerMedal power={use.power} size={40} />
-                  <span className="flex flex-col">
-                    <span className="font-semibold">
-                      {t("T-3118", { poder: powerLabel(use.power), equipo: teams[use.side].name })}
-                    </span>
-                    {use.state !== "ACTIVE" ? (
-                      <span className="text-sm text-tinta-suave">{effectLabel(use.state)}</span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {matchup.startedAt && !matchup.outcome
-            ? uses
-                .filter((use) => use.power === "LATE_START" && use.state === "ACTIVE")
-                .map((use) => (
-                  <CuentaRival
-                    key={use.id}
-                    startsAt={new Date(
-                      (matchup.startedAt?.getTime() ?? 0) + LATE_START_SECONDS * 1000,
-                    ).toISOString()}
-                    serverNow={serverNow}
-                    labels={{
-                      waiting: t("T-3108", { equipo: rivalOf(use.side).name }),
-                      ready: t("T-3109", { equipo: rivalOf(use.side).name }),
-                    }}
-                  />
-                ))
-            : null}
-          {uses
-            .filter((use) => use.power === "ONE_PLAYER_DOWN" && use.state === "ACTIVE")
-            .map((use) => (
-              <p
-                key={use.id}
-                className="rounded-lg border-2 border-oe-orange px-3 py-2 font-semibold"
-              >
-                {t("T-3110", { equipo: rivalOf(use.side).name })}
-              </p>
-            ))}
-        </>
+        <ClosedPowers matchup={matchup} uses={uses} serverNow={serverNow} />
       )}
 
       {stage.confirmFirst ? <p className="font-semibold">{t("T-3201")}</p> : null}
 
       {stage.results ? (
-        <div className="flex flex-col gap-3">
-          {options.map((option) => {
-            const preview = powers?.preview?.[option.outcome];
-            return (
-              <details key={option.outcome} name={`resultado-${matchup.id}`}>
-                <summary className="boton-secundario flex min-h-14 w-full cursor-pointer items-center justify-center text-lg">
-                  {option.label}
-                </summary>
-                <div className="mt-2 flex flex-col gap-3 rounded-lg border-2 border-oe-orange p-3">
-                  <p className="font-semibold">
-                    {t("T-3196", { resultado: resultOf(option.outcome) })}
-                  </p>
-                  {preview ? (
-                    <p className="text-sm">
-                      {t("T-3111", {
-                        resultado: resultOf(preview.official),
-                        puntosA: points(preview.points.a),
-                        puntosB: points(preview.points.b),
-                      })}
-                    </p>
-                  ) : null}
-                  {stage.powers ? <p className="text-sm">{t("T-3197")}</p> : null}
-                  <ActionForm action={judgeResultAction}>
-                    <Hidden values={{ ...base, outcome: option.outcome, label: option.label }} />
-                    <AdminSubmitButton className="boton-primario min-h-14 w-full text-lg">
-                      {t("T-3198")}
-                    </AdminSubmitButton>
-                  </ActionForm>
-                </div>
-              </details>
-            );
-          })}
-        </div>
+        <ResultChoices
+          ids={ids}
+          matchup={matchup}
+          preview={powers?.preview ?? null}
+          powersOpen={stage.powers}
+        />
       ) : null}
 
-      {stage.locked && recorded ? (
+      {stage.locked && matchup.outcome ? (
         <p className="rounded-lg border-2 border-titulo px-3 py-2 font-semibold">
-          {t("T-3199", { resultado: recorded.label })}
+          {t("T-3199", { resultado: outcomeLabel(matchup, matchup.outcome) })}
         </p>
       ) : null}
 
-      {detail ? (
-        <div className="flex flex-col gap-1 rounded-lg bg-oe-yellow-soft px-3 py-2 text-oe-navy">
-          <p className="font-semibold">
-            {t("T-3112", {
-              cancha: resultOf(detail.sporting),
-              oficial: resultOf(detail.official),
-            })}
-          </p>
-          {(["A", "B"] as const).map((side) => {
-            const row = detail.teams[side];
-            return (
-              <p key={side}>
-                {row.bonus > 0
-                  ? t("T-3113", {
-                      equipo: teams[side].name,
-                      total: points(row.total),
-                      base: points(row.base),
-                      bono: points(row.bonus),
-                    })
-                  : t("T-3114", { equipo: teams[side].name, total: points(row.total) })}
-              </p>
-            );
-          })}
-        </div>
-      ) : null}
+      {matchup.powerDetail ? <PowerOutcome matchup={matchup} detail={matchup.powerDetail} /> : null}
     </section>
   );
 }

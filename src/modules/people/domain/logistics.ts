@@ -1,0 +1,329 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
+import { type CommandContext, type Executor, type PersonActor, runCommand } from "@/db/tx";
+import { getEditionRef, isMacroeventSlug } from "@/modules/events";
+import { findTermContaining, getCurrentTerm, getTerm } from "@/modules/terms";
+import { t } from "@/shared/copy";
+import { todayKey } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
+import { DomainError } from "@/shared/lib/errors";
+import {
+  appointment,
+  committee,
+  committeeMembership,
+  committeeRoleAssignment,
+  membership,
+  person,
+} from "../schema";
+import { canParticipate } from "./access-pure";
+import { removeAppointment } from "./appointments";
+import { currentSeatAuthority } from "./board-seats";
+import { changeRoles, requireLiveCommitteeMembership } from "./committee-memberships";
+import { listLiveRolesByMembership } from "./committee-role-assignments";
+import { assertNoInhabilities, leadershipRolesOf } from "./inhabilities";
+import { addMacroeventDirector } from "./macroevent-seats";
+import { isOperative } from "./people-reads";
+import { lockMembershipCycles } from "./wallet-member";
+
+type LogisticsSource = {
+  kind: "COMMITTEE_ASSIGNMENT" | "MACROEVENT_APPOINTMENT";
+  id: string;
+};
+
+export interface LogisticsSourceView extends LogisticsSource {
+  personId: string;
+  termId: string;
+  committeeId: string | null;
+  editionId: string | null;
+  label: string;
+  live: boolean;
+}
+
+async function resolveCommitteeSource(
+  id: string,
+  exec: Executor,
+  now: Date,
+): Promise<LogisticsSourceView | null> {
+  const [row] = await exec
+    .select({
+      id: committeeRoleAssignment.id,
+      personId: committeeRoleAssignment.personId,
+      termId: committeeRoleAssignment.termId,
+      committeeId: committee.id,
+      name: committee.name,
+      status: committee.status,
+      endedAt: committeeRoleAssignment.endedAt,
+      leftAt: committeeMembership.leftAt,
+      memberStatus: membership.status,
+      anonymizedAt: person.anonymizedAt,
+    })
+    .from(committeeRoleAssignment)
+    .innerJoin(committee, eq(committee.id, committeeRoleAssignment.committeeId))
+    .innerJoin(
+      committeeMembership,
+      eq(committeeMembership.id, committeeRoleAssignment.membershipId),
+    )
+    .innerJoin(membership, eq(membership.personId, committeeRoleAssignment.personId))
+    .innerJoin(person, eq(person.id, committeeRoleAssignment.personId))
+    .where(
+      and(eq(committeeRoleAssignment.id, id), eq(committeeRoleAssignment.roleCode, "LOGISTICA")),
+    )
+    .limit(1);
+  if (!row) return null;
+  const current = await getCurrentTerm(now, exec);
+  const term = await getTerm(row.termId, exec);
+  return {
+    kind: "COMMITTEE_ASSIGNMENT",
+    id: row.id,
+    personId: row.personId,
+    termId: row.termId,
+    committeeId: row.committeeId,
+    editionId: null,
+    label: t("T-4109", { comité: row.name, semestre: term?.code ?? "" }),
+    live:
+      current?.id === row.termId &&
+      row.endedAt === null &&
+      row.leftAt === null &&
+      row.anonymizedAt === null &&
+      row.status !== "INACTIVE" &&
+      canParticipate(row.memberStatus),
+  };
+}
+
+async function resolveMacroeventSource(
+  id: string,
+  exec: Executor,
+  now: Date,
+): Promise<LogisticsSourceView | null> {
+  const [row] = await exec
+    .select({
+      id: appointment.id,
+      personId: appointment.personId,
+      termId: appointment.termId,
+      editionId: appointment.editionId,
+      memberStatus: membership.status,
+      anonymizedAt: person.anonymizedAt,
+    })
+    .from(appointment)
+    .innerJoin(membership, eq(membership.personId, appointment.personId))
+    .innerJoin(person, eq(person.id, appointment.personId))
+    .where(
+      and(
+        eq(appointment.id, id),
+        eq(appointment.kind, "MACROEVENT_DIRECTOR"),
+        eq(appointment.roleCode, "LOGISTICA"),
+      ),
+    )
+    .limit(1);
+  if (!row?.editionId) return null;
+  const edition = await getEditionRef(row.editionId, exec);
+  const term = await getTerm(row.termId, exec);
+  if (!edition || !isMacroeventSlug(edition.eventSlug) || !term) return null;
+  const editionTerm = await findTermContaining(dayKeyFor(edition.startsAt), exec);
+  return {
+    kind: "MACROEVENT_APPOINTMENT",
+    id: row.id,
+    personId: row.personId,
+    termId: row.termId,
+    committeeId: null,
+    editionId: row.editionId,
+    label: t("T-4110", { evento: edition.eventName, edición: edition.name, semestre: term.code }),
+    live:
+      term.endsOn >= todayKey(now) &&
+      editionTerm?.id === term.id &&
+      row.anonymizedAt === null &&
+      canParticipate(row.memberStatus),
+  };
+}
+
+/** Resuelve la asignación exacta: una baja y nueva designación nunca recuperan una concesión vieja. */
+export async function resolveLogisticsSource(
+  source: LogisticsSource,
+  exec: Executor = getDb(),
+  now = new Date(),
+): Promise<LogisticsSourceView | null> {
+  return source.kind === "COMMITTEE_ASSIGNMENT"
+    ? resolveCommitteeSource(source.id, exec, now)
+    : resolveMacroeventSource(source.id, exec, now);
+}
+
+/** Fuentes habilitables; la concesión de reservas pertenece a inventario. */
+export async function listLogisticsSources(
+  personId?: string,
+  exec: Executor = getDb(),
+  now = new Date(),
+): Promise<LogisticsSourceView[]> {
+  const committeeRows = await exec
+    .select({ id: committeeRoleAssignment.id })
+    .from(committeeRoleAssignment)
+    .where(
+      and(
+        eq(committeeRoleAssignment.roleCode, "LOGISTICA"),
+        isNull(committeeRoleAssignment.endedAt),
+        personId ? eq(committeeRoleAssignment.personId, personId) : undefined,
+      ),
+    );
+  const macroRows = await exec
+    .select({ id: appointment.id })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.kind, "MACROEVENT_DIRECTOR"),
+        eq(appointment.roleCode, "LOGISTICA"),
+        personId ? eq(appointment.personId, personId) : undefined,
+      ),
+    );
+  const sources: LogisticsSource[] = [
+    ...committeeRows.map((row) => ({ kind: "COMMITTEE_ASSIGNMENT" as const, id: row.id })),
+    ...macroRows.map((row) => ({ kind: "MACROEVENT_APPOINTMENT" as const, id: row.id })),
+  ];
+  const result: LogisticsSourceView[] = [];
+  for (const source of sources) {
+    const resolved = await resolveLogisticsSource(source, exec, now);
+    if (resolved?.live) result.push(resolved);
+  }
+  return result.sort(
+    (a, b) => a.label.localeCompare(b.label) || a.personId.localeCompare(b.personId),
+  );
+}
+
+interface LogisticsManagerActor extends PersonActor {
+  isAdmin: boolean;
+}
+
+const scopeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("COMMITTEE"),
+    committeeId: z.string().min(1),
+    termId: z.string().min(1),
+  }),
+  z.strictObject({ kind: z.literal("MACROEVENT"), editionId: z.string().min(1) }),
+]);
+const directorSchema = z.strictObject({
+  personId: z.string().min(1),
+  assigned: z.boolean(),
+  coDirector: z.boolean().default(false),
+});
+
+type LogisticsScope = z.infer<typeof scopeSchema>;
+type DirectorInput = z.input<typeof directorSchema>;
+type ParsedDirector = z.output<typeof directorSchema>;
+
+async function setMacroeventDirector(
+  ctx: CommandContext,
+  scope: Extract<LogisticsScope, { kind: "MACROEVENT" }>,
+  input: ParsedDirector,
+  now: Date,
+): Promise<{ changed: boolean }> {
+  const edition = await getEditionRef(scope.editionId, ctx.tx);
+  const term = edition ? await findTermContaining(dayKeyFor(edition.startsAt), ctx.tx) : null;
+  if (!edition || !isMacroeventSlug(edition.eventSlug) || !term || term.endsOn < todayKey(now))
+    throw new DomainError(t("T-4108"));
+  const [existing] = await ctx.tx
+    .select({ id: appointment.id, coDirector: appointment.coDirector })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.personId, input.personId),
+        eq(appointment.editionId, scope.editionId),
+        eq(appointment.kind, "MACROEVENT_DIRECTOR"),
+        eq(appointment.roleCode, "LOGISTICA"),
+      ),
+    )
+    .limit(1);
+  if (!input.assigned) {
+    if (!existing) return { changed: false };
+    await removeAppointment(ctx, existing.id, { editionId: scope.editionId });
+    return { changed: true };
+  }
+  if (existing?.coDirector === input.coDirector) return { changed: false };
+  // Cambiar titular/codirección conserva la atomicidad y las inhabilidades del comando existente.
+  if (existing) await removeAppointment(ctx, existing.id, { editionId: scope.editionId });
+  await addMacroeventDirector(ctx, {
+    editionId: edition.id,
+    termId: term.id,
+    personId: input.personId,
+    roleCode: "LOGISTICA",
+    coDirector: input.coDirector,
+  });
+  return { changed: true };
+}
+
+async function setCommitteeDirector(
+  ctx: CommandContext,
+  scope: Extract<LogisticsScope, { kind: "COMMITTEE" }>,
+  input: ParsedDirector,
+  memberStatus: typeof membership.$inferSelect.status,
+  now: Date,
+): Promise<{ changed: boolean }> {
+  const current = await getCurrentTerm(now, ctx.tx);
+  const [committeeRow] = await ctx.tx
+    .select({ status: committee.status })
+    .from(committee)
+    .where(eq(committee.id, scope.committeeId));
+  if (
+    !current ||
+    scope.termId !== current.id ||
+    !committeeRow ||
+    committeeRow.status === "INACTIVE"
+  )
+    throw new DomainError(t("T-4108"));
+  const entry = await requireLiveCommitteeMembership(ctx.tx, input.personId, scope);
+  if (input.assigned && memberStatus !== "ACTIVE") throw new DomainError(t("T-2173"), "personId");
+  const roles = (await listLiveRolesByMembership(ctx.tx, [entry.id])).get(entry.id) ?? [];
+  const wanted = roles
+    .filter((role) => role.roleCode !== "LOGISTICA")
+    .map(({ roleCode, coDirector }) => ({ roleCode, coDirector }));
+  if (input.assigned) wanted.push({ roleCode: "LOGISTICA", coDirector: input.coDirector });
+  await assertNoInhabilities(ctx, {
+    personId: input.personId,
+    termId: scope.termId,
+    replacing: [{ kind: "COMMITTEE", scopeId: scope.committeeId }],
+    wanted: await leadershipRolesOf(ctx.tx, scope.committeeId, wanted),
+    now,
+  });
+  return changeRoles(ctx, entry, wanted, now);
+}
+
+async function setDirector(
+  ctx: CommandContext,
+  actor: LogisticsManagerActor,
+  scope: LogisticsScope,
+  input: ParsedDirector,
+  now: Date,
+): Promise<{ changed: boolean }> {
+  await lockMembershipCycles(ctx.tx, [actor.personId, input.personId]);
+  if (
+    !(await isOperative(actor.personId, ctx.tx)) ||
+    (!actor.isAdmin && !(await currentSeatAuthority(actor.personId, "VP_ADMIN", ctx.tx, now)))
+  )
+    throw new DomainError(t("T-4106"));
+  const member = await requireRow(
+    ctx.tx
+      .select({ status: membership.status })
+      .from(membership)
+      .where(eq(membership.personId, input.personId))
+      .for("update"),
+  );
+  if (scope.kind === "MACROEVENT") {
+    return setMacroeventDirector(ctx, scope, input, now);
+  }
+  return setCommitteeDirector(ctx, scope, input, member.status, now);
+}
+
+/** Solo cambia LOGISTICA; nunca concede DIRECTION ni permite modificar otros cargos. */
+export function setLogisticsDirectorAs(
+  actor: LogisticsManagerActor,
+  scope: LogisticsScope,
+  input: DirectorInput,
+): Promise<{ changed: boolean }> {
+  const parsedScope = scopeSchema.safeParse(scope);
+  const parsedInput = directorSchema.safeParse(input);
+  if (!parsedScope.success || !parsedInput.success)
+    return Promise.reject(new DomainError(t("T-4107")));
+  return runCommand(actor, (ctx) =>
+    setDirector(ctx, actor, parsedScope.data, parsedInput.data, new Date()),
+  );
+}

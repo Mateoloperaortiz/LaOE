@@ -1,57 +1,66 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { excerpt } from "@/modules/content";
-import { getPublishedCommittee } from "@/modules/people";
-import { Cartel, Elemento } from "@/shared/brand";
+import { getPublishedCommittee, isCommitteeSlug } from "@/modules/people";
+import { CommitteeLogo } from "@/shared/brand";
 import { t } from "@/shared/copy";
-import { paginaMetadata } from "@/shared/lib/seo";
+import { pageMetadata } from "@/shared/lib/seo";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
+import { Afiche } from "../../_ui/Afiche";
+import { Notice } from "../../_ui/Notice";
 
-// Ficha editorial de un comité: logo, presentación en Markdown y contacto. Sin roster (ADR-014).
+// El roster nunca se muestra (ADR-014).
 
-const SLUG = /^[a-z0-9-]{2,40}$/;
-
-async function cargar(slug: string) {
-  return SLUG.test(slug) ? getPublishedCommittee(slug) : null;
+async function loadCommittee(slug: string) {
+  return isCommitteeSlug(slug) ? getPublishedCommittee(slug) : null;
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/comites/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const comite = await cargar(slug);
-  if (!comite) {
+  const committee = await loadCommittee(slug);
+  if (!committee) {
     return {};
   }
-  return paginaMetadata({
-    title: comite.name,
-    description: excerpt(comite.presentation ?? "", 160),
-    path: `/comites/${comite.slug}`,
+  return pageMetadata({
+    title: committee.name,
+    description: excerpt(committee.presentation ?? "", 160),
+    path: `/comites/${committee.slug}`,
   });
 }
 
-export default async function ComitePage({ params }: PageProps<"/comites/[slug]">) {
+export default async function CommitteePage({ params }: PageProps<"/comites/[slug]">) {
   const { slug } = await params;
-  const comite = await cargar(slug);
-  if (!comite) {
+  const committee = await loadCommittee(slug);
+  if (!committee) {
     notFound();
   }
-  const presentacion = comite.presentation?.trim() ?? "";
+  const presentation = committee.presentation?.trim() ?? "";
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-      <Cartel
-        variante="navy"
-        nivel="h1"
-        tamano="hero"
-        eyebrow={t("T-309")}
-        titulo={comite.name}
-        isotipo={!comite.logoKey}
-        {...(comite.logoKey ? { comite: { slug: comite.logoKey, name: comite.name } } : {})}
+    <>
+      <Afiche
+        variant="navy"
+        eyebrow={
+          <Link href="/comites" className="portal-regreso">
+            <ArrowLeftIcon /> {t("T-309")}
+          </Link>
+        }
+        title={committee.name}
+        visual={
+          committee.logoKey ? (
+            <div className="portal-afiche-logo">
+              <CommitteeLogo slug={committee.logoKey} name={committee.name} size={150} />
+            </div>
+          ) : null
+        }
       >
-        {comite.contactUrl ? (
-          <div className="mt-2">
+        {committee.contactUrl ? (
+          <div className="portal-afiche-acciones">
             <a
-              href={comite.contactUrl}
+              href={committee.contactUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="boton-calido"
@@ -60,15 +69,10 @@ export default async function ComitePage({ params }: PageProps<"/comites/[slug]"
             </a>
           </div>
         ) : null}
-      </Cartel>
-      {presentacion ? (
-        <Markdown source={presentacion} />
-      ) : (
-        <div className="flex max-w-2xl items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-          <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-          <p className="text-lg">{t("T-310")}</p>
-        </div>
-      )}
-    </div>
+      </Afiche>
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
+        {presentation ? <Markdown source={presentation} /> : <Notice>{t("T-310")}</Notice>}
+      </div>
+    </>
   );
 }

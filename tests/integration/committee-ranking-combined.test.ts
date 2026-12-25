@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   adjustPointsAs,
   checkInSelfAs,
@@ -16,10 +16,9 @@ import {
   startSudokuAs,
   submitTriviaAs,
 } from "@/modules/participation";
-import { creditGame } from "@/modules/participation/domain/ledger";
 import { setCommitteeMembershipsAs } from "@/modules/people";
-import { writeConfig } from "@/modules/system";
-import { getTerm, lockOpenTermPoints } from "@/modules/terms";
+import { setConfigAs } from "@/modules/system";
+import { getTerm } from "@/modules/terms";
 import {
   seedChallenge,
   seedCommittee,
@@ -34,11 +33,13 @@ import {
   seedTerm,
   seedWordleGame,
 } from "../factories";
+import { first } from "../helpers/first";
+import { creditGameOf } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
-// ADR-136: el seam observado es el ranking público; los premios se escriben por sus comandos.
-// shrinkK=0 es una configuración válida que permite usar ejemplos de asistencia literales.
+// Los premios se escriben por sus comandos y se observa el ranking público (ADR-136). `shrinkK=0`
+// es una configuración válida que permite usar ejemplos de asistencia literales.
 const NOW = new Date("2026-10-16T15:00:00Z");
 const JOINED = new Date("2026-07-01T05:00:00Z");
 
@@ -53,12 +54,11 @@ async function cohort(termId: string, slug: string, count = 1, joinedAt = JOINED
       joinedAt,
     });
   }
-  const member = people[0];
-  if (!member) throw new Error("El comité sintético necesita una persona");
-  return { committeeId, people, member };
+  const member = first(people);
+  return { committeeId, member };
 }
 
-async function adjust(personId: string, termId: string, points: number) {
+function adjust(personId: string, termId: string, points: number) {
   return adjustPointsAs(
     { personId, ip: null },
     { personId, termId, points, reason: "Corrección GH sintética" },
@@ -81,46 +81,38 @@ async function attendAndClose(termId: string, attendees: string[]) {
   await drainOutbox();
 }
 
-async function gameCredit(input: Parameters<typeof creditGame>[1]) {
-  // Mismo escritor de acreditación que los juegos; no se insertan entradas del ledger a mano.
-  await runCommand({ personId: input.personId, ip: null }, async (ctx) => {
-    await lockOpenTermPoints(ctx.tx, input.termId);
-    await creditGame(ctx, input);
-  });
-}
-
 describe("ranking combinado de comités por promedio GH y participación", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     await truncateAll();
-    await writeConfig(SYSTEM_ACTOR, "score.shrinkK", 0);
+    await setConfigAs(SYSTEM_ACTOR, "score.shrinkK", 0);
   });
   afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());
 
   it("deja vacío un roster sin hechos y conserva todos los comités reales al quedar un neto observado de cero", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "sin-hechos-a");
-    const b = await cohort(termId, "sin-hechos-b");
+    const cohortA = await cohort(termId, "sin-hechos-a");
+    const cohortB = await cohort(termId, "sin-hechos-b");
     expect(await rankCommittees(termId)).toEqual([]);
 
-    const entry = await adjust(a.member, termId, 10);
+    const entry = await adjust(cohortA.member, termId, 10);
     const positive = await rankCommittees(termId);
     expect(positive).toHaveLength(2);
-    expect(committee(positive, a.committeeId)).toMatchObject({
+    expect(committee(positive, cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: { rankingMetric: "COMBINED", ghTotal: 10, ghAverage: 10, score: 0.5 },
     });
-    expect(committee(positive, b.committeeId)).toMatchObject({
+    expect(committee(positive, cohortB.committeeId)).toMatchObject({
       rank: 2,
       row: { ghTotal: 0, ghAverage: 0, activeMembers: 1, score: 0 },
     });
 
-    await reverseEntryAs({ personId: a.member, ip: null }, entry.id, "Se anuló el ajuste");
+    await reverseEntryAs({ personId: cohortA.member, ip: null }, entry.id, "Se anuló el ajuste");
     const zero = await rankCommittees(termId);
     expect(zero).toHaveLength(2);
-    for (const id of [a.committeeId, b.committeeId]) {
+    for (const id of [cohortA.committeeId, cohortB.committeeId]) {
       expect(committee(zero, id)).toMatchObject({
         rank: 1,
         row: { ghTotal: 0, ghAverage: 0, ghNormalized: 0, score: 0 },
@@ -130,16 +122,16 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("da el mismo componente GH a 20 integrantes con 400 puntos y a 10 con 200, incluyendo los saldos cero", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "veinte", 20);
-    const b = await cohort(termId, "diez", 10);
-    await adjust(a.member, termId, 400);
-    await adjust(b.member, termId, 200);
+    const cohortA = await cohort(termId, "veinte", 20);
+    const cohortB = await cohort(termId, "diez", 10);
+    await adjust(cohortA.member, termId, 400);
+    await adjust(cohortB.member, termId, 200);
     const ranking = await rankCommittees(termId);
-    expect(committee(ranking, a.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: { ghTotal: 400, activeMembers: 20, ghAverage: 20, ghNormalized: 1, score: 0.5 },
     });
-    expect(committee(ranking, b.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortB.committeeId)).toMatchObject({
       rank: 1,
       row: { ghTotal: 200, activeMembers: 10, ghAverage: 20, ghNormalized: 1, score: 0.5 },
     });
@@ -147,13 +139,13 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("con asistencia igual ordena por promedio GH y conserva ambos pesos de la política", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "asistencia-igual-a");
-    const b = await cohort(termId, "asistencia-igual-b");
-    await attendAndClose(termId, [a.member, b.member]);
-    await adjust(a.member, termId, 39);
-    await adjust(b.member, termId, 19);
+    const cohortA = await cohort(termId, "asistencia-igual-a");
+    const cohortB = await cohort(termId, "asistencia-igual-b");
+    await attendAndClose(termId, [cohortA.member, cohortB.member]);
+    await adjust(cohortA.member, termId, 39);
+    await adjust(cohortB.member, termId, 19);
     const ranking = await rankCommittees(termId);
-    expect(committee(ranking, a.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: {
         score: 1,
@@ -170,7 +162,7 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
         },
       },
     });
-    expect(committee(ranking, b.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortB.committeeId)).toMatchObject({
       rank: 2,
       row: { score: 0.75, ghAverage: 20, ghNormalized: 0.5, attendanceScore: 1 },
     });
@@ -178,18 +170,18 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("comparte el puesto 75/75 sin desempatar otra vez por GH o asistencia", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "empate-a");
-    const b = await cohort(termId, "empate-b");
-    await attendAndClose(termId, [a.member, b.member]);
-    await attendAndClose(termId, [a.member]);
-    await adjust(a.member, termId, 18);
-    await adjust(b.member, termId, 39);
+    const cohortA = await cohort(termId, "empate-a");
+    const cohortB = await cohort(termId, "empate-b");
+    await attendAndClose(termId, [cohortA.member, cohortB.member]);
+    await attendAndClose(termId, [cohortA.member]);
+    await adjust(cohortA.member, termId, 18);
+    await adjust(cohortB.member, termId, 39);
     const ranking = await rankCommittees(termId);
-    expect(committee(ranking, a.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: { score: 0.75, ghAverage: 20, ghNormalized: 0.5, attendanceNormalized: 1 },
     });
-    expect(committee(ranking, b.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortB.committeeId)).toMatchObject({
       rank: 1,
       row: { score: 0.75, ghAverage: 40, ghNormalized: 1, attendanceNormalized: 0.5 },
     });
@@ -197,56 +189,56 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("sin asistencia el mejor GH aporta 50 y sin GH la mejor asistencia también aporta 50", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "una-dimension-a");
-    const b = await cohort(termId, "una-dimension-b");
-    const aEntry = await adjust(a.member, termId, 40);
-    const bEntry = await adjust(b.member, termId, 20);
+    const cohortA = await cohort(termId, "una-dimension-a");
+    const cohortB = await cohort(termId, "una-dimension-b");
+    const aEntry = await adjust(cohortA.member, termId, 40);
+    const bEntry = await adjust(cohortB.member, termId, 20);
     const ghOnly = await rankCommittees(termId);
-    expect(committee(ghOnly, a.committeeId).row).toMatchObject({
+    expect(committee(ghOnly, cohortA.committeeId).row).toMatchObject({
       score: 0.5,
       attendanceNormalized: 0,
       policy: { attendanceMax: 0 },
     });
-    expect(committee(ghOnly, b.committeeId).row.score).toBe(0.25);
+    expect(committee(ghOnly, cohortB.committeeId).row.score).toBe(0.25);
 
-    await reverseEntryAs({ personId: a.member, ip: null }, aEntry.id, "Retiro del ajuste");
-    await reverseEntryAs({ personId: b.member, ip: null }, bEntry.id, "Retiro del ajuste");
-    await attendAndClose(termId, [a.member]);
-    await adjust(a.member, termId, -1);
+    await reverseEntryAs({ personId: cohortA.member, ip: null }, aEntry.id, "Retiro del ajuste");
+    await reverseEntryAs({ personId: cohortB.member, ip: null }, bEntry.id, "Retiro del ajuste");
+    await attendAndClose(termId, [cohortA.member]);
+    await adjust(cohortA.member, termId, -1);
     const attendanceOnly = await rankCommittees(termId);
-    expect(committee(attendanceOnly, a.committeeId).row).toMatchObject({
+    expect(committee(attendanceOnly, cohortA.committeeId).row).toMatchObject({
       score: 0.5,
       ghAverage: 0,
       ghNormalized: 0,
       attendanceNormalized: 1,
       policy: { ghAverageMax: 0 },
     });
-    expect(committee(attendanceOnly, b.committeeId).row.score).toBe(0);
+    expect(committee(attendanceOnly, cohortB.committeeId).row.score).toBe(0);
   });
 
   it("muestra el promedio negativo con signo pero normaliza a cero si ningún promedio es positivo", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "negativo-a");
-    const b = await cohort(termId, "negativo-b");
-    await adjust(a.member, termId, -5);
-    await adjust(b.member, termId, -10);
+    const cohortA = await cohort(termId, "negativo-a");
+    const cohortB = await cohort(termId, "negativo-b");
+    await adjust(cohortA.member, termId, -5);
+    await adjust(cohortB.member, termId, -10);
     const ranking = await rankCommittees(termId);
-    expect(committee(ranking, a.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: { ghTotal: -5, ghAverage: -5, ghNormalized: 0, score: 0, policy: { ghAverageMax: 0 } },
     });
-    expect(committee(ranking, b.committeeId)).toMatchObject({
+    expect(committee(ranking, cohortB.committeeId)).toMatchObject({
       rank: 1,
       row: { ghTotal: -10, ghAverage: -10, ghNormalized: 0, score: 0 },
     });
-    await adjust(b.member, termId, 20);
+    await adjust(cohortB.member, termId, 20);
     const positiveMaximum = await rankCommittees(termId);
-    expect(committee(positiveMaximum, a.committeeId).row).toMatchObject({
+    expect(committee(positiveMaximum, cohortA.committeeId).row).toMatchObject({
       ghAverage: -5,
       ghNormalized: 0,
       score: 0,
     });
-    expect(committee(positiveMaximum, b.committeeId).row).toMatchObject({
+    expect(committee(positiveMaximum, cohortB.committeeId).row).toMatchObject({
       ghAverage: 10,
       ghNormalized: 1,
       score: 0.5,
@@ -255,10 +247,10 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("suma asistencia, trivia e impulso GH y refleja ajustes positivos, negativos y su reversión en el puesto", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "fuentes-a");
-    const b = await cohort(termId, "fuentes-b");
-    const actor = { personId: a.member, ip: null };
-    await adjust(b.member, termId, 10);
+    const cohortA = await cohort(termId, "fuentes-a");
+    const cohortB = await cohort(termId, "fuentes-b");
+    const actor = { personId: cohortA.member, ip: null };
+    await adjust(cohortB.member, termId, 10);
     await setGamificationEnabledAs(actor, true);
     const occasion = await seedOccasion(termId, { points: 1 });
     const registered = await checkInSelfAs(actor, { publicId: occasion.publicId });
@@ -266,7 +258,7 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     const challengeId = await seedChallenge(termId, { basePoints: 5 });
     await seedQuestion(challengeId);
     const booster = await grantBoosterAs(actor, {
-      personId: a.member,
+      personId: cohortA.member,
       termId,
       kind: "PLUS_50",
       reason: "Impulso GH sintético",
@@ -278,23 +270,23 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
       answers: [0],
     });
     expect(answered.ok).toBe(true);
-    expect(committee(await rankCommittees(termId), a.committeeId)).toMatchObject({
+    expect(committee(await rankCommittees(termId), cohortA.committeeId)).toMatchObject({
       rank: 2,
       row: { ghTotal: 8, ghAverage: 8, score: 0.4, occasions: 0 },
     });
 
-    const positive = await adjust(a.member, termId, 5);
-    expect(committee(await rankCommittees(termId), a.committeeId)).toMatchObject({
+    const positive = await adjust(cohortA.member, termId, 5);
+    expect(committee(await rankCommittees(termId), cohortA.committeeId)).toMatchObject({
       rank: 1,
       row: { ghTotal: 13, score: 0.5 },
     });
-    await adjust(a.member, termId, -4);
-    expect(committee(await rankCommittees(termId), a.committeeId)).toMatchObject({
+    await adjust(cohortA.member, termId, -4);
+    expect(committee(await rankCommittees(termId), cohortA.committeeId)).toMatchObject({
       rank: 2,
       row: { ghTotal: 9, score: 0.45 },
     });
     await reverseEntryAs(actor, positive.id, "Se revierte el ajuste positivo");
-    expect(committee(await rankCommittees(termId), a.committeeId)).toMatchObject({
+    expect(committee(await rankCommittees(termId), cohortA.committeeId)).toMatchObject({
       rank: 2,
       row: { ghTotal: 4, ghAverage: 4, score: 0.2 },
     });
@@ -302,14 +294,14 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("usa sólo integrantes ACTIVE con pertenencia viva y excluye comités sin activos", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "poblacion", 2);
-    await adjust(a.member, termId, 10);
+    const cohortA = await cohort(termId, "poblacion", 2);
+    await adjust(cohortA.member, termId, 10);
     for (const status of ["ON_LEAVE", "HONORARY", "INACTIVE"] as const) {
       const personId = await seedPerson(`${status.toLowerCase()}@example.test`, {
         stage: status === "INACTIVE" ? "ALUMNI" : "MEMBER",
       });
       await seedMembership(personId, termId, status);
-      await seedCommitteeMembership(personId, a.committeeId, termId);
+      await seedCommitteeMembership(personId, cohortA.committeeId, termId);
       await adjust(personId, termId, 100);
     }
     for (const [email, dates] of [
@@ -318,17 +310,17 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     ] as const) {
       const personId = await seedPerson(email);
       await seedMembership(personId, termId);
-      await seedCommitteeMembership(personId, a.committeeId, termId, "MIEMBRO", dates);
+      await seedCommitteeMembership(personId, cohortA.committeeId, termId, "MIEMBRO", dates);
       await adjust(personId, termId, 100);
     }
     await seedCommittee("sin-integrantes");
     const inactive = await seedCommittee("comite-inactivo", "Comité inactivo", {
       status: "INACTIVE",
     });
-    await seedCommitteeMembership(a.member, inactive, termId);
+    await seedCommitteeMembership(cohortA.member, inactive, termId);
     const ranking = await rankCommittees(termId);
     expect(ranking).toHaveLength(1);
-    expect(committee(ranking, a.committeeId).row).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId).row).toMatchObject({
       activeMembers: 2,
       ghTotal: 10,
       ghAverage: 5,
@@ -337,26 +329,37 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
 
   it("atribuye el saldo completo a cada comité actual y lo mueve completo con una transferencia", async () => {
     const termId = await seedTerm("2026-2");
-    const a = await cohort(termId, "traslado-a");
-    const b = await seedCommittee("traslado-b");
-    const c = await cohort(termId, "traslado-c");
-    await seedCommitteeMembership(a.member, b, termId, "MIEMBRO", { joinedAt: JOINED });
-    await adjust(a.member, termId, 30);
+    const cohortA = await cohort(termId, "traslado-a");
+    const committeeIdB = await seedCommittee("traslado-b");
+    const cohortC = await cohort(termId, "traslado-c");
+    await seedCommitteeMembership(cohortA.member, committeeIdB, termId, "MIEMBRO", {
+      joinedAt: JOINED,
+    });
+    await adjust(cohortA.member, termId, 30);
     const before = await rankCommittees(termId);
-    expect(committee(before, a.committeeId).row).toMatchObject({ ghTotal: 30, ghAverage: 30 });
-    expect(committee(before, b).row).toMatchObject({ ghTotal: 30, ghAverage: 30 });
-    expect(committee(before, c.committeeId).row).toMatchObject({ ghTotal: 0, ghAverage: 0 });
+    expect(committee(before, cohortA.committeeId).row).toMatchObject({
+      ghTotal: 30,
+      ghAverage: 30,
+    });
+    expect(committee(before, committeeIdB).row).toMatchObject({ ghTotal: 30, ghAverage: 30 });
+    expect(committee(before, cohortC.committeeId).row).toMatchObject({ ghTotal: 0, ghAverage: 0 });
 
     vi.setSystemTime(new Date("2026-10-17T15:00:00Z"));
-    await setCommitteeMembershipsAs({ personId: a.member, ip: null }, a.member, termId, [
-      { committeeId: b },
-      { committeeId: c.committeeId },
-    ]);
+    await setCommitteeMembershipsAs(
+      { personId: cohortA.member, ip: null },
+      cohortA.member,
+      termId,
+      [{ committeeId: committeeIdB }, { committeeId: cohortC.committeeId }],
+    );
     const after = await rankCommittees(termId);
     expect(after).toHaveLength(2);
-    expect(after.some((item) => item.row.committeeId === a.committeeId)).toBe(false);
-    expect(committee(after, b).row).toMatchObject({ ghTotal: 30, activeMembers: 1, ghAverage: 30 });
-    expect(committee(after, c.committeeId).row).toMatchObject({
+    expect(after.some((item) => item.row.committeeId === cohortA.committeeId)).toBe(false);
+    expect(committee(after, committeeIdB).row).toMatchObject({
+      ghTotal: 30,
+      activeMembers: 1,
+      ghAverage: 30,
+    });
+    expect(committee(after, cohortC.committeeId).row).toMatchObject({
       ghTotal: 30,
       activeMembers: 2,
       ghAverage: 15,
@@ -396,13 +399,13 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     vi.setSystemTime(new Date("2026-06-15T15:00:00Z"));
     const termId = await seedTerm("2026-2");
     const start = new Date("2026-07-01T05:00:00Z");
-    const a = await cohort(termId, "corte-inicial-a", 1, start);
-    const b = await cohort(termId, "corte-inicial-b", 1, new Date(start.getTime() + 1));
-    await adjust(a.member, termId, 10);
-    await adjust(b.member, termId, 100);
+    const cohortA = await cohort(termId, "corte-inicial-a", 1, start);
+    const cohortB = await cohort(termId, "corte-inicial-b", 1, new Date(start.getTime() + 1));
+    await adjust(cohortA.member, termId, 10);
+    await adjust(cohortB.member, termId, 100);
     const ranking = await rankCommittees(termId);
     expect(ranking).toHaveLength(1);
-    expect(committee(ranking, a.committeeId).row).toMatchObject({
+    expect(committee(ranking, cohortA.committeeId).row).toMatchObject({
       ghTotal: 10,
       activeMembers: 1,
       ghAverage: 10,
@@ -414,13 +417,13 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
     vi.setSystemTime(new Date("2025-10-16T15:00:00Z"));
     const termId = await seedTerm("2025-2");
     const joinedAt = new Date("2025-07-01T05:00:00Z");
-    const a = await cohort(termId, "gamer-fuera-a", 1, joinedAt);
-    const b = await cohort(termId, "gamer-fuera-b", 1, joinedAt);
+    const cohortA = await cohort(termId, "gamer-fuera-a", 1, joinedAt);
+    const cohortB = await cohort(termId, "gamer-fuera-b", 1, joinedAt);
     expect((await getTerm(termId))?.gamePointsSeparated).toBe(false);
-    await adjust(a.member, termId, 10);
-    await adjust(b.member, termId, 20);
-    const actor = { personId: a.member, ip: null };
-    const wordleId = await seedWordleGame(a.member, termId, "2025-10-16", { status: "WON" });
+    await adjust(cohortA.member, termId, 10);
+    await adjust(cohortB.member, termId, 20);
+    const actor = { personId: cohortA.member, ip: null };
+    const wordleId = await seedWordleGame(cohortA.member, termId, "2025-10-16", { status: "WON" });
     const game2048 = await startGame2048As(actor, { requestId: randomUUID() });
     const sudoku = await startSudokuAs(actor, {
       requestId: randomUUID(),
@@ -432,58 +435,30 @@ describe("ranking combinado de comités por promedio GH y participación", () =>
       throw new Error("No se pudo iniciar un juego sintético");
     }
     const panalId = await seedPanalGame({
-      personId: a.member,
+      personId: cohortA.member,
       termId,
       day: "2025-10-16",
       puzzleId: "test",
       dictionaryVersion: "test",
       rulesVersion: "test",
     });
-    const credits: Array<Parameters<typeof creditGame>[1]> = [
-      { game: "WORDLE", runId: wordleId, personId: a.member, termId, points: 6, reason: "Wordle" },
-      {
-        game: "GAME2048",
-        runId: game2048.run.id,
-        personId: a.member,
-        termId,
-        points: 6,
-        reason: "2048",
-      },
-      {
-        game: "SUDOKU",
-        runId: sudoku.run.id,
-        personId: a.member,
-        termId,
-        points: 6,
-        reason: "Sudoku",
-      },
-      {
-        game: "PANAL",
-        runId: panalId,
-        checkpoint: 1,
-        personId: a.member,
-        termId,
-        points: 1,
-        reason: "Panal",
-      },
-      {
-        game: "COLOR",
-        runId: color.run.id,
-        personId: a.member,
-        termId,
-        points: 6,
-        reason: "Color",
-      },
+    const credited = { personId: cohortA.member, termId };
+    const credits: Array<Parameters<typeof creditGameOf>[0]> = [
+      { ...credited, game: "WORDLE", runId: wordleId, points: 6, reason: "Wordle" },
+      { ...credited, game: "GAME2048", runId: game2048.run.id, points: 6, reason: "2048" },
+      { ...credited, game: "SUDOKU", runId: sudoku.run.id, points: 6, reason: "Sudoku" },
+      { ...credited, game: "PANAL", runId: panalId, checkpoint: 1, points: 1, reason: "Panal" },
+      { ...credited, game: "COLOR", runId: color.run.id, points: 6, reason: "Color" },
     ];
-    expect(committee(await rankCommittees(termId), a.committeeId).row.ghAverage).toBe(10);
+    expect(committee(await rankCommittees(termId), cohortA.committeeId).row.ghAverage).toBe(10);
     for (const input of credits) {
-      await gameCredit(input);
+      await creditGameOf(input);
       const ranking = await rankCommittees(termId);
-      expect(committee(ranking, a.committeeId)).toMatchObject({
+      expect(committee(ranking, cohortA.committeeId)).toMatchObject({
         rank: 2,
         row: { ghTotal: 10, ghAverage: 10, ghNormalized: 0.5, score: 0.25 },
       });
-      expect(committee(ranking, b.committeeId)).toMatchObject({
+      expect(committee(ranking, cohortB.committeeId)).toMatchObject({
         rank: 1,
         row: { ghTotal: 20, ghAverage: 20, score: 0.5 },
       });

@@ -1,5 +1,7 @@
-import { and, asc, count, eq, exists, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { containsText } from "@/db/filters";
+import { type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getCurrentTerm, type TermRow } from "@/modules/terms";
 import {
@@ -11,19 +13,29 @@ import {
   membership,
   person,
 } from "../schema";
-import { type AppointmentLabelInput, editionLabelsFor } from "./appointments";
+import type { MembershipStatus } from "./access-pure";
+import {
+  type AppointmentLabelInput,
+  appointmentLabelInput,
+  withEditionLabels,
+} from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
-import { rolesOf } from "./committee-memberships";
-import { listLiveRolesByMembership } from "./committee-role-assignments";
+import { listLiveCommitteesOf, withRoles } from "./committee-memberships";
+import {
+  LIVE_COMMITTEE_STATUSES,
+  liveCommitteeMembershipIn,
+  type PublicCommittee,
+  publicCommitteeColumns,
+} from "./committees";
 import { liveConsentExists } from "./consents";
-import type { MembershipStatus } from "./reads";
+import { countPeople, inCommittee } from "./persons";
 
 // Directorio y comités internos de Mi OE (06-mapa-del-sitio.md): nombre, foto con consentimiento,
 // comités del término con el cargo y cargos de junta. Nunca correos ni celulares.
 
 const DIRECTORY_STATUSES: MembershipStatus[] = ["ACTIVE", "ON_LEAVE", "HONORARY"];
 
-export interface DirectoryCommittee {
+interface DirectoryCommittee {
   committeeId: string;
   slug: string;
   name: string;
@@ -35,7 +47,7 @@ export interface DirectoryCommittee {
   roles: RoleView[];
 }
 
-export interface DirectoryEntry {
+interface DirectoryEntry {
   personId: string;
   fullName: string;
   preferredName: string | null;
@@ -45,14 +57,12 @@ export interface DirectoryEntry {
   appointments: AppointmentLabelInput[];
 }
 
-export interface DirectoryParams {
+interface DirectoryParams extends PageRequest {
   q: string;
   committeeId: string | null;
-  page: number;
-  pageSize: number;
 }
 
-export interface DirectoryPage {
+interface DirectoryPage {
   rows: DirectoryEntry[];
   total: number;
   term: TermRow | null;
@@ -75,139 +85,80 @@ type BaseRow = {
   photoAllowed: boolean;
 };
 
-async function decorate(rows: BaseRow[], term: TermRow | null): Promise<DirectoryEntry[]> {
-  if (rows.length === 0) {
-    return [];
-  }
-  const ids = rows.map((row) => row.personId);
-  const [committees, appointments] = await Promise.all([
-    term
-      ? getDb()
-          .select({
-            membershipId: committeeMembership.id,
-            personId: committeeMembership.personId,
-            committeeId: committee.id,
-            slug: committee.slug,
-            name: committee.name,
-            logoKey: committee.logoKey,
-            roleCode: committeeMembership.roleCode,
-            roleLabel: committeeRole.label,
-            isLeadership: committeeRole.isLeadership,
-          })
-          .from(committeeMembership)
-          .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
-          .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
-          .where(
-            and(
-              inArray(committeeMembership.personId, ids),
-              eq(committeeMembership.termId, term.id),
-              isNull(committeeMembership.leftAt),
-            ),
-          )
-          .orderBy(asc(committee.name))
-      : Promise.resolve([]),
-    term
-      ? getDb()
-          .select({
-            personId: appointment.personId,
-            kind: appointment.kind,
-            title: appointment.title,
-            editionId: appointment.editionId,
-            roleLabel: macroeventRole.label,
-            coDirector: appointment.coDirector,
-          })
-          .from(appointment)
-          .leftJoin(macroeventRole, eq(macroeventRole.code, appointment.roleCode))
-          .where(and(inArray(appointment.personId, ids), eq(appointment.termId, term.id)))
-      : Promise.resolve([]),
-  ]);
-  const [roles, editions] = await Promise.all([
-    listLiveRolesByMembership(
-      getDb(),
-      committees.map((item) => item.membershipId),
-    ),
-    editionLabelsFor(appointments.map((item) => item.editionId)),
-  ]);
-  return rows.map((row) => ({
+/** Lo que el directorio muestra de la persona; la foto, solo con su consentimiento vivo. */
+function publicProfile(row: BaseRow) {
+  return {
     personId: row.personId,
     fullName: row.fullName?.trim() ?? "",
     preferredName: row.preferredName,
     photoAssetId: row.photoAllowed ? row.photoAssetId : null,
     status: row.status,
+  };
+}
+
+function appointmentsOf(ids: string[], termId: string) {
+  return getDb()
+    .select({
+      personId: appointment.personId,
+      kind: appointment.kind,
+      title: appointment.title,
+      editionId: appointment.editionId,
+      roleLabel: macroeventRole.label,
+      coDirector: appointment.coDirector,
+    })
+    .from(appointment)
+    .leftJoin(macroeventRole, eq(macroeventRole.code, appointment.roleCode))
+    .where(and(inArray(appointment.personId, ids), eq(appointment.termId, termId)));
+}
+
+async function toDirectoryEntries(
+  rows: BaseRow[],
+  term: TermRow | null,
+): Promise<DirectoryEntry[]> {
+  if (rows.length === 0) {
+    return [];
+  }
+  const ids = rows.map((row) => row.personId);
+  const [committees, appointments] = await Promise.all([
+    term ? listLiveCommitteesOf(ids, term.id) : [],
+    term ? withEditionLabels(await appointmentsOf(ids, term.id)) : [],
+  ]);
+  return rows.map((row) => ({
+    ...publicProfile(row),
     committees: committees
       .filter((item) => item.personId === row.personId)
-      .map(({ personId: _personId, membershipId, ...item }) => ({
-        ...item,
-        roles: rolesOf(roles, membershipId),
-      })),
+      .map(({ personId: _personId, ...item }) => item),
     appointments: appointments
       .filter((item) => item.personId === row.personId)
-      .map((item) => ({
-        kind: item.kind,
-        title: item.title,
-        roleLabel: item.roleLabel,
-        editionLabel: item.editionId ? (editions.get(item.editionId) ?? null) : null,
-        coDirector: item.coDirector,
-      })),
+      .map(appointmentLabelInput),
   }));
 }
 
 /** Miembros con membresía viva (activos, en licencia y honorarios), por nombre, con filtro por comité. */
 export async function listDirectory(params: DirectoryParams): Promise<DirectoryPage> {
-  const db = getDb();
   const term = await getCurrentTerm();
-  const conditions = [
+  const q = params.q.trim();
+  const where = and(
     inArray(membership.status, DIRECTORY_STATUSES),
     eq(person.stage, "MEMBER"),
     isNull(person.anonymizedAt),
-  ];
-  const q = params.q.trim();
-  if (q) {
-    conditions.push(ilike(person.fullName, `%${q}%`));
-  }
-  if (params.committeeId && term) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(committeeMembership)
-          .where(
-            and(
-              eq(committeeMembership.personId, person.id),
-              eq(committeeMembership.committeeId, params.committeeId),
-              eq(committeeMembership.termId, term.id),
-              isNull(committeeMembership.leftAt),
-            ),
-          ),
-      ),
-    );
-  }
-  const where = and(...conditions);
-  const [rows, totals] = await Promise.all([
-    db
+    containsText(q, person.fullName),
+    params.committeeId && term ? inCommittee(params.committeeId, term.id) : undefined,
+  );
+  const { rows, total } = await readPage(
+    params,
+    getDb()
       .select({ ...baseColumns, photoAllowed: liveConsentExists("DIRECTORY_PHOTO") })
       .from(person)
       .innerJoin(membership, eq(membership.personId, person.id))
       .where(where)
-      .orderBy(asc(person.fullName))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db
-      .select({ n: count() })
-      .from(person)
-      .innerJoin(membership, eq(membership.personId, person.id))
-      .where(where),
-  ]);
-  return { rows: await decorate(rows, term), total: totals[0]?.n ?? 0, term };
+      .orderBy(asc(person.fullName)),
+    countPeople(where),
+  );
+  return { rows: await toDirectoryEntries(rows, term), total, term };
 }
 
-export interface InternalCommittee {
-  id: string;
-  slug: string;
-  name: string;
-  logoKey: string | null;
-  presentation: string | null;
-  contactUrl: string | null;
+export interface InternalCommittee extends PublicCommittee {
   memberCount: number;
 }
 
@@ -217,24 +168,17 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
   const term = await getCurrentTerm();
   const [rows, counts] = await Promise.all([
     db
-      .select({
-        id: committee.id,
-        slug: committee.slug,
-        name: committee.name,
-        logoKey: committee.logoKey,
-        presentation: committee.presentation,
-        contactUrl: committee.contactUrl,
-      })
+      .select(publicCommitteeColumns)
       .from(committee)
-      .where(inArray(committee.status, ["ACTIVE", "ON_TRIAL"]))
+      .where(inArray(committee.status, LIVE_COMMITTEE_STATUSES))
       .orderBy(asc(committee.name)),
     term
       ? db
           .select({ committeeId: committeeMembership.committeeId, n: count() })
           .from(committeeMembership)
-          .where(and(eq(committeeMembership.termId, term.id), isNull(committeeMembership.leftAt)))
+          .where(liveCommitteeMembershipIn(term.id))
           .groupBy(committeeMembership.committeeId)
-      : Promise.resolve([]),
+      : [],
   ]);
   const countById = new Map(counts.map((row) => [row.committeeId, row.n]));
   return rows.map((row) => ({ ...row, memberCount: countById.get(row.id) ?? 0 }));
@@ -246,7 +190,7 @@ export interface RosterMember {
   preferredName: string | null;
   photoAssetId: string | null;
   status: MembershipStatus;
-  /** Cargo principal derivado; `roles` trae todos los vivos con codirección (ADR-058). */
+  /** Cargo principal derivado; `roles` trae todos los vivos con codirección. */
   roleCode: string;
   roleLabel: string;
   isLeadership: boolean;
@@ -263,16 +207,9 @@ export interface InternalRoster {
 export async function listInternalRoster(slug: string): Promise<InternalRoster | null> {
   const db = getDb();
   const [found] = await db
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      logoKey: committee.logoKey,
-      presentation: committee.presentation,
-      contactUrl: committee.contactUrl,
-    })
+    .select(publicCommitteeColumns)
     .from(committee)
-    .where(and(eq(committee.slug, slug), inArray(committee.status, ["ACTIVE", "ON_TRIAL"])))
+    .where(and(eq(committee.slug, slug), inArray(committee.status, LIVE_COMMITTEE_STATUSES)))
     .limit(1);
   if (!found) {
     return null;
@@ -284,7 +221,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
   const rows = await db
     .select({
       ...baseColumns,
-      membershipId: committeeMembership.id,
+      id: committeeMembership.id,
       photoAllowed: liveConsentExists("DIRECTORY_PHOTO"),
       roleCode: committeeMembership.roleCode,
       roleLabel: committeeRole.label,
@@ -296,45 +233,34 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
     .where(inRosterOf(found.id, term.id))
     .orderBy(asc(person.fullName));
-  const roles = await listLiveRolesByMembership(
-    db,
-    rows.map((row) => row.membershipId),
-  );
-  const members: RosterMember[] = rows
+  const members: RosterMember[] = (await withRoles(db, rows))
     .map((row) => ({
-      personId: row.personId,
-      fullName: row.fullName?.trim() ?? "",
-      preferredName: row.preferredName,
-      photoAssetId: row.photoAllowed ? row.photoAssetId : null,
-      status: row.status,
+      ...publicProfile(row),
       roleCode: row.roleCode,
       roleLabel: row.roleLabel,
       isLeadership: row.isLeadership,
-      roles: rolesOf(roles, row.membershipId),
+      roles: row.roles,
     }))
     .sort((a, b) => Number(b.isLeadership) - Number(a.isLeadership));
   return { committee: { ...found, memberCount: members.length }, term, members };
 }
 
 /**
- * Quién cuenta como miembro del roster interno de un comité en un término: pertenencia viva, persona
- * sin anonimizar y membresía en un estado del directorio. Pide las tablas `person` y `membership`.
+ * Pertenencia viva de alguien sin anonimizar y con un estado del directorio. La consulta que lo usa
+ * tiene que traer `person` y `membership`.
  */
 function inRosterOf(committeeId: string, termId: string) {
   return and(
     eq(committeeMembership.committeeId, committeeId),
-    eq(committeeMembership.termId, termId),
-    isNull(committeeMembership.leftAt),
+    liveCommitteeMembershipIn(termId),
     isNull(person.anonymizedAt),
     inArray(membership.status, DIRECTORY_STATUSES),
   );
 }
 
 /**
- * Si la persona está en el roster interno de ese comité en ese término, con la misma regla de
- * `listInternalRoster`. Es la pregunta de alcance de los comandos que operan sobre alguien desde su
- * comité (ADR-122 regla 2): se hace con el ejecutor del comando, dentro de su transacción, y no con
- * lo que declare quien llama.
+ * La pregunta de alcance de los comandos que operan sobre alguien desde su comité (ADR-122): va con
+ * el ejecutor del comando, dentro de su transacción.
  */
 export async function isInInternalRoster(
   exec: Executor,

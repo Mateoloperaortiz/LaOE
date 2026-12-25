@@ -1,0 +1,204 @@
+import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { containsText, filterBy, resembles } from "@/db/filters";
+import { countOf, type Page, type PageRequest, readPage } from "@/db/rows";
+import type { Executor } from "@/db/tx";
+import { checkIn, occasion } from "../schema";
+import { approvedCompleteAttendanceCondition } from "./attendance-query";
+import { OCCASION_STATUSES, type OccasionStatus } from "./occasion-pure";
+
+// Las lecturas cruzadas (término, comités, ediciones) se resuelven fuera de la transacción: aquí solo
+// se tocan tablas propias.
+
+export type OccasionRow = typeof occasion.$inferSelect;
+
+interface OccasionListParams extends PageRequest {
+  q: string;
+  termId?: string | undefined;
+  kind?: string | undefined;
+  status?: string | undefined;
+  committeeId?: string | undefined;
+  /** Por defecto de la más reciente a la más vieja; "asc" para agendas (tablero del admin). */
+  order?: "asc" | "desc" | undefined;
+}
+
+export interface OccasionListRow extends OccasionRow {
+  approvedCount: number;
+}
+
+const approvedCount = countOf(
+  checkIn,
+  and(eq(checkIn.occasionId, occasion.id), approvedCompleteAttendanceCondition()),
+);
+
+function listConditions(params: OccasionListParams) {
+  return and(
+    containsText(params.q, occasion.title),
+    filterBy(occasion.termId, params.termId),
+    filterBy(occasion.kind, params.kind),
+    filterBy(occasion.status, params.status),
+    filterBy(occasion.committeeId, params.committeeId),
+  );
+}
+
+export async function listOccasions(params: OccasionListParams): Promise<Page<OccasionListRow>> {
+  const where = listConditions(params);
+  const db = getDb();
+  const { rows, total } = await readPage(
+    params,
+    db
+      .select({ row: occasion, approvedCount })
+      .from(occasion)
+      .where(where)
+      .orderBy(params.order === "asc" ? asc(occasion.startsAt) : desc(occasion.startsAt)),
+    db.$count(occasion, where),
+  );
+  return {
+    rows: rows.map((item) => ({ ...item.row, approvedCount: item.approvedCount })),
+    total,
+  };
+}
+
+export async function getOccasion(
+  id: string,
+  exec: Executor = getDb(),
+): Promise<OccasionListRow | null> {
+  const [item] = await exec
+    .select({ row: occasion, approvedCount })
+    .from(occasion)
+    .where(eq(occasion.id, id))
+    .limit(1);
+  return item ? { ...item.row, approvedCount: item.approvedCount } : null;
+}
+
+export async function getOccasionByPublicId(publicId: string): Promise<OccasionRow | null> {
+  const [row] = await getDb()
+    .select()
+    .from(occasion)
+    .where(eq(occasion.publicId, publicId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** De la más reciente a la más vieja. */
+export async function listOccasionsForTerm(
+  termId: string,
+  statuses: readonly OccasionStatus[] = OCCASION_STATUSES,
+  exec: Executor = getDb(),
+): Promise<OccasionRow[]> {
+  return exec
+    .select()
+    .from(occasion)
+    .where(and(eq(occasion.termId, termId), inArray(occasion.status, [...statuses])))
+    .orderBy(desc(occasion.startsAt));
+}
+
+interface CalendarOccasion {
+  id: string;
+  title: string;
+  kind: OccasionRow["kind"];
+  status: OccasionStatus;
+  startsAt: Date;
+  endsAt: Date | null;
+  committeeId: string | null;
+}
+
+/**
+ * Sin las canceladas, para el Calendario y el Panorama de la Operación (ADR-169). Quien la llama
+ * recorta por alcance.
+ */
+export async function listOccasionsBetween(from: Date, to: Date): Promise<CalendarOccasion[]> {
+  return getDb()
+    .select({
+      id: occasion.id,
+      title: occasion.title,
+      kind: occasion.kind,
+      status: occasion.status,
+      startsAt: occasion.startsAt,
+      endsAt: occasion.endsAt,
+      committeeId: occasion.committeeId,
+    })
+    .from(occasion)
+    .where(
+      and(
+        gte(occasion.startsAt, from),
+        lt(occasion.startsAt, to),
+        ne(occasion.status, "CANCELLED"),
+      ),
+    )
+    .orderBy(asc(occasion.startsAt));
+}
+
+export async function countOpenOccasions(
+  termId: string,
+  exec: Executor = getDb(),
+): Promise<number> {
+  return exec.$count(occasion, and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")));
+}
+
+interface OccasionRef {
+  id: string;
+  title: string;
+  startsAt: Date;
+  status: OccasionStatus;
+}
+
+const occasionRefColumns = {
+  id: occasion.id,
+  title: occasion.title,
+  startsAt: occasion.startsAt,
+  status: occasion.status,
+};
+
+export async function searchOccasions(q: string): Promise<OccasionRef[]> {
+  return getDb()
+    .select(occasionRefColumns)
+    .from(occasion)
+    .where(resembles(occasion.title, q))
+    .orderBy(sql`similarity(${occasion.title}, ${q}) desc`, asc(occasion.startsAt))
+    .limit(8);
+}
+
+/** Ocasiones abiertas del término cuya ventana no venció, de la más próxima a la más lejana (agenda de Mi OE). */
+export async function listMemberAgenda(
+  termId: string,
+  now = new Date(),
+  limit = 6,
+): Promise<OccasionRow[]> {
+  return getDb()
+    .select()
+    .from(occasion)
+    .where(
+      and(
+        eq(occasion.termId, termId),
+        eq(occasion.status, "OPEN"),
+        sql`${occasion.checkInClosesAt} > ${now}`,
+      ),
+    )
+    .orderBy(asc(occasion.startsAt))
+    .limit(limit);
+}
+
+export async function getOccasionsByIds(ids: string[]): Promise<Map<string, OccasionRow>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await getDb().select().from(occasion).where(inArray(occasion.id, ids));
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** Sin los cancelados (ADR-197). */
+export async function listAthleticMatches(from: Date, to: Date): Promise<OccasionRef[]> {
+  return getDb()
+    .select(occasionRefColumns)
+    .from(occasion)
+    .where(
+      and(
+        eq(occasion.category, "ATHLETIC_MATCH"),
+        gte(occasion.startsAt, from),
+        lt(occasion.startsAt, to),
+        ne(occasion.status, "CANCELLED"),
+      ),
+    )
+    .orderBy(asc(occasion.startsAt));
+}

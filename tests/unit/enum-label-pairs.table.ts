@@ -1,9 +1,22 @@
-// La tabla de tests/unit/enum-label-pairs.test.ts: cada par de un orden de valores (un enum, o la
-// tupla que hace sus veces) y una lista del catálogo de textos que el código empareja por posición
-// (DT-011, ADR-126 regla 1). `positions` dice qué posición LITERAL de la lista lee hoy cada valor.
-// No se compara ninguna redacción: un texto de docs/14-copy-y-textos.md cambia sin tocar esta tabla.
+// Cada par de un orden de valores y la lista del catálogo que el código empareja por posición
+// (ADR-126). `positions` es la posición literal que lee cada valor: cambiar una redacción de
+// docs/14-copy-y-textos.md no toca esta tabla.
+import { CALENDAR_LAYERS } from "@/app/_lib/calendar-grid";
+import { CHALLENGE_FILTER_KEYS } from "@/app/_lib/challenge-filters";
+import { STOP_STATES } from "@/app/_lib/permanence-stops";
+import { POINT_BOARDS, POINT_PATHS } from "@/app/_lib/point-routes";
+import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
+import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
+import { TODO_KINDS } from "@/app/_lib/todo-items";
+import { APPROVAL_KINDS } from "@/app/admin/_kit/approval-kinds";
+import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
-import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/etiquetas";
+import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
+import { MACROEVENT_TABS } from "@/app/admin/macroeventos/[slug]/_ui/tabs";
+import { TABS } from "@/app/admin/personas/[id]/_ui/person-tabs";
+import { TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/TimelineTab";
+import { AREAS } from "@/app/admin/the-games/[id]/areas";
+import { boardApprovalStatus } from "@/db/enums";
 import {
   campaignStatusLabel,
   channelLabel,
@@ -17,11 +30,20 @@ import {
   RECIPIENT_STATUSES,
   SKIP_REASONS,
 } from "@/modules/comms/domain/campaigns";
+import { INBOX_FILTER_KEYS } from "@/modules/comms/domain/inbox";
+import { messageChannel, messageKind, messageStatus } from "@/modules/comms/schema";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
-import { powerName } from "@/modules/competition/domain/powers";
-import { POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
-import { SCHEDULE_ISSUE_KINDS } from "@/modules/competition/domain/schedule-pure";
-import { COMPETITION_STATUSES } from "@/modules/competition/domain/setup";
+import { COMPETITION_STATUSES } from "@/modules/competition/domain/competition-status-pure";
+import { EXTRA_KINDS } from "@/modules/competition/domain/extras";
+import { powerName } from "@/modules/competition/domain/labels";
+import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
+import { RUBRIC_LEVELS } from "@/modules/competition/domain/rubric-pure";
+import {
+  ROTATION_STATUSES,
+  SCHEDULE_ISSUE_KINDS,
+} from "@/modules/competition/domain/schedule-pure";
+import { BASE_KINDS } from "@/modules/competition/domain/scoring-pure";
+import { ANNOUNCEMENT_LEVELS } from "@/modules/competition/domain/showcase-pure";
 import { STAFF_SHEET_ROLES } from "@/modules/competition/domain/staff-import-pure";
 import { DOCUMENT_KINDS } from "@/modules/content/domain/documents-pure";
 import {
@@ -29,6 +51,7 @@ import {
   CALL_SELECTIONS,
   CALL_STATUSES,
 } from "@/modules/crm/domain/calls-pure";
+import { OPPORTUNITY_AUDIENCES, OPPORTUNITY_KINDS } from "@/modules/crm/domain/opportunities";
 import { ORGANIZATION_KINDS } from "@/modules/crm/domain/organizations";
 import { PIPELINE_KINDS } from "@/modules/crm/domain/pipelines-pure";
 import { awardLabel, OE_AWARDS } from "@/modules/crm/domain/recognitions";
@@ -36,18 +59,41 @@ import {
   excuseCauseLabel,
   requestKindLabel,
   requestStatusLabel,
-} from "@/modules/crm/domain/requests";
-import { EXCUSE_CAUSES, REQUEST_KINDS, REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
-import { approvalStatusLabel } from "@/modules/finance/domain/approvals";
+} from "@/modules/crm/domain/request-reads";
 import {
-  APPROVAL_STATUSES,
-  APPROVERS,
+  EXCUSE_CAUSES,
+  REQUEST_KINDS,
+  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
+} from "@/modules/crm/domain/requests-pure";
+import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
+import { APPROVERS } from "@/modules/finance/domain/budget-pure";
+import {
   BUDGET_KINDS,
   BUDGET_STATUSES,
-} from "@/modules/finance/domain/budget-pure";
-import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budgets";
+  budgetKindLabel,
+  budgetStatusLabel,
+} from "@/modules/finance/domain/budget-reads";
+import {
+  EVENT_APPROVAL_STATUSES,
+  eventApprovalStatusLabel,
+  RISK_LEVELS,
+  riskLevelLabel,
+} from "@/modules/finance/domain/event-approvals";
+import {
+  QUOTE_FEEDBACK,
+  QUOTE_REVIEWERS,
+  QUOTE_STATES,
+  SUPPLIER_ASPECTS,
+  SUPPLIER_EXPERIENCES,
+} from "@/modules/finance/domain/quote-rules";
+import { budgetApprovalCancellation, CONTRACT_FILE_SLOTS } from "@/modules/finance/schema";
 import { FIELD_TYPES } from "@/modules/forms/domain/pure";
+import { PERMISSION_CODES } from "@/modules/identity/domain/permissions";
+import { LOAN_PURPOSES } from "@/modules/inventory/domain/types";
+import { inventoryIncidentStatus, spaceBookingRelease } from "@/modules/inventory/schema";
 import { occasionStatusCell } from "@/modules/participation/admin";
+import { ASSEMBLY_POLL_STATUSES } from "@/modules/participation/domain/assembly-polls";
 import {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
@@ -56,6 +102,8 @@ import {
 } from "@/modules/participation/domain/check-in-pure";
 import { checkInStatusLabel } from "@/modules/participation/domain/check-in-transition";
 import { VIABILITY_ALERTS } from "@/modules/participation/domain/committee-viability-pure";
+import { COLLECTIVE_GOAL_METRICS } from "@/modules/participation/domain/goals";
+import { LEAGUE_TIERS } from "@/modules/participation/domain/league-pure";
 import { POINT_ENTRY_KINDS } from "@/modules/participation/domain/ledger-pure";
 import {
   ASSEMBLY_KINDS,
@@ -67,17 +115,24 @@ import {
   BADGE_FAMILIES,
   BOOSTER_KINDS,
   BOOSTER_STATES,
+  CHALLENGE_AUDIENCES,
   CHALLENGE_KINDS,
+  CHALLENGE_STATES,
+  MEMBER_CHALLENGE_STATES,
 } from "@/modules/participation/gamification-types";
 import {
   challengeParticipationStatus,
   occasionApproval,
   reconciliationStatus,
   rewardStatus,
+  sportScoreMode,
 } from "@/modules/participation/schema";
 import { SUDOKU_DIFFICULTIES } from "@/modules/participation/sudoku-engine";
-import { statusLabel as memberStatusLabel, stageLabel } from "@/modules/people/admin";
-import { APPOINTMENT_KINDS, appointmentLabel } from "@/modules/people/domain/appointments";
+import { WORDLE_LETTER_STATES } from "@/modules/participation/wordle-rules";
+import { stageLabel } from "@/modules/people/admin";
+import { MEMBERSHIP_STATUSES, membershipStatusLabel } from "@/modules/people/domain/access-pure";
+import { APPOINTMENT_KINDS } from "@/modules/people/domain/appointment-kinds";
+import { appointmentLabel } from "@/modules/people/domain/appointments";
 import { COMMITTEE_AREA_KEYS, COMMITTEE_CAPABILITIES } from "@/modules/people/domain/capabilities";
 import { CONSENT_PURPOSES } from "@/modules/people/domain/consents";
 import { INHABILITY_CODES, inhabilityLabels } from "@/modules/people/domain/inhabilities-pure";
@@ -86,10 +141,22 @@ import {
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
 } from "@/modules/people/domain/macroevent-governance-pure";
-import { SANCTION_KINDS } from "@/modules/people/domain/sanction-pure";
+import { MEMBERSHIP_END_REASONS } from "@/modules/people/domain/membership";
+import { PERSON_STAGES } from "@/modules/people/domain/persons";
+import { SANCTION_KINDS, SANCTION_STATES } from "@/modules/people/domain/sanction-pure";
 import { sanctionKindLabel } from "@/modules/people/domain/sanctions";
+import { SEGMENT_CONSENTS, SEGMENT_ENTRIES } from "@/modules/people/domain/segments";
+import { BOARD_COMMITTEE_STATES } from "@/modules/permanence/domain/board-composition";
 import { CLOSING_FILTERS } from "@/modules/permanence/domain/closing";
 import { COMPLIANCE_FILTERS } from "@/modules/permanence/domain/compliance";
+import { FOLLOW_UP_KINDS } from "@/modules/permanence/domain/follow-up-pure";
+import {
+  complianceLabel,
+  conditionLabel,
+  decisionLabel,
+  evaluationLabel,
+  groupKindLabel,
+} from "@/modules/permanence/domain/labels";
 import {
   APPLIES_TO,
   COMMITTEE_FILTERS,
@@ -98,24 +165,45 @@ import {
   NEW_MEMBERS_FILTERS,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence/domain/params";
-import { COMPLIANCE_STATES } from "@/modules/permanence/domain/snapshot-pure";
+import {
+  COMPLIANCE_STATES,
+  CONDITIONS,
+  DECISION_KINDS,
+  EVALUATIONS,
+} from "@/modules/permanence/domain/permanence-types";
 import { TEAM_AREA_CODES, teamAreaLabel } from "@/modules/permanence/domain/team-areas";
+import { marketStatusLabel, ticketStatusLabel } from "@/modules/predictions/domain/predictions";
+import {
+  PREDICTION_MARKET_STATUSES,
+  PREDICTION_TICKET_STATUSES,
+} from "@/modules/predictions/domain/predictions-pure";
+import { IMPORT_JOB_STATUSES } from "@/modules/system";
+import { MAIL_PROVIDERS, QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { tLabels, type tList } from "@/shared/copy";
+import { IMAGE_REJECTIONS } from "@/shared/lib/image-decoder";
 
 const LABELS = {
   appointment: (value) => appointmentLabel({ kind: value as never, title: null }),
   area: (value) => areaLabel(value as never),
-  approvalStatus: (value) => approvalStatusLabel(value as never),
+  approvalStatus: (value) => eventApprovalStatusLabel(value as never),
+  riskLevel: (value) => riskLevelLabel(value as never),
+  predictionMarketStatus: (value) => marketStatusLabel(value as never),
+  predictionTicketStatus: (value) => ticketStatusLabel(value as never),
   award: (value) => awardLabel(value),
   budgetKind: (value) => budgetKindLabel(value as never),
   budgetStatus: (value) => budgetStatusLabel(value as never),
   campaignStatus: (value) => campaignStatusLabel(value),
   channel: (value) => channelLabel(value),
   checkInStatus: (value) => checkInStatusLabel(value as never),
+  compliance: (value) => complianceLabel(value as never),
+  condition: (value) => conditionLabel(value as never),
+  decision: (value) => decisionLabel(value as never),
+  evaluation: (value) => evaluationLabel(value as never),
   excuseCause: (value) => excuseCauseLabel(value),
+  groupKind: (value) => groupKindLabel(value as never),
   inhability: (value) =>
     inhabilityLabels([value as never], tLabels("T-2281", INHABILITY_CODES))[0] ?? "",
-  memberStatus: (value) => memberStatusLabel(value),
+  memberStatus: (value) => membershipStatusLabel(value as never),
   messageKind: (value) => kindLabel(value),
   messageStatus: (value) => messageStatusLabel(value),
   occasionStatus: (value) => occasionStatusCell(value as never).text,
@@ -125,14 +213,13 @@ const LABELS = {
   requestKind: (value) => requestKindLabel(value as never),
   requestStatus: (value) => requestStatusLabel(value as never),
   sanctionKind: (value) => sanctionKindLabel(value as never),
-  stage: (value) => stageLabel(value),
+  stage: (value) => stageLabel(value as never),
   teamArea: (value) => teamAreaLabel(value),
 } satisfies Record<string, (value: string) => string>;
 
 type ListCode = Parameters<typeof tList>[0];
 
 export type LabelPair = {
-  /** La lista del catálogo de textos. */
   code: ListCode;
   /** Cómo se llama el orden en el código, para leer el título de la prueba. */
   order: string;
@@ -146,8 +233,7 @@ export type LabelPair = {
   copies?: readonly string[];
 };
 
-/** Los pares uno a uno que salen de las expresiones de la spec #242 (indexOf en el subíndice,
- * recorrido por índice de una constante en mayúsculas, índice en constante y `zip`). */
+/** Los pares uno a uno: la lista trae una pieza por cada valor del orden. */
 export const PAIRS: readonly LabelPair[] = [
   {
     code: "T-085",
@@ -165,12 +251,15 @@ export const PAIRS: readonly LabelPair[] = [
       PANAL: 9,
       PRESENCE_STREAK: 10,
       COLOR: 11,
+      PREDICTION_STAKE: 12,
+      PREDICTION_PAYOUT: 13,
+      PREDICTION_REFUND: 14,
     },
     canonical: POINT_ENTRY_KINDS,
   },
   {
     code: "T-133",
-    order: "SECCIONES",
+    order: "SETTINGS_SECTIONS",
     positions: {
       "mis-datos": 0,
       notificaciones: 1,
@@ -179,38 +268,33 @@ export const PAIRS: readonly LabelPair[] = [
       consentimientos: 4,
       privacidad: 5,
     },
-    copies: ["src/app/app/ajustes/page.tsx"],
+    canonical: SETTINGS_SECTIONS,
   },
   {
     code: "T-289",
     order: "PERMISSION_CODES",
     positions: { ADMIN: 0, COMMITTEE_LEADER: 1, BOARD: 2 },
-    copies: ["src/modules/crm/jobs.ts"],
+    canonical: PERMISSION_CODES,
   },
   {
     code: "T-381",
-    order: "STATUS_CODES",
+    order: "MEMBERSHIP_STATUSES",
     positions: { ACTIVE: 0, ON_LEAVE: 1, HONORARY: 2, INACTIVE: 3 },
     label: LABELS.memberStatus,
-    copies: [
-      "src/modules/people/admin.ts",
-      "src/modules/permanence/components/Desglose.tsx",
-      "src/app/app/_ui/PersonaTarjeta.tsx",
-      "src/modules/crm/jobs.ts",
-    ],
+    canonical: MEMBERSHIP_STATUSES,
   },
   {
     code: "T-394",
     order: "DOCUMENT_KINDS",
-    positions: { ESTATUTOS: 0, REGLAMENTO: 1, ACTA: 2, OTRO: 3 },
+    positions: { ESTATUTOS: 0, REGLAMENTO: 1, ACTA: 2, OTRO: 3, PROTOCOLO_CRISIS: 4 },
     canonical: DOCUMENT_KINDS,
   },
   {
     code: "T-429",
-    order: "STAGE_CODES",
+    order: "PERSON_STAGES",
     positions: { PROSPECT: 0, APPLICANT: 1, MEMBER: 2, ALUMNI: 3 },
     label: LABELS.stage,
-    copies: ["src/modules/people/admin.ts"],
+    canonical: PERSON_STAGES,
   },
   {
     code: "T-432",
@@ -231,7 +315,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-436",
-    order: "END_REASONS",
+    order: "MEMBERSHIP_END_REASONS",
     positions: {
       GRADUATION: 0,
       RESIGNATION: 1,
@@ -240,7 +324,7 @@ export const PAIRS: readonly LabelPair[] = [
       STUDENT_STATUS_LOST: 4,
       OTHER: 5,
     },
-    canonical: END_REASONS,
+    canonical: MEMBERSHIP_END_REASONS,
   },
   {
     code: "T-444",
@@ -262,15 +346,15 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-469",
-    order: "ENTRY_CODES",
+    order: "SEGMENT_ENTRIES",
     positions: { ANY: 0, NEW: 1, VETERAN: 2 },
-    copies: ["src/modules/people/admin.ts"],
+    canonical: SEGMENT_ENTRIES,
   },
   {
     code: "T-470",
-    order: "CONSENT_CODES",
+    order: "SEGMENT_CONSENTS",
     positions: { ANY: 0, COMMS_YES: 1, COMMS_NO: 2, PHOTO_YES: 3, MEMORIAL_YES: 4 },
-    copies: ["src/modules/people/admin.ts"],
+    canonical: SEGMENT_CONSENTS,
   },
   {
     code: "T-516",
@@ -310,7 +394,6 @@ export const PAIRS: readonly LabelPair[] = [
     order: "OCCASION_KINDS",
     positions: { ACTIVITY: 0, ASSEMBLY: 1, EDITION_SESSION: 2 },
     canonical: OCCASION_KINDS,
-    copies: ["src/app/admin/permanencia/_ui/reglas.ts"],
   },
   {
     code: "T-565",
@@ -399,46 +482,35 @@ export const PAIRS: readonly LabelPair[] = [
       NEW_MEMBER_TASK: 5,
     },
     canonical: WORK_GROUP_KINDS,
+    label: LABELS.groupKind,
   },
   {
     code: "T-750",
     order: "EVALUATIONS",
     positions: { PENDING: 0, GOOD: 1, INSUFFICIENT: 2 },
-    copies: [
-      "src/modules/permanence/components/Desglose.tsx",
-      "src/modules/permanence/components/TeamParticipations.tsx",
-      "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      "src/app/admin/permanencia/evaluaciones/page.tsx",
-      "src/app/admin/permanencia/grupos/[id]/page.tsx",
-    ],
+    canonical: EVALUATIONS,
+    label: LABELS.evaluation,
   },
   {
     code: "T-791",
-    order: "STATES",
+    order: "COMPLIANCE_STATES",
     positions: { EN_CAMINO: 0, EN_RIESGO: 1, NO_ALCANZA: 2, CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
     canonical: COMPLIANCE_STATES,
-    copies: ["src/modules/permanence/domain/snapshot-pure.ts"],
+    label: LABELS.compliance,
   },
   {
     code: "T-792",
     order: "CONDITIONS",
     positions: { ACTIVE: 0, NEW: 1, PROBATION: 2, TRANSFER: 3 },
-    copies: [
-      "src/modules/permanence/components/Desglose.tsx",
-      "src/modules/permanence/admin.ts",
-      "src/app/admin/permanencia/cumplimiento/page.tsx",
-      "src/app/admin/comites/[slug]/permanencia/page.tsx",
-    ],
+    canonical: CONDITIONS,
+    label: LABELS.condition,
   },
   {
     code: "T-802",
-    order: "DECISIONS",
+    order: "DECISION_KINDS",
     positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2, EXIT_OE: 3 },
-    copies: [
-      "src/app/admin/permanencia/cierre/page.tsx",
-      "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
-      "src/modules/crm/jobs.ts",
-    ],
+    canonical: DECISION_KINDS,
+    label: LABELS.decision,
   },
   {
     code: "T-876",
@@ -502,9 +574,9 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-1047",
-    order: "STAGE_CODES",
+    order: "PERSON_STAGES",
     positions: { PROSPECT: 0, APPLICANT: 1, MEMBER: 2, ALUMNI: 3 },
-    copies: ["src/modules/crm/jobs.ts"],
+    canonical: PERSON_STAGES,
   },
   {
     code: "T-1127",
@@ -527,14 +599,14 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-1145",
-    order: "CHANNELS",
+    order: "messageChannel.enumValues",
     positions: { EMAIL: 0, PUSH: 1 },
     label: LABELS.channel,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageChannel.enumValues,
   },
   {
     code: "T-1146",
-    order: "MESSAGE_KINDS",
+    order: "messageKind.enumValues",
     positions: {
       TRANSACTIONAL: 0,
       ANNOUNCEMENT: 1,
@@ -546,14 +618,14 @@ export const PAIRS: readonly LabelPair[] = [
       GAMER_STREAK: 7,
     },
     label: LABELS.messageKind,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageKind.enumValues,
   },
   {
     code: "T-1147",
-    order: "STATUSES",
+    order: "messageStatus.enumValues",
     positions: { SENT: 0, FAILED: 1 },
     label: LABELS.messageStatus,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: messageStatus.enumValues,
   },
   {
     code: "T-1150",
@@ -579,7 +651,7 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2202",
-    order: "BUDGET_STATUSES",
+    order: "budgetStatus.enumValues",
     positions: { DRAFT: 0, OPEN: 1, CLOSED: 2 },
     canonical: BUDGET_STATUSES,
     label: LABELS.budgetStatus,
@@ -616,8 +688,8 @@ export const PAIRS: readonly LabelPair[] = [
   {
     code: "T-2243",
     order: "SANCTION_STATES",
-    positions: { LIVE: 0, EXPIRED: 1, REVOKED: 2 },
-    copies: ["src/modules/people/domain/sanctions.ts"],
+    positions: { LIVE: 0, EXPIRED: 1, REVOKED: 2, PENDING: 3, REJECTED: 4 },
+    canonical: SANCTION_STATES,
   },
   {
     code: "T-2264",
@@ -652,16 +724,16 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2286",
-    order: "BUDGET_KINDS",
+    order: "budgetKind.enumValues",
     positions: { ORDINARY: 0, EXTRAORDINARY: 1 },
     canonical: BUDGET_KINDS,
     label: LABELS.budgetKind,
   },
   {
     code: "T-2300",
-    order: "APPROVAL_STATUSES",
-    positions: { PENDING: 0, APPROVED: 1, REJECTED: 2 },
-    canonical: APPROVAL_STATUSES,
+    order: "eventApprovalStatus.enumValues",
+    positions: { PENDING: 0, APPROVED: 1, REJECTED: 2, RETURNED: 3 },
+    canonical: EVENT_APPROVAL_STATUSES,
     label: LABELS.approvalStatus,
   },
   {
@@ -723,16 +795,13 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2410",
     order: "MEMBER_CHALLENGE_STATES",
     positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    copies: [
-      "src/app/admin/gamificacion/revision/page.tsx",
-      "src/app/admin/gamificacion/retos/[id]/page.tsx",
-    ],
+    canonical: MEMBER_CHALLENGE_STATES,
   },
   {
     code: "T-2411",
-    order: "AUDIENCES",
+    order: "CHALLENGE_AUDIENCES",
     positions: { ALL: 0, NEW: 1, VETERAN: 2, COMMITTEES: 3 },
-    copies: ["src/modules/participation/components/ChallengeEditor.tsx"],
+    canonical: CHALLENGE_AUDIENCES,
   },
   {
     code: "T-2451",
@@ -756,7 +825,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2511",
     order: "CHALLENGE_STATES",
     positions: { DRAFT: 0, SCHEDULED: 1, OPEN: 2, CLOSED: 3, CANCELLED: 4 },
-    copies: ["src/app/admin/gamificacion/retos/page.tsx"],
+    canonical: CHALLENGE_STATES,
   },
   {
     code: "T-2559",
@@ -793,13 +862,13 @@ export const PAIRS: readonly LabelPair[] = [
       poderes: 10,
       seguimiento: 11,
     },
-    copies: ["src/app/admin/the-games/[id]/page.tsx"],
+    canonical: AREAS,
   },
   {
     code: "T-2834",
-    order: "ROUND_STATUSES",
+    order: "ROTATION_STATUSES",
     positions: { PENDING: 0, ACTIVE: 1, CLOSED: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    canonical: ROTATION_STATUSES,
   },
   {
     code: "T-2841",
@@ -821,13 +890,13 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2851",
     order: "STANDING_SCOPES",
     positions: { overall: 0, day1: 1, day2: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    copies: ["src/app/admin/the-games/[id]/_ui/Standings.tsx"],
   },
   {
     code: "T-2860",
     order: "ANNOUNCEMENT_LEVELS",
     positions: { INFO: 0, WARNING: 1, URGENT: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Community.tsx"],
+    canonical: ANNOUNCEMENT_LEVELS,
   },
   {
     code: "T-2867",
@@ -837,9 +906,9 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2895",
-    order: "LEVEL_ORDER",
+    order: "RUBRIC_LEVELS",
     positions: { EXCELLENT: 0, GOOD: 1, FAIR: 2, TO_IMPROVE: 3 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    canonical: RUBRIC_LEVELS,
   },
   {
     code: "T-3040",
@@ -858,7 +927,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-3046",
     order: "GRANT_STATES",
     positions: { ASSIGNED: 0, DELIVERED: 1, USED: 2, EXPIRED: 3, VOIDED: 4 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Powers.tsx"],
+    canonical: GRANT_STATES,
   },
   {
     code: "T-3047",
@@ -877,14 +946,14 @@ export const PAIRS: readonly LabelPair[] = [
     order: "QUOTA_REASONS",
     positions: { BURST: 0, DAILY: 1, MONTHLY: 2 },
     label: LABELS.quotaReason,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: QUOTA_REASONS,
   },
   {
     code: "T-3226",
-    order: "QUOTA_PROVIDERS",
+    order: "MAIL_PROVIDERS",
     positions: { console: 0, resend: 1, ses: 2 },
     label: LABELS.quotaProvider,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: MAIL_PROVIDERS,
   },
   {
     code: "T-3266",
@@ -898,11 +967,250 @@ export const PAIRS: readonly LabelPair[] = [
     positions: { RESERVED: 0, GRANTED: 1, RELEASED: 2, REVERSED: 3 },
     canonical: rewardStatus.enumValues,
   },
-];
-
-/** Recorridos por índice que las expresiones de la spec no ven: el orden está escrito en el sitio,
- * llega por parámetro o el recorrido no llama `index` a su índice. */
-export const UNSEEN_PAIRS: readonly LabelPair[] = [
+  {
+    code: "T-5563",
+    order: "BRAND_STATUSES",
+    positions: { PENDING: 0, IN_PROGRESS: 1, DELIVERED: 2, CONFIRMED: 3 },
+    canonical: BRAND_STATUSES,
+  },
+  {
+    code: "T-5564",
+    order: "BRAND_UPDATES",
+    positions: { NOTE: 0, START: 1, DELIVER: 2, CONFIRM: 3, REQUEST_CHANGES: 4 },
+    canonical: BRAND_UPDATES,
+  },
+  {
+    code: "T-5046",
+    order: "DESK_SECTIONS",
+    positions: {
+      tasks: 0,
+      avales: 1,
+      requests: 2,
+      excuses: 3,
+      reviews: 4,
+      evaluations: 5,
+      inventory: 6,
+      alerts: 7,
+    },
+    canonical: DESK_SECTIONS,
+  },
+  {
+    code: "T-5051",
+    order: "DESK_DATE_KINDS",
+    positions: { due: 0, overdue: 1, arrived: 2 },
+    canonical: DESK_DATE_KINDS,
+  },
+  {
+    code: "T-4886",
+    order: "INBOX_FILTER_KEYS",
+    positions: { cartelera: 0, recordatorios: 1, juegos: 2, puntos: 3, tramites: 4, campanas: 5 },
+    canonical: INBOX_FILTER_KEYS,
+  },
+  {
+    code: "T-4403",
+    order: "INVENTORY_INCIDENT_STATUSES",
+    positions: { OPEN: 0, RESOLVED: 1, REFERRED: 2 },
+    canonical: inventoryIncidentStatus.enumValues,
+  },
+  {
+    code: "T-5064",
+    order: "INVENTORY_TABS",
+    positions: { materiales: 0, logistica: 1, prestamos: 2, novedades: 3, etiquetas: 4 },
+    canonical: INVENTORY_TABS,
+  },
+  {
+    code: "T-5080",
+    order: "BOARD_COMMITTEE_STATES",
+    positions: { OK: 0, MISSING: 1, NO_LEADER: 2, OTHER_LEADER: 3 },
+    canonical: BOARD_COMMITTEE_STATES,
+  },
+  {
+    code: "T-5084",
+    order: "APPROVAL_KINDS",
+    positions: {
+      EVENT: 0,
+      SANCTION: 1,
+      CANDIDACY: 2,
+      TRANSFER: 3,
+      EXTRAORDINARY: 4,
+      PURCHASE: 5,
+      CONTRACT: 6,
+      CREATIVE: 7,
+      ORDINARY: 8,
+    },
+    canonical: APPROVAL_KINDS,
+  },
+  {
+    code: "T-5663",
+    order: "QUOTE_STATES",
+    positions: { PENDING: 0, CHANGES: 1, REVIEWED: 2 },
+    canonical: QUOTE_STATES,
+  },
+  {
+    code: "T-5664",
+    order: "QUOTE_REVIEWERS",
+    positions: { CAF: 0, VP_FINANCE: 1 },
+    canonical: QUOTE_REVIEWERS,
+  },
+  {
+    code: "T-5665",
+    order: "QUOTE_FEEDBACK",
+    positions: { REVIEWED: 0, CHANGES: 1 },
+    canonical: QUOTE_FEEDBACK,
+  },
+  {
+    code: "T-5666",
+    order: "SUPPLIER_ASPECTS",
+    positions: { DELIVERY: 0, QUALITY: 1, SERVICE: 2, VALUE: 3 },
+    canonical: SUPPLIER_ASPECTS,
+  },
+  {
+    code: "T-5667",
+    order: "SUPPLIER_EXPERIENCES",
+    positions: { RECOMMEND: 0, CAUTION: 1, NEUTRAL: 2 },
+    canonical: SUPPLIER_EXPERIENCES,
+  },
+  {
+    code: "T-5172",
+    order: "CONTRACT_FILE_SLOTS",
+    positions: { contract: 0, legal: 1, coordinator: 2 },
+    canonical: CONTRACT_FILE_SLOTS,
+  },
+  {
+    code: "T-5173",
+    order: "boardApprovalStatus.enumValues",
+    positions: { PENDING: 0, APPROVED: 1, REJECTED: 2 },
+    canonical: boardApprovalStatus.enumValues,
+  },
+  {
+    code: "T-5157",
+    order: "boardApprovalStatus.enumValues",
+    positions: { PENDING: 0, APPROVED: 1, REJECTED: 2 },
+    canonical: boardApprovalStatus.enumValues,
+  },
+  {
+    code: "T-5211",
+    order: "BUDGET_APPROVAL_CANCELLATIONS",
+    positions: { WITHDRAWN: 0, CANCELLED: 1, REVOKED: 2 },
+    canonical: budgetApprovalCancellation.enumValues,
+  },
+  {
+    code: "T-5206",
+    order: "SPACE_BOOKING_RELEASES",
+    positions: { WITHDRAWN: 0, CANCELLED: 1, REVOKED: 2 },
+    canonical: spaceBookingRelease.enumValues,
+  },
+  {
+    code: "T-5148",
+    order: "PREDICTION_MARKET_STATUSES",
+    positions: { DRAFT: 0, OPEN: 1, RESOLVED: 2, CANCELLED: 3 },
+    canonical: PREDICTION_MARKET_STATUSES,
+    label: LABELS.predictionMarketStatus,
+  },
+  {
+    code: "T-5151",
+    order: "PREDICTION_TICKET_STATUSES",
+    positions: { OPEN: 0, WON: 1, LOST: 2, REFUNDED: 3 },
+    canonical: PREDICTION_TICKET_STATUSES,
+    label: LABELS.predictionTicketStatus,
+  },
+  {
+    code: "T-5123",
+    order: "FOLLOW_UP_KINDS",
+    positions: {
+      CAP_PLAN: 0,
+      CAP_MEETING: 1,
+      EDITION_PLAN: 2,
+      EDITION_MEETING: 3,
+      EDITION_HANDOVER: 4,
+    },
+    canonical: FOLLOW_UP_KINDS,
+  },
+  {
+    code: "T-5102",
+    order: "eventRiskLevel.enumValues",
+    positions: { GREEN: 0, YELLOW: 1, RED: 2 },
+    canonical: RISK_LEVELS,
+    label: LABELS.riskLevel,
+  },
+  {
+    code: "T-4891",
+    order: "TODO_KINDS",
+    positions: {
+      evidence: 0,
+      availability: 1,
+      call: 2,
+      request: 3,
+      survey: 4,
+      vote: 5,
+      card: 6,
+      pickup: 7,
+      return: 8,
+    },
+    canonical: TODO_KINDS,
+  },
+  {
+    code: "T-4999",
+    order: "ASSEMBLY_POLL_STATUSES",
+    positions: { DRAFT: 0, OPEN: 1, CLOSED: 2 },
+    canonical: ASSEMBLY_POLL_STATUSES,
+  },
+  {
+    code: "T-4977",
+    order: "COLLECTIVE_GOAL_METRICS",
+    positions: { CHECKINS: 0, CHALLENGES: 1, GAMES: 2 },
+    canonical: COLLECTIVE_GOAL_METRICS,
+  },
+  {
+    code: "T-4983",
+    order: "LEAGUE_TIERS",
+    positions: { BRONCE: 0, PLATA: 1, ORO: 2, DIAMANTE: 3 },
+    canonical: LEAGUE_TIERS,
+  },
+  {
+    code: "T-4962",
+    order: "SEMESTER_CARDS",
+    positions: { attended: 0, points: 1, challenges: 2, badges: 3, games: 4 },
+    canonical: SEMESTER_CARDS,
+  },
+  {
+    code: "T-4943",
+    order: "STOP_STATES",
+    positions: { done: 0, progress: 1, todo: 2, closed: 3 },
+    canonical: STOP_STATES,
+  },
+  {
+    code: "T-4919",
+    order: "CALENDAR_LAYERS",
+    positions: {
+      ACTIVITY: 0,
+      ASSEMBLY: 1,
+      EDITION_SESSION: 2,
+      EDITION: 3,
+      RESERVATION: 4,
+      BOARD: 5,
+    },
+    canonical: CALENDAR_LAYERS,
+  },
+  {
+    code: "T-5018",
+    order: "OPPORTUNITY_KINDS",
+    positions: { INTERNSHIP: 0, JOB: 1, VOLUNTEER: 2, EVENT: 3, OTHER: 4 },
+    canonical: OPPORTUNITY_KINDS,
+  },
+  {
+    code: "T-5022",
+    order: "OPPORTUNITY_AUDIENCES",
+    positions: { MEMBERS: 0, ALUMNI: 1, BOTH: 2 },
+    canonical: OPPORTUNITY_AUDIENCES,
+  },
+  {
+    code: "T-5220",
+    order: "LOAN_PURPOSES",
+    positions: { COMMITTEE_EVENT: 0, MACROEVENT: 1, OTHER: 2, EXCEPTION: 3 },
+    canonical: LOAN_PURPOSES,
+    copies: ["src/app/app/inventario/_ui/LoanCart.tsx"],
+  },
   {
     code: "T-454",
     order: "TIMELINE_FILTERS",
@@ -929,15 +1237,30 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     positions: { NEW: 0, CHANGED: 1, UNCHANGED: 2, ERROR: 3 },
     copies: ["src/app/admin/sistema/importaciones/page.tsx"],
   },
-  // El área de un comité (DT-370): `areaLabel` buscaba la clave en `COMMITTEE_AREAS`, un arreglo de
-  // objetos, con `findIndex`, y ninguna expresión de la spec lo veía. Ahora lee por valor con la
-  // tupla de las claves, que `people` declara junto a ese arreglo y en su mismo orden.
+  {
+    code: "T-3207",
+    order: "IMAGE_REJECTIONS",
+    positions: { unreadable: 0, format: 1, pixels: 2, encode: 3, memory: 4 },
+    canonical: IMAGE_REJECTIONS,
+  },
+  {
+    code: "T-493",
+    order: "IMPORT_JOB_STATUSES",
+    positions: { PREVIEW: 0, APPLIED: 1, DISCARDED: 2, FAILED: 3 },
+    canonical: IMPORT_JOB_STATUSES,
+  },
   {
     code: "T-2174",
     order: "COMMITTEE_AREA_KEYS",
     positions: { personas: 0, actividades: 1, comunicacion: 2, aliados: 3, finanzas: 4 },
     canonical: COMMITTEE_AREA_KEYS,
     label: LABELS.area,
+  },
+  {
+    code: "T-5251",
+    order: "sportScoreMode.enumValues",
+    positions: { points: 0, sets: 1 },
+    canonical: sportScoreMode.enumValues,
   },
   {
     code: "T-567",
@@ -949,13 +1272,13 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-585",
     order: "COUNTER_ORDER",
     positions: { APPROVED: 0, PENDING: 1, REJECTED: 2, CANCELLED: 3 },
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-639",
     order: "FILTERS",
     positions: { todos: 0, cumplen: 1, "no-cumplen": 2, ajustados: 3 },
-    copies: ["src/app/admin/asambleas/page.tsx"],
+    copies: ["src/app/admin/asambleas/_ui/Compliance.tsx"],
   },
   {
     code: "T-721",
@@ -991,7 +1314,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-999",
     order: "REQUEST_STATUSES_AND_ALL",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2, WITHDRAWN: 3, ALL: 4 },
-    canonical: [...REQUEST_STATUSES, "ALL"],
+    canonical: REQUEST_STATUSES_AND_ALL,
   },
   {
     code: "T-1057",
@@ -1021,24 +1344,36 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-2375",
     order: "MACROEVENT_TABS",
     positions: { mesa: 0, equipo: 1, gap: 2, ediciones: 3 },
-    copies: ["src/app/admin/macroeventos/[slug]/page.tsx"],
+    canonical: MACROEVENT_TABS,
+  },
+  {
+    code: "T-083",
+    order: "POINT_BOARDS",
+    positions: { nuevos: 0, veteranos: 1, comites: 2 },
+    canonical: POINT_BOARDS,
   },
   {
     code: "T-2402",
-    order: "HREFS",
+    order: "POINT_PATHS",
     positions: {
       "/app/gh-points": 0,
       "/app/gh-points/retos": 1,
       "/app/gh-points/boosters": 2,
       "/app/gh-points/coleccion": 3,
     },
-    copies: ["src/app/app/gh-points/_ui/PointsNav.tsx"],
+    canonical: POINT_PATHS,
   },
   {
     code: "T-2448",
-    order: "FILTROS",
+    order: "CHALLENGE_FILTER_KEYS",
     positions: { abiertos: 0, mios: 1, cerrados: 2 },
-    copies: ["src/app/app/gh-points/retos/page.tsx"],
+    canonical: CHALLENGE_FILTER_KEYS,
+  },
+  {
+    code: "T-1240",
+    order: "WORDLE_LETTER_STATES",
+    positions: { correct: 0, present: 1, absent: 2 },
+    canonical: WORDLE_LETTER_STATES,
   },
   {
     code: "T-2639",
@@ -1057,14 +1392,14 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     order: "ATTENDANCE_EXTENTS",
     positions: { FULL: 0, PARTIAL: 1 },
     canonical: ATTENDANCE_EXTENTS,
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-3579",
     order: "ATTENDANCE_LISTS",
     positions: { FIRST: 0, SECOND: 1 },
     canonical: ATTENDANCE_LISTS,
-    copies: ["src/modules/participation/components/ConsolaEnVivo.tsx"],
+    copies: ["src/modules/participation/components/LiveConsole.tsx"],
   },
   {
     code: "T-3582",
@@ -1077,103 +1412,79 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
       REJECTED: 4,
       WITHDRAWN: 5,
     },
-    copies: ["src/modules/participation/admin.ts"],
+    copies: ["src/modules/participation/domain/labels.ts"],
+  },
+  {
+    code: "T-2824",
+    order: "BASE_KINDS",
+    positions: { NORMAL: 0, MACRO: 1 },
+    canonical: BASE_KINDS,
+  },
+  {
+    code: "T-2894",
+    order: "EXTRA_KINDS",
+    positions: { DIRECT: 0, THE_CHALLENGE_RUBRIC: 1 },
+    canonical: EXTRA_KINDS,
   },
 ];
 
-export type UnevenPair = {
-  code: ListCode;
-  order: string;
-  /** El archivo que escribe el orden y lee la lista. */
-  file: string;
-  /** El orden, como está escrito en el archivo. */
-  tuple: readonly string[];
-  /** Cuántas piezas trae hoy la lista. */
-  pieces: number;
-  /** La posición que lee hoy cada valor que se lee por su posición en el orden. */
-  positions: Record<string, number>;
-  /** Cómo empieza la lectura en el archivo, sin espacios. */
-  read: string;
-  /** Si lo ve alguna de las expresiones de la spec. */
-  seen: boolean;
-};
-
-/** Los pares que no son uno a uno: la lista y el orden tienen distinto largo. Quedan fuera de
- * `tLabels` (spec #242, «Implementation Decisions»): ninguno se recorta ni se alarga. */
-// La consola ya nombra los cinco estados conocidos de CHECK_IN_STATUSES (ADR-137).
-export const UNEVEN_PAIRS: readonly UnevenPair[] = [];
-
-/** El par de largo distinto que armaba la pestaña de permanencia de la Persona 360: los seis motivos
- * automáticos del cierre (T-801) con las cuatro decisiones. Tres decisiones leían su posición y
- * `EXIT_OE` la 3 o la 4 según la asamblea obligatoria. No era la etiqueta de un valor: era una copia
- * de la regla con la que el cierre propone, y a la sexta pieza no llegaba (DT-388). La pestaña ya no
- * arma el subíndice: lee el número que el dominio le da con cada decisión, como la página del cierre
- * (ADR-128 regla 1), y esa lectura es de las de «un número que calcula el dominio» (ADR-126 regla
- * 13). Acá queda la posición que leía cada propuesta que se leía por su posición, que es el motivo
- * que hoy le da el dominio (lo fija tests/unit/permanence-pure.test.ts), y lo que la pestaña ya no
- * escribe. */
+/**
+ * Los seis motivos automáticos del cierre (T-801) y las cuatro decisiones no son un par: el motivo
+ * es un número que calcula el dominio, y la pestaña lee ese (ADR-126 regla 13, ADR-128). El de
+ * `EXIT_OE` depende del resultado y lo fija tests/unit/permanence-pure.test.ts.
+ */
 export const DOMAIN_REASONS: {
   code: ListCode;
   order: string;
   file: string;
-  /** Cuántas piezas trae hoy la lista. */
   pieces: number;
-  /** La posición que leía cada decisión que se leía por su posición en el orden. */
+  /** El motivo de cada decisión que siempre lleva el mismo. */
   positions: Record<string, number>;
-  /** Cómo lee hoy el archivo, y lo que ya no escribe. */
+  /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si lo veía alguna de las expresiones de la spec. */
-  seen: boolean;
 } = {
   code: "T-801",
   order: "DECISIONS",
-  file: "src/app/admin/personas/[id]/_ui/TabPermanencia.tsx",
+  file: "src/app/admin/personas/[id]/_ui/PermanenceTab.tsx",
   pieces: 6,
   positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2 },
   read: "reasonLabels[decision.proposalReason]",
   gone: ["DECISIONS.indexOf", "mandatory.met"],
-  seen: true,
 };
 
-/** Los pares de largo distinto que la migración deshizo (ADR-126 reglas 2 y 9): sus valores son
- * parte de los de un par uno a uno de la misma lista y leen en él la misma pieza. La página del
- * cierre leía los tres estados finales con `3 + FINAL_STATES.indexOf` de subíndice: las tres
- * últimas piezas de los seis estados de cumplimiento. Ahora lee T-791 por valor con la tupla de los
- * seis (ticket #319). El formulario de reglas recorría por índice las siete categorías que admite
- * una regla, las ocho de una ocasión menos `INDUCTION`: ahora lee T-566 por valor con la tupla de
- * las ocho (revisión de la rama). Acá queda la posición literal que leía cada valor, para que siga
- * leyendo esa. */
+/**
+ * Órdenes con solo una parte de los valores de su lista, que la leen por valor con la tupla
+ * completa: los tres estados finales del cierre y las siete categorías que admite una regla (las de
+ * una ocasión menos `INDUCTION`).
+ */
 export const UNDONE_UNEVEN_PAIRS: readonly {
   code: ListCode;
   order: string;
   file: string;
-  /** El orden con el que el archivo lee hoy la lista por valor, y su tupla. */
+  /** El orden con el que el archivo lee la lista por valor, y su tupla. */
   by: string;
   canonical: readonly string[];
-  /** La posición que leía cada valor con el desplazamiento. */
+  /** La posición de cada valor en la lista completa. */
   positions: Record<string, number>;
-  /** Cómo lee hoy el archivo, y lo que ya no escribe. */
+  /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si lo veía alguna de las expresiones de la spec. */
-  seen: boolean;
 }[] = [
   {
     code: "T-791",
     order: "FINAL_STATES",
-    file: "src/app/admin/permanencia/cierre/page.tsx",
+    file: "src/modules/permanence/domain/labels.ts",
     by: "COMPLIANCE_STATES",
     canonical: COMPLIANCE_STATES,
     positions: { CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
-    read: "stateLabels[committee.finalState]",
-    gone: ["FINAL_STATES", ".indexOf(committee.finalState)"],
-    seen: true,
+    read: 'tLabels("T-791", COMPLIANCE_STATES)[state] ?? state',
+    gone: ["FINAL_STATES", ".indexOf("],
   },
   {
     code: "T-566",
     order: "CATEGORIES",
-    file: "src/app/admin/permanencia/_ui/reglas.ts",
+    file: "src/app/admin/_kit/rule-form.ts",
     by: "OCCASION_CATEGORIES",
     canonical: OCCASION_CATEGORIES,
     positions: {
@@ -1185,17 +1496,16 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
       SOCIAL: 5,
       OTHER: 6,
     },
-    read: 'categories: labeled(CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
+    read: 'categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
     gone: ["function options(", "labels[index]"],
-    seen: false,
   },
 ];
 
-/** El par de largo distinto que armaba el `zip` de crm/jobs.ts (T-427 con `FIELD_KEYS`, ADR-126
- * reglas 2 y 6). T-427 trae once piezas, porque también da las columnas de Personas, y los campos de
- * un evento de persona son ocho: no hay par uno a uno con el que leerlo por valor. Desde la revisión
- * de la rama cada campo lee su posición escrita, que la tupla de `tList` cuida, y el `zip` ya no
- * existe. Acá queda la posición literal que leía cada campo, para que siga leyendo esa. */
+/**
+ * Los campos de un evento de persona en la línea de tiempo (crm/jobs.ts). T-427 trae once piezas,
+ * porque también da las columnas de Personas, y los campos son ocho: no hay par uno a uno con el que
+ * leerla por valor, y cada campo lee su posición escrita, que la tupla de `tList` cuida (ADR-126).
+ */
 export const UNZIPPED_FIELDS = {
   code: "T-427",
   order: "FIELD_KEYS",
@@ -1211,62 +1521,48 @@ export const UNZIPPED_FIELDS = {
     program: 6,
     kind: 7,
   } as Record<string, number>,
-  /** Lo que el archivo ya no escribe. */
+  /** Lo que el archivo no puede escribir. */
   gone: ["function zip(", "FIELD_KEYS"],
 } satisfies { code: ListCode; [key: string]: unknown };
 
-/** Los diez pares que `labels()` de crm/jobs.ts armaba con su `zip`: la clave de las etiquetas de
- * la línea de tiempo, el orden que usaba y si ese orden es uno de los cuatro que el archivo declara.
- * Desde el ticket #318 nueve se leen por valor con `tLabels`; `fields`, el de largo distinto, lee
- * posiciones escritas desde la revisión de la rama (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada
- * valor lo fija, pasando por `labels()`, tests/integration/crm-timeline-labels.test.ts. */
-export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; own: boolean }[] = [
-  { key: "sanctionKinds", order: "SANCTION_KINDS", code: "T-2229", own: false },
-  { key: "stages", order: "STAGE_CODES", code: "T-1047", own: true },
-  { key: "requestStatuses", order: "REQUEST_STATUSES", code: "T-876", own: false },
-  { key: "callEntryStatuses", order: "CALL_ENTRY_STATUSES", code: "T-899", own: false },
-  { key: "decisions", order: "DECISION_KINDS", code: "T-802", own: true },
-  { key: "statuses", order: "STATUS_CODES", code: "T-381", own: true },
-  { key: "appointmentKinds", order: "APPOINTMENT_KINDS", code: "T-444", own: false },
-  { key: "permissions", order: "PERMISSION_CODES", code: "T-289", own: true },
-  { key: "purposes", order: "CONSENT_PURPOSES", code: "T-516", own: false },
-  { key: "fields", order: "FIELD_KEYS", code: "T-427", own: false },
+/**
+ * Las etiquetas por valor que arma `timelineLabels()` en crm/jobs.ts. `fields`, el de largo
+ * distinto, lee posiciones escritas (`UNZIPPED_FIELDS`). Qué etiqueta le toca a cada valor lo fija
+ * tests/integration/crm-timeline-labels.test.ts.
+ */
+export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode }[] = [
+  { key: "sanctionKinds", order: "SANCTION_KINDS", code: "T-2229" },
+  { key: "stages", order: "PERSON_STAGES", code: "T-1047" },
+  { key: "requestStatuses", order: "REQUEST_STATUSES", code: "T-876" },
+  { key: "callEntryStatuses", order: "CALL_ENTRY_STATUSES", code: "T-899" },
+  { key: "decisions", order: "DECISION_KINDS", code: "T-802" },
+  { key: "statuses", order: "MEMBERSHIP_STATUSES", code: "T-381" },
+  { key: "appointmentKinds", order: "APPOINTMENT_KINDS", code: "T-444" },
+  { key: "permissions", order: "PERMISSION_CODES", code: "T-289" },
+  { key: "purposes", order: "CONSENT_PURPOSES", code: "T-516" },
+  { key: "fields", order: "FIELD_KEYS", code: "T-427" },
 ];
 
-const DESGLOSE = "src/modules/permanence/components/Desglose.tsx";
+const BREAKDOWN_FILE = "src/modules/permanence/components/PermanenceBreakdown.tsx";
+const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
-/** Los cinco sitios que escribían el orden en el subíndice de la lectura (`lista[["A", "B"].indexOf(`)
- * y que el ticket #318 pasó a leer por valor con una constante con nombre. Con el orden en el
- * subíndice la prueba fijaba también qué lista leía el archivo con él; con la constante ese caso ya
- * no aplica, y `tLabels` solo compara largos: otra lista del mismo largo compila. Ninguna prueba lee
- * el texto de estos cinco, así que acá queda, leído del código, qué lista lee cada archivo con ese
- * orden y si el orden es una constante suya (`own`) o una tupla exportada. El ticket #319 suma los
- * sitios del admin de The Games, de permanencia y de comités que dejan el subíndice de la misma
- * forma, y la página del cierre, que deja de leer los estados finales con un desplazamiento. El
- * ticket #320 suma los dos sitios que quedaban con el orden en el subíndice (`Team.tsx` del
- * macroevento y la ruta de búsqueda), las dos páginas de retos que guardaban el índice en una
- * función y nueve archivos que leen su lista con un orden propio, que antes recorrían por índice. */
+/** Lecturas por valor con una constante con nombre. `tLabels` solo compara largos, así que otra lista
+ * del mismo largo compila: acá queda qué lista lee cada archivo con ese orden y si el orden es una
+ * constante suya (`own`) o una tupla exportada. */
 export const NAMED_READS: readonly { file: string; order: string; code: ListCode; own: boolean }[] =
   [
-    { file: DESGLOSE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
-    { file: DESGLOSE, order: "MEMBER_STATUSES", code: "T-381", own: true },
+    { file: BREAKDOWN_FILE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
     {
-      file: "src/modules/permanence/components/TablaReglas.tsx",
+      file: "src/modules/permanence/components/RulesTable.tsx",
       order: "APPLIES_TO",
       code: "T-717",
       own: false,
     },
     {
-      file: "src/modules/permanence/components/TeamParticipations.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
-    },
-    {
       file: "src/modules/people/domain/sanctions.ts",
       order: "SANCTION_STATES",
       code: "T-2243",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/page.tsx",
@@ -1275,16 +1571,16 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/the-games/[id]/_ui/Play.tsx",
+      file: "src/app/admin/the-games/[id]/_ui/Rotations.tsx",
       order: "ROTATION_STATUSES",
       code: "T-2834",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/_ui/Community.tsx",
       order: "ANNOUNCEMENT_LEVELS",
       code: "T-2860",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/_ui/Community.tsx",
@@ -1293,34 +1589,10 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
-      order: "CONDITIONS",
-      code: "T-792",
-      own: true,
-    },
-    {
-      file: "src/app/admin/comites/[slug]/permanencia/page.tsx",
+      file: "src/modules/permanence/domain/labels.ts",
       order: "COMPLIANCE_STATES",
       code: "T-791",
       own: false,
-    },
-    {
-      file: "src/app/admin/permanencia/cierre/page.tsx",
-      order: "COMPLIANCE_STATES",
-      code: "T-791",
-      own: false,
-    },
-    {
-      file: "src/app/admin/permanencia/evaluaciones/page.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
-    },
-    {
-      file: "src/app/admin/permanencia/grupos/[id]/page.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
     },
     {
       file: "src/modules/participation/components/Game2048.tsx",
@@ -1328,16 +1600,15 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       code: "T-2639",
       own: true,
     },
-    // Las categorías del formulario de reglas: un par de largo distinto que la migración deshizo.
+    // Las siete categorías del formulario de reglas, con la tupla de las ocho.
     {
-      file: "src/app/admin/permanencia/_ui/reglas.ts",
+      file: "src/app/admin/_kit/rule-form.ts",
       order: "OCCASION_CATEGORIES",
       code: "T-566",
       own: false,
     },
-    // Los contadores de la consola en vivo: recibían la lista por props y la recorrían por índice.
     {
-      file: "src/modules/participation/components/ConsolaEnVivo.tsx",
+      file: "src/modules/participation/components/LiveConsole.tsx",
       order: "COUNTER_ORDER",
       code: "T-585",
       own: true,
@@ -1350,39 +1621,45 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
     },
     {
       file: "src/app/app/gh-points/retos/page.tsx",
-      order: "FILTROS",
+      order: "CHALLENGE_FILTER_KEYS",
       code: "T-2448",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/app/gh-points/_ui/PointsNav.tsx",
-      order: "HREFS",
+      order: "POINT_PATHS",
       code: "T-2402",
-      own: true,
+      own: false,
+    },
+    {
+      file: "src/app/api/mobile/_lib/rewards.ts",
+      order: "POINT_PATHS",
+      code: "T-2402",
+      own: false,
+    },
+    {
+      file: "src/app/api/mobile/_lib/rewards.ts",
+      order: "POINT_BOARDS",
+      code: "T-083",
+      own: false,
+    },
+    {
+      file: "src/app/app/gh-points/_ui/Rankings.tsx",
+      order: "POINT_BOARDS",
+      code: "T-083",
+      own: false,
     },
     {
       file: "src/app/admin/macroeventos/[slug]/page.tsx",
       order: "MACROEVENT_TABS",
       code: "T-2375",
-      own: true,
-    },
-    {
-      file: "src/app/admin/macroeventos/[slug]/_ui/Team.tsx",
-      order: "EVALUATIONS",
-      code: "T-750",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/app/ajustes/page.tsx",
-      order: "SECCIONES",
+      order: "SETTINGS_SECTIONS",
       code: "T-133",
-      own: true,
-    },
-    {
-      file: "src/app/app/_ui/PersonaTarjeta.tsx",
-      order: "STATUS_CODES",
-      code: "T-381",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/api/admin/buscar/route.ts",
@@ -1391,29 +1668,28 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/asambleas/page.tsx",
+      file: "src/app/admin/asambleas/_ui/Compliance.tsx",
       order: "FILTERS",
       code: "T-639",
       own: true,
     },
     {
-      file: "src/app/admin/gamificacion/revision/page.tsx",
-      order: "MEMBER_STATES",
+      file: "src/app/admin/gamificacion/_ui/delivery-labels.ts",
+      order: "MEMBER_CHALLENGE_STATES",
       code: "T-2410",
-      own: true,
-    },
-    {
-      file: "src/app/admin/gamificacion/retos/[id]/page.tsx",
-      order: "MEMBER_STATES",
-      code: "T-2410",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/gamificacion/retos/page.tsx",
-      order: "STATES",
+      order: "CHALLENGE_STATES",
       code: "T-2511",
-      own: true,
+      own: false,
     },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_KINDS", code: "T-2409", own: false },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_AUDIENCES", code: "T-2411", own: false },
+    { file: CHALLENGE_CARD, order: "CHALLENGE_STATES", code: "T-2511", own: false },
+    { file: CHALLENGE_CARD, order: "MEMBER_CHALLENGE_STATES", code: "T-2410", own: false },
+    { file: CHALLENGE_CARD, order: "BOOSTER_KINDS", code: "T-2451", own: false },
   ];
 
 export type IndexPair = {
@@ -1424,7 +1700,6 @@ export type IndexPair = {
   file: string;
   /** La posición que la constante le da a cada valor, como está escrita en el archivo. */
   positions: Record<string, number>;
-  /** Cuántas piezas trae hoy la lista. */
   pieces: number;
   /** De dónde sale la lista, cuando la lectura pasa por una variable. */
   list?: string;
@@ -1435,86 +1710,8 @@ export type IndexPair = {
   literal: boolean;
 };
 
-const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
-
-/** Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). No
- * llevan `indexOf`, así que no las ve ninguna expresión de la spec #242 ni las cuenta entre sus
- * sitios: ningún ticket de la migración las toca (ADR-126 regla 1, DT-366). */
+/** Las constantes que guardan la posición de cada valor (`lista[KIND_INDEX[valor]] ?? valor`). */
 export const INDEX_PAIRS: readonly IndexPair[] = [
-  {
-    code: "T-2409",
-    order: "KIND_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
-    pieces: 3,
-    list: 'const kinds = tList("T-2409");',
-    reads: ["kinds[KIND_INDEX[card.kind]] ?? card.kind"],
-    literal: false,
-  },
-  {
-    code: "T-2411",
-    order: "AUDIENCE_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { ALL: 0, NEW: 1, VETERAN: 2, COMMITTEES: 3 },
-    pieces: 4,
-    list: 'const audiences = tList("T-2411");',
-    reads: ["audiences[AUDIENCE_INDEX[card.audience]] ?? card.audience"],
-    literal: false,
-  },
-  {
-    code: "T-2511",
-    order: "STATE_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { DRAFT: 0, SCHEDULED: 1, OPEN: 2, CLOSED: 3, CANCELLED: 4 },
-    pieces: 5,
-    list: 'const states = tList("T-2511");',
-    reads: ["states[STATE_INDEX[card.state]] ?? card.state"],
-    literal: false,
-  },
-  {
-    code: "T-2410",
-    order: "STATUS_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { AVAILABLE: 0, SENT: 1, PENDING: 2, COMPLETED: 3, REJECTED: 4, EXPIRED: 5 },
-    pieces: 6,
-    list: 'const memberStates = tList("T-2410");',
-    reads: ["memberStates[STATUS_INDEX[card.status]] ?? card.status"],
-    literal: false,
-  },
-  {
-    code: "T-2451",
-    order: "BOOSTER_INDEX",
-    file: CHALLENGE_CARD,
-    positions: { PLUS_50: 0, PLUS_100: 1 },
-    pieces: 2,
-    reads: ['tList("T-2451")[BOOSTER_INDEX[card.boosterKind]] ?? card.boosterKind'],
-    literal: false,
-  },
-  // Cuatro familias para cinco piezas: la quinta, las ediciones especiales, la lee `familyNames[4]`.
-  {
-    code: "T-2473",
-    order: "FAMILY_INDEX",
-    file: "src/app/app/gh-points/coleccion/page.tsx",
-    positions: { EN_PARCHE: 0, EXPLORADOR: 1, RELAMPAGO: 2, PALABRA_A_PALABRA: 3 },
-    pieces: 5,
-    list: 'const familyNames = tList("T-2473");',
-    reads: [
-      "{familyNames[FAMILY_INDEX[family.family]]}",
-      "nombre={familyNames[FAMILY_INDEX[family.family]] ?? family.family}",
-    ],
-    literal: false,
-  },
-  // T-493 no tiene otro par: el único orden de los estados de una importación es esta constante.
-  {
-    code: "T-493",
-    order: "STATUS_INDEX",
-    file: "src/app/admin/sistema/importaciones/page.tsx",
-    positions: { PREVIEW: 0, APPLIED: 1, DISCARDED: 2, FAILED: 3 },
-    pieces: 4,
-    list: 'const estados = tList("T-493");',
-    reads: ["estados[STATUS_INDEX[job.status]] ?? job.status"],
-    literal: false,
-  },
   // Los cuatro estados de una campaña leen las piezas 1 a 4 de los estados de un RETO: `ACTIVE`
   // lee la de `OPEN` y `ENDED` la de `CLOSED`.
   {
@@ -1524,32 +1721,18 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     positions: { SCHEDULED: 1, ACTIVE: 2, ENDED: 3, CANCELLED: 4 },
     pieces: 5,
     list: 'const stateLabels = tList("T-2511");',
-    reads: ["stateLabels[STATE_INDEX[campaign.state]] ?? campaign.state"],
-    literal: true,
-  },
-  {
-    code: "T-2409",
-    order: "KIND_INDEX",
-    file: "src/app/app/gh-points/retos/[id]/page.tsx",
-    positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
-    pieces: 3,
-    reads: ['tList("T-2409")[KIND_INDEX[challenge.kind]] ?? challenge.kind'],
-    literal: true,
-  },
-  // T-3207 tampoco tiene otro par, y su lectura no tiene respaldo.
-  {
-    code: "T-3207",
-    order: "MOTIVES",
-    file: "src/shared/lib/image-decoder.ts",
-    positions: { unreadable: 0, format: 1, pixels: 2, encode: 3, memory: 4 },
-    pieces: 5,
-    reads: ['super(tList("T-3207")[MOTIVES[reason]], options)'],
+    reads: ["stateLabels[STATE_INDEX[campaign.state]]"],
     literal: true,
   },
 ];
 
 /** Lo que tiene la forma de esas lecturas y no es la etiqueta de un valor. */
 export const INDEXED_BUT_NOT_LABELS: readonly { file: string; order: string; why: string }[] = [
+  {
+    file: "src/app/admin/avales/page.tsx",
+    order: "APPROVAL_PARAMS",
+    why: "elige el parámetro de la URL que abre la ficha de cada tipo de aval",
+  },
   {
     file: "src/modules/participation/domain/ledger.ts",
     order: "GAME_RUN_COLUMN",

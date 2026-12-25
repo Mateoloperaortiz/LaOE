@@ -35,5 +35,5 @@
     "**/*.mts",
     ".next/dev/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", "drizzle"]
+  "exclude": ["node_modules", ".next", "drizzle", "mobile"]
 }

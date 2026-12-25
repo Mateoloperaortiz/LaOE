@@ -1,38 +1,14 @@
 import ts from "typescript";
-import { parse } from "../../scripts/lib/test-suite-metrics";
+import { parse, unwrap } from "../../scripts/lib/ts-source";
 import type { TextFile } from "./ratchet";
 
-// El lector de `tests/unit/api-error-texts.test.ts` (DT-345, ADR-129 regla 13): saca de los archivos
-// de `src/app/api` cada texto con que una ruta responde un error. Lee con el compilador de
-// TypeScript, no con una expresión regular, porque un texto puede estar adentro de un ternario
-// (`ok ? "OK" : "Token inválido"`), partido en varios renglones o pasar por una función de la carpeta.
-//
-// Qué mira. Una respuesta es `new Response(cuerpo, init)` o `new NextResponse(cuerpo, init)`,
-// `Response.json(cuerpo, init)` o `NextResponse.json(cuerpo, init)`, o la llamada a una función de
-// la carpeta que arma una de esas con lo que le pasan (hoy `hubJson`): esas funciones las descubre,
-// no las trae en una lista, y las reconoce por el nombre con que el archivo las llama: el propio,
-// el alias de un `import { fn as otro }` o `ns.fn` sobre un `import * as ns`. De una respuesta que
-// sale con 400 o más, o con un status que no está escrito ahí, toma el cuerpo si es texto y, si es
-// un objeto, cada clave, también las de un objeto o una lista de adentro y las de un objeto que el
-// cuerpo esparce (`...(mal ? { error: "…" } : {})`): de `error`, lo que traiga; de las demás, solo
-// un texto escrito o un `t(…)`. El cuerpo, sea texto o JSON, puede ser un ternario o ir detrás de
-// un `??` o de un `||`: lee cada rama, con el status de su rama si el status pregunta lo mismo. Lo
-// que sale con menos de 400 no cuenta, tampoco si viaja en `error`.
-//
-// Además toma la clave `error` de todo objeto del archivo que no haya leído así, sin status: el
-// cuerpo armado en una variable (`health`) y el que llega a la respuesta por una forma que no conoce,
-// como el argumento de una función de fuera. Lo que no reconoce cae ahí: no se calla.
-//
-// Qué no ve, y por eso es un trinquete y no una demostración: el texto que una ruta le pase a una
-// función de fuera de `src/app/api`, el que llegue por una variable (ese sale como `passed`, con el
-// nombre de la variable y no con su texto), una clave que no sea `error` en un cuerpo armado aparte
-// o en uno que pasa por una función que no conoce, la función de la carpeta que saque su parámetro
-// de otro modo que como el cuerpo entero o el valor de una clave suya (`{ error: { message } }`), y
-// dos funciones de la carpeta que se llamen igual, la que llegue a la llamada por otro camino que
-// un `import` con su nombre, con alias o de espacio de nombres (guardada en una variable,
-// reexportada con otro nombre, o exportada por defecto e importada con otro: `import no from` o
-// `import { default as no }`; hoy ninguna de `src/app/api` se exporta por defecto) y el texto que
-// viaje en `statusText` o en una cabecera. Tampoco lee una respuesta de fuera de `src/app/api`.
+// El lector de `tests/unit/api-error-texts.test.ts` (ADR-129): saca de `src/app/api` cada texto con
+// que una ruta responde un error. Cuenta la respuesta que sale con 400 o más, o con un status que
+// no está escrito ahí; la de menos de 400 no, tampoco si el texto viaja en `error`. Una clave
+// `error` fuera de una respuesta reconocida sale sin status: no se calla. Es un trinquete y no una
+// demostración: no ve el texto suelto que se le pasa a una función de fuera de la carpeta, el de
+// `statusText` ni el de una cabecera, y lo que llega por una variable sale como `passed`, con su
+// nombre y no con su texto. La lista completa de lo que no ve está en la ADR-129.
 
 /** De dónde sale el texto: escrito en la ruta, del catálogo por su código, o una expresión que la ruta deja pasar. */
 export type ErrorSource =
@@ -41,7 +17,6 @@ export type ErrorSource =
   | { kind: "passed"; expression: string };
 
 export interface ErrorText {
-  /** La ruta del archivo, como llegó. */
   file: string;
   /** El status con que sale, o `null` si no está escrito junto al texto. */
   status: number | null;
@@ -85,17 +60,10 @@ interface Reading {
 const NO_HELPERS: Helpers = new Map();
 const RESPONSES = new Set(["Response", "NextResponse"]);
 
-function unwrap(expression: ts.Expression): ts.Expression {
-  let node = expression;
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isNonNullExpression(node)
-  ) {
-    node = node.expression;
-  }
-  return node;
+/** La expresión que da el valor de una propiedad: la escrita o, en la abreviada, su propio nombre. */
+function propertyValue(property: ts.ObjectLiteralElementLike): ts.Expression | undefined {
+  if (ts.isPropertyAssignment(property)) return property.initializer;
+  return ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
 }
 
 /** El status escrito en el `init` de una respuesta: sin `init` o sin la clave es 200, y detrás de un `...` no se sabe. */
@@ -106,12 +74,8 @@ function statusIn(init: ts.Expression | undefined): Status {
   let unwritten: Status = 200;
   for (const property of node.properties) {
     if (ts.isSpreadAssignment(property)) unwritten = null;
-    if (ts.isPropertyAssignment(property) && property.name.getText() === "status") {
-      return property.initializer;
-    }
-    if (ts.isShorthandPropertyAssignment(property) && property.name.text === "status") {
-      return property.name;
-    }
+    const value = propertyValue(property);
+    if (value && property.name?.getText() === "status") return value;
   }
   return unwritten;
 }
@@ -126,9 +90,8 @@ function calledName(callee: ts.Expression): string | undefined {
 }
 
 /**
- * Las funciones de la carpeta con los nombres con que este archivo las puede llamar: el propio, el
- * alias de un `import { fn as otro }` y `ns.fn` por cada `import * as ns`. No mira de dónde viene el
- * `import`, igual que el nombre propio: lo que se llame como una función de la carpeta cuenta como ella.
+ * Las funciones de la carpeta con los nombres con que este archivo las puede llamar. No mira de
+ * dónde viene el `import`: lo que se llame como una función de la carpeta cuenta como ella.
  */
 function helpersAs(source: ts.SourceFile, helpers: Helpers): Helpers {
   const local = new Map(helpers);
@@ -186,10 +149,9 @@ function statusesOf(status: Status): Array<number | null> {
 }
 
 /**
- * Cada valor que una expresión puede dar, con el status con que saldría. Un ternario da sus dos
- * ramas; si el status es otro ternario con la misma pregunta, cada rama va con el status de su rama
- * (`ok ? "OK" : "Token inválido"` con `ok ? 200 : 404`), y si no, con todos. El status va como está
- * escrito, sin resolver, para que un ternario de más adentro todavía encuentre su pareja.
+ * Cada valor que una expresión puede dar, con su status. Si los dos son ternarios con la misma
+ * pregunta, cada rama va con el status de su rama; si no, con todos. El status va sin resolver,
+ * para que un ternario de más adentro encuentre su pareja.
  */
 function leavesOf(
   value: ts.Expression,
@@ -225,7 +187,6 @@ function settle(node: ts.Node, read: Set<ts.Node>): void {
   ts.forEachChild(node, (child) => settle(child, read));
 }
 
-/** La función con nombre que encierra a un nodo, si la hay. */
 function enclosingFunction(node: ts.Node): string | null {
   for (let parent = node.parent; parent; parent = parent.parent) {
     const named = namedFunction(parent);
@@ -254,7 +215,7 @@ function sourceOf(node: ts.Expression, helpers: Helpers): ErrorSource | null {
 
 type Found = Omit<ErrorText, "file">;
 
-/** Los textos de un valor que sale por `via`. `anything` dice si cuenta también lo que no es un texto escrito ni un `t(…)`. */
+/** `anything` dice si cuenta también lo que no es un texto escrito ni un `t(…)`. */
 function fromValue(
   via: string,
   value: ts.Expression,
@@ -284,18 +245,16 @@ function fromValue(
 function fromObject(body: ts.ObjectLiteralExpression, status: Status, reading: Reading): Found[] {
   reading.read.add(body);
   return body.properties.flatMap((property) => {
-    if (ts.isPropertyAssignment(property)) {
+    const value = propertyValue(property);
+    if (value && property.name) {
       const key = ts.isStringLiteralLike(property.name)
         ? property.name.text
         : property.name.getText();
-      return fromValue(key, property.initializer, status, key === "error", reading);
-    }
-    if (ts.isShorthandPropertyAssignment(property)) {
-      const key = property.name.text;
-      return fromValue(key, property.name, status, key === "error", reading);
+      return fromValue(key, value, status, key === "error", reading);
     }
     if (ts.isSpreadAssignment(property)) {
-      // `...(mal ? { error: "…" } : {})`: las claves del objeto que se esparce son claves del cuerpo.
+      // `...(mal ? { error: "…" }: {})`: las claves del objeto que se esparce son claves del
+      // cuerpo.
       return leavesOf(property.expression, status).flatMap((leaf) =>
         ts.isObjectLiteralExpression(leaf.node) ? fromObject(leaf.node, leaf.status, reading) : [],
       );
@@ -330,11 +289,8 @@ function carried(
   }
   if (site.via !== null || !ts.isObjectLiteralExpression(body)) return null;
   for (const property of body.properties) {
-    const value = ts.isPropertyAssignment(property)
-      ? unwrap(property.initializer)
-      : ts.isShorthandPropertyAssignment(property)
-        ? property.name
-        : null;
+    const written = propertyValue(property);
+    const value = written && unwrap(written);
     const name = value && ts.isIdentifier(value) ? value.text : "";
     const at = parameters.indexOf(name);
     if (at >= 0 && property.name) return { at, name, via: property.name.getText() };
@@ -408,13 +364,11 @@ export function apiErrorTexts(files: readonly TextFile[]): ErrorText[] {
   return sources.flatMap(({ path, source }) => textsIn(path, source, helpersAs(source, helpers)));
 }
 
-/** La clave de un texto: dónde está, con qué status sale, por dónde viaja y qué es. */
+function sourceKey(source: ErrorSource): string {
+  if (source.kind === "literal") return JSON.stringify(source.text);
+  return source.kind === "catalog" ? `t(${source.code})` : source.expression;
+}
+
 export function errorTextKey(text: ErrorText): string {
-  const what =
-    text.source.kind === "literal"
-      ? JSON.stringify(text.source.text)
-      : text.source.kind === "catalog"
-        ? `t(${text.source.code})`
-        : text.source.expression;
-  return `${text.file} › ${text.status ?? "?"} › ${text.via} › ${what}`;
+  return `${text.file} › ${text.status ?? "?"} › ${text.via} › ${sourceKey(text.source)}`;
 }

@@ -1,8 +1,18 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { onDuplicate } from "@/db/errors";
+import { containsText, filterBy, resembles } from "@/db/filters";
+import {
+  countOf,
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
+import { type Actor, asCommand, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import {
   createPerson,
   getPeopleByIds,
@@ -11,14 +21,15 @@ import {
   normalizePhone,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
+import { emailSchema } from "@/shared/lib/email";
 import { DomainError } from "@/shared/lib/errors";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import { organization, organizationContact, organizationTag } from "../schema";
 
-// Organizaciones y contactos (02-crm.md, ADR-037 regla 6): empresas, unidades de EAFIT, grupos
-// estudiantiles y otras entidades; sus contactos son personas EXTERNAL que nunca inician sesión.
+// Los contactos de una organización son personas `EXTERNAL`, que nunca inician sesión (ADR-037).
 
-export type OrganizationRecord = typeof organization.$inferSelect;
-export type OrganizationKind = OrganizationRecord["kind"];
+type OrganizationRecord = typeof organization.$inferSelect;
+type OrganizationKind = OrganizationRecord["kind"];
 
 export const ORGANIZATION_KINDS = ["COMPANY", "EAFIT_UNIT", "STUDENT_GROUP", "OTHER"] as const;
 
@@ -31,15 +42,13 @@ export const organizationInputSchema = z.object({
 
 export type OrganizationInput = z.infer<typeof organizationInputSchema>;
 
-export const contactInputSchema = z.object({
+const contactInputSchema = z.object({
   personId: z.string().trim().min(1),
   role: z.string().trim().max(120).optional(),
   isPrimary: z.boolean().default(false),
 });
 
-export type ContactInput = z.infer<typeof contactInputSchema>;
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+type ContactInput = z.infer<typeof contactInputSchema>;
 
 export const externalContactSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -50,31 +59,43 @@ export const externalContactSchema = z.object({
   isPrimary: z.boolean().default(false),
 });
 
-export type ExternalContactInput = z.infer<typeof externalContactSchema>;
+type ExternalContactInput = z.infer<typeof externalContactSchema>;
 
 export interface OrganizationListRow extends OrganizationRecord {
   contactCount: number;
   tagNames: string[];
 }
 
-export interface OrganizationListParams {
+interface OrganizationListParams extends PageRequest {
   q: string;
   kind?: string | undefined;
   tagId?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
-const contactCount =
-  sql<number>`(select count(*) from organization_contact oc where oc.organization_id = organization.id)`.mapWith(
-    Number,
-  );
+const contactCount = countOf(
+  organizationContact,
+  eq(organizationContact.organizationId, organization.id),
+);
+const listColumns = { ...getTableColumns(organization), contactCount };
+
+export async function organizationNames(
+  ids: string[],
+  exec: Executor = getDb(),
+): Promise<Map<string, string>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await exec
+    .select({ id: organization.id, name: organization.name })
+    .from(organization)
+    .where(inArray(organization.id, ids));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
 
 async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
+  const tagNamesByOrganization = new Map<string, string[]>();
   if (ids.length === 0) {
-    return map;
+    return tagNamesByOrganization;
   }
   const [rows, tags] = await Promise.all([
     getDb()
@@ -83,57 +104,42 @@ async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
       .where(inArray(organizationTag.organizationId, ids)),
     listAllTags(),
   ]);
-  const names = new Map(tags.map((item) => [item.id, item.name]));
+  const tagNameById = new Map(tags.map((item) => [item.id, item.name]));
   for (const row of rows) {
-    const name = names.get(row.tagId);
+    const name = tagNameById.get(row.tagId);
     if (name) {
-      map.set(row.organizationId, [...(map.get(row.organizationId) ?? []), name]);
+      tagNamesByOrganization.set(row.organizationId, [
+        ...(tagNamesByOrganization.get(row.organizationId) ?? []),
+        name,
+      ]);
     }
   }
-  return map;
+  return tagNamesByOrganization;
 }
 
 export async function listOrganizations(
   params: OrganizationListParams,
-): Promise<{ rows: OrganizationListRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(organization.name, `%${params.q}%`));
-  }
-  if ((ORGANIZATION_KINDS as readonly string[]).includes(params.kind ?? "")) {
-    conditions.push(eq(organization.kind, params.kind as OrganizationKind));
-  }
-  if (params.tagId) {
-    conditions.push(
-      sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`,
-    );
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+): Promise<Page<OrganizationListRow>> {
+  const where = and(
+    containsText(params.q, organization.name),
+    filterBy(organization.kind, params.kind),
+    params.tagId
+      ? sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`
+      : undefined,
+  );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select({ row: organization, contactCount })
-      .from(organization)
-      .where(where)
-      .orderBy(asc(organization.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(organization).where(where),
-  ]);
-  const tags = await tagsFor(rows.map((item) => item.row.id));
-  return {
-    rows: rows.map((item) => ({
-      ...item.row,
-      contactCount: item.contactCount,
-      tagNames: tags.get(item.row.id) ?? [],
-    })),
-    total: total?.n ?? 0,
-  };
+  const { rows, total } = await readPage(
+    params,
+    db.select(listColumns).from(organization).where(where).orderBy(asc(organization.name)),
+    db.$count(organization, where),
+  );
+  const tags = await tagsFor(rows.map((row) => row.id));
+  return { rows: rows.map((row) => ({ ...row, tagNames: tags.get(row.id) ?? [] })), total };
 }
 
 export async function getOrganization(id: string): Promise<OrganizationListRow | null> {
   const [row] = await getDb()
-    .select({ row: organization, contactCount })
+    .select(listColumns)
     .from(organization)
     .where(eq(organization.id, id))
     .limit(1);
@@ -141,7 +147,7 @@ export async function getOrganization(id: string): Promise<OrganizationListRow |
     return null;
   }
   const tags = await tagsFor([id]);
-  return { ...row.row, contactCount: row.contactCount, tagNames: tags.get(id) ?? [] };
+  return { ...row, tagNames: tags.get(id) ?? [] };
 }
 
 export interface ContactView {
@@ -195,7 +201,7 @@ export async function listOrganizationTagIds(organizationId: string): Promise<st
   return rows.map((row) => row.tagId);
 }
 
-export interface OrganizationRef {
+interface OrganizationRef {
   id: string;
   name: string;
   kind: OrganizationKind;
@@ -203,19 +209,15 @@ export interface OrganizationRef {
 }
 
 /** Búsqueda por similitud (pg_trgm) para la paleta ⌘K y los buscadores de sujeto. */
-export async function searchOrganizations(q: string, limit = 8): Promise<OrganizationRef[]> {
-  const rows = await getDb()
+export async function searchOrganizations(q: string): Promise<OrganizationRef[]> {
+  return getDb()
     .select({ id: organization.id, name: organization.name, kind: organization.kind, contactCount })
     .from(organization)
-    .where(
-      or(sql`similarity(${organization.name}, ${q}) > 0.2`, ilike(organization.name, `%${q}%`)),
-    )
+    .where(resembles(organization.name, q))
     .orderBy(sql`similarity(${organization.name}, ${q}) desc`, asc(organization.name))
-    .limit(limit);
-  return rows;
+    .limit(8);
 }
 
-/** Opciones para selectores (nueva tarjeta, filtros). */
 export async function listOrganizationOptions(): Promise<Array<{ id: string; name: string }>> {
   return getDb()
     .select({ id: organization.id, name: organization.name })
@@ -224,67 +226,64 @@ export async function listOrganizationOptions(): Promise<Array<{ id: string; nam
 }
 
 function toValues(input: OrganizationInput) {
-  return {
-    name: input.name,
-    kind: input.kind,
-    website: input.website ?? null,
-    notes: input.notes,
-  };
+  return { ...input, website: input.website ?? null };
 }
+
+const rejectTakenName = onDuplicate("organization_name_unique", t("T-950"), "name");
 
 export async function createOrganization(
   ctx: CommandContext,
   input: OrganizationInput,
 ): Promise<{ id: string }> {
-  try {
-    const [row] = await ctx.tx
+  const values = toValues(input);
+  const row = await writtenRow(
+    ctx.tx
       .insert(organization)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
-      .returning({ id: organization.id });
-    if (!row) {
-      throw new Error("No se pudo crear la organización");
-    }
-    await ctx.audit({
-      action: "organization.created",
-      entityType: "organization",
-      entityId: row.id,
-      after: toValues(input),
-    });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_name_unique")) {
-      throw new DomainError(t("T-950"), "name");
-    }
-    throw error;
-  }
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: organization.id })
+      .catch(rejectTakenName),
+  );
+  await ctx.audit({
+    action: "organization.created",
+    entityType: "organization",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
 }
 
-export async function updateOrganization(
-  ctx: CommandContext,
+export const createOrganizationAs = asCommand(createOrganization);
+
+export function updateOrganizationAs(
+  actor: Actor,
   id: string,
   input: OrganizationInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(organization).where(eq(organization.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
-  const values = toValues(input);
-  try {
-    await ctx.tx.update(organization).set(values).where(eq(organization.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_name_unique")) {
-      throw new DomainError(t("T-950"), "name");
-    }
-    throw error;
-  }
-  await ctx.audit({
-    action: "organization.updated",
-    entityType: "organization",
-    entityId: id,
-    before,
-    after: values,
+  return runCommand(actor, async (ctx) => {
+    const before = await requireRow(
+      ctx.tx.select().from(organization).where(eq(organization.id, id)),
+    );
+    const values = toValues(input);
+    await ctx.tx
+      .update(organization)
+      .set(values)
+      .where(eq(organization.id, id))
+      .catch(rejectTakenName);
+    await ctx.audit({
+      action: "organization.updated",
+      entityType: "organization",
+      entityId: id,
+      before,
+      after: values,
+    });
   });
 }
+
+const contactOf = (organizationId: string, personId: string) =>
+  and(
+    eq(organizationContact.organizationId, organizationId),
+    eq(organizationContact.personId, personId),
+  );
 
 async function clearPrimary(ctx: CommandContext, organizationId: string): Promise<void> {
   await ctx.tx
@@ -298,55 +297,53 @@ async function clearPrimary(ctx: CommandContext, organizationId: string): Promis
     );
 }
 
-/** Vincula una persona externa como contacto; el principal es único por organización. */
-export async function addContact(
+/** El contacto principal es único por organización. */
+async function addContact(
   ctx: CommandContext,
   organizationId: string,
   input: ContactInput,
   /** La persona recién creada en esta transacción no se ve con `getDb()`: quien la creó lo avisa. */
-  knownExternal = false,
+  options: { knownExternal?: boolean } = {},
 ): Promise<{ id: string }> {
-  if (!knownExternal) {
-    const who = await getPersonRecord(input.personId);
-    if (!who) {
-      throw new DomainError(t("T-032"), "personId");
-    }
-    if (who.kind !== "EXTERNAL") {
+  if (!options.knownExternal) {
+    const person = requireFound(await getPersonRecord(input.personId), t("T-032"), "personId");
+    if (person.kind !== "EXTERNAL") {
       throw new DomainError(t("T-956"), "personId");
     }
   }
   if (input.isPrimary) {
     await clearPrimary(ctx, organizationId);
   }
-  try {
-    const [row] = await ctx.tx
+  const row = await writtenRow(
+    ctx.tx
       .insert(organizationContact)
       .values({
         organizationId,
         personId: input.personId,
-        role: input.role?.trim() ? input.role.trim() : null,
+        role: input.role?.trim() || null,
         isPrimary: input.isPrimary,
       })
-      .returning({ id: organizationContact.id });
-    if (!row) {
-      throw new Error("No se pudo agregar el contacto");
-    }
-    await ctx.audit({
-      action: "organization.contact-added",
-      entityType: "organization",
-      entityId: organizationId,
-      after: { personId: input.personId, role: input.role ?? null, isPrimary: input.isPrimary },
-    });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_contact_unique")) {
-      throw new DomainError(t("T-957"), "personId");
-    }
-    throw error;
-  }
+      .returning({ id: organizationContact.id })
+      .catch(onDuplicate("organization_contact_unique", t("T-957"), "personId")),
+  );
+  await ctx.audit({
+    action: "organization.contact-added",
+    entityType: "organization",
+    entityId: organizationId,
+    after: { personId: input.personId, role: input.role ?? null, isPrimary: input.isPrimary },
+  });
+  return row;
 }
 
-/** Crea la persona externa y la vincula en la misma transacción. */
+/** A mano y no con `asCommand`: `knownExternal` salta una validación y no sale del módulo. */
+export function addContactAs(
+  actor: Actor,
+  organizationId: string,
+  input: ContactInput,
+): Promise<{ id: string }> {
+  return runCommand(actor, (ctx) => addContact(ctx, organizationId, input));
+}
+
 export async function createExternalContact(
   ctx: CommandContext,
   organizationId: string,
@@ -363,120 +360,33 @@ export async function createExternalContact(
     ctx,
     organizationId,
     { personId: created.id, role: input.role, isPrimary: input.isPrimary },
-    true,
+    { knownExternal: true },
   );
   return { id: contact.id, personId: created.id };
 }
 
-export async function removeContact(
-  ctx: CommandContext,
-  organizationId: string,
-  personId: string,
-): Promise<boolean> {
-  const deleted = await ctx.tx
-    .delete(organizationContact)
-    .where(
-      and(
-        eq(organizationContact.organizationId, organizationId),
-        eq(organizationContact.personId, personId),
-      ),
-    )
-    .returning({ id: organizationContact.id });
-  if (deleted.length > 0) {
-    await ctx.audit({
-      action: "organization.contact-removed",
-      entityType: "organization",
-      entityId: organizationId,
-      after: { personId },
-    });
-  }
-  return deleted.length > 0;
-}
-
-export async function setPrimaryContact(
-  ctx: CommandContext,
-  organizationId: string,
-  personId: string,
-): Promise<void> {
-  await clearPrimary(ctx, organizationId);
-  await ctx.tx
-    .update(organizationContact)
-    .set({ isPrimary: true })
-    .where(
-      and(
-        eq(organizationContact.organizationId, organizationId),
-        eq(organizationContact.personId, personId),
-      ),
-    );
-  await ctx.audit({
-    action: "organization.primary-set",
-    entityType: "organization",
-    entityId: organizationId,
-    after: { personId },
-  });
-}
-
-/** Deja las etiquetas de la organización exactamente como dice la lista. */
-export async function setOrganizationTags(
-  ctx: CommandContext,
-  organizationId: string,
-  tagIds: string[],
-): Promise<void> {
-  const wanted = [...new Set(tagIds)];
-  await ctx.tx.delete(organizationTag).where(eq(organizationTag.organizationId, organizationId));
-  if (wanted.length > 0) {
-    await ctx.tx
-      .insert(organizationTag)
-      .values(wanted.map((tagId) => ({ organizationId, tagId })))
-      .onConflictDoNothing();
-  }
-  await ctx.audit({
-    action: "organization.tags-set",
-    entityType: "organization",
-    entityId: organizationId,
-    after: wanted,
-  });
-}
-
-// Wrappers con transacción para las páginas.
-
-export function createOrganizationAs(
-  actor: Actor,
-  input: OrganizationInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => createOrganization(ctx, input));
-}
-
-export function updateOrganizationAs(
-  actor: Actor,
-  id: string,
-  input: OrganizationInput,
-): Promise<void> {
-  return runCommand(actor, (ctx) => updateOrganization(ctx, id, input));
-}
-
-export function addContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: ContactInput,
-): Promise<{ id: string }> {
-  return runCommand(actor, (ctx) => addContact(ctx, organizationId, input));
-}
-
-export function createExternalContactAs(
-  actor: Actor,
-  organizationId: string,
-  input: ExternalContactInput,
-): Promise<{ id: string; personId: string }> {
-  return runCommand(actor, (ctx) => createExternalContact(ctx, organizationId, input));
-}
+export const createExternalContactAs = asCommand(createExternalContact);
 
 export function removeContactAs(
   actor: Actor,
   organizationId: string,
   personId: string,
 ): Promise<boolean> {
-  return runCommand(actor, (ctx) => removeContact(ctx, organizationId, personId));
+  return runCommand(actor, async (ctx) => {
+    const deleted = await ctx.tx
+      .delete(organizationContact)
+      .where(contactOf(organizationId, personId))
+      .returning({ id: organizationContact.id });
+    if (deleted.length > 0) {
+      await ctx.audit({
+        action: "organization.contact-removed",
+        entityType: "organization",
+        entityId: organizationId,
+        after: { personId },
+      });
+    }
+    return deleted.length > 0;
+  });
 }
 
 export function setPrimaryContactAs(
@@ -484,13 +394,41 @@ export function setPrimaryContactAs(
   organizationId: string,
   personId: string,
 ): Promise<void> {
-  return runCommand(actor, (ctx) => setPrimaryContact(ctx, organizationId, personId));
+  return runCommand(actor, async (ctx) => {
+    await clearPrimary(ctx, organizationId);
+    await ctx.tx
+      .update(organizationContact)
+      .set({ isPrimary: true })
+      .where(contactOf(organizationId, personId));
+    await ctx.audit({
+      action: "organization.primary-set",
+      entityType: "organization",
+      entityId: organizationId,
+      after: { personId },
+    });
+  });
 }
 
+/** Deja las etiquetas de la organización exactamente como dice la lista. */
 export function setOrganizationTagsAs(
   actor: Actor,
   organizationId: string,
   tagIds: string[],
 ): Promise<void> {
-  return runCommand(actor, (ctx) => setOrganizationTags(ctx, organizationId, tagIds));
+  return runCommand(actor, async (ctx) => {
+    const wanted = uniqueIds(tagIds);
+    await ctx.tx.delete(organizationTag).where(eq(organizationTag.organizationId, organizationId));
+    if (wanted.length > 0) {
+      await ctx.tx
+        .insert(organizationTag)
+        .values(wanted.map((tagId) => ({ organizationId, tagId })))
+        .onConflictDoNothing();
+    }
+    await ctx.audit({
+      action: "organization.tags-set",
+      entityType: "organization",
+      entityId: organizationId,
+      after: wanted,
+    });
+  });
 }

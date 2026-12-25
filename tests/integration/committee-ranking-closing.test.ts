@@ -1,12 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import {
-  adjustPointsAs,
-  closeTermPointsAs,
-  getTermStanding,
-  rankCommittees,
-} from "@/modules/participation";
+import { adjustPointsAs, getTermStanding, rankCommittees } from "@/modules/participation";
 import { setCommitteeMembershipsAs } from "@/modules/people";
 import { term } from "@/modules/terms/schema";
 import {
@@ -16,6 +11,7 @@ import {
   seedTerm,
   seedTermStanding,
 } from "../factories";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { truncateAll } from "./db";
 
 describe("fotos del ranking de comités", () => {
@@ -25,14 +21,12 @@ describe("fotos del ranking de comités", () => {
   it("congela todos los componentes y la población, aunque luego la persona cambie de comité", async () => {
     const termId = await seedTerm();
     const personId = await seedMember("cierre-comite@example.test");
+    const actor = { personId, ip: null };
     const first = await seedCommittee("foto-uno");
     const second = await seedCommittee("foto-dos");
     await seedCommitteeMembership(personId, first, termId);
-    await adjustPointsAs(
-      { personId, ip: null },
-      { personId, termId, points: 12, reason: "GH sintético" },
-    );
-    await closeTermPointsAs({ personId, ip: null }, termId);
+    await adjustPointsAs(actor, { personId, termId, points: 12, reason: "GH sintético" });
+    await closeTermPointsAs(actor, termId);
     const snapshot = await getTermStanding(termId);
     const frozen = await rankCommittees(termId);
     expect(snapshot?.stats.committeeRankingMetric).toBe("COMBINED");
@@ -58,9 +52,7 @@ describe("fotos del ranking de comités", () => {
         }),
       }),
     ]);
-    await setCommitteeMembershipsAs({ personId, ip: null }, personId, termId, [
-      { committeeId: second },
-    ]);
+    await setCommitteeMembershipsAs(actor, personId, termId, [{ committeeId: second }]);
     expect(await rankCommittees(termId)).toEqual(frozen);
     expect(await getTermStanding(termId)).toEqual(snapshot);
   });

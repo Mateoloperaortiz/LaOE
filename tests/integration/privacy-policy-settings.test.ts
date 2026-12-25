@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand } from "@/db/tx";
-import { recordConsent } from "@/modules/people";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import { recordConsentAs } from "@/modules/people";
 import { consent } from "@/modules/people/schema";
 import {
   getPrivacyPolicyState,
@@ -12,6 +12,7 @@ import {
 } from "@/modules/system";
 import { appConfig, auditLog } from "@/modules/system/schema";
 import { seedMember } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 describe("guardado auditado de la versión de política", () => {
@@ -30,16 +31,12 @@ describe("guardado auditado de la versión de política", () => {
       ready: true,
       version: "prueba-administrada-v2",
     });
-    await runCommand(actor, (ctx) =>
-      recordConsent(ctx, personId, { purpose: "MEMORIAL", source: "SELF" }),
-    );
+    await recordConsentAs(actor, personId, "MEMORIAL", "SELF");
     await setPrivacyPolicyVersionAs(actor, " PENDIENTE ");
     expect(await getPrivacyPolicyState()).toEqual({ ready: false, version: "pendiente" });
     expect(await requireConfig("privacy.policyVersion")).toBe("pendiente");
     await expect(
-      runCommand(actor, (ctx) =>
-        recordConsent(ctx, personId, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-      ),
+      recordConsentAs(actor, personId, "DIRECTORY_PHOTO", "SELF"),
     ).rejects.toBeInstanceOf(PrivacyPolicyPendingError);
 
     const [config] = await getDb()
@@ -47,10 +44,7 @@ describe("guardado auditado de la versión de política", () => {
       .from(appConfig)
       .where(eq(appConfig.key, "privacy.policyVersion"));
     expect(config).toMatchObject({ value: "pendiente", updatedById: personId });
-    const audits = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "config.updated"));
+    const audits = await auditRows("config.updated");
     expect(audits).toHaveLength(3);
     expect(audits.every((entry) => entry.actorId === personId && entry.ip === actor.ip)).toBe(true);
     expect(audits).toEqual(
@@ -66,7 +60,7 @@ describe("guardado auditado de la versión de política", () => {
 
   it("una versión inválida no altera configuración ni crea auditoría", async () => {
     const before = await getPrivacyPolicyState();
-    await expect(setPrivacyPolicyVersionAs({ personId: null, ip: null }, " \n ")).rejects.toThrow();
+    await expect(setPrivacyPolicyVersionAs(SYSTEM_ACTOR, " \n ")).rejects.toThrow();
     expect(await getPrivacyPolicyState()).toEqual(before);
     expect(await getDb().select().from(auditLog)).toHaveLength(0);
   });

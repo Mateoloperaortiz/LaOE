@@ -6,15 +6,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import * as instrumentation from "@/instrumentation";
 import { requestOtp, signInWithPassword } from "@/modules/identity";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 
-// Un error de consulta que nadie captura durante el ingreso (DT-102, ADR-120 regla 12). Las actions
-// del ingreso llaman a `signInWithPassword` y a `requestOtp` sin `try/catch`
-// (`src/modules/identity/actions.ts`), así que lo que el comando lanza es lo que escapa, y de un
-// error que escapa se ocupa Next. Acá corre el código de Next 16.3.4 que lo hace, sin levantar la
-// app: el `onRequestError` de su módulo de rutas, que primero imprime el error con `console.error`
-// y después le avisa a `src/instrumentation.ts`. Lo único que se reemplaza es cómo encuentra ese
-// archivo, que en producción sale del directorio de la compilación.
+// Las actions del ingreso no tienen `try/catch`: del error de consulta que escapa se ocupa Next
+// (ADR-120). Acá corre su `onRequestError` de verdad, que imprime con `console.error` y avisa a
+// `src/instrumentation.ts`; solo se reemplaza cómo encuentra ese archivo, que en producción sale de
+// la compilación.
 
 const { RouteModule } = createRequire(import.meta.url)(
   "next/dist/server/route-modules/route-module",
@@ -27,9 +25,7 @@ afterAll(closeDb);
 
 /** La base se cae en la primera consulta del ingreso; devuelve lo que el comando deja escapar. */
 async function uncaughtFrom(run: () => Promise<unknown>): Promise<Error> {
-  const down = Object.assign(new Error("terminating connection due to administrator command"), {
-    code: "57P01",
-  });
+  const down = withCode("terminating connection due to administrator command", "57P01");
   const spy = vi.spyOn(getDb().$client, "query").mockRejectedValue(down);
   try {
     await run();
@@ -142,8 +138,8 @@ describe.each([
 });
 
 // Decisión abierta 42: qué se hace con un error sin manejar (registrarlo, avisarle a alguien, darle
-// una referencia a la persona) no está decidido. El gancho registra lo que pidió #251, el error de
-// consulta, y lo demás queda como antes: lo imprime Next y la casa no escribe nada.
+// una referencia a la persona) no está decidido. El gancho registra solo el error de consulta; lo
+// demás lo imprime Next y la casa no escribe nada.
 describe("un error sin capturar que no es de consulta (decisión abierta 42)", () => {
   it("no deja línea en el registro de la casa: lo imprime Next, como antes", async () => {
     const error = new TypeError("no se pudo leer el formulario");

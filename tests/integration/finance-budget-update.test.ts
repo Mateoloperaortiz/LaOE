@@ -1,25 +1,25 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { approveBudgetAs, closeBudgetAs, openBudgetAs, setBudgetLinesAs } from "@/modules/finance";
+import { closeDb } from "@/db/client";
+import { closeBudgetAs } from "@/modules/finance";
 import { budgetsResource } from "@/modules/finance/admin";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
-import { truncateAll } from "./db";
+import { actor } from "../factories/actor";
+import { openDraftBudget } from "../factories/open-budget";
+import { pendingEvents } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Caracterización de `updateBudgetAs` (DT-147) por su única puerta, el recurso Presupuestos del kit
-// (`budgetsResource.update`): en borrador se edita todo; abierto o cerrado, solo notas, actividad y
-// «presentado el», y si lleva actividad lo decide el tipo guardado, no el que llega (ADR-123 regla 4).
-// La auditoría guarda en su antes todo lo que una edición puede cambiar (ADR-122 regla 8). Una conducta
-// queda fijada como está hoy porque espera la decisión abierta 58 (DT-149 inciso d): un presupuesto
-// cerrado sigue aceptando cambios.
+// `updateBudgetAs` por su única puerta, `budgetsResource.update`: en borrador se edita todo;
+// abierto o cerrado, solo notas, actividad y «presentado el», y si lleva actividad lo decide el
+// tipo guardado (ADR-123). Que un cerrado acepte cambios espera la decisión abierta 58.
+
+/** El rechazo de un extraordinario sin actividad, y de nada más. */
+const activityMissing = { issues: [{ path: ["title"], message: t("T-260") }] };
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
-
-const db = () => getDb();
-const actor = (personId: string) => ({ personId, ip: null });
 
 function create(personId: string, input: BudgetInput): Promise<{ id: string }> {
   if (!budgetsResource.create) {
@@ -48,13 +48,6 @@ async function updatesOf(id: string) {
     );
 }
 
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
-}
-
 async function fixture() {
   const admin = await seedMember("admin@eafit.edu.co");
   const a3 = await seedCommittee("c9-a3", "A3");
@@ -77,12 +70,8 @@ async function draft(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise<
 
 async function opened(f: Fixture, overrides: Partial<BudgetInput> = {}): Promise<string> {
   const id = await draft(f, overrides);
-  await setBudgetLinesAs(actor(f.admin), id, {
-    lines: [{ name: "Logística", assigned: 1000, sortOrder: 1 }],
-  });
-  await approveBudgetAs(actor(f.admin), id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await approveBudgetAs(actor(f.admin), id, { approver: "VP_FINANCE", on: "2026-01-10" });
-  await openBudgetAs(actor(f.admin), id);
+  // Un expediente de antes de ADR-208, que conserva registrada la aprobación de la VP.
+  await openDraftBudget(id, [{ name: "Logística", assigned: 1000, sortOrder: 1 }], actor(f.admin));
   return id;
 }
 
@@ -152,12 +141,11 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
       notes: "Nota inicial",
       submittedOn: "",
     });
-    // «Presentado el» vacío lo deja sin fecha.
     expect(await budgetsResource.get(id)).toMatchObject({ title: "", submittedOn: null });
 
     await expect(
       update(f.admin, id, { committeeId: f.a3, year: 2026, kind: "EXTRAORDINARY", title: " " }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(activityMissing);
     expect(await budgetsResource.get(id)).toMatchObject({ kind: "ORDINARY", title: "" });
     expect(await updatesOf(id)).toHaveLength(1);
   });
@@ -250,7 +238,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
     // La entrada se sigue validando con el tipo que llega: extraordinaria y sin actividad no pasa.
     await expect(
       update(f.admin, id, { committeeId: f.a3, year: 2026, kind: "EXTRAORDINARY" }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(activityMissing);
     expect(await updatesOf(id)).toHaveLength(1);
   });
 
@@ -320,16 +308,16 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
 
   it("la auditoría de una edición guarda en su antes el comité, el año, el tipo y «presentado el» que había, también con el presupuesto cerrado (DT-149 d)", async () => {
     const f = await fixture();
-    const borrador = await draft(f);
-    const cerrado = await closed({ ...f, a3: f.pixel });
+    const draftId = await draft(f);
+    const closedId = await closed({ ...f, a3: f.pixel });
 
-    await update(f.admin, borrador, {
+    await update(f.admin, draftId, {
       committeeId: f.pixel,
       year: 2027,
       notes: "Nota nueva",
       submittedOn: "2026-02-01",
     });
-    await update(f.admin, cerrado, {
+    await update(f.admin, closedId, {
       committeeId: f.pixel,
       year: 2026,
       notes: "Nota inicial",
@@ -338,7 +326,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
 
     // El antes trae lo que había en cada dato que la edición puede cambiar: con él se reconstruye qué
     // fecha de presentación, qué año y qué comité tenía el presupuesto antes de tocarlo.
-    expect((await updatesOf(borrador)).map((row) => row.before)).toEqual([
+    expect((await updatesOf(draftId)).map((row) => row.before)).toEqual([
       {
         status: "DRAFT",
         committeeId: f.a3,
@@ -349,7 +337,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
         submittedOn: "2026-01-05",
       },
     ]);
-    expect((await updatesOf(cerrado)).map((row) => row.before)).toEqual([
+    expect((await updatesOf(closedId)).map((row) => row.before)).toEqual([
       {
         status: "CLOSED",
         committeeId: f.pixel,
@@ -361,7 +349,7 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
       },
     ]);
     // Y el después de la del cerrado dice a qué fecha pasó: las dos puntas del cambio quedan escritas.
-    expect((await updatesOf(cerrado)).map((row) => row.after)).toEqual([
+    expect((await updatesOf(closedId)).map((row) => row.after)).toEqual([
       { title: "", notes: "Nota inicial", submittedOn: "2026-04-15" },
     ]);
   });
@@ -379,11 +367,11 @@ describe("la edición de un presupuesto (updateBudgetAs)", () => {
   it("el comando no comprueba quién llama: que sea ADMIN lo exige el kit de /admin (ADR-082 regla 5) y la auditoría guarda a quien llegó", async () => {
     const f = await fixture();
     const id = await draft(f);
-    const cualquiera = await seedMember("cualquiera@eafit.edu.co");
+    const anyone = await seedMember("cualquiera@eafit.edu.co");
 
-    await update(cualquiera, id, { committeeId: f.a3, year: 2026, notes: "Nota de cualquiera" });
+    await update(anyone, id, { committeeId: f.a3, year: 2026, notes: "Nota de cualquiera" });
 
     expect(await budgetsResource.get(id)).toMatchObject({ notes: "Nota de cualquiera" });
-    expect((await updatesOf(id)).map((row) => row.actorId)).toEqual([cualquiera]);
+    expect((await updatesOf(id)).map((row) => row.actorId)).toEqual([anyone]);
   });
 });

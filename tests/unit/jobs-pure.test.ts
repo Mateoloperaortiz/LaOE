@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BACKOFF_MS, backoffFor, isDeadAfter, MAX_ATTEMPTS } from "@/jobs/backoff";
-import { campaignCeiling, campaignRoom, chooseRoute, splitPush } from "@/modules/comms/domain/pure";
+import { campaignCeiling, campaignRoom, chooseRoute } from "@/modules/comms/domain/quota-pure";
 import { buildPushPayload, PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
-import { startOfTodayIn } from "@/shared/lib/dates";
+import { splitTitleBody } from "@/shared/copy/render";
+import { startOfTodayIn } from "@/shared/lib/dates-pure";
 
 describe("backoff del outbox", () => {
   it("sigue la escala 1 min, 5 min, 30 min, 2 h, 12 h y muere al quinto fallo", () => {
@@ -20,11 +21,10 @@ describe("backoff del outbox", () => {
 });
 
 describe("enrutamiento del correo", () => {
-  it("usa Resend hasta el límite diario y luego SES; sin SES, siempre Resend", () => {
-    expect(chooseRoute(0, 95, true)).toBe("primary");
-    expect(chooseRoute(94, 95, true)).toBe("primary");
-    expect(chooseRoute(95, 95, true)).toBe("overflow");
-    expect(chooseRoute(500, 95, false)).toBe("primary");
+  it("usa Resend hasta el límite diario y luego SES", () => {
+    expect(chooseRoute(0, 95)).toBe("primary");
+    expect(chooseRoute(94, 95)).toBe("primary");
+    expect(chooseRoute(95, 95)).toBe("overflow");
   });
 });
 
@@ -62,22 +62,20 @@ describe("push", () => {
     });
   });
 
-  // DT-122: con el marcador ya rellenado, el título de T-189 llevaba además el tipo de solicitud, y con
-  // «cambio de comité» pasaba de los 40 caracteres: al dispositivo le llegaba «Tu solicitud de cambio de
-  // comité fue ap…». Lo que se afirma es lo que sale del recorte, con cada tipo de T-894 y cada decisión
-  // de T-195: quien alargue uno de esos textos se entera acá.
+  // Se afirma lo que sale del recorte con cada tipo de T-894 y cada decisión de T-195: quien alargue
+  // uno de esos textos se entera acá.
   it("el aviso de una solicitud respondida llega sin recortar con cualquier tipo de solicitud: el título dice la decisión entera y el aviso nombra el tipo", () => {
     const cut: string[] = [];
-    for (const tipo of tList("T-894")) {
-      for (const decisión of tList("T-195")) {
-        const whole = splitPush(t("T-189", { tipo, decisión }));
+    for (const kind of tList("T-894")) {
+      for (const decision of tList("T-195")) {
+        const whole = splitTitleBody(t("T-189", { tipo: kind, decisión: decision }));
         const received = buildPushPayload({ ...whole, url: "/app/solicitudes" });
         const text = `${received.title} · ${received.body}`;
         if (
           received.title !== whole.title ||
           received.body !== whole.body ||
-          !received.title.includes(decisión) ||
-          !text.includes(tipo) ||
+          !received.title.includes(decision) ||
+          !text.includes(kind) ||
           /[{}]/.test(text)
         ) {
           cut.push(text);

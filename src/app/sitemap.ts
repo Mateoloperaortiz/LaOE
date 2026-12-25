@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
-import { getEnv } from "@/env";
 import { listPublicAnnouncements, listPublishedPublicPages } from "@/modules/content";
 import { listPublicEditionsForIcs, listPublishedEvents } from "@/modules/events";
 import { listPublishedCommittees } from "@/modules/people";
+import { siteUrl } from "@/shared/lib/site-url";
 
 // sitemap.xml (ADR-033): solo lo publicado con audiencia pública. Lee la base: se fuerza dinámico.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getEnv().APP_URL.replace(/\/$/, "");
-  const [paginas, anuncios, eventos, ediciones, comites] = await Promise.all([
+  const base = siteUrl();
+  const [pages, announcements, events, editions, committees] = await Promise.all([
     listPublishedPublicPages(),
     listPublicAnnouncements(500),
     listPublishedEvents(),
@@ -22,40 +22,40 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/eventos`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/comites`, changeFrequency: "monthly", priority: 0.7 },
   ];
-  for (const pagina of paginas) {
+  for (const page of pages) {
     entries.push({
-      url: `${base}/${pagina.slug}`,
-      lastModified: pagina.updatedAt,
+      url: `${base}/${page.slug}`,
+      lastModified: page.updatedAt,
       changeFrequency: "monthly",
       priority: 0.8,
     });
   }
-  for (const anuncio of anuncios) {
+  for (const announcement of announcements) {
     entries.push({
-      url: `${base}/cartelera/${anuncio.id}`,
-      lastModified: anuncio.publishedAt,
+      url: `${base}/cartelera/${announcement.id}`,
+      lastModified: announcement.publishedAt,
       changeFrequency: "monthly",
       priority: 0.5,
     });
   }
-  for (const evento of eventos) {
+  for (const event of events) {
     entries.push({
-      url: `${base}/eventos/${evento.slug}`,
+      url: `${base}/eventos/${event.slug}`,
       changeFrequency: "monthly",
       priority: 0.8,
     });
   }
-  for (const edicion of ediciones) {
+  for (const edition of editions) {
     entries.push({
-      url: `${base}/eventos/${edicion.event.slug}/${edicion.slug}`,
-      lastModified: edicion.updatedAt,
+      url: `${base}/eventos/${edition.event.slug}/${edition.slug}`,
+      lastModified: edition.updatedAt,
       changeFrequency: "weekly",
       priority: 0.6,
     });
   }
-  for (const comite of comites) {
+  for (const committee of committees) {
     entries.push({
-      url: `${base}/comites/${comite.slug}`,
+      url: `${base}/comites/${committee.slug}`,
       changeFrequency: "monthly",
       priority: 0.6,
     });

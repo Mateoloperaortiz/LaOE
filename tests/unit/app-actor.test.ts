@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { actorContext, sessionActorContext } from "@/app/_lib/actor";
+import { IP } from "../helpers/admin-session";
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
 
 const session = {
   personId: "persona-sintetica",
@@ -16,11 +15,11 @@ describe("actor de un comando", () => {
   it("actorContext entrega solo quién y desde dónde: nada más de la sesión pasa al dominio", async () => {
     expect(await actorContext(session)).toEqual({
       personId: "persona-sintetica",
-      ip: "203.0.113.7",
+      ip: IP,
     });
   });
 
   it("sessionActorContext conserva la sesión para los comandos que autorizan con ella", async () => {
-    expect(await sessionActorContext(session)).toEqual({ ...session, ip: "203.0.113.7" });
+    expect(await sessionActorContext(session)).toEqual({ ...session, ip: IP });
   });
 });

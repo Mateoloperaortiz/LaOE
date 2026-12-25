@@ -1,18 +1,9 @@
+import type { CommitteeStatus } from "@/modules/people";
 import { daysBetween } from "@/shared/lib/dates-pure";
 
-// Viabilidad de un comité sin I/O (Regl. art. 25 y 26; ADR-060 regla 8): las causales de
-// desactivación que la app puede ver y los criterios del periodo de prueba, como avisos en el orden
-// de T-2264. La desactivación sigue siendo decisión de la junta.
-
-export type ViabilityAlert =
-  | "FEW_DIRECTIONS"
-  | "MISSING_REQUIRED"
-  | "FEW_MEMBERS"
-  | "ABSENCES"
-  | "NO_EVENT"
-  | "TRIAL_FEW_MEMBERS"
-  | "TRIAL_LOW_ATTENDANCE"
-  | "TRIAL_ENDING";
+// Viabilidad de un comité sin I/O (Regl. art. 25 y 26; ADR-060): las causales de desactivación que
+// la app puede ver y los criterios del periodo de prueba, como avisos en el orden de T-2264. La
+// desactivación sigue siendo decisión de la junta.
 
 export const VIABILITY_ALERTS = [
   "FEW_DIRECTIONS",
@@ -23,23 +14,23 @@ export const VIABILITY_ALERTS = [
   "TRIAL_FEW_MEMBERS",
   "TRIAL_LOW_ATTENDANCE",
   "TRIAL_ENDING",
-] as const satisfies readonly ViabilityAlert[];
+] as const;
+export type ViabilityAlert = (typeof VIABILITY_ALERTS)[number];
 
 /** Regl. art. 26: tres direcciones, seis miembros fuera de la mesa, tres faltas; art. 25: diez miembros y 90 %. */
-export const MIN_DIRECTIONS = 3;
-export const MIN_MEMBERS = 6;
-export const MAX_ABSENCES = 3;
-export const TRIAL_MIN_MEMBERS = 10;
-export const TRIAL_MIN_ATTENDANCE = 0.9;
+const MIN_DIRECTIONS = 3;
+const MIN_MEMBERS = 6;
+const MAX_ABSENCES = 3;
+const TRIAL_MIN_MEMBERS = 10;
+const TRIAL_MIN_ATTENDANCE = 0.9;
 export const TRIAL_ENDING_DAYS = 30;
 
 export interface ViabilityInput {
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: CommitteeStatus;
   /** Cargos de dirección distintos con titular vivo. */
   directions: number;
   /** Cargos obligatorios sin titular. */
   missingRequired: number;
-  /** Miembros activos del comité sin cargo de dirección. */
   membersOutsideDirection: number;
   unexcusedAbsences: number;
   representedAssemblies: number;
@@ -69,9 +60,11 @@ export function viabilityAlerts(input: ViabilityInput): ViabilityAlert[] {
     ) {
       alerts.push("TRIAL_LOW_ATTENDANCE");
     }
-    if (input.trialEndsOn !== null) {
-      const days = daysBetween(input.todayKey, input.trialEndsOn);
-      if (days <= TRIAL_ENDING_DAYS) alerts.push("TRIAL_ENDING");
+    if (
+      input.trialEndsOn !== null &&
+      daysBetween(input.todayKey, input.trialEndsOn) <= TRIAL_ENDING_DAYS
+    ) {
+      alerts.push("TRIAL_ENDING");
     }
   }
   return alerts;

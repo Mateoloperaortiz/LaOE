@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `permanence`. Los campos de tipo enumerado (clase de grupo, evaluación, decisión)
-// viajan como texto: un valor nuevo en la base no debe dejar eventos en dead letter.
-
 const id = z.string().min(1);
 
 /** Quien hizo el cambio; `null` cuando lo hace el sistema (el cierre aplicado por el job, una importación). */
@@ -24,7 +21,6 @@ export const permanenceClosed = defineEvent(
   z.object({ termId: id, nextTermId: id, actorId }),
 );
 
-/** La decisión de una persona en el cierre, por comité o para toda la OE. */
 export const permanenceDecided = defineEvent(
   "permanence.decided",
   z.object({
@@ -89,9 +85,9 @@ export const workGroupMembershipChanged = defineEvent(
 );
 
 /**
- * Una inscripción aceptada a una convocatoria interna no pudo entrar a su grupo: la condición cambió
- * entre aceptar y el trabajo que agrega (ADR-116 regla 7). `reason` es el motivo que dio el dominio, ya
- * redactado; crm abre con él la tarea para GH.
+ * Una inscripción aceptada a una convocatoria interna no pudo entrar a su grupo: la condición
+ * cambió entre aceptar y el trabajo que agrega (ADR-116). `reason` es el motivo que dio el dominio,
+ * ya redactado; crm abre con él la tarea para GH.
  */
 export const groupAdmissionFailed = defineEvent(
   "work-group-admission.failed",

@@ -9,13 +9,10 @@ import {
   getCarnetCredential,
   getCarnetMetadata,
   getOrCreateCarnetCredential,
-  getOrCreateCarnetToken,
   resolveCarnetToken,
   rotateCarnetTokenAs,
 } from "@/modules/identity/domain/carnet-token";
 import { ForbiddenError } from "@/modules/identity/domain/errors";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/identity/jobs";
 import { carnetToken } from "@/modules/identity/schema";
 import {
   anonymizePerson,
@@ -25,35 +22,20 @@ import {
 } from "@/modules/people/domain/membership";
 import { getWalletMemberState } from "@/modules/people/domain/wallet-member";
 import { person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
+import { adminActor, memberActor } from "../factories/actor";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
+import { deferred, holdCommand } from "../helpers/locks";
+import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 /** La sesión como la entrega `sessionActorContext`: con la IP del request, que acá no hay. */
 function actorFor(personId: string, isAdmin = false): Actor & { ip: string | null } {
-  return {
-    personId,
-    ip: null,
-    sessionId: "sesion-sintetica",
-    email: "sintetica@eafit.edu.co",
-    name: "Persona",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: isAdmin ? [{ code: "ADMIN", committeeId: null }] : [],
-    otpVerifiedAt: new Date(0),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    isAdmin,
-  };
-}
-
-function barrier() {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
+  const actor = isAdmin ? adminActor(personId) : memberActor(personId);
+  return { ...actor, otpVerifiedAt: new Date(0), ip: null };
 }
 
 async function waitForMemberLock(personId: string): Promise<void> {
@@ -86,8 +68,8 @@ describe("credenciales del carnet de billetera", () => {
       Array.from({ length: 5 }, () => getOrCreateCarnetToken(personId)),
     );
     expect(new Set(tokens).size).toBe(1);
-    const [rows] = await getDb().select({ n: count() }).from(carnetToken);
-    expect(rows?.n).toBe(1);
+    const [row] = await getDb().select({ n: count() }).from(carnetToken);
+    expect(row?.n).toBe(1);
     expect(await getCarnetCredential(personId)).toMatchObject({
       token: tokens[0],
       walletEpoch: 0,
@@ -134,17 +116,11 @@ describe("credenciales del carnet de billetera", () => {
       expect((await readCarnet(token)).ok).toBe(token === current?.token);
     }
     expect(await readCarnet(app.token)).toMatchObject({ ok: true, source: "APP", personId });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "carnet-token.rotated"));
+    const events = await outboxRows("carnet-token.rotated");
     expect(events).toHaveLength(2);
     expect(events.map((event) => event.dedupeKey)).toEqual([null, null]);
     expect(events.map((event) => event.payload.revision).sort()).toEqual([2, 3]);
-    const audits = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "carnet-token.rotated"));
+    const audits = await auditRows("carnet-token.rotated");
     expect(audits).toHaveLength(2);
     expect(JSON.stringify({ audits, events })).not.toContain("oe2.");
   });
@@ -238,34 +214,27 @@ describe("credenciales del carnet de billetera", () => {
 
   it("una emisión que espera el commit de la baja no puede crear una credencial nueva", async () => {
     const personId = await seedMember("carrera-baja@eafit.edu.co");
-    const entered = barrier();
-    const finish = barrier();
-    const ending = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await endMembership(ctx, personId, endInput);
-      entered.release();
-      await finish.promise;
-    });
-    await entered.promise;
+    const held = await holdCommand(SYSTEM_ACTOR, (ctx) => endMembership(ctx, personId, endInput));
     const creation = expect(getOrCreateCarnetToken(personId)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     try {
       await waitForMemberLock(personId);
     } finally {
-      finish.release();
+      held.release();
     }
-    await ending;
+    await held.done;
     await creation;
     expect(await getCarnetCredential(personId)).toBeNull();
   });
 
   it("la reserva y la baja comparten el lock: una credencial en vuelo queda inválida al salir", async () => {
     const personId = await seedMember("carrera-reserva@eafit.edu.co");
-    const entered = barrier();
-    const finish = barrier();
+    const entered = deferred<void>();
+    const finish = deferred<void>();
     const preparation = runCommand(SYSTEM_ACTOR, async (ctx) => {
       const credential = await getOrCreateCarnetCredential(ctx.tx, personId);
-      entered.release();
+      entered.resolve();
       await finish.promise;
       return credential;
     });
@@ -274,7 +243,7 @@ describe("credenciales del carnet de billetera", () => {
     try {
       await waitForMemberLock(personId);
     } finally {
-      finish.release();
+      finish.resolve();
     }
     const credential = await preparation;
     await ending;

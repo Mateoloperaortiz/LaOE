@@ -1,15 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { schemaTables, tableNamesWritten } from "../../scripts/lib/test-suite-metrics";
+import { sourceFiles } from "../helpers/ratchet";
 
-// El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124 regla 1). Una tabla
-// escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría, hasta que
-// la lista se desfasara como la de antes (DT-030): por eso esta prueba lee el código.
+// El vaciado de la base de pruebas saca su lista de tablas de PostgreSQL (ADR-124). Una tabla
+// escrita a mano en su archivo funcionaría igual y ninguna prueba de conducta lo notaría hasta que la
+// lista se desfasara: por eso esta prueba lee el código.
 
 const EMPTYING = "tests/integration/db.ts";
 
 // Los únicos nombres que el archivo puede traer: los catálogos que llenan las migraciones, que no se
-// pueden deducir (spec #244). Las migraciones también llenan `page` y `event`, y esas se vacían.
+// pueden deducir. Las migraciones también llenan `page` y `event`, y esas se vacían.
 const CATALOGS = [
   "app_config",
   "badge_definition",
@@ -19,11 +20,7 @@ const CATALOGS = [
   "presence_notice_policy",
 ];
 
-const SCHEMA = schemaTables(
-  readdirSync("src", { recursive: true, encoding: "utf8" })
-    .filter((file) => /\.tsx?$/.test(file))
-    .map((file) => ({ path: `src/${file}`, text: readFileSync(`src/${file}`, "utf8") })),
-);
+const SCHEMA = schemaTables(sourceFiles("src"));
 
 /** Las tablas del esquema que el texto nombra en una cadena y no son un catálogo de migración. */
 function beyondTheCatalogs(text: string): string[] {

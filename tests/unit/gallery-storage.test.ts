@@ -23,10 +23,10 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 
 import { getObjectStream } from "@/shared/adapters/storage";
 
-function storedStream(source: ReadableStream<Uint8Array>, byteSize = 3) {
+function storedStream(source: ReadableStream<Uint8Array>) {
   mocks.send.mockResolvedValue({
     Body: { transformToWebStream: () => source },
-    ContentLength: byteSize,
+    ContentLength: 3,
   });
 }
 

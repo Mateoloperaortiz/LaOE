@@ -6,16 +6,13 @@ import {
   quotaCutFor,
   quotaCutUntil,
   readQuotaCut,
-} from "@/modules/comms/domain/pure";
-
-// DT-117 (ADR-116 regla 19): cuánto dura el corte de las campañas según la causa del rechazo, y cómo
-// se lee lo que quedó guardado en `campaigns.quotaExhaustedAt`.
+} from "@/modules/comms/domain/quota-pure";
 
 const ZONE = "America/Bogota";
 // Las 22:00 del 9 de marzo de 2031 en Colombia: en UTC ya es 10.
 const NIGHT = new Date("2031-03-10T03:00:00.000Z");
-// El día del proveedor va en UTC (ADR-121 regla 5): el que contiene a `NIGHT` empieza a las 19:00 del 9
-// en Colombia y termina a las 19:00 del 10.
+// El día del proveedor va en UTC (ADR-121): el que contiene a `NIGHT` empieza a las 19:00 del 9 en
+// Colombia y termina a las 19:00 del 10.
 const PROVIDER_DAY = new Date("2031-03-10T00:00:00.000Z");
 const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 const minutesAfter = (at: Date, minutes: number): Date => new Date(at.getTime() + minutes * 60_000);

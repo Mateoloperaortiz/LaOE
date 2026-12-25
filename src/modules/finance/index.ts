@@ -1,40 +1,117 @@
-// API pública del módulo finance (ADR-059, ADR-060 regla 12): presupuestos, rubros, presolicitudes,
-// avales de evento, gastos y traslados. Lo usan src/app y nadie más.
 export {
-  approvalRequestSchema,
-  approvalStatusLabel,
-  type EventApprovalListRow,
-  listEventApprovals,
-} from "./domain/approvals";
+  type BudgetApprovalView,
+  decideBudgetApprovalAs,
+  isBudgetDraftProposal,
+  pendingBudgetApprovals,
+  proposalTitle,
+  requestBudgetDraftApprovalAs,
+  requestTransferAs,
+  unpaidPurchases,
+} from "./domain/budget-approvals";
 export {
   APPROVERS,
   LATE_BUDGET_SANCTION_PERCENT,
 } from "./domain/budget-pure";
 export {
-  approveBudgetSchema,
   type BudgetSummary,
   budgetKindLabel,
-  budgetLinesInputSchema,
   budgetStatusLabel,
   getBudget,
   getBudgetSummary,
   listCommitteeBudgets,
-  sanctionBudgetSchema,
-} from "./domain/budgets";
+} from "./domain/budget-reads";
 export {
   approveBudgetAs,
+  approveBudgetSchema,
+  budgetLinesInputSchema,
   closeBudgetAs,
-  decideEventApprovalAs,
+  MAX_BUDGET_LINES,
   openBudgetAs,
-  recordExpenseAs,
-  recordTransferAs,
-  requestEventApprovalAs,
   sanctionBudgetAs,
+  sanctionBudgetSchema,
   setBudgetLinesAs,
-  submitPrerequestAs,
-} from "./domain/commands";
+} from "./domain/budgets";
 export {
-  expenseInputSchema,
+  CONTRACT_FILE_MAX_BYTES,
+  type ContractView,
+  contractFileUrl,
+  contractRequestSchema,
+  contractStatusLabel,
+  contractUploadSchema,
+  decideContractAs,
+  listContracts,
+  prepareContractUpload,
+  requestContractAs,
+} from "./domain/contracts";
+export {
+  authorizeEditionBudgetAs,
+  decideEditionRequestAs,
+  editionBudgetsFor,
+  payEditionPurchaseAs,
+  pendingEditionReviews,
+  proposeEditionBudgetAs,
+  requestEditionPurchaseAs,
+} from "./domain/edition-budgets";
+export {
+  approvedEventForCommittee,
+  byRisk,
+  changeEventApprovalRiskAs,
+  decideEventApprovalAs,
+  type EventApprovalDetail,
+  type EventApprovalListRow,
+  eventApprovalRequestSchema,
+  eventApprovalStatusLabel,
+  eventApprovalVersionSchema,
+  eventFitsBudget,
+  getEventApprovalDetail,
+  listEventApprovals,
+  RISK_LEVELS,
+  type RiskLevel,
+  requestEventApprovalAs,
+  resubmitEventApprovalAs,
+  returnEventApprovalAs,
+  riskLevelLabel,
+} from "./domain/event-approvals";
+export {
   prerequestInputSchema,
+  purchaseRequestSchema,
+  submitPrerequestAs,
   transferInputSchema,
 } from "./domain/movements";
+export {
+  BUDGET_APPROVAL_CANCELLATIONS,
+  cancelPurchaseAs,
+  purchaseCancellationSchema,
+  purchasePaymentSchema,
+  recordPurchasePaymentAs,
+  requestPurchaseAs,
+  revokePurchaseAs,
+  withdrawPurchaseAs,
+} from "./domain/purchases";
+export type { QuoteAccess } from "./domain/quote-access";
+export {
+  assignFinanceCompanionAs,
+  recordSupplierNoteAs,
+  reviewQuoteAs,
+  sendQuoteAs,
+} from "./domain/quote-commands";
+export {
+  type CompanionAssignments,
+  getCompanionAssignments,
+  getQuoteAccess,
+  getQuoteBoard,
+  getSupplierNotes,
+  type QuoteBoardData,
+  type SupplierNotes,
+} from "./domain/quote-reads";
+export {
+  QUOTE_FEEDBACK,
+  QUOTE_REVIEWERS,
+  QUOTE_STATES,
+  quoteCheckDate,
+  quoteSupportUrl,
+  SUPPLIER_ASPECTS,
+  SUPPLIER_EXPERIENCES,
+  supplierKey,
+} from "./domain/quote-rules";
+export { CONTRACT_FILE_SLOTS } from "./schema";

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -15,7 +15,9 @@ import {
   bootstrapAdmin,
 } from "../../scripts/lib/bootstrap-admin";
 import { seedPerson, seedTerm } from "../factories";
+import { rejectionsOf } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const input: BootstrapAdminInput = {
@@ -70,7 +72,7 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
         { action: "permission.granted", actor: null },
       ]),
     );
-    expect(await findEligibleMemberByEmail(input.email)).toMatchObject({ canSignIn: true });
+    expect(await findEligibleMemberByEmail(input.email)).toMatchObject({ access: "MEMBER" });
     const session = await createSession(db, {
       personId: result.personId,
       remember: false,
@@ -127,12 +129,10 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
       bootstrapAdmin({ ...input, email: "concurrent-admin.demo@eafit.edu.co" }),
     ]);
     expect(results.filter((row) => row.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter(
-      (row): row is PromiseRejectedResult => row.status === "rejected",
-    );
+    const rejected = rejectionsOf(results);
     expect(rejected).toHaveLength(1);
     // El que esperó el candado ya encontró al ADMIN del otro: lo rechaza el bootstrap, no un índice.
-    expect(rejected[0]?.reason).toBeInstanceOf(BootstrapAdminError);
+    expect(rejected[0]).toBeInstanceOf(BootstrapAdminError);
     expect(await getDb().select().from(person)).toHaveLength(1);
     expect(await getDb().select().from(permission)).toHaveLength(1);
   });
@@ -169,8 +169,6 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
     ).rejects.toThrow();
     expect(await getDb().select().from(person)).toHaveLength(0);
     expect(await getDb().select().from(term)).toHaveLength(0);
-    expect(
-      await getDb().select().from(auditLog).where(eq(auditLog.action, "person.created")),
-    ).toHaveLength(0);
+    expect(await auditRows("person.created")).toHaveLength(0);
   });
 });

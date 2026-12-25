@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceCell, excuseCell } from "@/modules/participation/admin";
+import { attendanceCell, excuseCell } from "@/modules/participation";
 
 describe("la asistencia y su excusa se muestran por separado", () => {
   it("conserva la lista parcial cuando la excusa ya fue aceptada", () => {

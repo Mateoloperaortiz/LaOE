@@ -1,11 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
 import { setMailTransportsForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import {
   countPendingRequests,
   createRequestAs,
@@ -19,8 +18,8 @@ import { interaction, task } from "@/modules/crm/schema";
 import {
   changeMembershipStatusAs,
   endMembershipAs,
+  getCurrentCommittees,
   getMembershipRef,
-  getMyMembership,
   hasLiveConsent,
   listConsents,
   setCommitteeMembershipsAs,
@@ -33,7 +32,6 @@ import {
 } from "@/modules/people/schema";
 import { conventionalTermDates, findTermByCode, nextTermCode } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
-import type { MailTransport } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -46,44 +44,40 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
+import { messagesOf } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// Solicitudes (ADR-031, ADR-037 regla 9): una pendiente por tipo, retirar, rechazar con motivo,
-// aprobar ejecuta el comando de people en la misma transacción y la respuesta sale por correo.
-
-const _admin = { personId: null, ip: null };
-
-// Regreso previsto dentro de la ventana (ADR-060 regla 10): en dos meses.
-const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
-const tipoLicencia = tList("T-894")[0];
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-function fakeTransport(): MailTransport {
-  return { name: "resend", send: async () => ({ id: "re_ok" }) };
-}
+// Regreso dentro de la ventana de un año (ADR-060).
+const until = leaveUntilSoon(60);
+const leaveKind = tList("T-894")[0];
 
 async function activeMember(email: string, slug = "a3") {
   const termId = await seedTerm();
   const personId = await seedMember(email);
-  const a3 = await seedCommittee(slug, slug.toUpperCase());
+  const a3 = await seedCommittee(slug);
   await seedCommitteeMembership(personId, a3, termId);
   return { termId, personId, a3, actor: { personId, ip: null } };
 }
 
 describe("solicitudes", () => {
-  beforeEach(truncateAll);
+  // El reloj quieto en el instante de la corrida: ni el día ni el semestre cambian a mitad de una prueba.
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await truncateAll();
+  });
+  afterEach(() => vi.useRealTimers());
   afterAll(async () => {
     setMailTransportsForTests(undefined);
     await closeDb();
   });
 
   it("una decisión con un estado que comms no conoce no se comunica como «no aprobada»", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId } = await activeMember("estado.futuro@eafit.edu.co");
-    const evento = (status: string, requestId: string) =>
+    const noticeOf = (status: string, requestId: string) =>
       eventOf(requestDecided, {
         actorId: null,
         personId,
@@ -96,16 +90,14 @@ describe("solicitudes", () => {
         firstName: "Ana",
       });
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("ESTADO_FUTURO", "solicitud-1")));
+    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(noticeOf("ESTADO_FUTURO", "solicitud-1")));
     await drainOutbox();
-    expect(await getDb().select().from(message).where(eq(message.personId, personId))).toHaveLength(
-      0,
-    );
+    expect(await messagesOf(personId)).toHaveLength(0);
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("REJECTED", "solicitud-2")));
+    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(noticeOf("REJECTED", "solicitud-2")));
     await drainOutbox();
-    const enviados = await getDb().select().from(message).where(eq(message.personId, personId));
-    expect(enviados.length).toBeGreaterThan(0);
+    const sent = await messagesOf(personId);
+    expect(sent.length).toBeGreaterThan(0);
   });
 
   it("solo un miembro activo, una pendiente por tipo, con tarea para GH y retirable", async () => {
@@ -114,9 +106,15 @@ describe("solicitudes", () => {
     await expect(
       createRequestAs({ personId: prospect, ip: null }, "LEAVE", { reason: "Viaje" }),
     ).rejects.toThrow(t("T-892"));
-    await expect(createRequestAs(actor, "LEAVE", { reason: "x", until })).rejects.toThrow();
-    // Sin regreso o fuera de la ventana de un año no hay solicitud (ADR-060 regla 10).
-    await expect(createRequestAs(actor, "LEAVE", { reason: "Sin fecha" })).rejects.toThrow();
+    await expect(createRequestAs(actor, "LEAVE", { reason: "x", until })).rejects.toMatchObject({
+      name: "DomainError",
+      field: "reason",
+    });
+    // Sin regreso o fuera de la ventana de un año no hay solicitud.
+    await expect(createRequestAs(actor, "LEAVE", { reason: "Sin fecha" })).rejects.toMatchObject({
+      name: "DomainError",
+      field: "until",
+    });
     await expect(
       createRequestAs(actor, "LEAVE", { reason: "Muy larga", until: "2099-01-01" }),
     ).rejects.toThrow(copyPattern("T-2275"));
@@ -131,11 +129,11 @@ describe("solicitudes", () => {
     expect(opened).toMatchObject({
       kind: "REQUEST",
       status: "OPEN",
-      title: t("T-1009", { nombre: "Persona Sintética", tipo: tipoLicencia }),
+      title: t("T-1009", { nombre: "Persona Sintética", tipo: leaveKind }),
     });
     expect(view?.taskId).toBe(opened?.id);
     await expect(createRequestAs(actor, "LEAVE", { reason: "Otra vez", until })).rejects.toThrow(
-      t("T-891", { tipo: tipoLicencia }),
+      t("T-891", { tipo: leaveKind }),
     );
     expect(await countPendingRequests()).toBe(1);
     await withdrawRequestAs(actor, created.id);
@@ -146,7 +144,6 @@ describe("solicitudes", () => {
       .where(eq(task.id, opened?.id ?? ""));
     expect(closed?.status).toBe("DONE");
     await expect(withdrawRequestAs(actor, created.id)).rejects.toThrow(t("T-1007"));
-    // Retirada, se puede pedir otra del mismo tipo.
     await expect(
       createRequestAs(actor, "LEAVE", { reason: "De nuevo", until }),
     ).resolves.toBeTruthy();
@@ -157,7 +154,7 @@ describe("solicitudes", () => {
   });
 
   it("rechazar exige motivo y aprobar una licencia mantiene acceso de consulta y avisa por correo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("licencia@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "LEAVE", { reason: "Intercambio", until });
@@ -166,11 +163,11 @@ describe("solicitudes", () => {
     ).rejects.toThrow(t("T-1003"));
     await decideRequestAs({ personId: gh, ip: null }, created.id, { decision: "APPROVED" });
     expect(await getMembershipRef(personId)).toMatchObject({ status: "ON_LEAVE" });
-    const [licencia] = await getDb()
+    const [leave] = await getDb()
       .select({ leaveUntil: membership.leaveUntil })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(licencia?.leaveUntil).toBe(until);
+    expect(leave?.leaveUntil).toBe(until);
     const [who] = await getDb().select().from(person).where(eq(person.id, personId));
     expect(who?.sessionsRevokedAt).toBeNull();
     const view = await getRequest(created.id);
@@ -182,20 +179,20 @@ describe("solicitudes", () => {
       }),
     ).rejects.toThrow(t("T-1007"));
     await drainOutbox();
-    const mails = await getDb().select().from(message).where(eq(message.personId, personId));
+    const mails = await messagesOf(personId);
     expect(mails).toHaveLength(1);
-    expect(mails[0]?.subject).toBe(t("T-205", { tipo: tipoLicencia }).split(" · ")[0]);
+    expect(mails[0]?.subject).toBe(t("T-205", { tipo: leaveKind }).split(" · ")[0]);
     const timeline = await getDb()
       .select()
       .from(interaction)
       .where(eq(interaction.personId, personId));
     const summaries = timeline.map((item) => item.summary);
-    expect(summaries).toContain(fillCopy(tList("T-1046")[6], { tipo: tipoLicencia }));
+    expect(summaries).toContain(fillCopy(tList("T-1046")[6], { tipo: leaveKind }));
     expect(
       summaries.some((text) =>
         text.startsWith(
           fillCopy(tList("T-1046")[7], {
-            tipo: tipoLicencia,
+            tipo: leaveKind,
             estado: tList("T-876")[1].toLowerCase(),
             motivo: "",
           }).replace(/:\s*$/, ""),
@@ -207,7 +204,7 @@ describe("solicitudes", () => {
   });
 
   it("aprobar un retiro da de baja con los consentimientos de la persona; rechazar guarda el motivo", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId, actor } = await activeMember("retiro@eafit.edu.co");
     const gh = await seedMember("gh@eafit.edu.co");
     const created = await createRequestAs(actor, "RESIGNATION", {
@@ -223,7 +220,6 @@ describe("solicitudes", () => {
     expect(await hasLiveConsent(personId, "MEMORIAL")).toBe(true);
     const memorial = (await listConsents(personId)).find((state) => state.purpose === "MEMORIAL");
     expect(memorial?.live?.source).toBe("SELF");
-    // Otra persona: rechazo con motivo.
     const other = await activeMember("otra@eafit.edu.co", "pixel");
     const second = await createRequestAs(other.actor, "LEAVE", { reason: "Trabajo", until });
     await decideRequestAs({ personId: gh, ip: null }, second.id, {
@@ -236,7 +232,7 @@ describe("solicitudes", () => {
     });
     expect(await getMembershipRef(other.personId)).toMatchObject({ status: "ACTIVE" });
     await drainOutbox();
-    const mails = await getDb().select().from(message).where(eq(message.personId, other.personId));
+    const mails = await messagesOf(other.personId);
     expect(mails).toHaveLength(1);
   });
 
@@ -253,7 +249,7 @@ describe("solicitudes", () => {
         leaveCommitteeIds: [],
         joinCommitteeIds: [],
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-887"));
     await expect(
       createRequestAs(actor, "TRANSFER", {
         reason: "Todo",
@@ -282,14 +278,14 @@ describe("solicitudes", () => {
         [cigma, "MIEMBRO", true],
       ].sort(),
     );
-    // El término actual no cambia.
     expect(
-      (await getMyMembership(personId)).committees.map((row) => row.committeeSlug).sort(),
+      (await getCurrentCommittees(personId)).committees.map((row) => row.committeeSlug).sort(),
     ).toEqual(["a3", "pixel"]);
   });
 
-  // ADR-121 regla 15: la aprobación valida el conjunto con los comités que la persona tiene al decidir,
-  // no con los que tenía al pedir. Un rechazo deshace también el término siguiente que alcanzó a crear.
+  // ADR-121: la aprobación valida el conjunto con los comités que la persona tiene al decidir, no
+  // con los que tenía al pedir. Un rechazo deshace también el término siguiente que alcanzó a
+  // crear.
   it("aprobar un cambio de comité que ya no cambia nada responde su error y la solicitud sigue pendiente", async () => {
     const { termId, personId, actor, a3 } = await activeMember("ya.cambio@eafit.edu.co");
     const pixel = await seedCommittee("pixel", "PIXEL");
@@ -313,8 +309,9 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("sin.comites@eafit.edu.co");
+  /** Pide salir de A3 quedándose en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3. */
+  async function transferLeftWithoutCommittees(email: string) {
+    const { termId, personId, actor, a3 } = await activeMember(email);
     const pixel = await seedCommittee("pixel", "PIXEL");
     await seedCommitteeMembership(personId, pixel, termId);
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -323,31 +320,31 @@ describe("solicitudes", () => {
       leaveCommitteeIds: [a3],
       joinCommitteeIds: [],
     });
-    // Al pedir quedaba en PIXEL; antes de decidir, GH la saca de PIXEL y le queda solo A3.
     await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    return { termId, personId, gh, created };
+  }
+
+  it("aprobar un cambio de comité que dejaría a la persona sin comités responde el rango y no escribe nada", async () => {
+    const { personId, gh, created } = await transferLeftWithoutCommittees(
+      "sin.comites@eafit.edu.co",
+    );
     await expect(decideRequestAs(gh, created.id, { decision: "APPROVED" })).rejects.toThrow(
       t("T-886", { min: 1, max: 3 }),
     );
     expect((await getRequest(created.id))?.status).toBe("PENDING");
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
-    expect((await getMyMembership(personId)).committees.map((row) => row.committeeSlug)).toEqual([
-      "a3",
-    ]);
+    expect(
+      (await getCurrentCommittees(personId)).committees.map((row) => row.committeeSlug),
+    ).toEqual(["a3"]);
   });
 
-  // El término siguiente se asegura antes de validar el conjunto, para tomar el candado del calendario
-  // antes que la fila de la membresía (ADR-121 regla 15): si fallan las dos cosas, gana la del término.
+  // El término siguiente se asegura antes de validar el conjunto, para tomar el candado del
+  // calendario antes que la fila de la membresía (ADR-121): si fallan las dos cosas, gana la del
+  // término.
   it("si el término siguiente se cruza con el vigente, aprobar un cambio de comité responde ese error antes que el del conjunto", async () => {
-    const { termId, personId, actor, a3 } = await activeMember("termino.cruzado@eafit.edu.co");
-    const pixel = await seedCommittee("pixel", "PIXEL");
-    await seedCommitteeMembership(personId, pixel, termId);
-    const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
-    const created = await createRequestAs(actor, "TRANSFER", {
-      reason: "Me quedo con uno",
-      leaveCommitteeIds: [a3],
-      joinCommitteeIds: [],
-    });
-    await setCommitteeMembershipsAs(gh, personId, termId, [{ committeeId: a3, roles: [] }]);
+    const { termId, gh, created } = await transferLeftWithoutCommittees(
+      "termino.cruzado@eafit.edu.co",
+    );
     // El vigente termina el mismo día en que empezaría el siguiente.
     const nextStart = conventionalTermDates(nextTermCode(currentTermCode())).startsOn;
     await getDb().update(term).set({ endsOn: nextStart }).where(eq(term.id, termId));
@@ -358,8 +355,8 @@ describe("solicitudes", () => {
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
   });
 
-  // ADR-118 regla 10 (DT-204): antes la aprobación terminaba bien sin escribir nada y la solicitud
-  // quedaba «aprobada» con la fecha vieja. La prórroga sigue sin existir (decisión abierta 35).
+  // No hay prórroga de una licencia (ADR-118): si la aprobación terminara bien sin escribir nada, la
+  // solicitud quedaría «aprobada» con la fecha vieja.
   it("aprobar la licencia de quien ya quedó en licencia responde el error y la solicitud sigue pendiente", async () => {
     const { personId, actor } = await activeMember("ya.en.licencia@eafit.edu.co");
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
@@ -375,15 +372,15 @@ describe("solicitudes", () => {
     );
 
     expect((await getRequest(created.id))?.status).toBe("PENDING");
-    const [fila] = await getDb()
+    const [row] = await getDb()
       .select({ leaveUntil: membership.leaveUntil })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(fila?.leaveUntil).toBe(leaveUntilSoon(30));
+    expect(row?.leaveUntil).toBe(leaveUntilSoon(30));
   });
 
-  // ADR-118 regla 11 roza DT-196: la solicitud pendiente sigue sobreviviendo a la baja (qué pasa con
-  // ella es la primera pregunta de la decisión abierta 33), pero aprobarla ya no abre pertenencias.
+  // La solicitud pendiente sobrevive a la baja (qué pasa con ella es la decisión abierta 33), pero
+  // aprobarla no abre pertenencias (ADR-118).
   it("aprobar el cambio de comité de quien ya salió responde el error y la solicitud sigue pendiente (decisión abierta 33)", async () => {
     const { personId, actor } = await activeMember("ya.salio@eafit.edu.co");
     const cigma = await seedCommittee("cigma", "CIGMA");
@@ -404,11 +401,11 @@ describe("solicitudes", () => {
     );
 
     expect((await getRequest(created.id))?.status).toBe("PENDING");
-    const vivas = await getDb()
+    const live = await getDb()
       .select({ id: committeeMembership.id })
       .from(committeeMembership)
       .where(and(eq(committeeMembership.personId, personId), isNull(committeeMembership.leftAt)));
-    expect(vivas).toEqual([]);
+    expect(live).toEqual([]);
   });
 
   /** Cargos vivos del término siguiente: [persona, comité, cargo, codirección]. */
@@ -435,26 +432,26 @@ describe("solicitudes", () => {
     await decideRequestAs({ personId: gh, ip: null }, created.id, { decision: "APPROVED" });
   }
 
-  // ADR-118 regla 7 (DT-205): al término siguiente llegan los cargos reales, no el principal derivado.
+  // ADR-118: al término siguiente llegan los cargos reales, no el principal derivado.
   it("aprobar un cambio de comité conserva la codirección y deja aprobar también a la titular", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
     const pixel = await seedCommittee("pixel", "PIXEL");
     const gh = await seedMember("gh@eafit.edu.co");
-    const titular = await seedVeteran("general@eafit.edu.co");
-    const codirectora = await seedVeteran("codireccion@eafit.edu.co");
-    await seedCommitteeMembership(titular, a3, termId, "GENERAL");
-    await seedCommitteeMembership(titular, pixel, termId);
-    await seedCommitteeMembership(codirectora, a3, termId, "GENERAL", { coDirector: true });
-    await seedCommitteeMembership(codirectora, pixel, termId);
+    const holder = await seedVeteran("general@eafit.edu.co");
+    const coDirector = await seedVeteran("codireccion@eafit.edu.co");
+    await seedCommitteeMembership(holder, a3, termId, "GENERAL");
+    await seedCommitteeMembership(holder, pixel, termId);
+    await seedCommitteeMembership(coDirector, a3, termId, "GENERAL", { coDirector: true });
+    await seedCommitteeMembership(coDirector, pixel, termId);
 
-    await approveLeaving(gh, titular, pixel);
-    await approveLeaving(gh, codirectora, pixel);
+    await approveLeaving(gh, holder, pixel);
+    await approveLeaving(gh, coDirector, pixel);
 
     expect(await nextTermRoles()).toEqual(
       [
-        [titular, a3, "GENERAL", false],
-        [codirectora, a3, "GENERAL", true],
+        [holder, a3, "GENERAL", false],
+        [coDirector, a3, "GENERAL", true],
       ].sort(),
     );
   });
@@ -493,22 +490,22 @@ describe("solicitudes", () => {
     const cigma = await seedCommittee("cigma", "CIGMA");
     await seedCommitteeMembership(personId, pixel, termId);
     const gh = await seedMember("gh@eafit.edu.co");
-    const primero = await createRequestAs({ personId, ip: null }, "TRANSFER", {
+    const first = await createRequestAs({ personId, ip: null }, "TRANSFER", {
       reason: "Entro a CIGMA",
       leaveCommitteeIds: [a3],
       joinCommitteeIds: [cigma],
     });
-    await decideRequestAs({ personId: gh, ip: null }, primero.id, { decision: "APPROVED" });
+    await decideRequestAs({ personId: gh, ip: null }, first.id, { decision: "APPROVED" });
 
     await approveLeaving(gh, personId, pixel);
 
     const next = await findTermByCode(nextTermCode(currentTermCode()));
-    const vivos = await getDb()
+    const live = await getDb()
       .select({ committeeId: committeeMembership.committeeId })
       .from(committeeMembership)
       .where(
         and(eq(committeeMembership.termId, next?.id ?? ""), isNull(committeeMembership.leftAt)),
       );
-    expect(vivos.map((row) => row.committeeId)).toEqual([a3]);
+    expect(live.map((row) => row.committeeId)).toEqual([a3]);
   });
 });

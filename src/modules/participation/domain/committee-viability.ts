@@ -1,6 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
+  type CommitteeStatus,
   listAllCommittees,
   listCommitteeRoles,
   listLiveDirectionForTerm,
@@ -16,15 +17,13 @@ import {
   viabilityAlerts,
 } from "./committee-viability-pure";
 
-// Viabilidad de los comités en el término (ADR-060 regla 8): compone los hechos de people
-// (miembros y dirección), de participation (eventos propios y representación en asambleas) y de la
-// ficha del comité (estado y prueba) para el tablero de ADMIN y la cabecera de cada comité.
+// Compone los hechos de `people`, de `participation` y de la ficha del comité (ADR-060).
 
 export interface CommitteeViability {
   committeeId: string;
   committeeSlug: string;
   committeeName: string;
-  status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
+  status: CommitteeStatus;
   trialEndsOn: string | null;
   input: ViabilityInput;
   alerts: ViabilityAlert[];

@@ -11,15 +11,15 @@ import {
   setBoosterTargetAs,
 } from "@/modules/participation";
 import { boosterItem } from "@/modules/participation/schema";
-import { setConfigAs } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { seedMember, seedOccasion, seedTerm } from "../factories";
-import { holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
+import { enableGamification } from "../helpers/gamification";
+import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-119 regla 3 (DT-163): crear una asistencia ocupa el lugar de «asistencias» en el orden de
-// candados de ADR-116 regla 2. El premio de la persona (`reward:<persona>`) y su booster se toman
-// después de insertar, también cuando el booster se elige en el mismo registro.
+// ADR-119: crear una asistencia ocupa el lugar de «asistencias» en el orden de candados de ADR-116.
+// El premio de la persona (`reward:<persona>`) y su booster se toman después de insertar, también
+// cuando el booster se elige en el mismo registro.
 
 const POINTS = 10;
 const BOOST = 5;
@@ -33,7 +33,7 @@ describe("el registro propio con booster y el del organizador a la vez", () => {
     const termId = await seedTerm();
     const admin = { personId: await seedMember("gh.orden.candados@eafit.edu.co"), ip: null };
     const personId = await seedMember("miembro.orden.candados@eafit.edu.co");
-    await setConfigAs(admin, "gamification.enabled", true);
+    await enableGamification(admin.personId);
     const occasion = await seedOccasion(termId, { points: POINTS, approval: "AUTO" });
     const booster = await grantBoosterAs(admin, {
       personId,
@@ -55,31 +55,25 @@ describe("el registro propio con booster y el del organizador a la vez", () => {
         .where(eq(boosterItem.id, booster.id))
         .for("update"),
     );
-    const own = checkInSelfAs(
-      { personId, ip: null },
-      { publicId: occasion.publicId, boosterId: booster.id },
+    const [mine, theirs] = await firstThenSecond(
+      held,
+      () =>
+        checkInSelfAs(
+          { personId, ip: null },
+          { publicId: occasion.publicId, boosterId: booster.id },
+        ),
+      () =>
+        hostCheckInAs(admin, {
+          occasionId: occasion.id,
+          personId,
+          personName: NAME,
+          source: "HOST",
+        }),
     );
-    void own.catch(() => undefined);
-    let host: Promise<unknown> = Promise.resolve();
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      host = hostCheckInAs(admin, {
-        occasionId: occasion.id,
-        personId,
-        personName: NAME,
-        source: "HOST",
-      });
-      void host.catch(() => undefined);
-      await expect.poll(() => waitingForLock()).toBe(2);
-    } finally {
-      held.release();
-      await held.done;
-    }
 
-    const [mine, theirs] = await Promise.allSettled([own, host]);
-    expect(mine && outcome(mine)).toBe("ok");
+    expect(outcome(mine)).toBe("ok");
     expect(mine).toMatchObject({ value: { ok: true, status: "APPROVED" } });
-    expect(theirs && outcome(theirs)).toBe(t("T-601", { nombre: NAME }));
+    expect(outcome(theirs)).toBe(t("T-601", { nombre: NAME }));
     expect(await listCheckIns(occasion.id)).toEqual([
       expect.objectContaining({ personId, status: "APPROVED", source: "SELF_QR" }),
     ]);

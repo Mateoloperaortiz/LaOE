@@ -1,0 +1,346 @@
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
+import type { CommandContext, Executor } from "@/db/tx";
+import { notificationRequested } from "@/domain-events/comms";
+import { eventOf } from "@/domain-events/define";
+import { getCurrentTerm, termCodesById } from "@/modules/terms";
+import { t, tList } from "@/shared/copy";
+import { DomainError } from "@/shared/lib/errors";
+import { committee, committeeMembership, membership, mentorship, person } from "../schema";
+import {
+  canParticipate,
+  type MembershipStatus,
+  OPERATING_STATUSES,
+  signInAccess,
+} from "./access-pure";
+import { liveCommitteeMembershipIn } from "./committees";
+
+// Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
+// participa o un egresado con acceso (ADR-184). Un padrino acompaña a lo sumo a tres por semestre.
+
+export const MENTEES_PER_MENTOR = 3;
+
+export const mentorshipInputSchema = z.object({
+  menteeId: z.string().trim().min(1),
+  mentorId: z.string().trim().min(1),
+});
+
+export type MentorshipInput = z.infer<typeof mentorshipInputSchema>;
+
+export interface MentorshipRow {
+  id: string;
+  termId: string;
+  termCode: string;
+  menteeId: string;
+  menteeName: string;
+  mentorId: string;
+  mentorName: string;
+  createdAt: Date;
+}
+
+const standingColumns = {
+  status: membership.status,
+  endReason: membership.endReason,
+  firstTermId: membership.firstTermId,
+  anonymizedAt: person.anonymizedAt,
+};
+
+type Standing = {
+  status: MembershipStatus;
+  endReason: string | null;
+  firstTermId: string;
+  anonymizedAt: Date | null;
+};
+
+async function standingOf(exec: Executor, personId: string): Promise<Standing | null> {
+  const [row] = await exec
+    .select(standingColumns)
+    .from(membership)
+    .innerJoin(person, eq(person.id, membership.personId))
+    .where(eq(membership.personId, personId));
+  return row ?? null;
+}
+
+function isNewcomer(standing: Standing | null, termId: string): boolean {
+  return standing?.status === "ACTIVE" && standing.firstTermId === termId && !standing.anonymizedAt;
+}
+
+function canMentor(standing: Standing | null, termId: string): boolean {
+  if (!standing) return false;
+  if (signInAccess(standing) === "ALUMNI") return true;
+  return canParticipate(standing.status) && standing.firstTermId !== termId;
+}
+
+async function displayName(exec: Executor, personId: string): Promise<string> {
+  const [row] = await exec
+    .select({ preferred: person.preferredName, first: person.firstName })
+    .from(person)
+    .where(eq(person.id, personId));
+  return row?.preferred ?? row?.first ?? "";
+}
+
+async function notifyPair(
+  ctx: CommandContext,
+  mentorshipId: string,
+  { menteeId, mentorId }: MentorshipInput,
+): Promise<void> {
+  const menteeName = await displayName(ctx.tx, menteeId);
+  const mentorName = await displayName(ctx.tx, mentorId);
+  const notices = [
+    { personId: menteeId, other: mentorName, text: tList("T-5014") },
+    { personId: mentorId, other: menteeName, text: tList("T-5015") },
+  ];
+  for (const { personId, other, text } of notices) {
+    const [title, body] = text;
+    await ctx.emit(
+      eventOf(notificationRequested, {
+        kind: "ANNOUNCEMENT",
+        recipients: [{ personId, url: "/app/padrinos" }],
+        title,
+        body: body.replace("{nombre}", other),
+        url: "/app/padrinos",
+        tag: `padrino-${mentorshipId}`,
+        dedupeKey: `padrino:${mentorshipId}:${mentorId}:${personId}`,
+      }),
+    );
+  }
+}
+
+/**
+ * El candado por padrino cuida el tope de tres: dos asignaciones a la vez al mismo padrino no pasan
+ * las dos.
+ */
+export async function assignMentor(
+  ctx: CommandContext,
+  input: MentorshipInput,
+): Promise<{ id: string }> {
+  const { id: termId } = requireFound(await getCurrentTerm(), t("T-5013"));
+  if (input.menteeId === input.mentorId) throw new DomainError(t("T-5011"));
+  await shortAdvisoryLock(ctx.tx, `mentorship:${input.mentorId}`);
+  if (!isNewcomer(await standingOf(ctx.tx, input.menteeId), termId)) {
+    throw new DomainError(t("T-5010"));
+  }
+  if (!canMentor(await standingOf(ctx.tx, input.mentorId), termId)) {
+    throw new DomainError(t("T-5011"));
+  }
+  const taken = await ctx.tx.$count(
+    mentorship,
+    and(
+      eq(mentorship.termId, termId),
+      eq(mentorship.mentorId, input.mentorId),
+      ne(mentorship.menteeId, input.menteeId),
+    ),
+  );
+  if (taken >= MENTEES_PER_MENTOR) {
+    throw new DomainError(t("T-5012", { n: MENTEES_PER_MENTOR }));
+  }
+  const [previous] = await ctx.tx
+    .select({ id: mentorship.id, mentorId: mentorship.mentorId })
+    .from(mentorship)
+    .where(and(eq(mentorship.termId, termId), eq(mentorship.menteeId, input.menteeId)));
+  if (previous?.mentorId === input.mentorId) return { id: previous.id };
+  const row = await writtenRow(
+    ctx.tx
+      .insert(mentorship)
+      .values({
+        termId,
+        menteeId: input.menteeId,
+        mentorId: input.mentorId,
+        assignedById: ctx.actor.personId,
+      })
+      .onConflictDoUpdate({
+        target: [mentorship.termId, mentorship.menteeId],
+        set: { mentorId: input.mentorId, assignedById: ctx.actor.personId, updatedAt: new Date() },
+      })
+      .returning({ id: mentorship.id }),
+  );
+  await ctx.audit({
+    action: previous ? "mentorship.changed" : "mentorship.assigned",
+    entityType: "mentorship",
+    entityId: row.id,
+    before: previous ? { mentorId: previous.mentorId } : null,
+    after: { termId, menteeId: input.menteeId, mentorId: input.mentorId },
+  });
+  await notifyPair(ctx, row.id, input);
+  return row;
+}
+
+/** El nuevo sigue siendo el de la relación, traiga lo que traiga `input`. */
+export async function reassignMentor(
+  ctx: CommandContext,
+  id: string,
+  input: MentorshipInput,
+): Promise<void> {
+  const row = await requireRow(
+    ctx.tx.select({ menteeId: mentorship.menteeId }).from(mentorship).where(eq(mentorship.id, id)),
+    t("T-5010"),
+  );
+  await assignMentor(ctx, { menteeId: row.menteeId, mentorId: input.mentorId });
+}
+
+export async function removeMentorship(ctx: CommandContext, id: string): Promise<void> {
+  const [row] = await ctx.tx.delete(mentorship).where(eq(mentorship.id, id)).returning();
+  if (!row) return;
+  await ctx.audit({
+    action: "mentorship.removed",
+    entityType: "mentorship",
+    entityId: id,
+    before: { termId: row.termId, menteeId: row.menteeId, mentorId: row.mentorId },
+  });
+}
+
+const mentee = alias(person, "mentee");
+const mentor = alias(person, "mentor");
+
+function selectMentorships() {
+  return getDb()
+    .select({
+      id: mentorship.id,
+      termId: mentorship.termId,
+      menteeId: mentorship.menteeId,
+      menteeName: mentee.fullName,
+      mentorId: mentorship.mentorId,
+      mentorName: mentor.fullName,
+      createdAt: mentorship.createdAt,
+    })
+    .from(mentorship)
+    .innerJoin(mentee, eq(mentee.id, mentorship.menteeId))
+    .innerJoin(mentor, eq(mentor.id, mentorship.mentorId));
+}
+
+async function withTermCodes(
+  rows: Awaited<ReturnType<typeof selectMentorships>>,
+): Promise<MentorshipRow[]> {
+  const codes = await termCodesById();
+  return rows.map((row) => ({
+    ...row,
+    menteeName: row.menteeName ?? "",
+    mentorName: row.mentorName ?? "",
+    termCode: codes.get(row.termId) ?? "",
+  }));
+}
+
+export async function listMentorships(params: PageRequest): Promise<Page<MentorshipRow>> {
+  const { rows, total } = await readPage(
+    params,
+    selectMentorships().orderBy(
+      desc(mentorship.createdAt),
+      asc(mentee.fullName),
+      asc(mentorship.id),
+    ),
+    getDb().$count(mentorship),
+  );
+  return { rows: await withTermCodes(rows), total };
+}
+
+export async function getMentorship(id: string): Promise<MentorshipRow | null> {
+  const [row] = await selectMentorships().where(eq(mentorship.id, id));
+  return row ? ((await withTermCodes([row]))[0] ?? null) : null;
+}
+
+export async function listMentorshipOptions(): Promise<{
+  mentees: { value: string; label: string }[];
+  mentors: { value: string; label: string }[];
+}> {
+  const current = await getCurrentTerm();
+  if (!current) return { mentees: [], mentors: [] };
+  const rows = await getDb()
+    .select({ id: person.id, name: person.fullName, ...standingColumns })
+    .from(membership)
+    .innerJoin(person, eq(person.id, membership.personId))
+    .where(
+      and(
+        isNull(person.anonymizedAt),
+        or(inArray(membership.status, OPERATING_STATUSES), eq(membership.endReason, "GRADUATION")),
+      ),
+    )
+    .orderBy(asc(person.fullName), asc(person.id));
+  const [, , , , alumniLabel] = tList("T-5016");
+  const mentees = rows
+    .filter((row) => isNewcomer(row, current.id))
+    .map((row) => ({ value: row.id, label: row.name ?? "" }));
+  const mentors = rows
+    .filter((row) => canMentor(row, current.id))
+    .map((row) => ({
+      value: row.id,
+      label:
+        signInAccess(row) === "ALUMNI" ? `${row.name ?? ""} · ${alumniLabel}` : (row.name ?? ""),
+    }));
+  return { mentees, mentors };
+}
+
+export interface MentorshipPerson {
+  personId: string;
+  name: string;
+  alumni: boolean;
+  committees: string[];
+}
+
+async function peopleViews(personIds: string[], termId: string): Promise<MentorshipPerson[]> {
+  if (personIds.length === 0) return [];
+  const db = getDb();
+  const [people, committees] = await Promise.all([
+    db
+      .select({ id: person.id, name: person.fullName, ...standingColumns })
+      .from(person)
+      .innerJoin(membership, eq(membership.personId, person.id))
+      .where(inArray(person.id, personIds)),
+    db
+      .select({ personId: committeeMembership.personId, name: committee.name })
+      .from(committeeMembership)
+      .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
+      .where(
+        and(inArray(committeeMembership.personId, personIds), liveCommitteeMembershipIn(termId)),
+      )
+      .orderBy(asc(committee.name)),
+  ]);
+  return personIds.flatMap((id) => {
+    const row = people.find((item) => item.id === id);
+    if (!row) return [];
+    return [
+      {
+        personId: id,
+        name: row.name ?? "",
+        alumni: signInAccess(row) === "ALUMNI",
+        committees: committees.filter((item) => item.personId === id).map((item) => item.name),
+      },
+    ];
+  });
+}
+
+export async function mentorshipsFor(
+  personId: string,
+): Promise<{ mentor: MentorshipPerson | null; mentees: MentorshipPerson[] }> {
+  const current = await getCurrentTerm();
+  if (!current) return { mentor: null, mentees: [] };
+  const rows = await getDb()
+    .select({ menteeId: mentorship.menteeId, mentorId: mentorship.mentorId })
+    .from(mentorship)
+    .where(
+      and(
+        eq(mentorship.termId, current.id),
+        or(eq(mentorship.menteeId, personId), eq(mentorship.mentorId, personId)),
+      ),
+    );
+  const mentorId = rows.find((row) => row.menteeId === personId)?.mentorId;
+  const menteeIds = rows.filter((row) => row.mentorId === personId).map((row) => row.menteeId);
+  const [mentorView, menteeViews] = await Promise.all([
+    peopleViews(mentorId ? [mentorId] : [], current.id),
+    peopleViews(menteeIds, current.id),
+  ]);
+  return {
+    mentor: mentorView[0] ?? null,
+    mentees: menteeViews.sort((a, b) => a.name.localeCompare(b.name, "es")),
+  };
+}

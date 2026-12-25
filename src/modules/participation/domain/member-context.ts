@@ -1,16 +1,17 @@
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import { getMembershipRef, listCommitteeIdsForPersonInTerm } from "@/modules/people";
+import {
+  getMembershipRef,
+  listCommitteeIdsForPersonInTerm,
+  type MembershipRef,
+} from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import type { RewardCaps } from "../gamification-types";
 
-// Contexto del miembro para la gamificación (ADR-067): estado de la membresía, primer término
-// (nuevo o veterano) y comités vigentes del término; lo resuelve el wrapper fuera del comando o
-// dentro con ctx.tx.
+// Contexto del miembro para la gamificación (ADR-067); lo resuelve el wrapper fuera del comando, o
+// dentro con `ctx.tx`.
 
-export interface MemberContext {
-  status: "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-  firstTermId: string;
+export interface MemberContext extends MembershipRef {
   committeeIds: string[];
 }
 
@@ -25,7 +26,7 @@ export async function resolveMemberContext(
     return null;
   }
   const committeeIds = await listCommitteeIdsForPersonInTerm(personId, termId, exec);
-  return { status: ref.status, firstTermId: ref.firstTermId, committeeIds };
+  return { ...ref, committeeIds };
 }
 
 export interface GamificationSettings {
@@ -39,7 +40,6 @@ export interface GamificationSettings {
   };
 }
 
-/** Las tres claves `gamification.*` del app_config (sembradas por la migración 0030). */
 export async function loadGamificationSettings(): Promise<GamificationSettings> {
   const [enabled, caps, defaults] = await Promise.all([
     requireConfig("gamification.enabled"),

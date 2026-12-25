@@ -40,7 +40,7 @@ export const termsResource: ResourceDefinition<TermRow, TermInput> = {
   ],
   schema: termInputSchema,
   fields,
-  list: (params) => listTerms({ q: params.q, page: params.page, pageSize: params.pageSize }),
+  list: listTerms,
   get: getTerm,
   toFormValues: (row) => ({
     code: row.code,

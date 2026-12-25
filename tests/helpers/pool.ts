@@ -1,20 +1,30 @@
+import type { PoolClient } from "pg";
 import { getDb } from "@/db/client";
 
 /**
- * Deja abiertas y listas `connections` conexiones del pool. Una prueba de solicitudes simultáneas lo
- * llama antes de lanzarlas: con una sola conexión abierta, la segunda solicitud gasta su arranque
- * abriendo la suya, la primera confirma antes de que la otra lea y la carrera que la prueba nombra no
- * llega a darse (la prueba pasa aunque falte el candado).
+ * Se piden todas las conexiones antes de devolver ninguna: así son distintas y el pool abre las que
+ * le falten.
  */
-export async function warmPool(connections = 4): Promise<void> {
+export async function onConnections<T>(
+  connections: number,
+  work: (client: PoolClient) => Promise<T>,
+): Promise<T[]> {
   const pool = getDb().$client;
-  // Se piden todas antes de devolver ninguna: así el pool abre una por cada pedido.
   const clients = await Promise.all(Array.from({ length: connections }, () => pool.connect()));
   try {
-    await Promise.all(clients.map((client) => client.query("select 1")));
+    return await Promise.all(clients.map(work));
   } finally {
     for (const client of clients) {
       client.release();
     }
   }
+}
+
+/**
+ * Las pruebas de solicitudes simultáneas lo llaman antes de lanzarlas. Con una sola conexión
+ * abierta, la primera confirma mientras la segunda abre la suya: la carrera no llega a darse y la
+ * prueba pasa aunque falte el candado.
+ */
+export async function warmPool(connections = 4): Promise<void> {
+  await onConnections(connections, (client) => client.query("select 1"));
 }

@@ -12,14 +12,12 @@ export const metadata: Metadata = { title: t("T-3270") };
 
 export default async function AlbumPage({
   params,
-}: {
-  params: Promise<{ collectionSlug: string; albumSlug: string }>;
-}) {
+}: PageProps<"/app/fotos/[collectionSlug]/[albumSlug]">) {
   const { collectionSlug, albumSlug } = await params;
   const path = `/app/fotos/${encodeURIComponent(collectionSlug)}/${encodeURIComponent(albumSlug)}`;
   const actor = await requireActor(path);
   if (!(await hasLiveConsent(actor.personId, "MEMBERSHIP"))) redirect("/autorizacion");
-  const album = await getGalleryAlbum(collectionSlug, albumSlug, { page: 1, pageSize: 48 });
+  const album = await getGalleryAlbum(collectionSlug, albumSlug);
   if (!album) notFound();
   return <GalleryAlbum key={album.id} album={album} />;
 }

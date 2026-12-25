@@ -1,14 +1,11 @@
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import * as apuestas from "@/app/api/v1/the-games/hub/apuestas/route";
-import * as estado from "@/app/api/v1/the-games/hub/route";
-import * as sesion from "@/app/api/v1/the-games/hub/sesion/route";
+import * as betsRoute from "@/app/api/v1/the-games/hub/apuestas/route";
+import * as stateRoute from "@/app/api/v1/the-games/hub/route";
+import * as sessionRoute from "@/app/api/v1/the-games/hub/sesion/route";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
-  type CompetitionActor,
-  createCompetitionAs,
   createMarketAs,
   createTeamAs,
   grantStartingCreditsAs,
@@ -24,22 +21,19 @@ import {
 import { clearHubFailures } from "@/modules/competition/domain/hub";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { competitionTeam } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
+import { gamesAdmin, seedTheGames } from "../factories/competition";
+import { DIAS } from "../helpers/hub";
 import { truncateAll } from "./db";
 
-// El contrato del hub de capitanes en la API pública v1 (ADR-096, ADR-099), tal como lo recibe DÍAS:
-// el código de estado y el cuerpo JSON de cada respuesta, con las rutas de verdad y el dominio de
-// verdad contra Postgres. Es una prueba de caracterización: fija lo que la casa responde hoy para que
-// un cambio de adentro no le mueva nada a DÍAS, que rechaza una forma de JSON que no conoce.
-
-const DIAS = "https://dias.oeeafit.com";
+// El contrato del hub de capitanes en la API pública v1, tal como lo recibe DÍAS (ADR-096,
+// ADR-099). Fija el código y el cuerpo JSON de cada respuesta porque DÍAS rechaza una forma de JSON
+// que no conoce.
 
 // El origen de DÍAS se fija antes del primer `getEnv()`: el `.env` local no decide quién escribe.
-vi.hoisted(() => {
-  process.env.PUBLIC_API_ORIGINS = "https://dias.oeeafit.com";
+await vi.hoisted(async () => {
+  process.env.PUBLIC_API_ORIGINS = (await import("../helpers/hub")).DIAS;
 });
 
 interface CallInit {
@@ -67,9 +61,9 @@ function call(path: string, init: CallInit = {}): NextRequest {
   });
 }
 
-const getState = (cookie?: string) => estado.GET(call("", { cookie }));
+const getState = (cookie?: string) => stateRoute.GET(call("", { cookie }));
 const postBet = (json: unknown, cookie?: string) =>
-  apuestas.POST(call("/apuestas", { method: "POST", json, cookie }));
+  betsRoute.POST(call("/apuestas", { method: "POST", json, cookie }));
 
 /** El código de estado y el cuerpo exactos, y lo que DÍAS necesita para poder leerlos. */
 async function expectAnswer(response: Response, status: number, body: unknown): Promise<void> {
@@ -83,39 +77,8 @@ async function expectAnswer(response: Response, status: number, body: unknown): 
  *  abierta entre el 1 y el 2. */
 async function seedHub() {
   await seedTerm();
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  const actor: CompetitionActor = {
-    personId: await seedMember("admin-hub@example.com"),
-    isAdmin: true,
-    ip: null,
-  };
-  const { id } = await createCompetitionAs(actor, {
-    editionId: edicion.id,
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
+  const actor = gamesAdmin(await seedMember("admin-hub@example.com"));
+  const { id } = await seedTheGames(actor);
   const teamIds: string[] = [];
   for (let n = 1; n <= 3; n++) {
     teamIds.push((await createTeamAs(actor, id, { number: n, name: `E${n}` })).id);
@@ -145,7 +108,7 @@ async function seedHub() {
 
 /** Entra por la ruta, como DÍAS, y devuelve la cookie de la sesión del equipo. */
 async function enter(code: string): Promise<string> {
-  const response = await sesion.POST(
+  const response = await sessionRoute.POST(
     call("/sesion", { method: "POST", json: { code, accept: HUB_TERMS_VERSION } }),
   );
   expect(response.status).toBe(200);
@@ -157,6 +120,11 @@ async function enter(code: string): Promise<string> {
 }
 
 const SESSION_GONE = { error: t("T-3038") };
+
+async function expectSessionGone(cookie: string, marketId: string): Promise<void> {
+  await expectAnswer(await getState(cookie), 401, SESSION_GONE);
+  await expectAnswer(await postBet({ marketId, pick: 2, stake: 100 }, cookie), 401, SESSION_GONE);
+}
 
 describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => {
   beforeEach(async () => {
@@ -184,12 +152,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
       const altered = `${cookie.slice(0, -1)}${cookie.endsWith("A") ? "B" : "A"}`;
       const expired = hubCookieValue({ ...session, expiresAt: Date.now() - 1000 });
       for (const bad of [altered, expired, "cualquier-cosa"]) {
-        await expectAnswer(await getState(bad), 401, SESSION_GONE);
-        await expectAnswer(
-          await postBet({ marketId, pick: 2, stake: 100 }, bad),
-          401,
-          SESSION_GONE,
-        );
+        await expectSessionGone(bad, marketId);
       }
       // La cookie buena sigue sirviendo: lo que no valía eran las otras.
       expect((await getState(cookie)).status).toBe(200);
@@ -199,12 +162,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
       const { id, actor, code, marketId } = await seedHub();
       const cookie = await enter(code);
       await issueTeamCodesAs(actor, id, false);
-      await expectAnswer(await getState(cookie), 401, SESSION_GONE);
-      await expectAnswer(
-        await postBet({ marketId, pick: 2, stake: 100 }, cookie),
-        401,
-        SESSION_GONE,
-      );
+      await expectSessionGone(cookie, marketId);
     });
 
     it("unas instrucciones que ya no son las vigentes dejan la sesión en 401", async () => {
@@ -214,12 +172,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
         .update(competitionTeam)
         .set({ hubTermsVersion: HUB_TERMS_VERSION - 1 })
         .where(eq(competitionTeam.id, teamId));
-      await expectAnswer(await getState(cookie), 401, SESSION_GONE);
-      await expectAnswer(
-        await postBet({ marketId, pick: 2, stake: 100 }, cookie),
-        401,
-        SESSION_GONE,
-      );
+      await expectSessionGone(cookie, marketId);
     });
 
     it("un equipo retirado deja la sesión en 401", async () => {
@@ -229,24 +182,14 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
         .update(competitionTeam)
         .set({ status: "WITHDRAWN" })
         .where(eq(competitionTeam.id, teamId));
-      await expectAnswer(await getState(cookie), 401, SESSION_GONE);
-      await expectAnswer(
-        await postBet({ marketId, pick: 2, stake: 100 }, cookie),
-        401,
-        SESSION_GONE,
-      );
+      await expectSessionGone(cookie, marketId);
     });
 
     it("una competencia que vuelve a borrador deja la sesión en 401", async () => {
       const { id, actor, code, marketId } = await seedHub();
       const cookie = await enter(code);
       await setCompetitionStatusAs(actor, id, "DRAFT");
-      await expectAnswer(await getState(cookie), 401, SESSION_GONE);
-      await expectAnswer(
-        await postBet({ marketId, pick: 2, stake: 100 }, cookie),
-        401,
-        SESSION_GONE,
-      );
+      await expectSessionGone(cookie, marketId);
     });
 
     it("con las apuestas apagadas o la competencia cerrada, el estado responde 401 y la apuesta responde 400 con el motivo de la competencia", async () => {
@@ -274,7 +217,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
       const { code, marketId } = await seedHub();
       const cookie = await enter(code);
       const invalid = { error: t("T-260") };
-      const notJson = await apuestas.POST(
+      const notJson = await betsRoute.POST(
         call("/apuestas", { method: "POST", text: "marketId=1&pick=2", cookie }),
       );
       await expectAnswer(notJson, 400, invalid);
@@ -304,15 +247,15 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
     it("una apuesta que el dominio rechaza responde 400 con su motivo, y la sesión sigue sirviendo", async () => {
       const { id, actor, code, marketId } = await seedHub();
       const cookie = await enter(code);
-      const rejected: [body: unknown, motivo: string][] = [
+      const rejected: [body: unknown, reason: string][] = [
         [{ marketId: "no-existe", pick: 2, stake: 100 }, t("T-2764")],
         [{ marketId, pick: 1, stake: 100 }, t("T-2785")],
         [{ marketId, pick: 3, stake: 100 }, t("T-2784")],
         [{ marketId, pick: 99, stake: 100 }, t("T-2784")],
         [{ marketId, pick: 2, stake: 5000 }, t("T-2782", { saldo: 1000 })],
       ];
-      for (const [body, motivo] of rejected) {
-        await expectAnswer(await postBet(body, cookie), 400, { error: motivo });
+      for (const [body, reason] of rejected) {
+        await expectAnswer(await postBet(body, cookie), 400, { error: reason });
       }
 
       // Nada de eso gastó saldo ni cerró la sesión: la apuesta buena entra y devuelve el estado.
@@ -352,7 +295,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
         { json: body, origin: "https://otro.example" },
       ];
       for (const attempt of attempts) {
-        const response = await apuestas.POST(call("/apuestas", { method: "POST", ...attempt }));
+        const response = await betsRoute.POST(call("/apuestas", { method: "POST", ...attempt }));
         expect({ status: response.status, body: await response.json() }).toEqual({
           status: 403,
           body: refused,
@@ -368,7 +311,7 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
   describe("al entrar", () => {
     it("un código que no es de ningún equipo responde 400 y unas instrucciones sin aceptar responden 409 con su versión", async () => {
       const { code } = await seedHub();
-      const post = (json: unknown) => sesion.POST(call("/sesion", { method: "POST", json }));
+      const post = (json: unknown) => sessionRoute.POST(call("/sesion", { method: "POST", json }));
       await expectAnswer(await post({ code: "ZZZZ-ZZZZ" }), 400, { error: t("T-3036") });
       await expectAnswer(await post({ codigo: code }), 400, { error: t("T-3036") });
       const terms = await post({ code });

@@ -1,0 +1,129 @@
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withQuery } from "@/app/_lib/search";
+import { batchRowAction, deleteViewAction, saveViewAction } from "@/app/admin/_kit/actions";
+import { closeDb, getDb } from "@/db/client";
+import { task } from "@/modules/crm/schema";
+import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/saved-views";
+import { t } from "@/shared/copy";
+import { seedTask } from "../factories";
+import { IP } from "../helpers/admin-session";
+import { signInAdmin } from "../helpers/admin-sign-in";
+import { first } from "../helpers/first";
+import { formData, kitForm, settle } from "../helpers/next";
+import { auditActors, auditRows } from "../helpers/records";
+import { truncateAll } from "./db";
+
+// Una vista es una dirección con nombre, propia o compartida; el lote corre la misma acción de
+// fila, una por una, con su auditoría (ADR-170).
+
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
+
+function viewForm(name: string, query: string, shared = false): FormData {
+  return formData({
+    __basePath: "/admin/tareas",
+    __query: query,
+    name,
+    ...(shared ? { shared: "on" } : {}),
+  });
+}
+
+describe("vistas guardadas", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("guardar vuelve a la tabla con la vista abierta y sin la página ni el registro abierto", async () => {
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
+
+    const result = await settle(
+      saveViewAction(viewForm("Abiertas mías", "status=OPEN&assignee=mine&pagina=3&editar=x")),
+    );
+
+    expect(result).toBe("redirect:/admin/tareas?assignee=mine&status=OPEN&vista=guardada");
+    const views = await listSavedViews(owner, "/admin/tareas");
+    expect(views).toMatchObject([{ name: "Abiertas mías", query: "assignee=mine&status=OPEN" }]);
+    expect(await auditRows("saved-view.created")).toHaveLength(1);
+  });
+
+  it("otra persona ve solo las compartidas y no puede borrar las ajenas", async () => {
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
+    await settle(saveViewAction(viewForm("Mía", "status=OPEN")));
+    await settle(saveViewAction(viewForm("Del equipo", "status=DONE", true)));
+    const other = await signInAdmin("vistas.otra@eafit.edu.co");
+
+    const seen = await listSavedViews(other, "/admin/tareas");
+
+    expect(seen.map((view) => view.name)).toEqual(["Del equipo"]);
+    const shared = first(seen);
+    const data = formData({ __id: shared.id, __returnTo: "/admin/tareas" });
+    expect(await settle(deleteViewAction(data))).toBe(
+      `redirect:${withQuery("/admin/tareas", { error: t("T-032") })}`,
+    );
+    expect(await listSavedViews(owner, "/admin/tareas")).toHaveLength(2);
+  });
+
+  it("un nombre repetido en la misma tabla no se guarda", async () => {
+    await signInAdmin("vistas.duena@eafit.edu.co");
+    await settle(saveViewAction(viewForm("Abiertas", "status=OPEN")));
+
+    const result = await settle(saveViewAction(viewForm("Abiertas", "status=DONE")));
+
+    expect(result).toBe(
+      `redirect:${withQuery("/admin/tareas?status=DONE", { error: t("T-4934") })}`,
+    );
+  });
+
+  it("al anonimizar a una persona se van sus vistas, también las compartidas", async () => {
+    const owner = await signInAdmin("vistas.duena@eafit.edu.co");
+    await settle(saveViewAction(viewForm("Compartida", "status=OPEN", true)));
+    const other = await signInAdmin("vistas.otra@eafit.edu.co");
+
+    expect(await deleteSavedViewsOf(owner)).toBe(1);
+
+    expect(await listSavedViews(other, "/admin/tareas")).toEqual([]);
+  });
+});
+
+describe("acciones en lote", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("marca como hechas las que aplican, salta la que ya estaba hecha y audita cada una", async () => {
+    const adminId = await signInAdmin("lote.admin@eafit.edu.co");
+    const ids = [
+      await seedTask("Llamar a la aliada"),
+      await seedTask("Reservar el salón"),
+      await seedTask("Ya hecha"),
+    ];
+    await getDb()
+      .update(task)
+      .set({ status: "DONE" })
+      .where(eq(task.id, ids[2] ?? ""));
+    const data = kitForm("tareas", {
+      __action: "done",
+      __returnTo: "/admin/tareas?status=OPEN",
+      ids,
+    });
+
+    const result = await settle(batchRowAction(data));
+
+    expect(result).toBe("redirect:/admin/tareas?status=OPEN&lote_hechas=2&lote_fallidas=1");
+    const rows = await getDb()
+      .select({ status: task.status })
+      .from(task)
+      .where(inArray(task.id, ids));
+    expect(rows.every((row) => row.status === "DONE")).toBe(true);
+    expect(await auditActors("task.completed")).toEqual([
+      { actorId: adminId, ip: IP },
+      { actorId: adminId, ip: IP },
+    ]);
+  });
+
+  it("una acción que el recurso no declaró para el lote no corre", async () => {
+    await signInAdmin("lote.admin@eafit.edu.co");
+    const data = kitForm("permisos", { __action: "revoke", ids: "cualquiera" });
+
+    expect(await settle(batchRowAction(data))).toBe("redirect:/admin");
+  });
+});

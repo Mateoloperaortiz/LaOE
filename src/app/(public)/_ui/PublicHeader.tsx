@@ -2,28 +2,18 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { trapFocus } from "@/app/_ui/trap-focus";
 import { LogoOE, ThemeToggle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy/client";
+import { activeHref } from "@/shared/lib/active-href";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 
 type Destination = { name: string; href: string };
 
-export function PublicHeader({ destinations }: { destinations: Destination[] }) {
-  const pathname = usePathname();
+function useMenuDialog(pathname: string) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const dialogId = useId();
-  const titleId = useId();
-  const themes = tList("T-034");
-  const active = destinations
-    .filter(({ href }) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-
-  function closeMenu() {
-    dialog.current?.close();
-  }
 
   useEffect(() => {
     // También cierra al volver/avanzar en el historial mientras el menú está abierto.
@@ -48,18 +38,35 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
     };
   }, [open]);
 
-  function navigation(mobile: boolean) {
+  return { dialog, open, setOpen };
+}
+
+export function PublicHeader({ destinations }: { destinations: Destination[] }) {
+  const pathname = usePathname();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const { dialog, open, setOpen } = useMenuDialog(pathname);
+  const dialogId = useId();
+  const titleId = useId();
+  const themes = tList("T-034");
+  const active = activeHref(
+    pathname,
+    destinations.map(({ href }) => href),
+    "/",
+  );
+
+  function closeMenu() {
+    dialog.current?.close();
+  }
+
+  function navigation(className: string, onNavigate?: () => void) {
     return (
-      <nav
-        aria-label={t("T-1540")}
-        className={mobile ? "portal-mobile-links" : "portal-desktop-links"}
-      >
+      <nav aria-label={t("T-1540")} className={className}>
         {destinations.map(({ name, href }) => (
           <Link
             key={href}
             href={href}
             aria-current={href === active ? "page" : undefined}
-            {...(mobile ? { onNavigate: closeMenu } : {})}
+            {...(onNavigate ? { onNavigate } : {})}
             className="portal-nav-link"
           >
             {name}
@@ -70,23 +77,19 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
   }
 
   return (
-    <header className="portal-header border-b border-borde">
+    <header className="portal-header">
       <div className="portal-header-inner">
         <Link href="/" className="portal-logo text-titulo" aria-label={destinations[0]?.name}>
-          <LogoOE height={56} />
+          <LogoOE height={64} />
         </Link>
-        {navigation(false)}
+        {navigation("portal-desktop-links")}
         <div className="portal-header-actions">
-          <Link
-            href="/ingresar"
-            className="boton-secundario portal-member-link"
-            aria-label={t("T-004")}
-          >
+          <Link href="/ingresar" className="boton-secundario" aria-label={t("T-004")}>
             <span className="portal-member-short">{t("T-1549")}</span>
             <span className="portal-member-full">{t("T-004")}</span>
           </Link>
           <span className="portal-desktop-theme">
-            <ThemeToggle etiquetas={themes} />
+            <ThemeToggle labels={themes} />
           </span>
           <button
             ref={trigger}
@@ -115,21 +118,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
           setOpen(false);
           if (trigger.current?.getClientRects().length) trigger.current.focus();
         }}
-        onKeyDown={(event) => {
-          if (event.key !== "Tab") return;
-          const elements = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
-          );
-          const first = elements[0];
-          const last = elements.at(-1);
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
+        onKeyDown={(event) => trapFocus(event, "a[href], button:not([disabled])")}
       >
         <div className="portal-menu-heading">
           <h2 id={titleId}>{t("T-1540")}</h2>
@@ -137,12 +126,12 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
             {t("T-1542")}
           </button>
         </div>
-        {navigation(true)}
+        {navigation("portal-mobile-links", closeMenu)}
         <div className="portal-menu-footer">
           <Link href="/ingresar" className="boton-secundario" onNavigate={closeMenu}>
             {t("T-004")}
           </Link>
-          <ThemeToggle etiquetas={themes} />
+          <ThemeToggle labels={themes} />
         </div>
       </dialog>
     </header>

@@ -1,21 +1,21 @@
 import { z } from "zod";
+import { emailSchema } from "@/shared/lib/email";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 
-// Solicitudes sin I/O (ADR-031, ADR-037): un payload por tipo y el conjunto de comités que resulta de un
-// cambio para el semestre siguiente. El orden de REQUEST_KINDS es el de T-139 y T-894.
+// El orden de `REQUEST_KINDS` es el de T-139 y T-894.
 
 export const REQUEST_KINDS = ["LEAVE", "RESIGNATION", "TRANSFER", "EXCUSE"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 export const REQUEST_STATUSES = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export const REQUEST_STATUSES_AND_ALL = [...REQUEST_STATUSES, "ALL"] as const;
 
 const reason = z.string().trim().min(2).max(500);
-const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 
 export const leavePayloadSchema = z.object({
   reason,
-  /** Regreso previsto, obligatorio: desde mañana y hasta un año (Est. art. 5.4; ADR-060 regla 10). */
+  /** Regreso previsto, obligatorio: desde mañana y hasta un año (Est. art. 5.4; ADR-060). */
   until: z.iso.date(),
 });
 
@@ -23,10 +23,10 @@ export const resignationPayloadSchema = z.object({
   reason,
   memorialConsent: z.boolean().default(false),
   contactConsent: z.boolean().default(false),
-  personalEmail: email.optional(),
+  personalEmail: emailSchema.optional(),
 });
 
-/** Causales de excusa válida del Anexo 1 del Reglamento, en el orden de T-2215 (ADR-060 regla 5). */
+/** Causales de excusa válida del Anexo 1 del Reglamento, en el orden de T-2215. */
 export const EXCUSE_CAUSES = [
   "ACADEMIC",
   "MEDICAL_APPOINTMENT",
@@ -70,11 +70,10 @@ export const transferPayloadSchema = z
       .default([]),
     reason,
   })
-  .superRefine((payload, ctx) => {
-    if (payload.leaveCommitteeIds.length === 0 && payload.joinCommitteeIds.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["joinCommitteeIds"], message: "T-887" });
-    }
-    if (payload.joinCommitteeIds.some((id) => payload.leaveCommitteeIds.includes(id))) {
+  .superRefine(({ leaveCommitteeIds, joinCommitteeIds }, ctx) => {
+    const isEmpty = leaveCommitteeIds.length === 0 && joinCommitteeIds.length === 0;
+    const overlaps = joinCommitteeIds.some((id) => leaveCommitteeIds.includes(id));
+    if (isEmpty || overlaps) {
       ctx.addIssue({ code: "custom", path: ["joinCommitteeIds"], message: "T-887" });
     }
   });
@@ -90,19 +89,19 @@ export const REQUEST_PAYLOAD_SCHEMAS = {
 } as const;
 
 /** Un cargo vivo de la persona en un comité, con su condición de titular o codirección (ADR-058). */
-export interface HeldCommitteeRole {
+interface HeldCommitteeRole {
   roleCode: string;
   coDirector: boolean;
 }
 
-export interface CommitteeChange {
+interface CommitteeChange {
   /** Comités que siguen (con todos sus cargos vivos) más los nuevos, sin cargo y marcados como transferencia. */
   rows: Array<{ committeeId: string; roles: HeldCommitteeRole[]; transferredIn: boolean }>;
   /** T-886 si el conjunto sale del rango; T-887 si no cambia nada. */
   error: "T-886" | "T-887" | null;
 }
 
-/** Conjunto de comités del término siguiente tras un cambio aprobado (ADR-037 regla 9; ADR-118 regla 7). */
+/** Conjunto de comités del término siguiente tras un cambio aprobado (ADR-118). */
 export function resultingCommittees(
   current: Array<{ committeeId: string; roles: HeldCommitteeRole[] }>,
   payload: Pick<TransferPayload, "leaveCommitteeIds" | "joinCommitteeIds">,

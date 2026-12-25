@@ -1,6 +1,6 @@
 # ADR-082: Un kit para las server actions, y la auditoría siempre con IP
 
-- Estado: Aceptada (enmendada por ADR-114, ADR-116 y ADR-121)
+- Estado: Aceptada (enmendada por ADR-114, ADR-116, ADR-121 y ADR-224)
 - Fecha: 2026-09-19
 - Relacionadas: ADR-011, ADR-012, ADR-072, ADR-080
 - Enmienda: ADR-011 (el guard de ADMIN aplica la regla de licencia)
@@ -54,3 +54,7 @@ La regla 2 decía que armar el actor a mano «deja de ser una forma válida en u
 ## Enmienda (2026-10-10, ADR-121)
 
 La regla 2 decía que armar el actor a mano como `{ personId }` «deja de ser una forma válida en una action». Era una convención de las actions: `Actor.ip` seguía siendo opcional, así que `{ personId }` compilaba en cualquier otro sitio (un comando del dominio, un trabajo, un script) y su auditoría salía sin IP sin que nada lo señalara (DT-177). [ADR-121](ADR-121-reglas-de-estructura-y-pruebas-del-noveno-ciclo.md) regla 1 lo pasa al tipo: `Actor.ip` es `string | null`, nunca ausente, y un actor sin IP no compila en ningún lado. La regla 3 queda igual, y `rotateCarnetTokenAs` declara ahora que recibe la sesión con su IP. De los tres actores sin IP de la regla 7, la encuesta escribe su `ip: null` a la vista, con esa regla citada al lado; en las dos rutas de presign `{ personId }` sigue sin ser el actor de un comando.
+
+## Enmienda (2026-12-25, ADR-224)
+
+Regla del kit: `src/app/_lib/` ganó las piezas que cada acción repetía (volver con el error, validar una entrada, paginar) y los guards de sesión se llaman por lo que hacen: `requireMemberActor` (antes `getMemberActor`) y `requireAdminActor` (antes `requireAdminForAction`). La lista al día está en la tabla «Dónde va cada pieza compartida» de [docs/01-arquitectura.md](../01-arquitectura.md), por [ADR-224](ADR-224-un-solo-lugar-para-cada-cosa.md) reglas 1 y 3.

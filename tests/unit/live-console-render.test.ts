@@ -2,17 +2,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { liveConsoleLabels } from "@/modules/participation/admin";
-import { ConsolaEnVivo, type LiveData } from "@/modules/participation/components/ConsolaEnVivo";
+import { LiveConsole, type LiveData } from "@/modules/participation/components/LiveConsole";
 import { tList } from "@/shared/copy";
+import { STRANGERS } from "../helpers/strangers";
 
-// Lo que la consola en vivo de una ocasión dibuja con las etiquetas que le llegan por props (ADR-126
-// regla 5). `live-console-labels.test.ts` fija lo que `liveConsoleLabels` entrega; acá se dibuja el
-// componente, que es quien las lee: qué pieza de T-585 lleva cada contador, qué etiqueta lleva la
-// fuente y el estado de un registro y que un valor sin etiqueta se muestra tal cual, que es el
-// respaldo de hoy (decisión abierta 75). Como la tabla de enum-label-pairs, compara con posiciones
-// literales de la lista.
-
-const STRANGERS = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
+// Lo que entrega `liveConsoleLabels` lo fija `live-console-labels.test.ts`; acá se dibuja el
+// componente que lo lee. Compara con posiciones literales de la lista (ADR-126).
 
 type Recent = LiveData["recent"][number];
 
@@ -23,7 +18,7 @@ function entry(id: string, source: string, status: string): Recent {
 /** La consola como la dibuja `src/app/admin/ocasiones/[id]/page.tsx`, con esos registros. */
 function consoleHtml(recent: Recent[]): string {
   return renderToStaticMarkup(
-    createElement(ConsolaEnVivo, {
+    createElement(LiveConsole, {
       occasionId: "00000000-0000-4000-8000-000000000000",
       initial: {
         status: "OPEN",
@@ -34,7 +29,6 @@ function consoleHtml(recent: Recent[]): string {
         qrSvg: "<svg></svg>",
         generatedAt: "2026-10-12T15:00:00.000Z",
       },
-      locale: "es-CO",
       timeZone: "America/Bogota",
       labels: {
         qrTitle: "",
@@ -57,7 +51,6 @@ function counters(html: string): [string, string, string][] {
   ].map(([, label = "", status = "", count = ""]) => [status, label, count]);
 }
 
-/** De cada registro, lo que muestra de fuente y de estado. */
 function sourceAndStatus(html: string): [string, string][] {
   return [...html.matchAll(/<span class="text-tinta-suave">([^<]*)<\/span>/g)].map(
     ([, text = ""]) => {

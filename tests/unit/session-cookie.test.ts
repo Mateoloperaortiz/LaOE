@@ -1,20 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { activateAction } from "@/app/activar/[token]/actions";
-import {
-  codeLoginAction,
-  initialCodeLoginState,
-  initialLoginState,
-  loginAction,
-  signOutAction,
-} from "@/modules/identity/actions";
+import { codeLoginAction, loginAction, signOutAction } from "@/modules/identity/actions";
+import { initialCodeLoginState, initialLoginState } from "@/modules/identity/sign-in-state";
 import { t } from "@/shared/copy";
+import { formData } from "../helpers/next";
+import { sourceFiles } from "../helpers/ratchet";
 
-// La cookie de sesión (DT-034). Se reemplaza la tienda de cookies de Next y el comando del dominio
-// de cada camino; lo que se afirma es lo que la casa le manda a escribir al navegador. El nombre va
-// literal: es lo que tienen guardado los navegadores con sesión abierta, y cambiarlo las cierra.
+// El nombre de la cookie va literal: es lo que tienen guardado los navegadores con sesión abierta,
+// y cambiarlo las cierra.
 
 const state = vi.hoisted(() => ({
   appUrl: "",
@@ -31,12 +27,6 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "user-agent": "navegador-sintetico" }),
 }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_URL: state.appUrl }) }));
 vi.mock("@/modules/identity/domain/password", async (original) => ({
   ...(await original<typeof import("@/modules/identity/domain/password")>()),
@@ -60,18 +50,10 @@ const token = "token-de-sesion-sintetico";
 const expiresAt = new Date("2027-01-10T15:00:00.000Z");
 const opened = { ok: true, token, sessionId: "sesion-sintetica", expiresAt, personId: "persona" };
 
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    data.set(name, value);
-  }
-  return data;
-}
-
 async function enterWithPassword(remember: boolean): Promise<unknown> {
   return loginAction(
-    await initialLoginState("/app/ajustes"),
-    form({
+    initialLoginState("/app/ajustes"),
+    formData({
       email: "persona@eafit.edu.co",
       password: "contraseña-sintetica",
       ...(remember ? { remember: "on" } : {}),
@@ -81,8 +63,8 @@ async function enterWithPassword(remember: boolean): Promise<unknown> {
 
 async function enterWithCode(remember: boolean): Promise<unknown> {
   return codeLoginAction(
-    await initialCodeLoginState("/app/ajustes"),
-    form({
+    initialCodeLoginState("/app/ajustes"),
+    formData({
       intent: "verify",
       email: "persona@eafit.edu.co",
       code: "123456",
@@ -94,7 +76,7 @@ async function enterWithCode(remember: boolean): Promise<unknown> {
 function activate(): Promise<unknown> {
   return activateAction(
     { error: null },
-    form({
+    formData({
       token: "enlace-sintetico",
       password: "contraseña-sintetica",
       confirmation: "contraseña-sintetica",
@@ -102,14 +84,13 @@ function activate(): Promise<unknown> {
   );
 }
 
-/** Lo único que la casa le mandó a escribir al navegador en la solicitud. */
 function written(): unknown {
   expect(state.set).toHaveBeenCalledTimes(1);
   return state.set.mock.calls[0];
 }
 
 // Sin `expires` ni `maxAge` la cookie dura lo que el navegador abierto; sin `domain` es solo del
-// host que la escribe (ADR-085 regla 6). `toStrictEqual` falla también si aparece una clave de más.
+// host que la escribe (ADR-085). `toStrictEqual` falla también si aparece una clave de más.
 const browserSession = {
   name: SESSION_NAME,
   value: token,
@@ -225,11 +206,10 @@ describe("dónde se escribe la cookie de sesión", () => {
   });
 
   it("en src los atributos de una cookie se escriben en dos archivos: el de la sesión y el del hub de The Games, que es otra cookie", () => {
-    const withAttributes = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" })
-      .filter((path) => /\.tsx?$/.test(path))
-      .map((path) => join("src", path))
-      .filter((path) => /\bhttpOnly\b/.test(read(path)))
-      .sort();
-    expect(withAttributes).toEqual(["src/app/api/v1/the-games/hub/shared.ts", WRITER]);
+    const withAttributes = sourceFiles("src").filter(({ text }) => /\bhttpOnly\b/.test(text));
+    expect(withAttributes.map(({ path }) => path)).toEqual([
+      "src/app/api/v1/the-games/hub/shared.ts",
+      WRITER,
+    ]);
   });
 });

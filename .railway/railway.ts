@@ -27,7 +27,7 @@ export default defineRailway((ctx) => {
   });
   // ADR-141: con WEB_IMAGE en el entorno de quien aplica (la etiqueta canal del entorno,
   // `canal-staging` o `canal-produccion`), web despliega la imagen publicada en GHCR; sin ella,
-  // Railpack como hasta hoy. El workflow mueve cada canal solo al digest exacto aprobado y el
+  // Railpack. El workflow mueve cada canal solo al digest exacto aprobado y el
   // token de proyecto redespliega desde esa fuente, sin reaplicar esta IaC en cada release.
   // Las credenciales del registro viven fuera del repo.
   const webImage = process.env.WEB_IMAGE;
@@ -38,7 +38,6 @@ export default defineRailway((ctx) => {
     }
     return value;
   };
-  const webSource = webImage ? image(webImage) : source;
   const db = postgres("Postgres", { region: REGION });
   db.deploy = { ...db.deploy, limitOverride: LIMITS };
   const media = bucket("media", { region: "iad" });
@@ -54,7 +53,7 @@ export default defineRailway((ctx) => {
     S3_FORCE_PATH_STYLE: "false",
   };
   const web = service("web", {
-    source: webSource,
+    source: webImage ? image(webImage) : source,
     ...(webImage
       ? {}
       : {
@@ -117,6 +116,8 @@ export default defineRailway((ctx) => {
       GOOGLE_WALLET_SA_EMAIL: preserve(),
       GOOGLE_WALLET_SA_KEY_BASE64: preserve(),
       GOOGLE_WALLET_CLASS_SUFFIX: production ? "carnet-oe" : "carnet-oe-staging",
+      // ADR-197 regla 6: el Google Calendar de la junta; sin él, el calendario vive solo en la casa.
+      GOOGLE_CALENDAR_JUNTA_ID: preserve(),
       JOBS_ENABLED: "true",
       PUBLIC_INDEXING: production ? "true" : "false",
       // ADR-090: la vitrina de The Games en DÍAS; staging acepta el sitio en local.

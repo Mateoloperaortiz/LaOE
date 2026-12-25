@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { getEnv } from "@/env";
+import { siteUrl } from "@/shared/lib/site-url";
 
-// robots.txt (ADR-033): cerrado salvo que PUBLIC_INDEXING sea true (solo producción). Es un route handler
-// aparte del layout raíz: se fuerza dinámico para que next build no lo fije con el entorno del build.
+// Solo producción indexa (ADR-033). Se fuerza dinámico para que `next build` no lo fije con el
+// entorno del build.
 export const dynamic = "force-dynamic";
 
 export default function robots(): MetadataRoute.Robots {
@@ -10,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
   if (!env.PUBLIC_INDEXING) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
-  const base = env.APP_URL.replace(/\/$/, "");
+  const base = siteUrl();
   return {
     rules: {
       userAgent: "*",

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Imagen } from "@/modules/content/components/Imagen";
+import { MediaImage } from "@/modules/content/components/MediaImage";
 import {
   confirmablePurpose,
   DELIVERY,
@@ -85,7 +85,6 @@ describe("medios (reglas puras)", () => {
     expect(pickVariant({ full }, 480)).toBe(full);
     expect(widthVariants({ full, ...ladder }).map((variant) => variant.width)).toEqual([480, 960]);
     expect(widthVariants({ full })).toEqual([]);
-    // Ningún ancho, tampoco uno que no es un ancho, deja sin variante a un medio que tiene la completa.
     for (const width of [null, 0, -1, 0.5, 1, 479, 1e9, Number.NaN, Infinity, -Infinity]) {
       expect(pickVariant({ ...ladder, full }, width)).not.toBeNull();
       expect(pickVariant({ full }, width)).toBe(full);
@@ -105,21 +104,21 @@ describe("medios (reglas puras)", () => {
   it("el srcset de una imagen lleva las variantes de ancho y no la completa", () => {
     const asset = { id: "abc", width: 1200, height: 800 };
     const ladder = { w480: { width: 480 }, w960: { width: 960 } };
-    const before = renderToStaticMarkup(
-      createElement(Imagen, { asset: { ...asset, variants: ladder }, alt: "Portada" }),
+    const withoutFull = renderToStaticMarkup(
+      createElement(MediaImage, { asset: { ...asset, variants: ladder }, alt: "Portada" }),
     );
-    const after = renderToStaticMarkup(
-      createElement(Imagen, {
+    const withFull = renderToStaticMarkup(
+      createElement(MediaImage, {
         asset: { ...asset, variants: { full: { width: 1200 }, ...ladder } },
         alt: "Portada",
       }),
     );
-    expect(after).toBe(before);
-    expect(after).toContain('src="/api/media/abc?w=960"');
-    expect(after).toContain('srcSet="/api/media/abc?w=480 480w, /api/media/abc?w=960 960w"');
-    // Una imagen chica, que solo tiene la completa, se pide sin ancho y sin srcset, como antes.
+    expect(withFull).toBe(withoutFull);
+    expect(withFull).toContain('src="/api/media/abc?w=960"');
+    expect(withFull).toContain('srcSet="/api/media/abc?w=480 480w, /api/media/abc?w=960 960w"');
+    // Una imagen chica, que solo tiene la completa, se pide sin ancho y sin srcset.
     const small = renderToStaticMarkup(
-      createElement(Imagen, {
+      createElement(MediaImage, {
         asset: { id: "abc", width: 300, height: 200, variants: { full: { width: 300 } } },
         alt: "Chica",
       }),

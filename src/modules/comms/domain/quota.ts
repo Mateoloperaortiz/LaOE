@@ -1,9 +1,9 @@
-import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Actor } from "@/db/tx";
+import { type Actor, type Executor, type PersonActor, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
-import { readConfigNow, resetConfig, reviseConfig, writeConfig } from "@/modules/system";
-import type { QuotaReason } from "@/shared/adapters/mail";
+import { getConfig, readConfigNow, resetConfig, reviseConfig, setConfigAs } from "@/modules/system";
+import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { campaign, campaignRecipient } from "../schema";
@@ -13,35 +13,110 @@ import {
   latestQuotaCut,
   providerDayEnd,
   type QuotaCut,
+  quotaCutFor,
   quotaCutInEffect,
+  quotaCutReplaces,
   readQuotaCut,
   storeQuotaCut,
   transactionalReserve,
-} from "./pure";
-import {
-  campaignDailyLimit,
-  campaignProvider,
-  LEGACY_QUOTA_CUT_KEY,
-  QUOTA_CUT_KEY,
-  sentTodayVia,
-  storedQuotaCut,
-} from "./send";
-
-// El cupo de correo de las campañas visto desde quien lo opera (ADR-116 reglas 19 y 20): lo que
-// muestran la pantalla del cupo y la de una campaña en curso, y los dos comandos de un ADMIN.
+} from "./quota-pure";
+import { type CampaignDeferral, campaignProvider, sentTodayVia } from "./send";
 
 const RESERVE_KEY = "campaigns.transactionalReserve";
 
-/**
- * Con qué alcance se opera el cupo de correo. Es obligatorio, como el de las sanciones (ADR-112), y hoy
- * solo existe el de ADMIN.
- */
-export type QuotaScope = { by: "ADMIN" };
+/** El cupo del día del proveedor de las campañas, o `null` si acá no lleva uno: solo lo lleva Resend. */
+function campaignDailyLimit(): number | null {
+  return campaignProvider() === "resend" ? getEnv().RESEND_DAILY_LIMIT : null;
+}
+
+export interface CampaignQuota {
+  provider: string;
+  /** Con cuántos correos salidos hoy por ese proveedor una campaña ya no manda otro. */
+  ceiling: number;
+}
+
+/** El cupo que rige hoy para las campañas, o `null` si salen por un transporte sin cupo diario. */
+export async function campaignQuota(): Promise<CampaignQuota | null> {
+  const limit = campaignDailyLimit();
+  if (limit === null) {
+    return null;
+  }
+  return {
+    provider: campaignProvider(),
+    ceiling: campaignCeiling(limit, await getConfig(RESERVE_KEY)),
+  };
+}
+
+/** Destinatarios reclamados y sin resultado de las campañas en curso, según la condición del reclamo. */
+export async function countClaimed(db: Executor, claim: SQL): Promise<number> {
+  return db.$count(
+    campaignRecipient,
+    and(
+      eq(campaignRecipient.status, "PENDING"),
+      claim,
+      inArray(
+        campaignRecipient.campaignId,
+        db.select({ id: campaign.id }).from(campaign).where(eq(campaign.status, "SENDING")),
+      ),
+    ),
+  );
+}
+
+const QUOTA_CUT_KEY = "campaigns.quotaCut";
 
 /**
- * Solo pasa el alcance de ADMIN, a nombre de una persona. Otro alcance, uno que no se reconoce, ninguno
- * o un actor sin persona responden igual, antes de leer nada.
+ * Donde dejaban el corte las versiones anteriores a ADR-116, como una fecha sola. Se lee para que
+ * ese corte siga rigiendo, y nunca se escribe.
  */
+const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
+
+/**
+ * El corte guardado que rige, esté vigente o no. `fresh` lee la base y no la caché: es para quien lo
+ * muestra o lo va a reemplazar.
+ */
+async function storedQuotaCut(options: { fresh: boolean }): Promise<QuotaCut | null> {
+  const timeZone = getEnv().APP_TIMEZONE;
+  const [stored, legacy] = options.fresh
+    ? await Promise.all([readConfigNow(QUOTA_CUT_KEY), readConfigNow(LEGACY_QUOTA_CUT_KEY)])
+    : await Promise.all([getConfig(QUOTA_CUT_KEY), getConfig(LEGACY_QUOTA_CUT_KEY)]);
+  return latestQuotaCut(readQuotaCut(stored, timeZone), readQuotaCut(legacy, timeZone));
+}
+
+/** El corte que a esa hora detiene los lotes, tenga o no el proveedor un cupo diario que contar acá. */
+export async function campaignQuotaCut(now: Date): Promise<QuotaCut | null> {
+  return quotaCutInEffect(await storedQuotaCut({ fresh: false }), campaignProvider(), now);
+}
+
+/** Cambia el corte guardado bajo el candado de su clave: `decide` recibe el que rige y responde el nuevo. */
+async function reviseQuotaCut(
+  actor: Actor,
+  decide: (current: QuotaCut | null) => QuotaCut | undefined,
+): Promise<void> {
+  const timeZone = getEnv().APP_TIMEZONE;
+  // Fuera del candado: esta versión no lo escribe. Lo reemplaza el que queda en la clave de hoy, con su
+  // misma hora o una posterior.
+  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
+  await reviseConfig(actor, QUOTA_CUT_KEY, (stored) => {
+    const cut = decide(latestQuotaCut(readQuotaCut(stored, timeZone), legacy));
+    return cut && storeQuotaCut(cut);
+  });
+}
+
+/** Escribe el corte de un rechazo por cuota; uno vigente no se acorta. */
+export async function markCampaignQuotaExhausted(
+  deferral: CampaignDeferral,
+  at: Date,
+): Promise<void> {
+  const cut = quotaCutFor(deferral, at, getEnv().APP_TIMEZONE);
+  await reviseQuotaCut(SYSTEM_ACTOR, (current) =>
+    quotaCutReplaces(current, cut) ? cut : undefined,
+  );
+}
+
+/** Con qué alcance se opera el cupo de correo: hoy solo existe el de ADMIN (ADR-112). */
+type QuotaScope = { by: "ADMIN" };
+
+/** Comprueba en ejecución lo que el tipo promete: cualquier otra cosa se rechaza antes de leer nada. */
 function assertQuotaScope(actor: Actor, scope: QuotaScope): void {
   const by: unknown = (scope as { by?: unknown } | undefined)?.by;
   const personId: unknown = (actor as { personId?: unknown } | undefined)?.personId;
@@ -50,9 +125,8 @@ function assertQuotaScope(actor: Actor, scope: QuotaScope): void {
   }
 }
 
-/** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115 regla 5). */
-export interface DailyQuotaStatus {
-  /** El cupo del día del proveedor. */
+/** La cuenta del cupo del día de las campañas, como la hace el lote (ADR-115). */
+interface DailyQuotaStatus {
   limit: number;
   /** El margen que rige para lo transaccional: el fijado o el de por defecto. */
   reserve: number;
@@ -62,14 +136,12 @@ export interface DailyQuotaStatus {
   sentToday: number;
   /** Lo que algún lote tiene reclamado y sin resultado: ya tiene su lugar reservado. */
   claimed: number;
-  /** Cuántos correos de campaña caben todavía hoy. */
   room: number;
-  /** Cuándo vuelve a empezar la cuenta: cuando el proveedor empieza su día siguiente (ADR-121 regla 5). */
+  /** Cuándo vuelve a empezar la cuenta: cuando el proveedor empieza su día siguiente (ADR-121). */
   resetsAt: Date;
 }
 
 export interface CampaignQuotaStatus {
-  /** El proveedor por el que salen hoy las campañas. */
   provider: string;
   /** El margen fijado en la configuración, o `null` si rige el de por defecto. */
   reserveSetting: number | null;
@@ -79,29 +151,9 @@ export interface CampaignQuotaStatus {
   cut: QuotaCut | null;
 }
 
-/** Destinatarios que algún lote tiene reclamados y sin resultado, en las campañas en curso. */
-async function claimedRecipients(): Promise<number> {
-  const db = getDb();
-  const [row] = await db
-    .select({ n: count() })
-    .from(campaignRecipient)
-    .where(
-      and(
-        eq(campaignRecipient.status, "PENDING"),
-        isNotNull(campaignRecipient.claimedAt),
-        inArray(
-          campaignRecipient.campaignId,
-          db.select({ id: campaign.id }).from(campaign).where(eq(campaign.status, "SENDING")),
-        ),
-      ),
-    );
-  return row?.n ?? 0;
-}
-
 /**
- * El cupo de correo de las campañas a esa hora: por dónde salen, el margen, la cuenta del día y el
- * corte vigente. Es para mostrar: lee la configuración de la base y no de la caché, y cuenta sin el
- * candado del cupo, así que un lote que reclama en ese instante puede no estar contado todavía.
+ * Para mostrar: lee la configuración de la base y no de la caché, y cuenta sin el candado del cupo, así
+ * que un lote que reclama en ese instante puede no estar contado todavía.
  */
 export async function getCampaignQuotaStatus(now = new Date()): Promise<CampaignQuotaStatus> {
   const provider = campaignProvider();
@@ -116,7 +168,7 @@ export async function getCampaignQuotaStatus(now = new Date()): Promise<Campaign
   }
   const [sentToday, claimed] = await Promise.all([
     sentTodayVia(provider, now),
-    claimedRecipients(),
+    countClaimed(getDb(), isNotNull(campaignRecipient.claimedAt)),
   ]);
   const ceiling = campaignCeiling(limit, reserveSetting);
   return {
@@ -136,10 +188,8 @@ export async function getCampaignQuotaStatus(now = new Date()): Promise<Campaign
 }
 
 /**
- * Lo que detiene a los pendientes de una campaña en curso: un corte del proveedor, con su causa y su
- * final; el margen, cuando cubre todo el cupo del día; el cupo de hoy, que ya no tiene lugar y vuelve
- * a contar cuando el proveedor empieza su día siguiente; o el cupo de hoy cuando solo le queda lugar
- * para una parte (ADR-120 regla 16): `fits` salen hoy y `waiting` siguen cuando vuelva a contar.
+ * Lo que detiene a los pendientes de una campaña en curso: un corte del proveedor, un margen que cubre
+ * todo el cupo, el cupo de hoy sin lugar, o con lugar solo para una parte (ADR-120).
  */
 export type CampaignHold =
   | { by: "CUT"; provider: string; reason: QuotaReason; until: Date }
@@ -174,14 +224,12 @@ function holdOf(
   return ceiling === 0 ? { by: "RESERVE" } : { by: "ROOM", until: resetsAt };
 }
 
-export interface CampaignBacklog {
-  /** Destinatarios de la campaña que siguen pendientes. */
+interface CampaignBacklog {
   pending: number;
   /** Qué los detiene, a todos o a una parte, o `null` si salen en los próximos lotes o no queda ninguno. */
   hold: CampaignHold | null;
 }
 
-/** Cuántos destinatarios le faltan a una campaña y qué los detiene a esa hora. */
 export async function getCampaignBacklog(
   campaignId: string,
   now = new Date(),
@@ -199,30 +247,22 @@ export async function getCampaignBacklog(
   return { pending, hold: holdOf(await getCampaignQuotaStatus(now), pending, row?.claimed ?? 0) };
 }
 
-/**
- * Fija el margen del cupo del día que una campaña no toca (ADR-115 regla 5): un entero de cero en
- * adelante. Un margen igual o mayor que el cupo es válido y no deja salir ninguna campaña. Queda en la
- * auditoría como toda la configuración, y el lote siguiente de este proceso ya cuenta con él.
- */
+/** Un margen igual o mayor que el cupo es válido: no deja salir ninguna campaña. */
 export async function setTransactionalReserveAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
   value: number,
 ): Promise<void> {
   assertQuotaScope(actor, scope);
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+  if (!Number.isSafeInteger(value) || value < 0) {
     throw new DomainError(t("T-3235"), "reserve");
   }
-  await writeConfig(actor, RESERVE_KEY, value);
+  await setConfigAs(actor, RESERVE_KEY, value);
 }
 
-/**
- * Quita el margen fijado y responde si había uno: vuelve a regir el de por defecto, un tercio del cupo
- * del día, que sigue al cupo si cambia (ADR-116 regla 20). Con el mismo alcance y la misma auditoría que
- * fijarlo: es la única manera de volver al valor por defecto sin escribir en la base a mano.
- */
+/** Vuelve al margen por defecto y responde si había uno fijado. */
 export async function resetTransactionalReserveAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
 ): Promise<boolean> {
   assertQuotaScope(actor, scope);
@@ -230,37 +270,25 @@ export async function resetTransactionalReserveAs(
 }
 
 /**
- * Levanta el corte por cuota que detiene las campañas, y responde si había uno vigente. Levantarlo es
- * adelantarle el final a este momento: el corte queda guardado con su causa y ya no detiene a nadie.
- * Vale también para el que dejó una versión anterior en su clave, que no se toca.
- * Lo mira y lo levanta bajo el candado de la clave, en el mismo comando: si mientras tanto un lote
- * escribe otro rechazo, uno de los dos decide después del otro. Queda en la auditoría como toda la
- * configuración, con el final que tenía. No promete que el proveedor acepte: si vuelve a rechazar, el
- * corte se escribe otra vez.
+ * Levanta el corte vigente adelantándole el final a este momento, y responde si había uno. Lo mira y
+ * lo levanta bajo el candado de la clave: si mientras tanto un lote escribe otro rechazo, uno de los
+ * dos decide después del otro.
  */
 export async function liftCampaignQuotaCutAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   scope: QuotaScope,
   now = new Date(),
 ): Promise<boolean> {
   assertQuotaScope(actor, scope);
-  const timeZone = getEnv().APP_TIMEZONE;
   const provider = campaignProvider();
   let lifted = false;
-  // El de antes se lee fuera del candado: esta versión no lo escribe. Si es el que rige, lo levanta el
-  // corte que queda en la clave de hoy, con su misma hora y el final en este momento.
-  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
-  await reviseConfig(actor, QUOTA_CUT_KEY, (current) => {
-    const cut = quotaCutInEffect(
-      latestQuotaCut(readQuotaCut(current, timeZone), legacy),
-      provider,
-      now,
-    );
+  await reviseQuotaCut(actor, (current) => {
+    const cut = quotaCutInEffect(current, provider, now);
     if (cut === null) {
       return undefined;
     }
     lifted = true;
-    return storeQuotaCut({ ...cut, until: now });
+    return { ...cut, until: now };
   });
   return lifted;
 }

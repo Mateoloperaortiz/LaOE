@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DIAS } from "../helpers/hub";
 
-// Las cabeceras de las dos lecturas públicas de The Games que consume DÍAS: la vitrina (ADR-090 reglas
-// 3 y 4) y el recorrido de un equipo (ADR-097). Es contrato de la API pública v1: lo que guarda
-// Cloudflare y lo que el navegador deja leer desde DÍAS salen de aquí. Fija todas las cabeceras de
-// cada respuesta de cada ruta, con cada forma de `PUBLIC_API_ORIGINS`, además del estado y el cuerpo.
-// El dominio va simulado; las rutas y el CORS son los de verdad.
+// Contrato de la API pública v1: de estas cabeceras salen lo que guarda Cloudflare y lo que el
+// navegador deja leer desde DÍAS, en la vitrina (ADR-090) y en el recorrido de un equipo (ADR-097).
 
-const DIAS = "https://dias.oeeafit.com";
 const LOCAL_A = "http://localhost:3100";
 const LOCAL_B = "http://localhost:3101";
 const OTHER = "https://otro.example";
@@ -28,7 +25,6 @@ const READ_ONLY: HeaderMap = {
   "access-control-max-age": "86400",
 };
 
-/** Lo que el CORS de solo lectura responde según los orígenes permitidos y quién pide. */
 const origins: { name: string; allowed: string[]; origin: string | null; cors: HeaderMap }[] = [
   {
     name: "un solo origen permitido y pide DÍAS",
@@ -104,16 +100,16 @@ function request(path: string, origin: string | null, method = "GET"): Request {
 }
 
 describe("las cabeceras de las lecturas públicas de The Games para DÍAS", async () => {
-  const vitrina = await import("@/app/api/v1/the-games/[slug]/route");
-  const recorrido = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
+  const showcaseRoute = await import("@/app/api/v1/the-games/[slug]/route");
+  const route = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
 
   beforeEach(() => vi.resetAllMocks());
 
   const showcase = (slug: string, origin: string | null) =>
-    vitrina.GET(request(slug, origin), { params: Promise.resolve({ slug }) });
-  const teamRoute = (slug: string, numero: string, origin: string | null) =>
-    recorrido.GET(request(`${slug}/equipos/${numero}`, origin), {
-      params: Promise.resolve({ slug, numero }),
+    showcaseRoute.GET(request(slug, origin), { params: Promise.resolve({ slug }) });
+  const teamRoute = (slug: string, teamNumber: string, origin: string | null) =>
+    route.GET(request(`${slug}/equipos/${teamNumber}`, origin), {
+      params: Promise.resolve({ slug, numero: teamNumber }),
     });
 
   describe("la vitrina", () => {
@@ -126,7 +122,9 @@ describe("las cabeceras de las lecturas públicas de The Games para DÍAS", asyn
       const missing = await seen(showcase("the-games-2026", origin));
       competitionModule.getShowcase.mockRejectedValueOnce(new Error("la base no respondió"));
       const unavailable = await seen(showcase("the-games-2026", origin));
-      const preflight = await seen(vitrina.OPTIONS(request("the-games-2026", origin, "OPTIONS")));
+      const preflight = await seen(
+        showcaseRoute.OPTIONS(request("the-games-2026", origin, "OPTIONS")),
+      );
 
       expect({ found, invalidSlug, missing, unavailable, preflight }).toEqual({
         found: expected.found(cors),
@@ -152,7 +150,7 @@ describe("las cabeceras de las lecturas públicas de The Games para DÍAS", asyn
       competitionModule.getTeamRoute.mockRejectedValueOnce(new Error("la base no respondió"));
       const unavailable = await seen(teamRoute("the-games-2026", "7", origin));
       const preflight = await seen(
-        recorrido.OPTIONS(request("the-games-2026/equipos/7", origin, "OPTIONS")),
+        route.OPTIONS(request("the-games-2026/equipos/7", origin, "OPTIONS")),
       );
 
       expect({ found, invalidSlug, invalidNumber, missing, unavailable, preflight }).toEqual({

@@ -1,37 +1,29 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Actor, Executor } from "@/db/tx";
-import { getMembershipRef, isMacroeventDirector, listDirectedEditionIds } from "@/modules/people";
+import type { Executor, PersonActor } from "@/db/tx";
+import { isMacroeventDirector, isOperative, listDirectedEditionIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionStaff } from "../schema";
 
-// Quién opera The Games (ADR-089 regla 10). No es un permiso técnico: sale de los datos.
-// - Operador: ADMIN; la titular o codirección del cargo THE_GAMES de la mesa de la edición; o alguien
-//   asignado como OPERATOR en competition_staff.
-// - Juez: una fila JUDGE en competition_staff, ligada a una base.
-// En los dos casos, con una membresía que pueda operar (ACTIVE u HONORARY). Los comandos releen todo
-// esto dentro de su transacción aunque la página ya lo haya comprobado (ADR-072).
+// Quién opera The Games (ADR-089) sale de los datos, no de un permiso técnico. Operador: ADMIN, quien
+// dirige el macroevento o un OPERATOR de competition_staff. Juez: una fila JUDGE ligada a una base. En
+// los dos casos con una membresía que pueda operar, que los comandos releen en su transacción (ADR-072).
 
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
 
-const OPERATING_STATUSES = new Set(["ACTIVE", "HONORARY"]);
-
-/** Quién ejecuta un comando de la competencia: `isAdmin` lo decide la sesión en src/app. */
-export interface CompetitionActor extends Actor {
-  personId: string;
+/** `isAdmin` lo decide la sesión en src/app. */
+export interface CompetitionActor extends PersonActor {
   isAdmin: boolean;
 }
 
 export interface CompetitionRoles {
   operator: boolean;
-  /** Bases de las que la persona es jueza. */
   judgeBaseIds: string[];
 }
 
-const NONE: CompetitionRoles = { operator: false, judgeBaseIds: [] };
+const NO_ROLES: CompetitionRoles = { operator: false, judgeBaseIds: [] };
 
-/** Los roles de una persona en una competencia, leídos con `exec` (la transacción, si la hay). */
 export async function competitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
   competitionId: string,
@@ -42,9 +34,8 @@ export async function competitionRoles(
     .from(competition)
     .where(eq(competition.id, competitionId))
     .limit(1);
-  if (!row) return NONE;
-  const membership = await getMembershipRef(actor.personId, exec);
-  if (!membership || !OPERATING_STATUSES.has(membership.status)) return NONE;
+  if (!row) return NO_ROLES;
+  if (!(await isOperative(actor.personId, exec))) return NO_ROLES;
   const staff = await exec
     .select({ baseId: competitionStaff.baseId })
     .from(competitionStaff)
@@ -62,7 +53,7 @@ export async function competitionRoles(
   return { operator, judgeBaseIds };
 }
 
-/** Lanza si la persona no opera la competencia; un id ajeno se responde como inexistente. */
+/** Un id ajeno se responde como inexistente. */
 export async function assertOperator(
   actor: CompetitionActor,
   competitionId: string,
@@ -93,13 +84,11 @@ export interface MyCompetitionRole {
   judgeBaseIds: string[];
 }
 
-/** Las competencias en las que la persona tiene algún rol, para el área de administración. */
 export async function listMyCompetitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
 ): Promise<MyCompetitionRole[]> {
   const db = getDb();
-  const membership = await getMembershipRef(actor.personId);
-  if (!membership || !OPERATING_STATUSES.has(membership.status)) return [];
+  if (!(await isOperative(actor.personId))) return [];
   const editionIds = await listDirectedEditionIds(actor.personId, THE_GAMES_ROLE_CODE);
   const staff = await db
     .select({ competitionId: competitionStaff.competitionId, baseId: competitionStaff.baseId })

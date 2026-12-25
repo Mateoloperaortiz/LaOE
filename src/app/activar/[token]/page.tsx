@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { AccessPage } from "@/app/_ui/AccessPage";
 import { resolveAccessGrant } from "@/modules/identity";
-import { LogoOE } from "@/shared/brand";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ActivateForm } from "./ActivateForm";
 
@@ -9,16 +9,12 @@ export const metadata: Metadata = { title: t("T-2101"), robots: { index: false }
 
 // Enlace de un solo uso que emite la junta (ADR-051). Ruta pública, fuera de /app como
 // /autorizacion, porque quien llega todavía no tiene sesión.
-export default async function ActivarPage({ params }: PageProps<"/activar/[token]">) {
+export default async function ActivatePage({ params }: PageProps<"/activar/[token]">) {
   const { token } = await params;
   const grant = await resolveAccessGrant(token);
-  const [inicio] = tList("T-038");
 
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-md flex-1 flex-col justify-center gap-8 px-4 py-12">
-      <Link href="/" className="self-start text-titulo" aria-label={inicio}>
-        <LogoOE height={88} />
-      </Link>
+    <AccessPage>
       {grant === null ? (
         <div className="flex flex-col gap-4">
           <h1 className="text-display-lg">{t("T-2101")}</h1>
@@ -39,17 +35,9 @@ export default async function ActivarPage({ params }: PageProps<"/activar/[token
             ) : null}
             <p className="text-sm text-tinta-suave">{t("T-2111")}</p>
           </div>
-          <ActivateForm
-            token={token}
-            labels={{
-              passwordLabel: t("T-2103"),
-              confirmationLabel: t("T-2104"),
-              hint: t("T-2105"),
-              submit: t("T-2106"),
-            }}
-          />
+          <ActivateForm token={token} />
         </>
       )}
-    </main>
+    </AccessPage>
   );
 }

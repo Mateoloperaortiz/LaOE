@@ -20,10 +20,18 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { holdTransaction, waitingOn } from "../helpers/locks";
+import { enableGamification } from "../helpers/gamification";
+import { firstThenSecond, holdTransaction, queuedWhile } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 const NOW = new Date("2026-11-02T15:00:00Z");
+
+const auditOccasion = (
+  entityId: string,
+  action: string,
+  at: Date,
+  after: Record<string, unknown>,
+) => seedAuditFact({ entityType: "occasion", entityId, action, at, after });
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -40,44 +48,14 @@ describe("activación única del aviso presencial de 24 horas", () => {
     const old = new Date("2026-10-20T15:00:00Z");
     const latest = new Date("2026-11-02T14:00:00Z");
     const reopened = await seedOccasion(termId, { startsAt, openedAt: old });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: reopened.id,
-      action: "occasion.opened",
-      at: old,
-      after: { status: "OPEN" },
-    });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: reopened.id,
-      action: "occasion.opened",
-      at: latest,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(reopened.id, "occasion.opened", old, { status: "OPEN" });
+    await auditOccasion(reopened.id, "occasion.opened", latest, { status: "OPEN" });
     const series = await seedOccasion(termId, { startsAt, openedAt: old, status: "CLOSED" });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: series.id,
-      action: "occasion.created",
-      at: latest,
-      after: { series: true },
-    });
+    await auditOccasion(series.id, "occasion.created", latest, { series: true });
     const unknown = await seedOccasion(termId, { startsAt, openedAt: old });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: unknown.id,
-      action: "occasion.created",
-      at: old,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(unknown.id, "occasion.created", old, { status: "OPEN" });
     const conservative = await seedOccasion(termId, { startsAt, openedAt: latest });
-    await seedAuditFact({
-      entityType: "occasion",
-      entityId: conservative.id,
-      action: "occasion.opened",
-      at: old,
-      after: { status: "OPEN" },
-    });
+    await auditOccasion(conservative.id, "occasion.opened", old, { status: "OPEN" });
     const past = await seedOccasion(termId, {
       startsAt: new Date("2026-11-01T15:00:00Z"),
       openedAt: old,
@@ -128,7 +106,7 @@ describe("activación única del aviso presencial de 24 horas", () => {
     });
     vi.setSystemTime(NOW);
     const activated = await activatePresenceNotice24hAs(SYSTEM_ACTOR);
-    await setConfigAs(actor, "gamification.enabled", true);
+    await enableGamification(actor.personId);
     await setConfigAs(actor, "gamification.enabled", false);
     // Incluso una fila ajena con el mismo nombre no es la configuración propia de participation.
     await seedConfig("presenceStreak.notice24h", { effectiveAt: "2099-01-01T00:00:00Z" });
@@ -146,13 +124,17 @@ describe("activación única del aviso presencial de 24 horas", () => {
   });
 
   it("dos activaciones en cola fijan una sola vigencia y los reintentos no normalizan datos nuevos", async () => {
-    const [first, second] = await Promise.all([
-      activatePresenceNotice24hAs(SYSTEM_ACTOR),
-      activatePresenceNotice24hAs(SYSTEM_ACTOR),
-    ]);
-    expect([first.activated, second.activated].sort()).toEqual([false, true]);
-    expect(first.effectiveAt).toBe(second.effectiveAt);
     const termId = await seedTerm();
+    const waiting = await seedOccasion(termId, { startsAt: new Date("2026-11-05T15:00:00Z") });
+    const held = await holdTransaction((tx) =>
+      tx.select().from(occasion).where(eq(occasion.id, waiting.id)).for("update"),
+    );
+    const activate = () => activatePresenceNotice24hAs(SYSTEM_ACTOR);
+    const effectiveAt = NOW.toISOString();
+    expect(await firstThenSecond(held, activate, activate)).toEqual([
+      { status: "fulfilled", value: { effectiveAt, activated: true, normalized: 0, unknown: 1 } },
+      { status: "fulfilled", value: { effectiveAt, activated: false, normalized: 0, unknown: 0 } },
+    ]);
     const openedAt = new Date("2026-11-02T15:01:00Z");
     const future = await seedOccasion(termId, {
       startsAt: new Date("2026-11-05T15:00:00Z"),
@@ -176,23 +158,20 @@ describe("activación única del aviso presencial de 24 horas", () => {
     const held = await holdTransaction((tx) =>
       tx.select().from(occasion).where(eq(occasion.id, row.id)).for("update"),
     );
-    const activation = activatePresenceNotice24hAs(SYSTEM_ACTOR);
-    void activation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-      vi.setSystemTime(new Date("2026-11-02T15:02:00Z"));
-      held.release();
-      await held.done;
-      expect(await activation).toMatchObject({
+    const activation = await queuedWhile(
+      held,
+      () => activatePresenceNotice24hAs(SYSTEM_ACTOR),
+      () => vi.setSystemTime(new Date("2026-11-02T15:02:00Z")),
+    );
+    expect(activation).toMatchObject({
+      status: "fulfilled",
+      value: {
         effectiveAt: "2026-11-02T15:02:00.000Z",
         activated: true,
         normalized: 0,
         unknown: 0,
-      });
-      expect((await getOccasion(row.id))?.openedAt).toEqual(openedAt);
-    } finally {
-      held.release();
-      await Promise.allSettled([held.done, activation]);
-    }
+      },
+    });
+    expect((await getOccasion(row.id))?.openedAt).toEqual(openedAt);
   });
 });

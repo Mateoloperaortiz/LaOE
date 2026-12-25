@@ -5,8 +5,10 @@ import type { AvailabilitySaveState } from "@/modules/availability";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { minutesBetween, SLOTS_PER_DAY, withSlots } from "../slots";
 import styles from "./availability.module.css";
-import { type GridWindow, SlotGrid, timeLabel } from "./SlotGrid";
+import { type DaySelection, type GridWindow, SlotGrid } from "./SlotGrid";
+import { TimeSelect } from "./TimeSelect";
 
 export function AvailabilityEditor({
   title,
@@ -28,9 +30,8 @@ export function AvailabilityEditor({
 }) {
   const id = useId();
   const [selected, setSelected] = useState(own?.slots ?? []);
-  const [rangeDay, setRangeDay] = useState(0);
-  const [rangeStart, setRangeStart] = useState(startMinute);
-  const [rangeEnd, setRangeEnd] = useState(Math.min(endMinute, startMinute + 60));
+  const [day, setDay] = useState(0);
+  const daySelection = { day, setDay };
   const [state, action, pending] = useGuardedActionState<AvailabilitySaveState>(
     async (previous, data) => {
       const result = await saveAction(previous, data);
@@ -41,21 +42,6 @@ export function AvailabilityEditor({
     ({ previous, message }) => ({ ...previous, status: "error", message }),
   );
   const dirty = selected.join(",") !== state.slots.join(",");
-  const minutes = Array.from(
-    { length: (endMinute - startMinute) / 30 + 1 },
-    (_, index) => startMinute + index * 30,
-  );
-
-  function changeRange(add: boolean) {
-    if (rangeStart >= rangeEnd) return;
-    const next = new Set(selected);
-    for (let minute = rangeStart; minute < rangeEnd; minute += 30) {
-      const slot = rangeDay * 48 + minute / 30;
-      if (add) next.add(slot);
-      else next.delete(slot);
-    }
-    setSelected([...next].sort((a, b) => a - b));
-  }
 
   return (
     <section aria-labelledby={`${id}-title`} className={styles.section}>
@@ -63,11 +49,11 @@ export function AvailabilityEditor({
         <h2 id={`${id}-title`}>{title}</h2>
         <p className={styles.meta}>{t("T-4605")}</p>
       </div>
-      <p className={styles.meta}>{t("T-4623")}</p>
       <ActionForm
+        className={styles.editor}
         action={action}
         onSubmit={(event) => {
-          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          const submitter = event.nativeEvent.submitter;
           if (
             submitter instanceof HTMLButtonElement &&
             submitter.value === "withdraw" &&
@@ -80,8 +66,25 @@ export function AvailabilityEditor({
         {pollId ? <input type="hidden" name="pollId" value={pollId} /> : null}
         <input type="hidden" name="revision" value={state.revision} />
         <input type="hidden" name="slots" value={JSON.stringify(selected)} />
+        {closed ? (
+          <p className={styles.meta}>{t("T-4637")}</p>
+        ) : (
+          <>
+            <RangeEditor
+              id={id}
+              days={days}
+              startMinute={startMinute}
+              endMinute={endMinute}
+              daySelection={daySelection}
+              disabled={pending}
+              onApply={(slots, add) => setSelected(withSlots(selected, slots, add))}
+            />
+            <p className={styles.meta}>{t("T-4623")}</p>
+          </>
+        )}
         <SlotGrid
           days={days}
+          daySelection={daySelection}
           startMinute={startMinute}
           endMinute={endMinute}
           label={title}
@@ -89,73 +92,6 @@ export function AvailabilityEditor({
           onChange={setSelected}
           disabled={pending || closed}
         />
-        {!closed ? (
-          <details className={styles.range}>
-            <summary>{t("T-4655")}</summary>
-            <fieldset disabled={pending} className={styles.toolbar}>
-              <label htmlFor={`${id}-range-day`}>
-                {t("T-4656")}
-                <select
-                  id={`${id}-range-day`}
-                  value={rangeDay}
-                  onChange={(event) => setRangeDay(Number(event.target.value))}
-                >
-                  {days.map((day, index) => (
-                    <option key={day} value={index}>
-                      {day}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label htmlFor={`${id}-start`}>
-                {t("T-4632")}
-                <select
-                  id={`${id}-start`}
-                  value={rangeStart}
-                  onChange={(event) => setRangeStart(Number(event.target.value))}
-                >
-                  {minutes.slice(0, -1).map((minute) => (
-                    <option key={minute} value={minute}>
-                      {timeLabel(minute)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label htmlFor={`${id}-end`}>
-                {t("T-4633")}
-                <select
-                  id={`${id}-end`}
-                  value={rangeEnd}
-                  onChange={(event) => setRangeEnd(Number(event.target.value))}
-                >
-                  {minutes.slice(1).map((minute) => (
-                    <option key={minute} value={minute}>
-                      {timeLabel(minute)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="boton-secundario"
-                type="button"
-                disabled={rangeStart >= rangeEnd}
-                onClick={() => changeRange(true)}
-              >
-                {t("T-4657")}
-              </button>
-              <button
-                className="boton-secundario"
-                type="button"
-                disabled={rangeStart >= rangeEnd}
-                onClick={() => changeRange(false)}
-              >
-                {t("T-4658")}
-              </button>
-            </fieldset>
-          </details>
-        ) : (
-          <p className={styles.meta}>{t("T-4637")}</p>
-        )}
         <div className={styles.toolbar}>
           {!closed ? (
             <button
@@ -181,22 +117,104 @@ export function AvailabilityEditor({
           ) : null}
           <span className={styles.meta}>{t("T-4675", { n: selected.length })}</span>
         </div>
-        <div className={styles.status} aria-live="polite">
-          {dirty ? (
-            <p>{t("T-4624")}</p>
-          ) : state.status !== "error" ? (
-            <p>{state.message ?? (state.revision === 0 ? t("T-4616") : t("T-4662"))}</p>
-          ) : null}
-        </div>
-        {state.status === "error" ? (
-          <p role="alert" className={styles.error}>
-            {state.message}{" "}
-            <button className="underline" type="button" onClick={() => window.location.reload()}>
-              {t("T-4673")}
-            </button>
-          </p>
-        ) : null}
+        <SaveStatus state={state} dirty={dirty} />
       </ActionForm>
     </section>
+  );
+}
+
+function SaveStatus({ state, dirty }: { state: AvailabilitySaveState; dirty: boolean }) {
+  return (
+    <>
+      <div className={styles.status} aria-live="polite">
+        {dirty ? (
+          <p>{t("T-4624")}</p>
+        ) : state.status !== "error" ? (
+          <p>{state.message ?? (state.revision === 0 ? t("T-4616") : t("T-4662"))}</p>
+        ) : null}
+      </div>
+      {state.status === "error" ? (
+        <p role="alert" className={styles.error}>
+          {state.message}{" "}
+          <button className="underline" type="button" onClick={() => window.location.reload()}>
+            {t("T-4673")}
+          </button>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Marcar o borrar de una vez un tramo del día, sin recorrer la cuadrícula. */
+function RangeEditor({
+  id,
+  days,
+  startMinute,
+  endMinute,
+  daySelection: { day, setDay },
+  disabled,
+  onApply,
+}: GridWindow & {
+  id: string;
+  daySelection: DaySelection;
+  disabled: boolean;
+  onApply: (slots: number[], add: boolean) => void;
+}) {
+  const [start, setStart] = useState(startMinute);
+  const [end, setEnd] = useState(Math.min(endMinute, startMinute + 60));
+  const minutes = minutesBetween(startMinute, endMinute);
+  const slots = minutes
+    .filter((minute) => minute >= start && minute < end)
+    .map((minute) => day * SLOTS_PER_DAY + minute / 30);
+  return (
+    <details className={styles.range}>
+      <summary>{t("T-4655")}</summary>
+      <fieldset disabled={disabled} className={styles.toolbar}>
+        <label htmlFor={`${id}-range-day`}>
+          {t("T-4656")}
+          <select
+            id={`${id}-range-day`}
+            value={day}
+            onChange={(event) => setDay(Number(event.target.value))}
+          >
+            {days.map((name, index) => (
+              <option key={name} value={index}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <TimeSelect
+          id={`${id}-start`}
+          label={t("T-4632")}
+          minutes={minutes.slice(0, -1)}
+          value={start}
+          onChange={setStart}
+        />
+        <TimeSelect
+          id={`${id}-end`}
+          label={t("T-4633")}
+          minutes={minutes.slice(1)}
+          value={end}
+          onChange={setEnd}
+        />
+        <button
+          className="boton-secundario"
+          type="button"
+          disabled={start >= end}
+          onClick={() => onApply(slots, true)}
+        >
+          {t("T-4657")}
+        </button>
+        <button
+          className="boton-secundario"
+          type="button"
+          disabled={start >= end}
+          onClick={() => onApply(slots, false)}
+        >
+          {t("T-4658")}
+        </button>
+      </fieldset>
+    </details>
   );
 }

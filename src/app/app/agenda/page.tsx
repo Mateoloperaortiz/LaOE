@@ -1,30 +1,18 @@
 import type { Metadata } from "next";
-import { findUpcomingEditionsForMembers } from "@/modules/events";
+import { loadAgenda } from "@/app/_reads/agenda";
 import { requireActor } from "@/modules/identity";
-import { listMemberAgenda } from "@/modules/participation";
 import { canParticipate } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { agendaItems, MemberAgenda } from "../_ui/MemberAgenda";
+import { MemberAgenda } from "../_ui/MemberAgenda";
 
 export const metadata: Metadata = { title: t("T-1661") };
 
-export default async function AgendaPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function AgendaPage({ searchParams }: PageProps<"/app/agenda">) {
   const actor = await requireActor("/app/agenda");
   const participationAllowed = canParticipate(actor.membershipStatus);
-  const [term, params] = await Promise.all([getCurrentTerm(), searchParams]);
+  const [items, params] = await Promise.all([loadAgenda(new Date()), searchParams]);
   const selected = typeof params.actividad === "string" ? params.actividad : "";
-  const now = new Date();
-  const [occasions, editions] = await Promise.all([
-    term ? listMemberAgenda(term.id, now, 100) : [],
-    findUpcomingEditionsForMembers(100, now),
-  ]);
-  const items = agendaItems(occasions, editions);
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">

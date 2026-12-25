@@ -1,24 +1,26 @@
-import { and, desc, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
-import { z } from "zod";
+import { and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import type { CommandContext } from "@/db/tx";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
+import type { CommandContext, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { boosterGranted } from "@/domain-events/participation";
 import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { uniqueIds } from "@/shared/lib/unique-ids";
 import {
+  type BadgeFamily,
+  BOOSTER_KINDS,
   BOOSTER_STATES,
   type BoosterKind,
   type BoosterState,
-  type CampaignPercent,
+  type BoosterTarget,
 } from "../gamification-types";
 import {
   achievement,
   badgeDefinition,
-  boostCampaign,
   boosterItem,
   challenge,
   challengeParticipation,
@@ -26,23 +28,24 @@ import {
   occasion,
 } from "../schema";
 import { completeAttendanceCondition } from "./attendance-query";
-import { listChallengesForMember, type MemberChallengeCard } from "./challenges";
 import {
   audienceIncludes,
+  badgeBoosterKind,
   boosterExpiresAt,
   boosterState,
   challengeState,
-  isVoluntaryOccasion,
+  challengeTakesBooster,
+  occasionTakesBoost,
 } from "./gamification-pure";
+import { listChallengesForMember, type MemberChallengeCard } from "./member-challenges";
 import type { GamificationSettings, MemberContext } from "./member-context";
-import { listMemberAgenda } from "./occasions";
+import { listMemberAgenda } from "./occasion-reads";
 
-// Boosters personales y campañas de puntos (ADR-067 reglas 6 a 9): el booster nace de una insignia
-// o de un otorgamiento manual, vence al terminar el término y se apunta a un reto o a una ocasión
+// Boosters personales y campañas de puntos (ADR-067): el booster nace de una insignia o de un
+// otorgamiento manual, vence al terminar el término y se apunta a un reto o a una ocasión
 // voluntaria con puntos. La campaña la crea GH por objetivo; si varias coinciden gana la mayor.
 
 export type BoosterRow = typeof boosterItem.$inferSelect;
-export type BoostCampaignRow = typeof boostCampaign.$inferSelect;
 
 export interface BoosterTargetView {
   kind: "CHALLENGE" | "OCCASION";
@@ -51,9 +54,7 @@ export interface BoosterTargetView {
   href: string;
 }
 
-export type BoosterOrigin =
-  | { kind: "ACHIEVEMENT"; label: string }
-  | { kind: "MANUAL"; reason: string };
+type BoosterOrigin = { kind: "ACHIEVEMENT"; label: string } | { kind: "MANUAL"; reason: string };
 
 export interface BoosterView {
   id: string;
@@ -64,11 +65,27 @@ export interface BoosterView {
   origin: BoosterOrigin | null;
 }
 
-const boosterErrors = () => tList("T-2466");
-
-function stateLabel(state: BoosterState): string {
-  return tLabels("T-2455", BOOSTER_STATES)[state] ?? state;
+export function boosterName(kind: BoosterKind): string {
+  return tLabels("T-2451", BOOSTER_KINDS)[kind] ?? kind;
 }
+
+export function boosterOptions(boosters: readonly BoosterView[]) {
+  const [none, option] = tList("T-2578");
+  return [
+    { value: "", label: none },
+    ...boosters.map(({ id, kind, expiresAt }) => ({
+      value: id,
+      label: option
+        .replace("{booster}", boosterName(kind))
+        .replace("{fecha}", formatDate(expiresAt)),
+    })),
+  ];
+}
+
+const boosterErrors = () => {
+  const [targetTaken, expired, alreadyUsed, notApplicable, alreadyParticipating] = tList("T-2466");
+  return { targetTaken, expired, alreadyUsed, notApplicable, alreadyParticipating };
+};
 
 interface BoosterFetchRow {
   item: BoosterRow;
@@ -76,79 +93,61 @@ interface BoosterFetchRow {
   badgeLevel: number | null;
 }
 
-/** Junta los títulos de los objetivos apuntados y arma las vistas. */
+export function challengeTarget({ id, title }: { id: string; title: string }): BoosterTargetView {
+  return { kind: "CHALLENGE", id, title, href: `/app/gh-points/retos/${id}` };
+}
+
+export function occasionTarget(row: {
+  id: string;
+  title: string;
+  publicId: string;
+}): BoosterTargetView {
+  return { kind: "OCCASION", id: row.id, title: row.title, href: `/a/${row.publicId}` };
+}
+
+function boosterOrigin({ item, badgeName, badgeLevel }: BoosterFetchRow): BoosterOrigin | null {
+  if (item.sourceAchievementId) {
+    const level = t("T-2482", { nivel: badgeLevel ?? 1 });
+    return { kind: "ACHIEVEMENT", label: badgeName ? `${badgeName} · ${level}` : level };
+  }
+  return item.grantedById ? { kind: "MANUAL", reason: item.grantReason ?? "" } : null;
+}
+
 async function decorateBoosters(rows: BoosterFetchRow[], now: Date): Promise<BoosterView[]> {
   const db = getDb();
-  const challengeIds = [
-    ...new Set(
-      rows.map((row) => row.item.targetChallengeId).filter((id): id is string => id !== null),
-    ),
-  ];
-  const occasionIds = [
-    ...new Set(
-      rows.map((row) => row.item.targetOccasionId).filter((id): id is string => id !== null),
-    ),
-  ];
+  const challengeIds = uniqueIds(rows.map((row) => row.item.targetChallengeId));
+  const occasionIds = uniqueIds(rows.map((row) => row.item.targetOccasionId));
   const [challenges, occasions] = await Promise.all([
     challengeIds.length > 0
       ? db
           .select({ id: challenge.id, title: challenge.title })
           .from(challenge)
           .where(inArray(challenge.id, challengeIds))
-      : Promise.resolve([]),
+      : [],
     occasionIds.length > 0
       ? db
           .select({ id: occasion.id, title: occasion.title, publicId: occasion.publicId })
           .from(occasion)
           .where(inArray(occasion.id, occasionIds))
-      : Promise.resolve([]),
+      : [],
   ]);
-  const challengeById = new Map(challenges.map((row) => [row.id, row]));
-  const occasionById = new Map(occasions.map((row) => [row.id, row]));
-  return rows.map(({ item, badgeName, badgeLevel }) => {
-    let target: BoosterTargetView | null = null;
-    if (item.targetChallengeId) {
-      const found = challengeById.get(item.targetChallengeId);
-      if (found) {
-        target = {
-          kind: "CHALLENGE",
-          id: found.id,
-          title: found.title,
-          href: `/app/gh-points/retos/${found.id}`,
-        };
-      }
-    } else if (item.targetOccasionId) {
-      const found = occasionById.get(item.targetOccasionId);
-      if (found) {
-        target = {
-          kind: "OCCASION",
-          id: found.id,
-          title: found.title,
-          href: `/a/${found.publicId}`,
-        };
-      }
-    }
-    let origin: BoosterOrigin | null = null;
-    if (item.sourceAchievementId) {
-      // La insignia se resuelve con su nivel; en G-T4 todavía no hay achievements.
-      const level = t("T-2482", { nivel: badgeLevel ?? 1 });
-      origin = { kind: "ACHIEVEMENT", label: badgeName ? `${badgeName} · ${level}` : level };
-    } else if (item.grantedById) {
-      origin = { kind: "MANUAL", reason: item.grantReason ?? "" };
-    }
-    return {
-      id: item.id,
-      kind: item.kind,
-      state: boosterState(item, now),
-      expiresAt: item.expiresAt,
-      target,
-      origin,
-    };
-  });
+  const targets = new Map([
+    ...challenges.map((row) => [row.id, challengeTarget(row)] as const),
+    ...occasions.map((row) => [row.id, occasionTarget(row)] as const),
+  ]);
+  return rows.map((row) => ({
+    id: row.item.id,
+    kind: row.item.kind,
+    state: boosterState(row.item, now),
+    expiresAt: row.item.expiresAt,
+    target: targets.get(row.item.targetChallengeId ?? row.item.targetOccasionId ?? "") ?? null,
+    origin: boosterOrigin(row),
+  }));
 }
 
-const boosterSelect = () =>
-  getDb()
+/** Del más reciente al más viejo, con los retirados al final. */
+function fetchBoosters(where: SQL): Promise<BoosterFetchRow[]> {
+  return getDb()
     .select({
       item: boosterItem,
       badgeName: badgeDefinition.name,
@@ -156,34 +155,27 @@ const boosterSelect = () =>
     })
     .from(boosterItem)
     .leftJoin(achievement, eq(achievement.id, boosterItem.sourceAchievementId))
-    .leftJoin(badgeDefinition, eq(badgeDefinition.id, achievement.badgeId));
-
-/** Inventario del miembro: del más reciente al más viejo, con los retirados al final. */
-export async function listBoostersFor(personId: string, now = new Date()): Promise<BoosterView[]> {
-  const rows = (await boosterSelect()
-    .where(eq(boosterItem.personId, personId))
+    .leftJoin(badgeDefinition, eq(badgeDefinition.id, achievement.badgeId))
+    .where(where)
     .orderBy(
       sql`case when ${boosterItem.status} = 'REVOKED' then 1 else 0 end`,
       desc(boosterItem.createdAt),
-    )) as BoosterFetchRow[];
-  return decorateBoosters(rows, now);
+    );
 }
 
-export interface BoosterAdminRow extends BoosterView {
+export async function listBoostersFor(personId: string, now = new Date()): Promise<BoosterView[]> {
+  return decorateBoosters(await fetchBoosters(eq(boosterItem.personId, personId)), now);
+}
+
+interface BoosterAdminRow extends BoosterView {
   personId: string;
 }
 
-/** Boosters emitidos en el término (panel de GH): mismas vistas más la persona. */
 export async function listBoostersForTerm(
   termId: string,
   now = new Date(),
 ): Promise<BoosterAdminRow[]> {
-  const rows = (await boosterSelect()
-    .where(eq(boosterItem.termId, termId))
-    .orderBy(
-      sql`case when ${boosterItem.status} = 'REVOKED' then 1 else 0 end`,
-      desc(boosterItem.createdAt),
-    )) as BoosterFetchRow[];
+  const rows = await fetchBoosters(eq(boosterItem.termId, termId));
   const views = await decorateBoosters(rows, now);
   return views.map((view, index) => ({
     ...view,
@@ -191,11 +183,116 @@ export async function listBoostersForTerm(
   }));
 }
 
-// Apuntar un booster (ADR-067 regla 8): un objetivo por booster y un booster por objetivo.
+// Un objetivo por booster y un booster por objetivo.
 
-export interface BoosterTarget {
-  challengeId?: string;
-  occasionId?: string;
+async function assertChallengeTargetable(
+  tx: Tx,
+  challengeId: string,
+  personId: string,
+  member: MemberContext | null,
+  now: Date,
+): Promise<void> {
+  const [target] = await tx.select().from(challenge).where(eq(challenge.id, challengeId)).limit(1);
+  if (
+    !target ||
+    !challengeTakesBooster({
+      state: challengeState(target, now),
+      basePoints: target.basePoints,
+    }) ||
+    !audienceIncludes(target, member)
+  ) {
+    throw new DomainError(boosterErrors().notApplicable);
+  }
+  const [participation] = await tx
+    .select({ id: challengeParticipation.id })
+    .from(challengeParticipation)
+    .where(
+      and(
+        eq(challengeParticipation.challengeId, challengeId),
+        eq(challengeParticipation.personId, personId),
+      ),
+    )
+    .limit(1);
+  if (participation) {
+    throw new DomainError(boosterErrors().alreadyParticipating);
+  }
+}
+
+async function assertOccasionTargetable(
+  tx: Tx,
+  occasionId: string,
+  personId: string,
+  forCheckInId: string | undefined,
+  now: Date,
+): Promise<void> {
+  const [target] = await tx.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);
+  if (
+    !target ||
+    (target.status !== "DRAFT" && target.status !== "OPEN") ||
+    !occasionTakesBoost(target) ||
+    target.checkInClosesAt <= now
+  ) {
+    throw new DomainError(boosterErrors().notApplicable);
+  }
+  // Un check-in rechazado o anulado no cuenta como participación: la reaprobación
+  // posterior puede volver a necesitar el booster apuntado.
+  const [existing] = await tx
+    .select({ id: checkIn.id })
+    .from(checkIn)
+    .where(
+      and(
+        eq(checkIn.occasionId, occasionId),
+        eq(checkIn.personId, personId),
+        inArray(checkIn.status, ["PENDING", "APPROVED"]),
+        completeAttendanceCondition(),
+        forCheckInId ? ne(checkIn.id, forCheckInId) : undefined,
+      ),
+    )
+    .limit(1);
+  if (existing) {
+    throw new DomainError(boosterErrors().alreadyParticipating);
+  }
+}
+
+/** El índice único respalda esta comprobación. */
+async function assertTargetFree(tx: Tx, row: BoosterRow, target: BoosterTarget): Promise<void> {
+  const [conflict] = await tx
+    .select({ id: boosterItem.id })
+    .from(boosterItem)
+    .where(
+      and(
+        eq(boosterItem.personId, row.personId),
+        ne(boosterItem.status, "REVOKED"),
+        ne(boosterItem.id, row.id),
+        "challengeId" in target
+          ? eq(boosterItem.targetChallengeId, target.challengeId)
+          : eq(boosterItem.targetOccasionId, target.occasionId),
+      ),
+    )
+    .limit(1);
+  if (conflict) {
+    throw new DomainError(boosterErrors().targetTaken);
+  }
+}
+
+async function saveBoosterTarget(
+  ctx: CommandContext,
+  row: BoosterRow,
+  target: BoosterTarget | null,
+): Promise<BoosterRow> {
+  const columns = {
+    targetChallengeId: target && "challengeId" in target ? target.challengeId : null,
+    targetOccasionId: target && "occasionId" in target ? target.occasionId : null,
+  };
+  await ctx.tx.update(boosterItem).set(columns).where(eq(boosterItem.id, row.id));
+  await ctx.audit({
+    action: "booster.targeted",
+    entityType: "booster_item",
+    entityId: row.id,
+    before: { targetChallengeId: row.targetChallengeId, targetOccasionId: row.targetOccasionId },
+    after: columns,
+  });
+  return { ...row, ...columns };
 }
 
 export async function setBoosterTarget(
@@ -207,10 +304,7 @@ export async function setBoosterTarget(
     now?: Date | undefined;
     /** El check-in válido continúa si otra entrega ya reservó o consumió el booster propio. */
     allowUnavailable?: boolean;
-    /**
-     * La asistencia que se está registrando con este booster (ADR-119 regla 3): ya está insertada
-     * cuando se apunta y no cuenta como participación previa en su ocasión.
-     */
+    /** La asistencia que se registra con este booster (ADR-119): ya está insertada y no cuenta. */
     forCheckInId?: string | undefined;
   },
   context: { member: MemberContext | null; settings: GamificationSettings },
@@ -232,142 +326,29 @@ export async function setBoosterTarget(
   if (input.allowUnavailable && (state === "RESERVED" || state === "CONSUMED")) {
     return row;
   }
-  if (state === "EXPIRED") {
-    throw new DomainError(errors[1] ?? "");
-  }
   if (state !== "AVAILABLE") {
-    throw new DomainError(errors[2] ?? "");
+    throw new DomainError(state === "EXPIRED" ? errors.expired : errors.alreadyUsed);
   }
-  const before = {
-    targetChallengeId: row.targetChallengeId,
-    targetOccasionId: row.targetOccasionId,
-  };
-
-  if (input.target === null) {
-    await ctx.tx
-      .update(boosterItem)
-      .set({ targetChallengeId: null, targetOccasionId: null })
-      .where(eq(boosterItem.id, row.id));
-    await ctx.audit({
-      action: "booster.targeted",
-      entityType: "booster_item",
-      entityId: row.id,
-      before,
-      after: { targetChallengeId: null, targetOccasionId: null },
-    });
-    return { ...row, targetChallengeId: null, targetOccasionId: null };
+  const { target } = input;
+  if (target === null) {
+    return saveBoosterTarget(ctx, row, null);
   }
 
-  const challengeId = input.target.challengeId ?? null;
-  const occasionId = input.target.occasionId ?? null;
-  if ((!challengeId && !occasionId) || (challengeId && occasionId)) {
-    throw new DomainError(errors[3] ?? "");
+  if ("challengeId" in target) {
+    const { challengeId } = target;
+    await assertChallengeTargetable(ctx.tx, challengeId, input.personId, context.member, now);
+  } else {
+    const { occasionId } = target;
+    await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   }
-
-  if (challengeId) {
-    const [target] = await ctx.tx
-      .select()
-      .from(challenge)
-      .where(eq(challenge.id, challengeId))
-      .limit(1);
-    const state = target ? challengeState(target, now) : null;
-    const valid =
-      target !== undefined &&
-      target.status === "PUBLISHED" &&
-      (state === "SCHEDULED" || state === "OPEN") &&
-      target.basePoints > 0 &&
-      audienceIncludes(target, context.member);
-    if (!valid) {
-      throw new DomainError(errors[3] ?? "");
-    }
-    const [participation] = await ctx.tx
-      .select({ id: challengeParticipation.id })
-      .from(challengeParticipation)
-      .where(
-        and(
-          eq(challengeParticipation.challengeId, challengeId),
-          eq(challengeParticipation.personId, input.personId),
-        ),
-      )
-      .limit(1);
-    if (participation) {
-      throw new DomainError(errors[4] ?? "");
-    }
-  } else if (occasionId) {
-    const [target] = await ctx.tx
-      .select()
-      .from(occasion)
-      .where(eq(occasion.id, occasionId))
-      .limit(1);
-    const valid =
-      target !== undefined &&
-      (target.status === "DRAFT" || target.status === "OPEN") &&
-      isVoluntaryOccasion(target) &&
-      target.points > 0 &&
-      target.checkInClosesAt > now;
-    if (!valid) {
-      throw new DomainError(errors[3] ?? "");
-    }
-    // Un check-in rechazado o anulado no cuenta como participación: la reaprobación
-    // posterior puede volver a necesitar el booster apuntado.
-    const [existing] = await ctx.tx
-      .select({ id: checkIn.id })
-      .from(checkIn)
-      .where(
-        and(
-          eq(checkIn.occasionId, occasionId),
-          eq(checkIn.personId, input.personId),
-          inArray(checkIn.status, ["PENDING", "APPROVED"]),
-          completeAttendanceCondition(),
-          input.forCheckInId ? ne(checkIn.id, input.forCheckInId) : undefined,
-        ),
-      )
-      .limit(1);
-    if (existing) {
-      throw new DomainError(errors[4] ?? "");
-    }
-  }
-
-  // Otro booster propio ya apuntado al mismo objetivo (el índice único es el respaldo).
-  const [conflict] = await ctx.tx
-    .select({ id: boosterItem.id })
-    .from(boosterItem)
-    .where(
-      and(
-        eq(boosterItem.personId, input.personId),
-        ne(boosterItem.status, "REVOKED"),
-        ne(boosterItem.id, row.id),
-        challengeId
-          ? eq(boosterItem.targetChallengeId, challengeId)
-          : eq(boosterItem.targetOccasionId, occasionId ?? ""),
-      ),
-    )
-    .limit(1);
-  if (conflict) {
-    throw new DomainError(errors[0] ?? "");
-  }
+  await assertTargetFree(ctx.tx, row, target);
   try {
-    await ctx.tx
-      .update(boosterItem)
-      .set({ targetChallengeId: challengeId, targetOccasionId: occasionId })
-      .where(eq(boosterItem.id, row.id));
+    return await saveBoosterTarget(ctx, row, target);
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new DomainError(errors[0] ?? "");
-    }
-    throw error;
+    throw isUniqueViolation(error) ? new DomainError(errors.targetTaken) : error;
   }
-  await ctx.audit({
-    action: "booster.targeted",
-    entityType: "booster_item",
-    entityId: row.id,
-    before,
-    after: { targetChallengeId: challengeId, targetOccasionId: occasionId },
-  });
-  return { ...row, targetChallengeId: challengeId, targetOccasionId: occasionId };
 }
 
-/** Retos y actividades a los que el miembro puede apuntar un booster ahora. */
 export async function listBoosterTargetsForMember(
   personId: string,
   termId: string,
@@ -378,14 +359,11 @@ export async function listBoosterTargetsForMember(
 }> {
   const cards = await listChallengesForMember(personId, termId, now);
   const challenges = cards.filter(
-    (card) =>
-      (card.state === "OPEN" || card.state === "SCHEDULED") &&
-      card.basePoints > 0 &&
-      card.status === "AVAILABLE",
+    (card) => challengeTakesBooster(card) && card.status === "AVAILABLE",
   );
   const agenda = await listMemberAgenda(termId, now, 50);
-  const voluntary = agenda.filter((row) => isVoluntaryOccasion(row) && row.points > 0);
-  const occasionIds = voluntary.map((row) => row.id);
+  const boostable = agenda.filter(occasionTakesBoost);
+  const occasionIds = boostable.map((row) => row.id);
   const checked = occasionIds.length
     ? await getDb()
         .select({ occasionId: checkIn.occasionId })
@@ -402,7 +380,7 @@ export async function listBoosterTargetsForMember(
   const used = new Set(checked.map((row) => row.occasionId));
   return {
     challenges,
-    occasions: voluntary
+    occasions: boostable
       .filter((row) => !used.has(row.id))
       .map((row) => ({
         id: row.id,
@@ -414,68 +392,58 @@ export async function listBoosterTargetsForMember(
   };
 }
 
-// Otorgamiento y retiro por GH.
+async function recordBoosterGrant(
+  ctx: CommandContext,
+  { id, personId, termId, kind }: BoosterRow,
+  detail: { source: "MANUAL"; reason: string } | { source: "ACHIEVEMENT"; achievementId: string },
+): Promise<void> {
+  await ctx.audit({
+    action: "booster.granted",
+    entityType: "booster_item",
+    entityId: id,
+    after: { personId, termId, kind, ...detail },
+  });
+  await ctx.emit(
+    eventOf(boosterGranted, { boosterId: id, personId, termId, kind, source: detail.source }),
+  );
+}
 
 export async function grantBoosterManually(
   ctx: CommandContext,
   input: { personId: string; termId: string; kind: BoosterKind; reason: string },
 ): Promise<BoosterRow> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
-  const term = await getTerm(input.termId, ctx.tx);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
-  const [row] = await ctx.tx
-    .insert(boosterItem)
-    .values({
-      personId: input.personId,
-      termId: input.termId,
-      kind: input.kind,
-      expiresAt: boosterExpiresAt(term),
-      grantedById: ctx.actor.personId,
-      grantReason: reason,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("No se pudo otorgar el booster");
-  }
-  await ctx.audit({
-    action: "booster.granted",
-    entityType: "booster_item",
-    entityId: row.id,
-    after: {
-      personId: input.personId,
-      termId: input.termId,
-      kind: input.kind,
-      source: "MANUAL",
-      reason,
-    },
-  });
-  await ctx.emit(
-    eventOf(boosterGranted, {
-      boosterId: row.id,
-      personId: input.personId,
-      termId: input.termId,
-      kind: input.kind,
-      source: "MANUAL",
-    }),
+  const reason = requireFound(input.reason.trim(), t("T-2564"), "reason");
+  const term = requireFound(await getTerm(input.termId, ctx.tx));
+  const row = await writtenRow(
+    ctx.tx
+      .insert(boosterItem)
+      .values({
+        personId: input.personId,
+        termId: input.termId,
+        kind: input.kind,
+        expiresAt: boosterExpiresAt(term),
+        grantedById: ctx.actor.personId,
+        grantReason: reason,
+      })
+      .returning(),
   );
+  await recordBoosterGrant(ctx, row, { source: "MANUAL", reason });
   return row;
 }
 
-/** Booster que nace de una insignia (G-T5): idempotente por `sourceAchievementId`. */
+/** Otorga el booster de una insignia, o `null` si su familia no da; idempotente por `sourceAchievementId`. */
 export async function grantBoosterForAchievement(
   ctx: CommandContext,
-  input: { personId: string; termId: string; achievementId: string; level: number },
+  input: {
+    personId: string;
+    termId: string;
+    achievementId: string;
+    badge: { family: BadgeFamily; level: number };
+  },
 ): Promise<BoosterRow | null> {
-  const kind: BoosterKind = input.level >= 3 ? "PLUS_100" : "PLUS_50";
-  const term = await getTerm(input.termId, ctx.tx);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const kind = badgeBoosterKind(input.badge);
+  if (!kind) return null;
+  const term = requireFound(await getTerm(input.termId, ctx.tx));
   const [row] = await ctx.tx
     .insert(boosterItem)
     .values({
@@ -493,27 +461,10 @@ export async function grantBoosterForAchievement(
   if (!row) {
     return null;
   }
-  await ctx.audit({
-    action: "booster.granted",
-    entityType: "booster_item",
-    entityId: row.id,
-    after: {
-      personId: input.personId,
-      termId: input.termId,
-      kind,
-      source: "ACHIEVEMENT",
-      achievementId: input.achievementId,
-    },
+  await recordBoosterGrant(ctx, row, {
+    source: "ACHIEVEMENT",
+    achievementId: input.achievementId,
   });
-  await ctx.emit(
-    eventOf(boosterGranted, {
-      boosterId: row.id,
-      personId: input.personId,
-      termId: input.termId,
-      kind,
-      source: "ACHIEVEMENT",
-    }),
-  );
   return row;
 }
 
@@ -521,30 +472,22 @@ export async function revokeBooster(
   ctx: CommandContext,
   input: { boosterId: string; reason: string },
 ): Promise<void> {
-  const reason = input.reason.trim();
-  if (!reason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
-  const [row] = await ctx.tx
-    .select()
-    .from(boosterItem)
-    .where(eq(boosterItem.id, input.boosterId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const reason = requireFound(input.reason.trim(), t("T-2564"), "reason");
+  const row = await requireRow(
+    ctx.tx.select().from(boosterItem).where(eq(boosterItem.id, input.boosterId)).for("update"),
+  );
   if (row.status === "REVOKED") {
     return;
   }
   if (row.status !== "AVAILABLE") {
-    throw new DomainError(t("T-676", { estado: stateLabel(row.status).toLowerCase() }));
+    const state = tLabels("T-2455", BOOSTER_STATES)[row.status] ?? row.status;
+    throw new DomainError(t("T-676", { estado: state.toLowerCase() }));
   }
-  const now = new Date();
   await ctx.tx
     .update(boosterItem)
     .set({
       status: "REVOKED",
-      revokedAt: now,
+      revokedAt: new Date(),
       revokedById: ctx.actor.personId,
       revokeReason: reason,
       targetChallengeId: null,
@@ -557,246 +500,5 @@ export async function revokeBooster(
     entityId: row.id,
     before: { status: row.status },
     after: { status: "REVOKED", reason },
-  });
-}
-
-// Campañas de puntos (ADR-067 regla 9): una fila por objetivo; vigencia por ventana en UTC.
-
-export const campaignInputSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  percent: z.coerce.number().pipe(z.union([z.literal(25), z.literal(50), z.literal(100)])),
-  challengeIds: z
-    .array(z.string().trim().min(1).max(80))
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  occasionIds: z
-    .array(z.string().trim().min(1).max(80))
-    .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") })
-    .default([]),
-  startsAt: z.coerce.date(),
-  endsAt: z.coerce.date(),
-});
-
-export type CampaignInput = z.infer<typeof campaignInputSchema>;
-
-const campaignErrors = () => tList("T-2539");
-
-export async function createCampaigns(
-  ctx: CommandContext,
-  input: CampaignInput,
-  context: { termId: string },
-): Promise<{ ids: string[] }> {
-  const errors = campaignErrors();
-  const challengeIds = [...new Set(input.challengeIds)];
-  const occasionIds = [...new Set(input.occasionIds)];
-  if (challengeIds.length + occasionIds.length === 0) {
-    throw new DomainError(errors[0] ?? "", "challengeIds");
-  }
-  if (!(input.startsAt < input.endsAt)) {
-    throw new DomainError(errors[1] ?? "", "endsAt");
-  }
-  const challenges = challengeIds.length
-    ? await ctx.tx
-        .select({ id: challenge.id, termId: challenge.termId, status: challenge.status })
-        .from(challenge)
-        .where(inArray(challenge.id, challengeIds))
-    : [];
-  const occasions = occasionIds.length
-    ? await ctx.tx
-        .select({ id: occasion.id, termId: occasion.termId, status: occasion.status })
-        .from(occasion)
-        .where(inArray(occasion.id, occasionIds))
-    : [];
-  const invalidChallenge =
-    challenges.length !== challengeIds.length ||
-    challenges.some((row) => row.termId !== context.termId || row.status === "CANCELLED");
-  const invalidOccasion =
-    occasions.length !== occasionIds.length ||
-    occasions.some((row) => row.termId !== context.termId || row.status === "CANCELLED");
-  if (invalidChallenge || invalidOccasion) {
-    throw new DomainError(errors[2] ?? "");
-  }
-  const ids: string[] = [];
-  for (const id of challengeIds) {
-    const [row] = await ctx.tx
-      .insert(boostCampaign)
-      .values({
-        termId: context.termId,
-        name: input.name,
-        percent: input.percent,
-        challengeId: id,
-        occasionId: null,
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        createdById: ctx.actor.personId,
-      })
-      .returning({ id: boostCampaign.id });
-    if (row) {
-      ids.push(row.id);
-      await ctx.audit({
-        action: "campaign.created",
-        entityType: "boost_campaign",
-        entityId: row.id,
-        after: { ...input, target: { challengeId: id } },
-      });
-    }
-  }
-  for (const id of occasionIds) {
-    const [row] = await ctx.tx
-      .insert(boostCampaign)
-      .values({
-        termId: context.termId,
-        name: input.name,
-        percent: input.percent,
-        challengeId: null,
-        occasionId: id,
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        createdById: ctx.actor.personId,
-      })
-      .returning({ id: boostCampaign.id });
-    if (row) {
-      ids.push(row.id);
-      await ctx.audit({
-        action: "campaign.created",
-        entityType: "boost_campaign",
-        entityId: row.id,
-        after: { ...input, target: { occasionId: id } },
-      });
-    }
-  }
-  return { ids };
-}
-
-export async function cancelCampaign(ctx: CommandContext, id: string): Promise<void> {
-  const [row] = await ctx.tx
-    .select()
-    .from(boostCampaign)
-    .where(eq(boostCampaign.id, id))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  if (row.status === "CANCELLED") {
-    return;
-  }
-  const now = new Date();
-  await ctx.tx
-    .update(boostCampaign)
-    .set({ status: "CANCELLED", cancelledAt: now })
-    .where(eq(boostCampaign.id, row.id));
-  await ctx.audit({
-    action: "campaign.cancelled",
-    entityType: "boost_campaign",
-    entityId: row.id,
-    before: { status: row.status },
-    after: { status: "CANCELLED" },
-  });
-}
-
-export type CampaignAdminState = "SCHEDULED" | "ACTIVE" | "ENDED" | "CANCELLED";
-
-export interface CampaignAdminRow extends BoostCampaignRow {
-  targetTitle: string;
-  state: CampaignAdminState;
-}
-
-/** Campañas del término para el panel, con el estado derivado de la ventana. */
-export async function listCampaignsAdmin(
-  termId: string,
-  now = new Date(),
-): Promise<CampaignAdminRow[]> {
-  const rows = await getDb()
-    .select({
-      campaign: boostCampaign,
-      challengeTitle: challenge.title,
-      occasionTitle: occasion.title,
-    })
-    .from(boostCampaign)
-    .leftJoin(challenge, eq(challenge.id, boostCampaign.challengeId))
-    .leftJoin(occasion, eq(occasion.id, boostCampaign.occasionId))
-    .where(eq(boostCampaign.termId, termId))
-    .orderBy(desc(boostCampaign.createdAt));
-  return rows.map(({ campaign, challengeTitle, occasionTitle }) => ({
-    ...campaign,
-    targetTitle: challengeTitle ?? occasionTitle ?? "—",
-    state:
-      campaign.status === "CANCELLED"
-        ? "CANCELLED"
-        : campaign.startsAt > now
-          ? "SCHEDULED"
-          : campaign.endsAt > now
-            ? "ACTIVE"
-            : "ENDED",
-  }));
-}
-
-export interface MemberCampaignView {
-  id: string;
-  percent: CampaignPercent;
-  endsAt: Date;
-  target: BoosterTargetView;
-}
-
-/** Campañas vigentes del término para el miembro, con el objetivo enlazado. */
-export async function listActiveCampaignsForMember(
-  termId: string,
-  now = new Date(),
-): Promise<MemberCampaignView[]> {
-  const rows = await getDb()
-    .select({
-      id: boostCampaign.id,
-      percent: boostCampaign.percent,
-      endsAt: boostCampaign.endsAt,
-      challengeId: boostCampaign.challengeId,
-      occasionId: boostCampaign.occasionId,
-      challengeTitle: challenge.title,
-      occasionTitle: occasion.title,
-      occasionPublicId: occasion.publicId,
-    })
-    .from(boostCampaign)
-    .leftJoin(challenge, eq(challenge.id, boostCampaign.challengeId))
-    .leftJoin(occasion, eq(occasion.id, boostCampaign.occasionId))
-    .where(
-      and(
-        eq(boostCampaign.termId, termId),
-        eq(boostCampaign.status, "ACTIVE"),
-        lte(boostCampaign.startsAt, now),
-        gt(boostCampaign.endsAt, now),
-      ),
-    )
-    .orderBy(boostCampaign.endsAt);
-  return rows.flatMap((row): MemberCampaignView[] => {
-    if (row.challengeId && row.challengeTitle) {
-      return [
-        {
-          id: row.id,
-          percent: row.percent as CampaignPercent,
-          endsAt: row.endsAt,
-          target: {
-            kind: "CHALLENGE" as const,
-            id: row.challengeId,
-            title: row.challengeTitle,
-            href: `/app/gh-points/retos/${row.challengeId}`,
-          },
-        },
-      ];
-    }
-    if (row.occasionId && row.occasionTitle && row.occasionPublicId) {
-      return [
-        {
-          id: row.id,
-          percent: row.percent as CampaignPercent,
-          endsAt: row.endsAt,
-          target: {
-            kind: "OCCASION" as const,
-            id: row.occasionId,
-            title: row.occasionTitle,
-            href: `/a/${row.occasionPublicId}`,
-          },
-        },
-      ];
-    }
-    return [];
   });
 }

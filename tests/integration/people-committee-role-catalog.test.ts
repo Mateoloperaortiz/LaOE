@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { listMyCommitteeCapabilities } from "@/modules/people";
 import { rolesResource } from "@/modules/people/admin";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -13,20 +13,17 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { truncateAll } from "./db";
+import { actor } from "../factories/actor";
+import { pendingEvents } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-// Caracterización de `createCommitteeRole` y `updateCommitteeRole` (DT-147) por su única puerta, el
-// recurso Cargos del kit (`rolesResource.create` y `.update`). Una conducta queda fijada como está hoy
-// porque espera la decisión abierta 58 (DT-149 inciso a): marcar «es de dirección» en un cargo que ya
-// tiene gente la pone a dirigir sin pasar las inhabilidades, sin auditoría por persona y sin evento.
+// `createCommitteeRole` y `updateCommitteeRole` por su única puerta, el recurso Cargos del kit
+// (`rolesResource.create` y `.update`).
 
 type RoleInput = Parameters<NonNullable<typeof rolesResource.update>>[2];
 
-// Los cargos que estas pruebas crean no se borran a mano: el vaciado devuelve el catálogo a la foto de
-// la migración (ADR-124 regla 3), así que no le quedan a la prueba siguiente ni a otro archivo.
-
-const db = () => getDb();
-const actor = (personId: string) => ({ personId, ip: null });
+// Los cargos que estas pruebas crean no se borran a mano: el vaciado devuelve el catálogo a la foto
+// de la migración (ADR-124), así que no le quedan a la prueba siguiente ni a otro archivo.
 
 /** El formulario del kit pasa por el esquema del recurso antes de llegar al comando. */
 function parsed(raw: Record<string, unknown>): RoleInput {
@@ -60,14 +57,7 @@ function auditsOf(code: string) {
     .orderBy(asc(auditLog.action));
 }
 
-function pendingEvents() {
-  return db()
-    .select({ eventType: outbox.eventType })
-    .from(outbox)
-    .where(isNull(outbox.processedAt));
-}
-
-const voceria = { code: "C9_VOCERIA", label: "Vocería", sortOrder: 70 };
+const spokesperson = { code: "C9_VOCERIA", label: "Vocería", sortOrder: 70 };
 
 describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitteeRole)", () => {
   beforeEach(truncateAll);
@@ -104,7 +94,7 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
 
   it("un código repetido se niega con su texto y no pisa el cargo que ya estaba", async () => {
     const admin = await seedMember("admin@eafit.edu.co");
-    await create(admin, voceria);
+    await create(admin, spokesperson);
 
     await expect(
       create(admin, { code: "c9_voceria", label: "Otra vocería", isLeadership: true }),
@@ -120,7 +110,7 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
   it("el reemplazo de un cargo retirado tiene que existir y ser otro cargo, al crear y al editar", async () => {
     const admin = await seedMember("admin@eafit.edu.co");
     const invalid = new DomainError(t("T-2211"), "replacedByCode");
-    await create(admin, voceria);
+    await create(admin, spokesperson);
 
     await expect(
       create(admin, { code: "C9_ARCHIVO", label: "Archivo", replacedByCode: "C9_ENLACE" }),
@@ -142,10 +132,10 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
     });
 
     await expect(
-      update(admin, "C9_VOCERIA", { ...voceria, replacedByCode: "C9_ENLACE" }),
+      update(admin, "C9_VOCERIA", { ...spokesperson, replacedByCode: "C9_ENLACE" }),
     ).rejects.toEqual(invalid);
     await expect(
-      update(admin, "C9_VOCERIA", { ...voceria, replacedByCode: "C9_VOCERIA" }),
+      update(admin, "C9_VOCERIA", { ...spokesperson, replacedByCode: "C9_VOCERIA" }),
     ).rejects.toEqual(invalid);
     expect(await rolesResource.get("C9_VOCERIA")).toMatchObject({ replacedByCode: null });
     expect(await auditsOf("C9_VOCERIA")).toHaveLength(1);
@@ -153,7 +143,7 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
 
   it("editar un cargo cambia nombre, dirección, obligatorio, capacidades, orden, retiro y reemplazo, y deja el antes y el después en la auditoría", async () => {
     const admin = await seedMember("admin@eafit.edu.co");
-    await create(admin, voceria);
+    await create(admin, spokesperson);
     await create(admin, { code: "C9_ARCHIVO", label: "Archivo" });
 
     await update(admin, "C9_VOCERIA", {
@@ -221,17 +211,18 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
     const admin = await seedMember("admin@eafit.edu.co");
     const a3 = await seedCommittee("c9-a3", "A3");
     const pixel = await seedCommittee("c9-pixel", "Pixel");
-    // Al asignar un cargo de dirección corre la guarda de nuevo (ADR-060 regla 11); acá llega por el catálogo.
-    const nuevo = await seedMember("nuevo@eafit.edu.co");
-    const veterana = await seedVeteran("veterana@eafit.edu.co");
-    await create(admin, voceria);
-    await seedCommitteeMembership(nuevo, a3, termId, "C9_VOCERIA");
-    await seedCommitteeMembership(veterana, pixel, termId, "C9_VOCERIA");
-    expect(await listMyCommitteeCapabilities(nuevo, termId)).toEqual([]);
-    expect(await listMyCommitteeCapabilities(veterana, termId)).toEqual([]);
+    // Al asignar un cargo de dirección corre la guarda de nuevo (ADR-060); acá llega por el
+    // catálogo.
+    const newcomer = await seedMember("nuevo@eafit.edu.co");
+    const veteran = await seedVeteran("veterana@eafit.edu.co");
+    await create(admin, spokesperson);
+    await seedCommitteeMembership(newcomer, a3, termId, "C9_VOCERIA");
+    await seedCommitteeMembership(veteran, pixel, termId, "C9_VOCERIA");
+    expect(await listMyCommitteeCapabilities(newcomer, termId)).toEqual([]);
+    expect(await listMyCommitteeCapabilities(veteran, termId)).toEqual([]);
 
     await update(admin, "C9_VOCERIA", {
-      ...voceria,
+      ...spokesperson,
       isLeadership: true,
       capabilities: ["BOARD", "ROSTER"],
     });
@@ -242,9 +233,8 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
         row.capabilities,
         row.roles.map((role) => role.roleCode),
       ]);
-    expect(await directs(nuevo)).toEqual([["c9-a3", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
-    expect(await directs(veterana)).toEqual([["c9-pixel", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
-    // Una sola fila de auditoría, la del cargo: ninguna nombra a quienes pasaron a dirigir.
+    expect(await directs(newcomer)).toEqual([["c9-a3", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
+    expect(await directs(veteran)).toEqual([["c9-pixel", ["ROSTER", "BOARD"], ["C9_VOCERIA"]]]);
     const audits = await db()
       .select({ action: auditLog.action, entityId: auditLog.entityId })
       .from(auditLog)
@@ -257,15 +247,12 @@ describe("el catálogo de cargos de comité (createCommitteeRole y updateCommitt
   });
 
   it("los comandos no comprueban quién llama: que sea ADMIN lo exige el kit de /admin (ADR-082 regla 5) y la auditoría guarda a quien llegó", async () => {
-    const cualquiera = await seedMember("cualquiera@eafit.edu.co");
+    const anyone = await seedMember("cualquiera@eafit.edu.co");
 
-    await create(cualquiera, voceria);
-    await update(cualquiera, "C9_VOCERIA", { ...voceria, label: "Vocería de cualquiera" });
+    await create(anyone, spokesperson);
+    await update(anyone, "C9_VOCERIA", { ...spokesperson, label: "Vocería de cualquiera" });
 
     expect(await rolesResource.get("C9_VOCERIA")).toMatchObject({ label: "Vocería de cualquiera" });
-    expect((await auditsOf("C9_VOCERIA")).map((row) => row.actorId)).toEqual([
-      cualquiera,
-      cualquiera,
-    ]);
+    expect((await auditsOf("C9_VOCERIA")).map((row) => row.actorId)).toEqual([anyone, anyone]);
   });
 });

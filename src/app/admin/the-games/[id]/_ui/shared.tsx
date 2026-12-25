@@ -1,14 +1,29 @@
 import type { ReactNode } from "react";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import {
+  type MatchupView,
+  type Outcome,
+  outcomeLabel,
+  POWER_SLUGS,
+  type Power,
+  type TeamRow,
+  teamLabel,
+} from "@/modules/competition";
+import { Countdown } from "@/modules/competition/components/Countdown";
+import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { competitionAction } from "../actions";
+import type { Area } from "../areas";
+import type { OperationName } from "../operations";
 
-// Piezas comunes del panel de The Games: cada formulario lleva la competencia, la pestaña de vuelta y
-// la operación, y lo recibe el despachador de actions.ts.
+// Cada formulario lleva la competencia, la pestaña de vuelta y la operación, y lo recibe el
+// despachador de `actions.ts`.
 
 export interface PanelContext {
   competitionId: string;
-  area: string;
+  area: Area;
 }
 
 export function OperationForm({
@@ -16,22 +31,24 @@ export function OperationForm({
   operation,
   children,
   className,
-  hidden = {},
+  hidden,
 }: {
   context: PanelContext;
-  operation: string;
+  operation: OperationName;
   children: ReactNode;
   className?: string;
   hidden?: Record<string, string>;
 }) {
   return (
     <ActionForm action={competitionAction} className={className}>
-      <input type="hidden" name="competitionId" value={context.competitionId} />
-      <input type="hidden" name="area" value={context.area} />
-      <input type="hidden" name="operation" value={operation} />
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      <HiddenFields
+        values={{
+          competitionId: context.competitionId,
+          area: context.area,
+          operation,
+          ...hidden,
+        }}
+      />
       {children}
     </ActionForm>
   );
@@ -40,24 +57,11 @@ export function OperationForm({
 export function Submit({
   children,
   variant = "secundario",
-  name,
-  value,
 }: {
   children: ReactNode;
   variant?: "primario" | "secundario" | "calido";
-  name?: string;
-  value?: string;
 }) {
-  return (
-    <AdminSubmitButton
-      type="submit"
-      className={`boton-${variant} min-h-11`}
-      {...(name ? { name } : {})}
-      {...(value ? { value } : {})}
-    >
-      {children}
-    </AdminSubmitButton>
-  );
+  return <SubmitButton className={`boton-${variant}`}>{children}</SubmitButton>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -86,3 +90,106 @@ export function TeamChip({
     </span>
   );
 }
+
+export function PowerMedal({ power, size = 48 }: { power: Power; size?: number }) {
+  return (
+    // biome-ignore lint/performance/noImgElement: son archivos estáticos de 256 px, ya optimizados.
+    <img
+      src={`/the-games/poderes/${POWER_SLUGS[power]}.webp`}
+      alt=""
+      width={size}
+      height={size}
+      className="shrink-0"
+    />
+  );
+}
+
+/** Los equipos que siguen compitiendo: los que pueden jugar, sumar y apostar. */
+export const activeTeams = (teams: TeamRow[]) => teams.filter((team) => team.status === "ACTIVE");
+
+export const teamOptions = (teams: { id: string; number: number; name: string }[]) =>
+  teams.map((team) => ({ value: team.id, label: teamLabel(team) }));
+
+/** El nombre va adentro para el lector de pantalla. */
+export function RemoveSubmit({ name }: { name: string }) {
+  return (
+    <Submit>
+      <span aria-hidden="true">{t("T-2830")}</span>
+      <span className="sr-only">{t("T-3158", { nombre: name })}</span>
+    </Submit>
+  );
+}
+
+/** Cuenta desde la hora del servidor. */
+export function RotationClock({
+  endsAt,
+  serverNow,
+  className,
+}: {
+  endsAt: Date;
+  serverNow: string;
+  className: string;
+}) {
+  const [left, done] = tList("T-2881");
+  return (
+    <Countdown
+      endsAt={endsAt.toISOString()}
+      serverNow={serverNow}
+      labels={{ left, done }}
+      className={className}
+    />
+  );
+}
+
+/** El mismo desenlace en minúscula, para dentro de una frase. */
+export function outcomeInline(matchup: MatchupView, outcome: Outcome): string {
+  const label = outcomeLabel(matchup, outcome);
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+export function VisibilityForm({
+  context,
+  operation,
+  visible,
+  labels: [show, hide],
+}: {
+  context: PanelContext;
+  operation: OperationName;
+  visible: boolean;
+  labels: readonly [show: string, hide: string];
+}) {
+  return (
+    <OperationForm
+      context={context}
+      operation={operation}
+      hidden={{ visible: visible ? "0" : "1" }}
+    >
+      <Submit variant={visible ? "secundario" : "primario"}>{visible ? hide : show}</Submit>
+    </OperationForm>
+  );
+}
+
+export function ViewLinks({
+  label,
+  views,
+}: {
+  label: string;
+  views: ReadonlyArray<{ href: string; label: string; current: boolean }>;
+}) {
+  return (
+    <nav className="flex flex-wrap gap-2" aria-label={label}>
+      {views.map((view) => (
+        <Link
+          key={view.href}
+          href={view.href}
+          aria-current={view.current ? "page" : undefined}
+          className={view.current ? "boton-primario" : "boton-secundario"}
+        >
+          {view.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export const formatPoints = (value: number) => value.toLocaleString("es-CO");

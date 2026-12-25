@@ -1,14 +1,13 @@
 import type { SudokuDifficulty } from "./sudoku-types";
 
-// Motor del Sudoku (ADR-078). Vive en la raíz del módulo, no en `domain/`, porque lo comparten el
-// navegador y el servidor: geometría del tablero, formatos, duplicados y tabla de premios. Aquí no
-// hay generador ni solver: eso es del servidor (`domain/sudoku-generator.ts`), y la regla
-// `componentes-sin-servidor` garantiza que el navegador no lo importe.
+// Motor del Sudoku (ADR-078), en la raíz del módulo porque lo comparten el navegador y el servidor.
+// El generador y el solver son del servidor (`domain/sudoku-generator.ts`): la regla
+// `componentes-sin-servidor` impide que los componentes los importen.
 
 export const SUDOKU_RULES_VERSION = "9x9-sfc32-v1";
 export const SUDOKU_DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
 
-/** GH Points por dificultad: sin ayudas y con ayudas. Atados a la versión de reglas, no configuración. */
+/** Puntos gamer sin ayudas y con ayudas. Atados a la versión de reglas, no a la configuración. */
 export const SUDOKU_REWARDS: Record<SudokuDifficulty, readonly [plain: number, assisted: number]> =
   {
     EASY: [2, 1],
@@ -61,7 +60,6 @@ export const SUDOKU_PEERS: readonly (readonly number[])[] = Array.from(
   },
 );
 
-/** Una cuadrícula completa: 81 dígitos del 1 al 9. */
 export function isSudokuGrid(value: string): boolean {
   return /^[1-9]{81}$/.test(value);
 }
@@ -89,7 +87,6 @@ export function sudokuConflicts(values: string): Set<number> {
   return conflicts;
 }
 
-/** Cada dada sigue en su lugar. */
 export function respectsGivens(values: string, givens: string): boolean {
   if (values.length !== CELLS || givens.length !== CELLS) {
     return false;
@@ -114,8 +111,4 @@ export function looksSolved(values: string, givens: string): boolean {
 
 export function sudokuReward(difficulty: SudokuDifficulty, assisted: boolean): number {
   return SUDOKU_REWARDS[difficulty][assisted ? 1 : 0];
-}
-
-export function isSudokuDifficulty(value: string): value is SudokuDifficulty {
-  return (SUDOKU_DIFFICULTIES as readonly string[]).includes(value);
 }

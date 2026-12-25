@@ -1,44 +1,50 @@
-import { createHash, randomBytes } from "node:crypto";
-import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import {
+  type CommandContext,
+  type Executor,
+  type PersonActor,
+  runCommand,
+  SYSTEM_ACTOR,
+} from "@/db/tx";
 import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { type FormField, getForm, parseFields, validateAnswers } from "@/modules/forms";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import {
+  type FieldErrors,
+  type FormField,
+  getForm,
+  parseFields,
+  validateAnswers,
+} from "@/modules/forms";
+import { isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
+import { DAY_MS } from "@/shared/lib/dates-pure";
+import { isGeneratedId } from "@/shared/lib/record-id";
+import { roundToHundredths } from "@/shared/lib/round";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { type SurveySummary, summarizeAnswers } from "./surveys-pure";
 
-// Encuesta anónima tras la ocasión (ADR-038 regla 13): al cerrar, una invitación con token por
-// asistente aprobado; la respuesta se guarda sin persona y la invitación queda marcada como
-// respondida. Los agregados salen por ocasión y por comité.
+// Encuesta anónima tras la ocasión (ADR-038): la respuesta se guarda sin persona y la invitación
+// solo queda marcada como respondida.
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-export interface CreatedInvite {
+interface CreatedInvite {
   personId: string;
   token: string;
 }
 
 /**
- * Crea las invitaciones que falten para los check-ins aprobados de una ocasión cerrada con encuesta y
- * manda el push T-191 con la URL propia de cada persona. Idempotente por (ocasión, persona).
- *
- * El enlace de una invitación solo existe acá, en memoria: la base guarda su huella. Por eso cada
- * tanda confirma sus invitaciones y el aviso que las lleva en una sola transacción (ADR-118 regla 4):
- * si algo falla no queda ninguna de las dos cosas y repetir la función las vuelve a hacer; si quedó
- * hecha, sus personas ya no faltan y la repetición no las toca.
+ * Las invitaciones que falten para los asistentes de una ocasión cerrada. El enlace solo existe acá, en
+ * memoria: cada tanda confirma sus invitaciones y su aviso en una sola transacción (ADR-118).
  */
 export async function createSurveyInvites(
   occasionId: string,
-  now = new Date(),
 ): Promise<{ created: CreatedInvite[]; invited: number }> {
+  const now = new Date();
   const db = getDb();
   const [row] = await db.select().from(occasion).where(eq(occasion.id, occasionId)).limit(1);
   if (!row || !row.surveyFormId || row.status !== "CLOSED") {
@@ -77,7 +83,7 @@ export async function createSurveyInvites(
           batch.map((item) => ({
             occasionId,
             personId: item.personId,
-            tokenHash: hashToken(item.token),
+            tokenHash: sha256Hex(item.token),
             sentAt: now,
           })),
         )
@@ -88,9 +94,8 @@ export async function createSurveyInvites(
       const won = new Set(inserted.map((item) => item.personId));
       const invited = batch.filter((item) => won.has(item.personId));
       if (invited.length > 0) {
-        // Sin clave en el outbox: la invitación recién insertada ya es la que impide repetir el
-        // aviso. Una clave por número de tanda chocaría con el aviso todavía en cola de una corrida
-        // anterior, cuyas tandas eran otras personas, y el outbox descartaría este en silencio.
+        // Sin clave en el outbox: la invitación recién insertada ya impide repetir el aviso, y una
+        // clave por tanda chocaría con el aviso en cola de otra corrida, que iba a otras personas.
         await ctx.emit(
           eventOf(notificationRequested, {
             kind: "SURVEY",
@@ -113,7 +118,7 @@ export async function createSurveyInvites(
   return { created, invited: approved.length };
 }
 
-export type SurveyInviteState =
+type SurveyInviteState =
   | { state: "NOT_FOUND" }
   | { state: "ANSWERED"; occasionTitle: string }
   | { state: "EXPIRED"; occasionTitle: string }
@@ -127,20 +132,37 @@ export type SurveyInviteState =
 
 const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
 
-/** La invitación del actor por su token: abierta, ya respondida, vencida o inexistente. */
+/**
+ * Cómo se llega a una invitación: por el token del enlace o, con la sesión, por su id (ADR-174). En los
+ * dos casos la invitación tiene que ser de quien tiene la sesión: el token nunca reemplaza a la persona.
+ */
+type SurveyKey = string | { inviteId: string };
+
+function surveyDueAt(
+  row: Pick<typeof occasion.$inferSelect, "closedAt" | "checkInClosesAt">,
+  windowDays: number,
+): Date {
+  return new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * DAY_MS);
+}
+
 export async function getSurveyInviteForActor(
   personId: string,
-  token: string,
+  key: SurveyKey,
   now = new Date(),
 ): Promise<SurveyInviteState> {
-  if (!TOKEN.test(token) || !canParticipate((await getMembershipRef(personId))?.status)) {
+  const valid = typeof key === "string" ? TOKEN.test(key) : isGeneratedId(key.inviteId);
+  if (!valid || !(await isOperative(personId))) {
     return { state: "NOT_FOUND" };
   }
   const db = getDb();
   const [invite] = await db
     .select()
     .from(occasionSurveyInvite)
-    .where(eq(occasionSurveyInvite.tokenHash, hashToken(token)))
+    .where(
+      typeof key === "string"
+        ? eq(occasionSurveyInvite.tokenHash, sha256Hex(key))
+        : eq(occasionSurveyInvite.id, key.inviteId),
+    )
     .limit(1);
   if (!invite || invite.personId !== personId) {
     return { state: "NOT_FOUND" };
@@ -153,8 +175,7 @@ export async function getSurveyInviteForActor(
     return { state: "ANSWERED", occasionTitle: row.title };
   }
   const windowDays = await requireConfig("survey.windowDays");
-  const closedAt = row.closedAt ?? row.checkInClosesAt;
-  if (now.getTime() - closedAt.getTime() > windowDays * 86_400_000) {
+  if (now > surveyDueAt(row, windowDays)) {
     return { state: "EXPIRED", occasionTitle: row.title };
   }
   const form = await getForm(row.surveyFormId);
@@ -170,9 +191,9 @@ export async function getSurveyInviteForActor(
   };
 }
 
-export type AnswerSurveyResult =
+type AnswerSurveyResult =
   | { ok: true }
-  | { ok: false; errors: Record<string, string> }
+  | { ok: false; errors: FieldErrors }
   | { ok: false; state: "ANSWERED" | "EXPIRED" | "NOT_FOUND" };
 
 async function answerSurvey(
@@ -181,8 +202,7 @@ async function answerSurvey(
   answers: Record<string, unknown>,
   now: Date,
 ): Promise<boolean> {
-  if (!canParticipate((await getMembershipRef(ctx.actor.personId ?? "", ctx.tx))?.status))
-    return false;
+  if (!(await isOperative(ctx.actor.personId ?? "", ctx.tx))) return false;
   const [row] = await ctx.tx
     .select()
     .from(occasionSurveyInvite)
@@ -191,18 +211,20 @@ async function answerSurvey(
   if (!row || row.answeredAt) {
     return false;
   }
-  const [occ] = await ctx.tx
+  const [occasionRow] = await ctx.tx
     .select({ committeeId: occasion.committeeId })
     .from(occasion)
     .where(eq(occasion.id, invite.occasionId));
-  await ctx.tx
-    .insert(occasionSurveyResponse)
-    .values({ occasionId: invite.occasionId, committeeId: occ?.committeeId ?? null, answers });
+  await ctx.tx.insert(occasionSurveyResponse).values({
+    occasionId: invite.occasionId,
+    committeeId: occasionRow?.committeeId ?? null,
+    answers,
+  });
   await ctx.tx
     .update(occasionSurveyInvite)
     .set({ answeredAt: now })
     .where(eq(occasionSurveyInvite.id, invite.inviteId));
-  // La auditoría registra que la persona respondió, nunca qué (ADR-038 regla 13).
+  // La auditoría registra que la persona respondió, nunca qué.
   await ctx.audit({
     action: "survey.answered",
     entityType: "occasion_survey_invite",
@@ -212,14 +234,13 @@ async function answerSurvey(
   return true;
 }
 
-/** La persona responde su invitación: valida contra los campos y guarda sin persona. */
 export async function answerSurveyAs(
-  actor: Actor & { personId: string },
-  token: string,
+  actor: PersonActor,
+  key: SurveyKey,
   raw: Record<string, unknown>,
-  now = new Date(),
 ): Promise<AnswerSurveyResult> {
-  const invite = await getSurveyInviteForActor(actor.personId, token, now);
+  const now = new Date();
+  const invite = await getSurveyInviteForActor(actor.personId, key, now);
   if (invite.state !== "OPEN") {
     return { ok: false, state: invite.state };
   }
@@ -238,7 +259,7 @@ export interface OccasionSurveySummary extends SurveySummary {
   formTitle: string;
 }
 
-/** Agregado anónimo de una ocasión; null si no tiene encuesta. */
+/** `null` si la ocasión no tiene encuesta. */
 export async function surveySummary(occasionId: string): Promise<OccasionSurveySummary | null> {
   const db = getDb();
   const [row] = await db
@@ -253,11 +274,8 @@ export async function surveySummary(occasionId: string): Promise<OccasionSurveyS
   if (!form) {
     return null;
   }
-  const [[invited], responses] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(occasionSurveyInvite)
-      .where(eq(occasionSurveyInvite.occasionId, occasionId)),
+  const [invited, responses] = await Promise.all([
+    db.$count(occasionSurveyInvite, eq(occasionSurveyInvite.occasionId, occasionId)),
     db
       .select({ answers: occasionSurveyResponse.answers })
       .from(occasionSurveyResponse)
@@ -267,10 +285,10 @@ export async function surveySummary(occasionId: string): Promise<OccasionSurveyS
     parseFields(form.fields),
     responses.map((item) => item.answers),
   );
-  return { ...summary, invited: invited?.n ?? 0, formTitle: form.title };
+  return { ...summary, invited, formTitle: form.title };
 }
 
-export interface CommitteeSurveyRow {
+interface CommitteeSurveyRow {
   occasionId: string;
   title: string;
   startsAt: Date;
@@ -280,13 +298,14 @@ export interface CommitteeSurveyRow {
   average: number | null;
 }
 
-export interface CommitteeSurveys {
+interface CommitteeSurveys {
   rows: CommitteeSurveyRow[];
   answered: number;
   average: number | null;
 }
 
-/** Las encuestas de las ocasiones cerradas de un comité en el término, para la vista del líder. */
+const sumOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+
 export async function surveySummaryForCommittee(
   termId: string,
   committeeId: string,
@@ -327,35 +346,32 @@ export async function surveySummaryForCommittee(
     const form = formId ? await getForm(formId) : null;
     forms.set(formId, form ? parseFields(form.fields) : []);
   }
-  let totalAnswered = 0;
-  let weighted = 0;
-  let weightedCount = 0;
+  const rated: { average: number; answers: number }[] = [];
   const rows = occasions.map((row) => {
     const fields = forms.get(row.surveyFormId ?? "") ?? [];
     const own = responses.filter((item) => item.occasionId === row.id).map((item) => item.answers);
-    const summary = summarizeAnswers(fields, own);
-    const rating = summary.questions.find((question) => question.type === "RATING");
-    const ratingAnswers = rating
-      ? rating.distribution.reduce((sum, item) => sum + item.count, 0)
-      : 0;
-    if (rating?.average !== null && rating?.average !== undefined) {
-      weighted += rating.average * ratingAnswers;
-      weightedCount += ratingAnswers;
+    const rating = summarizeAnswers(fields, own).questions.find(({ type }) => type === "RATING");
+    const average = rating?.average ?? null;
+    if (rating && average !== null) {
+      rated.push({ average, answers: sumOf(rating.distribution.map((item) => item.count)) });
     }
-    totalAnswered += own.length;
     return {
       occasionId: row.id,
       title: row.title,
       startsAt: row.startsAt,
       invited: invites.find((item) => item.occasionId === row.id)?.n ?? 0,
       answered: own.length,
-      average: rating?.average ?? null,
+      average,
     };
   });
+  const weighted = sumOf(rated.map((item) => item.average * item.answers));
   return {
     rows,
-    answered: totalAnswered,
-    average: weightedCount > 0 ? Math.round((weighted / weightedCount) * 100) / 100 : null,
+    answered: responses.length,
+    average:
+      rated.length > 0
+        ? roundToHundredths(weighted / sumOf(rated.map((item) => item.answers)))
+        : null,
   };
 }
 
@@ -366,4 +382,41 @@ export async function deleteSurveyInvitesFor(exec: Executor, personId: string): 
     .where(eq(occasionSurveyInvite.personId, personId))
     .returning({ id: occasionSurveyInvite.id });
   return rows.length;
+}
+
+interface PendingSurvey {
+  inviteId: string;
+  occasionTitle: string;
+  due: Date;
+}
+
+export async function listPendingSurveys(
+  personId: string,
+  now = new Date(),
+): Promise<PendingSurvey[]> {
+  const windowDays = await requireConfig("survey.windowDays");
+  const rows = await getDb()
+    .select({
+      inviteId: occasionSurveyInvite.id,
+      occasionTitle: occasion.title,
+      closedAt: occasion.closedAt,
+      checkInClosesAt: occasion.checkInClosesAt,
+    })
+    .from(occasionSurveyInvite)
+    .innerJoin(occasion, eq(occasion.id, occasionSurveyInvite.occasionId))
+    .where(
+      and(
+        eq(occasionSurveyInvite.personId, personId),
+        isNull(occasionSurveyInvite.answeredAt),
+        isNotNull(occasion.surveyFormId),
+      ),
+    );
+  return rows
+    .map((row) => ({
+      inviteId: row.inviteId,
+      occasionTitle: row.occasionTitle,
+      due: surveyDueAt(row, windowDays),
+    }))
+    .filter((row) => row.due.getTime() > now.getTime())
+    .sort((a, b) => a.due.getTime() - b.due.getTime());
 }

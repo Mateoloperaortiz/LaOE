@@ -1,5 +1,3 @@
-// Ayudas puras sobre Markdown (sin I/O), para resúmenes en tarjetas y metadata.
-
 /** Texto plano corto a partir de Markdown: sin títulos, énfasis, enlaces ni imágenes; corta en una palabra. */
 export function excerpt(markdown: string, maxLength = 200): string {
   const text = markdown

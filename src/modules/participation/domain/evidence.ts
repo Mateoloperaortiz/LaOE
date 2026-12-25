@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { advisoryLock } from "@/db/locks";
 import type { CommandContext, Tx } from "@/db/tx";
 import {
   deleteObject,
@@ -16,10 +17,10 @@ import { decodeImage, ImageRejectedError } from "@/shared/lib/image-decoder";
 import { logger } from "@/shared/log";
 import { challengeEvidenceFile, challengeParticipation } from "../schema";
 
-// Evidencias de las misiones (ADR-067 regla 6): subida directa al bucket bajo
-// `evidence/<personId>/`, fuera de `media_asset`; el job re-encodea a WebP sin metadatos y solo
-// entonces `/api/retos/evidencia/[id]` redirige al autor o a un ADMIN. La imagen se abre por el
-// decodificador compartido (ADR-113 regla 4), que decide por el contenido y no por el tipo declarado.
+// Evidencias de las misiones (ADR-067): subida directa al bucket bajo `evidence/<personId>/`, fuera
+// de `media_asset`; el job re-encodea a WebP sin metadatos y solo entonces
+// `/api/retos/evidencia/[id]` redirige al autor o a un ADMIN. La imagen se abre por el
+// decodificador compartido (ADR-113), que decide por el contenido y no por el tipo declarado.
 
 export const EVIDENCE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -29,7 +30,7 @@ export const EVIDENCE_TYPES: Record<string, string> = {
 export const EVIDENCE_MIN_BYTES = 5 * 1024;
 export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 export const EVIDENCE_MAX_FILES = 3;
-export const EVIDENCE_KEY_PREFIX = "evidence/";
+const EVIDENCE_KEY_PREFIX = "evidence/";
 export const EVIDENCE_KEY_PATTERN = /^evidence\/[a-z0-9]{10,40}\/[a-z0-9]{10,40}\.(jpg|png|webp)$/;
 const UPLOAD_EXPIRY_SECONDS = 600;
 const READ_EXPIRY_SECONDS = 300;
@@ -45,19 +46,18 @@ export function processedEvidenceKey(fileId: string): string {
   return `${EVIDENCE_KEY_PREFIX}processed/${fileId}.webp`;
 }
 
-export interface PreparedEvidenceUpload {
+interface PreparedEvidenceUpload {
   key: string;
   url: string;
   fields: Record<string, string>;
   expiresAt: string;
 }
 
-/**
- * Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122 regla 18): la
- * imagen diminuta no «pesa más de 5 MB». `tooLargeText` es el texto del borde de arriba, que sale de la
- * lista de errores de la evidencia. Lo usan la firma de la subida y la comprobación del objeto ya
- * subido; el subidor del navegador decide con sus propios límites y textos (ADR-123 regla 22).
- */
+function isOwnEvidenceKey(personId: string, key: string): boolean {
+  return key.startsWith(`${EVIDENCE_KEY_PREFIX}${personId}/`) && EVIDENCE_KEY_PATTERN.test(key);
+}
+
+/** Por qué ese tamaño no entra, o `null` si entra. Cada borde dice el suyo (ADR-122). */
 function sizeRejection(byteSize: number, tooLargeText: string): string | null {
   if (byteSize < EVIDENCE_MIN_BYTES) return t("T-3264");
   if (byteSize > EVIDENCE_MAX_BYTES) return tooLargeText;
@@ -71,9 +71,9 @@ export async function prepareEvidenceUpload(
 ): Promise<PreparedEvidenceUpload> {
   const errors = tList("T-2430");
   if (!(input.contentType in EVIDENCE_TYPES)) {
-    throw new DomainError(errors[0] ?? "", "file");
+    throw new DomainError(errors[0], "file");
   }
-  const rejection = sizeRejection(input.byteSize, errors[1] ?? "");
+  const rejection = sizeRejection(input.byteSize, errors[1]);
   if (rejection !== null) {
     throw new DomainError(rejection, "file");
   }
@@ -99,24 +99,20 @@ export async function verifyEvidenceObjects(
   const errors = tList("T-2430");
   const unique = [...new Set(keys)];
   if (unique.length > EVIDENCE_MAX_FILES) {
-    throw new DomainError(errors[2] ?? "", "files");
+    throw new DomainError(errors[2], "files");
   }
-  const prefix = `${EVIDENCE_KEY_PREFIX}${personId}/`;
   const verified: Array<{ key: string; contentType: string; byteSize: number }> = [];
   for (const key of unique) {
-    if (!key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(key)) {
-      throw new DomainError(errors[0] ?? "", "files");
+    if (!isOwnEvidenceKey(personId, key)) {
+      throw new DomainError(errors[0], "files");
     }
     const info = await headObject(key);
     if (!info || info.byteSize === null) {
-      throw new DomainError(errors[0] ?? "", "files");
+      throw new DomainError(errors[0], "files");
     }
     const contentType = info.contentType ?? "";
-    if (!(contentType in EVIDENCE_TYPES)) {
-      await deleteObject(key).catch(() => undefined);
-      throw new DomainError(errors[0] ?? "", "files");
-    }
-    const rejection = sizeRejection(info.byteSize, errors[1] ?? "");
+    const rejection =
+      contentType in EVIDENCE_TYPES ? sizeRejection(info.byteSize, errors[1]) : errors[0];
     if (rejection !== null) {
       await deleteObject(key).catch(() => undefined);
       throw new DomainError(rejection, "files");
@@ -127,31 +123,25 @@ export async function verifyEvidenceObjects(
 }
 
 /**
- * Candado de lo que una persona subió y todavía no entregó (ADR-122 regla 20). Lo toman quitar una
- * imagen y entregar la evidencia; la entrega, antes de mirar el bucket y hasta su commit. Sin él, una
- * imagen quitada entre el HEAD y el commit dejaría una entrega apuntando a un objeto borrado.
+ * Candado de lo que una persona subió y todavía no entregó: la entrega lo toma antes de mirar el
+ * bucket y hasta su commit, para no quedar apuntando a una imagen quitada en el medio.
  */
 export async function lockEvidenceUploads(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`evidence-uploads:${personId}`}, 0))`,
-  );
+  await advisoryLock(tx, `evidence-uploads:${personId}`);
 }
 
 export type EvidenceDiscardOutcome = "DISCARDED" | "IN_USE";
 
 /**
- * Borra del bucket la imagen que la persona subió y quitó de la lista antes de entregar. Solo una
- * suya, y eso lo decide acá el prefijo `evidence/<personId>/`, no quien llama; lo demás se rechaza.
- * Si una entrega ya la usa no se toca: es de la entrega, y la borran su procesamiento o el retiro de
- * datos. No audita: no escribe ninguna fila, como tampoco la subida.
+ * Borra del bucket la imagen que la persona subió y quitó antes de entregar. Solo una suya, y eso lo
+ * decide acá la clave, no quien llama. Si una entrega ya la usa no se toca. No audita: no escribe filas.
  */
 export async function discardEvidenceUpload(
   ctx: CommandContext,
   input: { personId: string; key: string },
 ): Promise<EvidenceDiscardOutcome> {
-  const prefix = `${EVIDENCE_KEY_PREFIX}${input.personId}/`;
-  if (!input.key.startsWith(prefix) || !EVIDENCE_KEY_PATTERN.test(input.key)) {
-    throw new DomainError(tList("T-2430")[0] ?? "", "key");
+  if (!isOwnEvidenceKey(input.personId, input.key)) {
+    throw new DomainError(tList("T-2430")[0], "key");
   }
   await lockEvidenceUploads(ctx.tx, input.personId);
   const [used] = await ctx.tx
@@ -166,16 +156,14 @@ export async function discardEvidenceUpload(
   return "DISCARDED";
 }
 
-export type EvidenceProcessOutcome = "ready" | "failed" | "skipped";
+type EvidenceProcessOutcome = "ready" | "failed" | "skipped";
 
 /**
  * Re-encodea la imagen a WebP sin metadatos, reducida a `EVIDENCE_MAX_SIDE`. Un original que el
  * decodificador rechaza queda FAILED con su motivo y sin reintento; un fallo del bucket relanza.
  */
-export async function processEvidenceFile(
-  fileId: string,
-  now = new Date(),
-): Promise<EvidenceProcessOutcome> {
+export async function processEvidenceFile(fileId: string): Promise<EvidenceProcessOutcome> {
+  const now = new Date();
   const db = getDb();
   const result = await db.transaction(
     async (tx): Promise<{ outcome: EvidenceProcessOutcome; original?: string }> => {
@@ -231,7 +219,7 @@ export async function processEvidenceFile(
   return result.outcome;
 }
 
-export type EvidenceRedirect =
+type EvidenceRedirect =
   | { status: 404 }
   | { status: 403 }
   | { status: 302; url: string; cacheControl: "private, no-store" };
@@ -241,8 +229,7 @@ export async function resolveEvidenceRedirect(
   fileId: string,
   viewer: { personId: string; isAdmin: boolean },
 ): Promise<EvidenceRedirect> {
-  const db = getDb();
-  const [file] = await db
+  const [file] = await getDb()
     .select({
       id: challengeEvidenceFile.id,
       objectKey: challengeEvidenceFile.objectKey,
@@ -266,10 +253,10 @@ export async function resolveEvidenceRedirect(
   return { status: 302, url, cacheControl: "private, no-store" };
 }
 
-/** Retiro de datos personales (ADR-067): borra objetos y filas y vacía el texto de evidencia. */
+/** Retiro de datos personales: borra objetos y filas y vacía el texto de evidencia. */
 export async function deleteEvidenceFor(personId: string): Promise<number> {
-  return getDb().transaction(async (db) => {
-    const participations = await db
+  return getDb().transaction(async (tx) => {
+    const participations = await tx
       .select({ id: challengeParticipation.id })
       .from(challengeParticipation)
       .where(eq(challengeParticipation.personId, personId));
@@ -277,7 +264,7 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
     if (ids.length === 0) {
       return 0;
     }
-    const files = await db
+    const files = await tx
       .select()
       .from(challengeEvidenceFile)
       .where(inArray(challengeEvidenceFile.participationId, ids))
@@ -286,10 +273,10 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
       await deleteObject(file.objectKey);
       await deleteObject(processedEvidenceKey(file.id));
     }
-    await db
+    await tx
       .delete(challengeEvidenceFile)
       .where(inArray(challengeEvidenceFile.participationId, ids));
-    await db
+    await tx
       .update(challengeParticipation)
       .set({ evidenceText: null })
       .where(
@@ -300,8 +287,8 @@ export async function deleteEvidenceFor(personId: string): Promise<number> {
 }
 
 /**
- * Metadatos de las evidencias de la persona para "Mis datos" (ADR-034 regla 12): nunca
- * `objectKey`, que es la dirección interna del objeto en el bucket.
+ * Metadatos de las evidencias de la persona para "Mis datos" (ADR-034): nunca `objectKey`, que es
+ * la dirección interna del objeto en el bucket.
  */
 export async function listEvidenceFilesFor(personId: string): Promise<
   Array<{

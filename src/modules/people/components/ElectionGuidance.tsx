@@ -1,7 +1,7 @@
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-/** Procedimiento humano actualizado: no otorga permisos ni sustituye un acta. */
+/** Explica el procedimiento; no otorga permisos ni sustituye un acta. */
 export function ElectionGuidance({ board = false }: { board?: boolean }) {
   return (
     <details className="rounded-xl border border-borde p-4">

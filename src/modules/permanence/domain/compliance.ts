@@ -1,12 +1,14 @@
 import { cache } from "react";
-import { getPeopleByIds, listCommitteesByIds } from "@/modules/people";
+import type { Page, PageRequest } from "@/db/rows";
+import { getPeopleByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { mandatoryCounts } from "./mandatory-counts";
-import type { CommitteeResult, PermanenceState } from "./permanence-pure";
-import { listSnapshots, type SnapshotView } from "./snapshots";
+import { loadCommitteeNames, type NameOf } from "./names";
+import type { CommitteeResult, PermanenceState } from "./permanence-types";
+import { latestComputedAt, listSnapshots, type SnapshotView } from "./snapshots";
 
-// Cumplimiento (12-permanencia, "Lo que ve GH"): una fila por persona y comité a partir de los
-// snapshots, con nombres resueltos, filtros de GH y el CSV con datos personales.
+// Cumplimiento (12-permanencia, «Lo que ve GH»): una fila por persona y comité, desde los
+// snapshots.
 
 export const COMPLIANCE_FILTERS = [
   "todos",
@@ -16,7 +18,7 @@ export const COMPLIANCE_FILTERS = [
   "nuevos",
   "exentos",
 ] as const;
-export type ComplianceFilter = (typeof COMPLIANCE_FILTERS)[number];
+type ComplianceFilter = (typeof COMPLIANCE_FILTERS)[number];
 
 export interface ComplianceRow {
   id: string;
@@ -62,43 +64,34 @@ function matches(row: ComplianceRow, filter: ComplianceFilter): boolean {
 
 /**
  * Los snapshots del término para una pantalla: Cumplimiento pide las filas y el resumen a la vez, y
- * dentro de un render comparten la lectura (ADR-121 regla 11). Fuera de un render, cada llamada lee.
+ * dentro de un render comparten la lectura (ADR-121). Fuera de un render, cada llamada lee.
  */
 const snapshotsForRender = cache((termId: string) => listSnapshots(termId));
 
-/** Todas las filas del término, ordenadas por nombre y comité. */
-export async function listCompliance(
-  termId: string,
-  filter: ComplianceFilter = "todos",
-): Promise<ComplianceRow[]> {
-  const snapshots = await snapshotsForRender(termId);
-  const people = await getPeopleByIds(snapshots.map((item) => item.personId));
-  const committeeIds = [
-    ...new Set(snapshots.flatMap((item) => item.results.map((result) => result.committeeId))),
-  ];
-  const committees = new Map(
-    (await listCommitteesByIds(committeeIds)).map((item) => [item.id, item.name]),
-  );
-  const rows: ComplianceRow[] = [];
-  for (const view of snapshots) {
-    const person = people.get(view.personId);
-    const mandatory = mandatoryCounts(view.mandatory);
-    const base = {
-      personId: view.personId,
-      personName: person?.fullName ?? "",
-      email: person?.email ?? "",
-      status: view.status,
-      isNew: view.isNew,
-      probation: view.probation,
-      generalTotal: view.generalTotal,
-      mandatoryMet: view.mandatory.met,
-      mandatoryAttended: mandatory.attended,
-      mandatoryTotal: mandatory.total,
-      computedAt: view.computedAt,
-      frozenAt: view.frozenAt,
-    };
-    if (view.results.length === 0 || view.status !== "ACTIVE") {
-      rows.push({
+/** Una fila por comité, o una sola sin comité si la persona está exenta. */
+function complianceRows(
+  view: SnapshotView,
+  person: { fullName: string; email: string } | undefined,
+  committeeName: NameOf,
+): ComplianceRow[] {
+  const mandatory = mandatoryCounts(view.mandatory);
+  const base = {
+    personId: view.personId,
+    personName: person?.fullName ?? "",
+    email: person?.email ?? "",
+    status: view.status,
+    isNew: view.isNew,
+    probation: view.probation,
+    generalTotal: view.generalTotal,
+    mandatoryMet: view.mandatory.met,
+    mandatoryAttended: mandatory.attended,
+    mandatoryTotal: mandatory.total,
+    computedAt: view.computedAt,
+    frozenAt: view.frozenAt,
+  };
+  if (!view.evaluated) {
+    return [
+      {
         ...base,
         id: view.personId,
         committeeId: null,
@@ -109,24 +102,36 @@ export async function listCompliance(
         threshold: 0,
         remaining: 0,
         state: null,
-      });
-      continue;
-    }
-    for (const result of view.results) {
-      rows.push({
-        ...base,
-        id: `${view.personId}:${result.committeeId}`,
-        committeeId: result.committeeId,
-        committeeName: committees.get(result.committeeId) ?? "",
-        condition: result.condition,
-        committeeTotal: result.committeeTotal,
-        total: result.total,
-        threshold: result.threshold,
-        remaining: result.remaining,
-        state: result.state,
-      });
-    }
+      },
+    ];
   }
+  return view.results.map((result) => ({
+    ...base,
+    id: `${view.personId}:${result.committeeId}`,
+    committeeId: result.committeeId,
+    committeeName: committeeName(result.committeeId),
+    condition: result.condition,
+    committeeTotal: result.committeeTotal,
+    total: result.total,
+    threshold: result.threshold,
+    remaining: result.remaining,
+    state: result.state,
+  }));
+}
+
+/** Ordenadas por nombre y comité. */
+export async function listCompliance(
+  termId: string,
+  filter: ComplianceFilter = "todos",
+): Promise<ComplianceRow[]> {
+  const snapshots = await snapshotsForRender(termId);
+  const people = await getPeopleByIds(snapshots.map((item) => item.personId));
+  const committeeName = await loadCommitteeNames(
+    snapshots.flatMap((item) => item.results.map((result) => result.committeeId)),
+  );
+  const rows = snapshots.flatMap((view) =>
+    complianceRows(view, people.get(view.personId), committeeName),
+  );
   return rows
     .filter((row) => matches(row, filter))
     .sort(
@@ -136,35 +141,25 @@ export async function listCompliance(
     );
 }
 
-export interface ComplianceSummary {
+interface ComplianceSummary {
   computedAt: Date | null;
   people: number;
 }
 
 export async function complianceSummary(termId: string): Promise<ComplianceSummary> {
   const snapshots = await snapshotsForRender(termId);
-  const latest = snapshots.reduce<Date | null>(
-    (acc, item) => (acc === null || item.computedAt > acc ? item.computedAt : acc),
-    null,
-  );
-  return { computedAt: latest, people: snapshots.length };
+  return { computedAt: latestComputedAt(snapshots), people: snapshots.length };
 }
 
-/** Para el kit: filtra por término (obligatorio) y por el filtro de GH, con búsqueda por nombre. */
-export async function listComplianceForExport(params: {
-  q: string;
-  termId: string | undefined;
-  filter: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: ComplianceRow[]; total: number }> {
+/** Sin un término que exista, la lista va vacía. */
+export async function listComplianceForExport(
+  params: PageRequest & { q: string; termId: string | undefined; filter: string | undefined },
+): Promise<Page<ComplianceRow>> {
   const termId = params.termId;
   if (!termId || !(await getTerm(termId))) {
     return { rows: [], total: 0 };
   }
-  const filter = COMPLIANCE_FILTERS.includes(params.filter as ComplianceFilter)
-    ? (params.filter as ComplianceFilter)
-    : "todos";
+  const filter = COMPLIANCE_FILTERS.find((item) => item === params.filter);
   const q = params.q.trim().toLowerCase();
   const rows = (await listCompliance(termId, filter)).filter(
     (row) => !q || row.personName.toLowerCase().includes(q) || row.email.toLowerCase().includes(q),

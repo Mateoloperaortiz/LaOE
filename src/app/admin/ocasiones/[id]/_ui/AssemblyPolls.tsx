@@ -1,0 +1,55 @@
+import { pollLabels } from "@/app/_lib/poll-labels";
+import { listPolls } from "@/modules/participation";
+import { LivePolls } from "@/modules/participation/components/LivePolls";
+import { tList } from "@/shared/copy";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { createPollAction, pollStatusAction } from "../actions";
+
+export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
+  const polls = await listPolls(occasionId, { includeDrafts: true });
+  const [title, question, options, secret, create, open, close, present] = tList("T-4992");
+  return (
+    <section aria-labelledby="consultas-titulo" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="consultas-titulo" className="text-display-md">
+          {title}
+        </h2>
+        <Link
+          href={`/presentar/asamblea/${occasionId}`}
+          target="_blank"
+          className="boton-secundario"
+        >
+          {present}
+        </Link>
+      </div>
+      <LivePolls
+        url={`/api/asambleas/${occasionId}/vivo?vista=consola`}
+        initial={polls}
+        labels={{ ...pollLabels(), empty: "" }}
+        occasionId={occasionId}
+        operator={{ action: pollStatusAction, open, close }}
+      />
+      <ActionForm
+        action={createPollAction}
+        className="flex max-w-xl flex-col gap-3 rounded-xl border border-borde p-4"
+      >
+        <input type="hidden" name="occasionId" value={occasionId} />
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          {question}
+          <input name="question" required minLength={3} className="px-3 py-2 font-normal" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          {options}
+          <textarea name="options" required rows={4} className="px-3 py-2 font-normal" />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="secret" />
+          {secret}
+        </label>
+        <SubmitButton className="boton-secundario self-start">{create}</SubmitButton>
+      </ActionForm>
+    </section>
+  );
+}

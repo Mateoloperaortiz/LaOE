@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { transferPayloadSchema } from "@/modules/crm/domain/requests-pure";
 import { editionInputSchema } from "@/modules/events/domain/editions";
-import { campaignInputSchema } from "@/modules/participation/domain/boosters";
+import { boostCampaignInputSchema } from "@/modules/participation/domain/boost-campaigns";
 import { admitInputSchema } from "@/modules/people/domain/admission";
 import { committeeRoleInputSchema } from "@/modules/people/domain/roles";
 import { segmentInputSchema } from "@/modules/people/domain/segments";
@@ -11,8 +11,7 @@ vi.mock("@/env", () => ({
   getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }),
 }));
 
-// ADR-146: representa solo la longitud de la colección y un acceso. Si Zod intenta validar
-// elementos, falla de inmediato: no se construye ni se recorre un payload de DoS.
+// Solo tiene la longitud: si Zod llega a validar un elemento, el acceso falla de inmediato (ADR-146).
 function unreadCollection(): unknown[] {
   const values: unknown[] = [];
   Object.defineProperty(values, 0, {
@@ -59,7 +58,7 @@ describe("colecciones recibidas del usuario", () => {
     },
     ...["challengeIds", "occasionIds"].map((field) => ({
       name: `campaña de puntos: ${field}`,
-      schema: campaignInputSchema,
+      schema: boostCampaignInputSchema,
       input: {
         name: "Campaña de prueba",
         percent: 25,

@@ -1,0 +1,81 @@
+import { canRegisterByHand } from "@/app/_lib/manual-check-in";
+import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
+import type { Actor } from "@/modules/identity";
+import { canOpenOccasion, type OccasionListRow } from "@/modules/participation";
+import { t, tList } from "@/shared/copy";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { PrintButton } from "@/shared/ui/PrintButton";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { lifecycleAction, rotatingAction } from "../actions";
+
+function LifecycleButton({ occasionId, op }: { occasionId: string; op: "open" | "close" }) {
+  const [open, close] = tList("T-589");
+  return (
+    <RecordButton
+      action={lifecycleAction}
+      hidden={{ occasionId, op }}
+      className={op === "open" ? "boton-calido" : "boton-secundario"}
+    >
+      {op === "open" ? open : close}
+    </RecordButton>
+  );
+}
+
+function RotatingCodeButtons({ occasion }: { occasion: OccasionListRow }) {
+  const [enable, rotate, disable] = tList("T-588");
+  const ops = occasion.requireRotatingCode
+    ? [
+        { op: "rotate", label: rotate },
+        { op: "disable", label: disable },
+      ]
+    : [{ op: "enable", label: enable }];
+  return (
+    <RecordForm
+      action={rotatingAction}
+      className="flex flex-wrap gap-2"
+      hidden={{ occasionId: occasion.id }}
+    >
+      {ops.map(({ op, label }) => (
+        <SubmitButton key={op} name="op" value={op} className="boton-secundario">
+          {label}
+        </SubmitButton>
+      ))}
+    </RecordForm>
+  );
+}
+
+export function OccasionActions({ occasion, actor }: { occasion: OccasionListRow; actor: Actor }) {
+  const base = `/admin/ocasiones/${occasion.id}`;
+  const canOpen = canOpenOccasion(actor, occasion);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <PrintButton />
+      <Link
+        href={`/presentar/ocasion/${occasion.id}`}
+        target="_blank"
+        data-no-imprimir
+        className="boton-secundario"
+      >
+        {t("T-5005")}
+      </Link>
+      {occasion.status === "DRAFT" && canOpen ? (
+        <LifecycleButton occasionId={occasion.id} op="open" />
+      ) : null}
+      {occasion.status === "DRAFT" && !canOpen ? (
+        <p className="text-sm text-tinta-suave">{t("T-653")}</p>
+      ) : null}
+      {occasion.status === "OPEN" ? <LifecycleButton occasionId={occasion.id} op="close" /> : null}
+      {occasion.status !== "CANCELLED" ? <RotatingCodeButtons occasion={occasion} /> : null}
+      {canRegisterByHand(actor, occasion) ? (
+        <Link href={`${base}/anfitrion`} className="boton-secundario">
+          {t("T-607")}
+        </Link>
+      ) : null}
+      {actor.isAdmin && occasion.status !== "CANCELLED" ? (
+        <Link href={`${base}?accion=cancelar`} className="boton-secundario text-oe-orange">
+          {tList("T-589")[2]}
+        </Link>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,158 @@
+import { boosterOriginText } from "@/app/_lib/point-labels";
+import { HeadCells } from "@/app/admin/_kit/table";
+import {
+  BOOSTER_KINDS,
+  BOOSTER_STATES,
+  boosterName,
+  type listBoostersForTerm,
+} from "@/modules/participation";
+import type { getPeopleByIds, searchPeople } from "@/modules/people";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatDate } from "@/shared/lib/dates";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { ScrollRegion } from "../../_ui/ScrollRegion";
+import { grantBoosterAction, revokeBoosterAction } from "../actions";
+
+type TermBooster = Awaited<ReturnType<typeof listBoostersForTerm>>[number];
+type People = Awaited<ReturnType<typeof getPeopleByIds>>;
+
+export function PersonSearch({
+  termId,
+  query,
+  found,
+  selected,
+}: {
+  termId: string;
+  query: string;
+  found: Awaited<ReturnType<typeof searchPeople>>;
+  selected: string;
+}) {
+  return (
+    <>
+      <ActionForm
+        key={query}
+        action="/admin/gamificacion/insignias"
+        method="get"
+        className="flex flex-wrap items-end gap-2"
+      >
+        <input type="hidden" name="termId" value={termId} />
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="eyebrow text-xs">{tList("T-2546")[0]}</span>
+          <input name="q" defaultValue={query} className={controlClass} placeholder={t("T-264")} />
+        </label>
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
+      </ActionForm>
+
+      {query && found.length === 0 ? <p className="text-tinta-suave">{t("T-256")}</p> : null}
+      {found.length > 0 ? (
+        <ul className="flex list-none flex-wrap gap-2 p-0">
+          {found.map((item) => (
+            <li key={item.id} className="rounded-full border border-borde px-3 py-1 text-sm">
+              <Link
+                href={`/admin/gamificacion/insignias?termId=${termId}&q=${encodeURIComponent(query)}&persona=${item.id}`}
+                className={item.id === selected ? "font-bold" : "font-semibold"}
+              >
+                {item.fullName.trim()}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+export function GrantBoosterForm({
+  termId,
+  personId,
+  name,
+}: {
+  termId: string;
+  personId: string;
+  name: string | undefined;
+}) {
+  const [person, kind, reason] = tList("T-2546");
+  const kinds = tLabels("T-2451", BOOSTER_KINDS);
+  return (
+    <ActionForm action={grantBoosterAction} className="flex flex-wrap items-end gap-3">
+      <HiddenFields values={{ personId, termId }} />
+      <p className="w-full text-sm">
+        {person}: <span className="font-semibold">{name}</span>
+      </p>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="eyebrow text-xs">{kind}</span>
+        <select name="kind" className={controlClass}>
+          {BOOSTER_KINDS.map((value) => (
+            <option key={value} value={value}>
+              {kinds[value] ?? value}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+        <span className="eyebrow text-xs">{reason}</span>
+        <input name="reason" required maxLength={300} className={controlClass} />
+      </label>
+      <SubmitButton className="boton-primario">{t("T-2545")}</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function BoosterTable({
+  termId,
+  boosters,
+  people,
+}: {
+  termId: string;
+  boosters: readonly TermBooster[];
+  people: People;
+}) {
+  const states = tLabels("T-2455", BOOSTER_STATES);
+  const [person, kind, reason] = tList("T-2546");
+  const [revoke, revokeReason] = tList("T-2547");
+  return (
+    <ScrollRegion>
+      <table className="min-w-[40rem] border-collapse">
+        <thead>
+          <tr className="border-b border-borde text-left">
+            <HeadCells columns={[person, kind, tList("T-2518")[1], tList("T-2533")[4], reason]} />
+            <th aria-label={revoke} />
+          </tr>
+        </thead>
+        <tbody>
+          {boosters.map((item) => (
+            <tr key={item.id} className="border-b border-borde align-top">
+              <td className="font-semibold">
+                {people.get(item.personId)?.fullName.trim() ?? item.personId}
+              </td>
+              <td>{boosterName(item.kind)}</td>
+              <td>{states[item.state] ?? item.state}</td>
+              <td>{formatDate(item.expiresAt)}</td>
+              <td>{boosterOriginText(item) ?? "—"}</td>
+              <td>
+                {item.state === "AVAILABLE" ? (
+                  <ActionForm action={revokeBoosterAction} className="flex items-center gap-2">
+                    <HiddenFields values={{ boosterId: item.id, termId }} />
+                    <input
+                      name="reason"
+                      required
+                      maxLength={300}
+                      placeholder={revokeReason}
+                      aria-label={revokeReason}
+                      className="px-3 py-1 text-sm"
+                    />
+                    <SubmitButton className="boton-secundario">{revoke}</SubmitButton>
+                  </ActionForm>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}

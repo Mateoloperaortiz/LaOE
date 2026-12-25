@@ -1,36 +1,30 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  randomInt,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { stripAccents } from "@/shared/lib/accents";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { APP_SCREEN, internalPath } from "@/shared/lib/internal-path";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { COMMON_PASSWORDS } from "../data/common-passwords";
 
-// Reglas de acceso sin I/O (ADR-010, ADR-051): códigos, contraseñas, hashes, tokens, destino
-// seguro y dispositivo.
+// Reglas de acceso sin I/O (ADR-010, ADR-051).
 
 export const OTP_TTL_MS = 10 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_WINDOW_MS = 15 * 60_000;
 export const OTP_MAX_PER_EMAIL = 5;
 export const OTP_MAX_PER_IP = 12;
-export const OTP_FAILED_WINDOW_MS = 24 * 60 * 60_000;
+export const OTP_FAILED_WINDOW_MS = DAY_MS;
 export const OTP_MAX_FAILED_PER_EMAIL = 15;
-export const SESSION_REMEMBERED_MS = 90 * 24 * 60 * 60_000;
-export const SESSION_SHORT_MS = 24 * 60 * 60_000;
+export const SESSION_REMEMBERED_MS = 90 * DAY_MS;
+export const SESSION_SHORT_MS = DAY_MS;
 export const SESSION_TOUCH_INTERVAL_MS = 10 * 60_000;
 export const STEP_UP_WINDOW_MS = 15 * 60_000;
-export const PASSWORD_MIN_LENGTH = 10;
+const PASSWORD_MIN_LENGTH = 10;
 export const ACCESS_GRANT_TTL_MS = 60 * 60_000;
 export const LOGIN_MAX_PER_EMAIL = 10;
 export const LOGIN_MAX_PER_IP = 30;
-// Contraseñas equivocadas de quien ya tiene sesión (ADR-114, regla 2): los números del ingreso,
-// en una cuenta aparte.
+// Contraseñas equivocadas de quien ya tiene sesión (ADR-114): los números del ingreso, en una
+// cuenta aparte.
 export const PERSON_PASSWORD_MAX_FAILED = 10;
 export const PERSON_PASSWORD_WINDOW_MS = 15 * 60_000;
 
@@ -39,9 +33,8 @@ export function normalizeEmail(raw: string): string {
 }
 
 /**
- * Clave del contador de contraseñas equivocadas de quien tiene sesión (ADR-114, regla 2). Se guarda
- * donde el ingreso sin sesión guarda el correo y no puede ser uno: `normalizeEmail` nunca devuelve
- * una mayúscula, así que nadie sin sesión escribe ni cuenta esta clave.
+ * Clave del contador de contraseñas equivocadas de quien tiene sesión. Se guarda en la columna del
+ * correo y no puede ser uno: `normalizeEmail` nunca devuelve una mayúscula.
  */
 export function personAttemptKey(personId: string): string {
   return `PERSON:${personId}`;
@@ -50,10 +43,9 @@ export function personAttemptKey(personId: string): string {
 const EMAIL_LOG_DIGEST_LENGTH = 16;
 
 /**
- * Resumen del correo para los registros (ADR-114, regla 5): lo que se escribe en lugar del correo que
- * alguien tecleó sin sesión. Es el mismo para el mismo correo, así que los intentos se siguen
- * correlacionando, y es un HMAC con la clave del servidor y un separador propio: sin la clave no se
- * recalcula, ni probando uno por uno los correos del roster. Sin clave no hay resumen.
+ * Lo que se escribe en los registros en lugar del correo que alguien tecleó sin sesión. Es estable,
+ * para correlacionar intentos, y un HMAC con la clave del servidor: sin ella no se recalcula ni
+ * probando los correos del roster.
  */
 export function emailLogDigest(secret: string, email: string): string {
   if (!secret) {
@@ -71,7 +63,7 @@ export function generateCode(fixed?: string): string {
 }
 
 export function hashCode(secret: string, email: string, code: string): string {
-  return createHash("sha256").update(`${secret}:${email}:${code}`).digest("hex");
+  return sha256Hex(`${secret}:${email}:${code}`);
 }
 
 export function codeMatches(
@@ -86,9 +78,8 @@ export function codeMatches(
 }
 
 /**
- * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113, regla 3): los
- * de siempre o, si son menos, los que le quedan al correo en la ventana. Cero es no emitir, y una
- * cuenta que no es un número no da intentos: el tope falla cerrado.
+ * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113). Cero es no
+ * emitir, y una cuenta que no es un número no da intentos: falla cerrado.
  */
 export function otpAttemptBudget(failedInWindow: number): number {
   const left = OTP_MAX_FAILED_PER_EMAIL - failedInWindow;
@@ -96,21 +87,18 @@ export function otpAttemptBudget(failedInWindow: number): number {
 }
 
 /**
- * Hash de un reto señuelo (ADR-113, regla 2): tiene la forma de un SHA-256 y no sale de ningún
- * código, así que ninguno lo cumple.
+ * Hash de un reto señuelo: tiene la forma de un SHA-256 y no sale de ningún código, así que ninguno
+ * lo cumple.
  */
 export function decoyCodeHash(): string {
   return randomBytes(32).toString("hex");
 }
 
-// Contraseña propia (ADR-051, reglas 1 y 12). `N = 2^15` es un punto medio deliberado entre la
-// guía de OWASP y un contenedor de Railway que además atiende requests: `2^17` reserva más de
-// 128 MiB por hash y convierte el ingreso en un vector de agotamiento de memoria.
-const SCRYPT_N = 2 ** 15;
-const SCRYPT_R = 8;
-const SCRYPT_P = 1;
+// Contraseña propia. `N = 2^15` es un punto medio deliberado entre la guía de OWASP y un contenedor
+// de Railway que además atiende requests: `2^17` reserva más de 128 MiB por hash y convierte el
+// ingreso en un vector de agotamiento de memoria.
 const SCRYPT_KEYLEN = 32;
-const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const SCRYPT_OPTIONS = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const derive = promisify(scrypt) as (
   password: string,
@@ -122,9 +110,9 @@ const derive = promisify(scrypt) as (
 /** `scrypt$N$r$p$sal$hash`: los parámetros viajan en el hash, así que subirlos no exige migración. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const options = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM };
-  const hash = await derive(password, salt, SCRYPT_KEYLEN, options);
-  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
+  const { N, r, p } = SCRYPT_OPTIONS;
+  const hash = await derive(password, salt, SCRYPT_KEYLEN, SCRYPT_OPTIONS);
+  return `scrypt$${N}$${r}$${p}$${salt.toString("base64url")}$${hash.toString("base64url")}`;
 }
 
 /** Verifica contra los parámetros guardados en el propio hash, no contra los de hoy. */
@@ -152,35 +140,33 @@ export async function verifyPassword(stored: string, password: string): Promise<
     N,
     r,
     p,
-    maxmem: SCRYPT_MAXMEM,
+    maxmem: SCRYPT_OPTIONS.maxmem,
   });
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 /**
- * Gasta el mismo tiempo que una verificación real cuando no hay credencial, para que el ingreso
- * no distinga por tiempo a quien está en el roster de quien no (ADR-051, regla 10).
+ * Gasta el mismo tiempo que una verificación real cuando no hay credencial, para que el ingreso no
+ * distinga por tiempo a quien está en el roster de quien no.
  */
 export async function burnPasswordTime(): Promise<void> {
-  const options = { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM };
-  await derive("", randomBytes(16), SCRYPT_KEYLEN, options);
+  await derive("", randomBytes(16), SCRYPT_KEYLEN, SCRYPT_OPTIONS);
 }
 
 export type PasswordProblem = "SHORT" | "COMMON" | "PERSONAL";
 
-export interface PasswordContext {
+interface PasswordContext {
   email: string;
   names: readonly string[];
 }
 
-/** Quita tildes y baja a minúsculas para comparar contra la lista y contra los datos propios. */
 function fold(value: string): string {
   return stripAccents(value).toLowerCase();
 }
 
 /**
  * Sin composición forzada ni rotación obligatoria (NIST 800-63B): solo longitud, lista corta de
- * comunes y nada que lleve el correo o el nombre de la persona (ADR-051, regla 11).
+ * comunes y nada que lleve el correo o el nombre de la persona.
  */
 export function checkPassword(password: string, context: PasswordContext): PasswordProblem | null {
   if (password.length < PASSWORD_MIN_LENGTH) {
@@ -190,8 +176,8 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   if (COMMON_PASSWORDS.has(folded) || new Set(folded).size === 1) {
     return "COMMON";
   }
-  const local = fold(context.email).split("@")[0] ?? "";
-  const tokens = [local, ...context.names.map(fold)]
+  const localPart = fold(context.email).split("@")[0] ?? "";
+  const tokens = [localPart, ...context.names.map(fold)]
     .flatMap((value) => value.split(/[^a-z0-9]+/))
     .filter((token) => token.length >= 4);
   if (tokens.some((token) => folded.includes(token))) {
@@ -200,22 +186,16 @@ export function checkPassword(password: string, context: PasswordContext): Passw
   return null;
 }
 
-/** Token opaco del enlace de acceso: en base solo vive su `hashToken` (ADR-051, regla 3). */
-export function generateAccessToken(): string {
+export function generateToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-export function generateSessionToken(): string {
-  return randomBytes(32).toString("base64url");
-}
-
-export function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
+/** De un token de sesión o de acceso la base guarda esto, nunca el token. */
+export { sha256Hex as hashToken } from "@/shared/lib/sha256";
 
 /**
  * Destino después del ingreso o de un paso de seguridad: solo una pantalla de la aplicación, nunca
- * /ingresar ni /api (05-acceso.md). La ruta la decide `internalPath` (ADR-114, regla 1).
+ * /ingresar ni /api (05-acceso.md). La ruta la decide `internalPath`.
  */
 export function safeNextPath(input: unknown, fallback = "/app"): string {
   if (typeof input !== "string" || input.length > 2_000) {
@@ -224,7 +204,7 @@ export function safeNextPath(input: unknown, fallback = "/app"): string {
   return internalPath(input, APP_SCREEN) ?? fallback;
 }
 
-export interface DeviceDescription {
+interface DeviceDescription {
   browser: string | null;
   os: string | null;
 }
@@ -247,7 +227,6 @@ function detectBrowser(userAgent: string): string | null {
   return null;
 }
 
-/** Descripción corta del dispositivo para la lista de sesiones; sin librerías. */
 export function describeUserAgent(userAgent: string | null): DeviceDescription {
   if (!userAgent) {
     return { browser: null, os: null };

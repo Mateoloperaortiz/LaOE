@@ -1,0 +1,94 @@
+import { randomUUID } from "node:crypto";
+import { outstandingText, ReservationBadge } from "@/app/_ui/reservation-status";
+import type { InventoryReservationView } from "@/modules/inventory";
+import { t } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
+import { Button } from "@/shared/ui/Button";
+import { DetailPanel } from "@/shared/ui/DetailPanel";
+import { Field, TextInput } from "@/shared/ui/Field";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { Fact } from "../../../_kit/facts";
+import { ReasonField, UnitCheckboxes } from "../../_ui/fields";
+import { INVENTORY_PATHS } from "../../_ui/tabs";
+import { cancelReservationAction, writeOffAction } from "../../actions";
+
+export function ReservationPanel({ reservation }: { reservation: InventoryReservationView }) {
+  const pending =
+    reservation.status === "OUT" ? reservation.lines.filter((line) => line.outstanding > 0) : [];
+  return (
+    <DetailPanel
+      title={reservation.scopeLabel}
+      eyebrow={<ReservationBadge row={reservation} className="whitespace-nowrap" />}
+      closeHref={INVENTORY_PATHS.prestamos}
+      closeLabel={t("T-4407")}
+    >
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <Fact label={t("T-4323")}>{reservation.requesterName}</Fact>
+        <Fact label={t("T-4324")}>{reservation.collectorName}</Fact>
+        <Fact label={t("T-4305")}>{formatDateTime(reservation.startsAt)}</Fact>
+        <Fact label={t("T-4306")}>{formatDateTime(reservation.endsAt)}</Fact>
+      </dl>
+      <ul className="flex list-none flex-col gap-1 p-0 text-sm">
+        {reservation.lines.map((line) => (
+          <li key={line.id}>
+            {line.quantity} × {line.itemName}
+            {outstandingText(reservation, line)}
+          </li>
+        ))}
+      </ul>
+      {reservation.conflicted ? <p className="text-sm text-error">{t("T-4502")}</p> : null}
+      {reservation.canCancel ? (
+        <form action={cancelReservationAction} className="flex flex-col gap-3">
+          <input type="hidden" name="reservationId" value={reservation.id} />
+          <ReasonField id="cancelar-motivo" />
+          <Button type="submit" variant="secondary" area="operation" className="self-start">
+            {t("T-4325")}
+          </Button>
+        </form>
+      ) : null}
+      {pending.map((line) => (
+        <WriteOffForm key={line.id} reservationId={reservation.id} line={line} />
+      ))}
+    </DetailPanel>
+  );
+}
+
+function WriteOffForm({
+  reservationId,
+  line,
+}: {
+  reservationId: string;
+  line: InventoryReservationView["lines"][number];
+}) {
+  return (
+    <form action={writeOffAction} className="flex flex-col gap-3">
+      <HiddenFields
+        values={{ reservationId, requestId: randomUUID(), lineId: line.id, mode: line.mode }}
+      />
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 font-semibold">
+          {t("T-4401")} · {line.itemName}
+        </legend>
+        {line.mode === "UNIT" ? (
+          <UnitCheckboxes units={line.units} />
+        ) : (
+          <Field id={`perdida-${line.id}`} label={t("T-4313")}>
+            <TextInput
+              id={`perdida-${line.id}`}
+              name="quantity"
+              type="number"
+              min="1"
+              max={line.outstanding}
+              step="1"
+              required
+            />
+          </Field>
+        )}
+      </fieldset>
+      <ReasonField id={`perdida-${line.id}-motivo`} />
+      <Button type="submit" variant="secondary" area="operation" className="self-start">
+        {t("T-4401")}
+      </Button>
+    </form>
+  );
+}

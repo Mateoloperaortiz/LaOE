@@ -1,0 +1,51 @@
+import { LOAN_PURPOSES, type LoanApprovalView, loanEnd } from "@/modules/inventory";
+import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
+import { tLabels, tList } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
+
+export function LoanDetails({ row }: { row: LoanApprovalView }) {
+  const labels = tList("T-5189");
+  const purpose = tLabels("T-5220", LOAN_PURPOSES)[row.purpose];
+  return (
+    <div className="grid gap-2">
+      <h3>{row.title}</h3>
+      <p>
+        {row.scopeLabel} · {row.requesterName} · {purpose} · {boardApprovalLabel(row.status)}
+      </p>
+      <p>
+        {row.eventStartsOn} – {row.eventEndsOn}
+      </p>
+      <p>
+        {labels[10]} · {formatDateTime(row.startsAt)}
+        <br />
+        {tList("T-5194")[0]} · {formatDateTime(loanEnd(row))}
+      </p>
+      <p className="whitespace-pre-wrap">
+        {labels[12]} · {row.minutes}
+      </p>
+      {row.supportingRecord && (
+        <p>
+          {labels[13]} · {row.supportingRecord}
+        </p>
+      )}
+      {row.lateReason && (
+        <p>
+          {labels[14]} · {row.lateReason}
+        </p>
+      )}
+      <ul>
+        {row.lines.map((line) => (
+          <li key={line.itemId}>
+            {line.quantity} × {line.name}
+          </li>
+        ))}
+      </ul>
+      {row.decidedAt && (
+        <p>
+          {row.decidedByName} · {boardSeatLabel("VP_ADMIN", row.decidedAs)} ·{" "}
+          {formatDateTime(row.decidedAt)} {row.decisionNote}
+        </p>
+      )}
+    </div>
+  );
+}

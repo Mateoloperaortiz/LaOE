@@ -1,0 +1,270 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import { asCommand, type CommandContext, type Executor } from "@/db/tx";
+import {
+  editionLabel,
+  listEditionRefs,
+  listEditionsBetween,
+  previousEditionOf,
+} from "@/modules/events";
+import { isMacroeventDirector, listMacroeventBoard, listMyMacroeventSeats } from "@/modules/people";
+import { tList } from "@/shared/copy";
+import { todayKey } from "@/shared/lib/dates";
+import { DAY_MS } from "@/shared/lib/dates-pure";
+import { DomainError } from "@/shared/lib/errors";
+import { editionFollowUp, followUpEntry } from "../schema";
+import {
+  answersTo,
+  assertPresidency,
+  currentTermId,
+  entryDateFields,
+  type FollowUpEntryRow,
+  insertEntry,
+  listLog,
+  reviseEntry,
+  saveLogEntry,
+  templateQuestions,
+} from "./follow-up";
+
+// El seguimiento de un macroevento (ADR-197): el plan del mes y las reuniones que guarda la
+// Presidencia, y el empalme de cada cargo de la mesa. No se cierra sin todos los empalmes, y la mesa
+// de la edición siguiente los encuentra (Regl. art. 66).
+
+async function assertOpen(ctx: CommandContext, editionId: string) {
+  const [closed] = await ctx.tx
+    .select()
+    .from(editionFollowUp)
+    .where(eq(editionFollowUp.editionId, editionId));
+  if (closed) throw new DomainError(tList("T-5136")[0]);
+}
+
+const editionEntryInputSchema = z.object({
+  editionId: z.string().trim().min(1),
+  kind: z.enum(["EDITION_PLAN", "EDITION_MEETING"]),
+  ...entryDateFields,
+  answers: z.array(z.string().max(4000)).max(30),
+});
+
+type EditionEntryInput = z.input<typeof editionEntryInputSchema>;
+
+/** El plan del mes (uno por mes) o una reunión con Desarrollo Estudiantil; los escribe la Presidencia. */
+async function saveEditionEntry(
+  ctx: CommandContext,
+  raw: EditionEntryInput,
+  now = new Date(),
+): Promise<{ id: string }> {
+  const { kind, editionId, ...input } = editionEntryInputSchema.parse(raw);
+  await assertPresidency(ctx);
+  await assertOpen(ctx, editionId);
+  const answers = answersTo(await templateQuestions(kind, null, ctx.tx), input.answers);
+  const values = { kind, termId: await currentTermId(), editionId, answers };
+  return saveLogEntry(ctx, values, input, now);
+}
+
+const handoverInputSchema = z.object({
+  editionId: z.string().trim().min(1),
+  roleCode: z.string().trim().min(1).max(60),
+  answers: z.array(z.string().max(4000)).max(40),
+});
+
+type HandoverInput = z.input<typeof handoverInputSchema>;
+
+/** El empalme de un cargo de la mesa: lo entrega quien tiene ese cargo; entregarlo otra vez lo cambia. */
+async function saveEditionHandover(
+  ctx: CommandContext,
+  raw: HandoverInput,
+): Promise<{ id: string }> {
+  const { editionId, roleCode, ...input } = handoverInputSchema.parse(raw);
+  const holdsRole =
+    ctx.actor.personId !== null &&
+    (await isMacroeventDirector(ctx.actor.personId, editionId, roleCode, ctx.tx));
+  if (!holdsRole) throw new DomainError(tList("T-5136")[1]);
+  await assertOpen(ctx, editionId);
+  const questions = await templateQuestions("EDITION_HANDOVER", roleCode, ctx.tx);
+  const answers = answersTo(questions, input.answers);
+  const before = await handoverOf(editionId, roleCode, ctx.tx);
+  if (before) {
+    const changes = { answers, occurredOn: todayKey() };
+    return reviseEntry(ctx, before, changes, "follow-up.handover-updated");
+  }
+  return insertEntry(ctx, {
+    kind: "EDITION_HANDOVER",
+    termId: await currentTermId(),
+    editionId,
+    roleCode,
+    occurredOn: todayKey(),
+    answers,
+  });
+}
+
+interface HandoverStatus {
+  roleCode: string;
+  roleLabel: string;
+  holders: string[];
+  entry: FollowUpEntryRow | null;
+}
+
+export async function editionHandovers(editionId: string): Promise<HandoverStatus[]> {
+  const [board, entries] = await Promise.all([
+    listMacroeventBoard(editionId),
+    getDb()
+      .select()
+      .from(followUpEntry)
+      .where(
+        and(eq(followUpEntry.kind, "EDITION_HANDOVER"), eq(followUpEntry.editionId, editionId)),
+      ),
+  ]);
+  const byRole = new Map<string, HandoverStatus>();
+  for (const seat of board) {
+    const status = byRole.get(seat.roleCode) ?? {
+      roleCode: seat.roleCode,
+      roleLabel: seat.roleLabel,
+      holders: [],
+      entry: entries.find((entry) => entry.roleCode === seat.roleCode) ?? null,
+    };
+    status.holders.push(seat.personId);
+    byRole.set(seat.roleCode, status);
+  }
+  return [...byRole.values()];
+}
+
+async function closeEditionFollowUp(ctx: CommandContext, editionId: string): Promise<void> {
+  await assertPresidency(ctx);
+  await assertOpen(ctx, editionId);
+  const missing = (await editionHandovers(editionId)).filter((item) => !item.entry);
+  if (missing.length > 0) {
+    throw new DomainError(
+      tList("T-5136")[2].replace("{cargos}", missing.map((item) => item.roleLabel).join(", ")),
+    );
+  }
+  await ctx.tx
+    .insert(editionFollowUp)
+    .values({ editionId, closedAt: new Date(), closedById: ctx.actor.personId });
+  await ctx.audit({
+    action: "follow-up.edition-closed",
+    entityType: "event_edition",
+    entityId: editionId,
+  });
+}
+
+export function editionLog(editionId: string): Promise<FollowUpEntryRow[]> {
+  return listLog({ editionId }, ["EDITION_PLAN", "EDITION_MEETING"]);
+}
+
+export async function editionClosure(editionId: string) {
+  const [row] = await getDb()
+    .select()
+    .from(editionFollowUp)
+    .where(eq(editionFollowUp.editionId, editionId));
+  return row ?? null;
+}
+
+interface EditionFollowUpRow {
+  id: string;
+  label: string;
+  startsAt: Date;
+  endsAt: Date | null;
+  delivered: number;
+  total: number;
+  closedAt: Date | null;
+}
+
+/** Las ediciones del último año y del próximo. */
+export async function listEditionFollowUps(now = new Date()): Promise<EditionFollowUpRow[]> {
+  const editions = await listEditionsBetween(
+    new Date(now.getTime() - 365 * DAY_MS),
+    new Date(now.getTime() + 365 * DAY_MS),
+  );
+  const ids = editions.map((row) => row.id);
+  const closures =
+    ids.length > 0
+      ? await getDb().select().from(editionFollowUp).where(inArray(editionFollowUp.editionId, ids))
+      : [];
+  const closedAt = new Map(closures.map((row) => [row.editionId, row.closedAt]));
+  const rows = await Promise.all(
+    editions.map(async (row) => {
+      const handovers = await editionHandovers(row.id);
+      return {
+        id: row.id,
+        label: editionLabel(row),
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        delivered: handovers.filter((item) => item.entry).length,
+        total: handovers.length,
+        closedAt: closedAt.get(row.id) ?? null,
+      };
+    }),
+  );
+  return rows.sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+}
+
+/** Terminadas, con mesa y sin cerrar. */
+export async function editionsPendingClosure(now = new Date()): Promise<EditionFollowUpRow[]> {
+  return (await listEditionFollowUps(now)).filter(
+    (row) => !row.closedAt && row.total > 0 && (row.endsAt ?? row.startsAt) < now,
+  );
+}
+
+interface MyEditionHandover {
+  editionId: string;
+  editionLabel: string;
+  roleCode: string;
+  roleLabel: string;
+  questions: string[];
+  entry: FollowUpEntryRow | null;
+  closed: boolean;
+  received: FollowUpEntryRow | null;
+  receivedLabel: string | null;
+}
+
+/**
+ * Los empalmes de la persona en Mi OE: el que entrega por cada cargo de mesa y el que recibe de la
+ * edición anterior del mismo macroevento (Regl. art. 66).
+ */
+export async function myEditionHandovers(personId: string): Promise<MyEditionHandover[]> {
+  const seats = await listMyMacroeventSeats(personId);
+  const editionRefs = await listEditionRefs(seats.map((seat) => seat.editionId));
+  return Promise.all(
+    seats.map(async (seat) => {
+      const [questions, own, closure, previous] = await Promise.all([
+        templateQuestions("EDITION_HANDOVER", seat.roleCode),
+        handoverOf(seat.editionId, seat.roleCode),
+        editionClosure(seat.editionId),
+        previousEditionOf(seat.editionId),
+      ]);
+      const ref = editionRefs.get(seat.editionId);
+      return {
+        ...seat,
+        editionLabel: ref ? editionLabel(ref) : "",
+        questions,
+        entry: own,
+        closed: closure !== null,
+        received: previous ? await handoverOf(previous.id, seat.roleCode) : null,
+        receivedLabel: previous ? editionLabel(previous) : null,
+      };
+    }),
+  );
+}
+
+async function handoverOf(
+  editionId: string,
+  roleCode: string,
+  exec: Executor = getDb(),
+): Promise<FollowUpEntryRow | null> {
+  const [row] = await exec
+    .select()
+    .from(followUpEntry)
+    .where(
+      and(
+        eq(followUpEntry.kind, "EDITION_HANDOVER"),
+        eq(followUpEntry.editionId, editionId),
+        eq(followUpEntry.roleCode, roleCode),
+      ),
+    );
+  return row ?? null;
+}
+
+export const saveEditionEntryAs = asCommand(saveEditionEntry);
+export const saveEditionHandoverAs = asCommand(saveEditionHandover);
+export const closeEditionFollowUpAs = asCommand(closeEditionFollowUp);

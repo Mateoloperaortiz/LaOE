@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { PanelSolicitud } from "@/app/admin/solicitudes/_ui/PanelSolicitud";
+import { RequestPanel } from "@/app/admin/solicitudes/_ui/RequestPanel";
 import type { RequestView } from "@/modules/crm";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { elements } from "../helpers/react-tree";
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
 vi.mock("@/env", () => ({
   getEnv: () => ({ APP_URL: "https://oe-sintetica.example", APP_TIMEZONE: "America/Bogota" }),
 }));
@@ -28,12 +27,15 @@ const excuse: RequestView = {
   kindLabel: "Excusa",
   statusLabel: "Pendiente",
   detail: "Asamblea sintética",
+  statedReason: "Explicación sintética",
+  evidence: null,
+  markedLate: true,
   decidedByName: null,
 };
 
 describe("el formulario con el que GH aprueba una excusa", () => {
   it("permite enviar el motivo de una aprobación fuera de plazo en la misma decisión", () => {
-    const tree = PanelSolicitud({
+    const tree = RequestPanel({
       request: excuse,
       closeHref: "/admin/solicitudes",
       returnTo: "/admin/solicitudes?solicitud=solicitud-sintetica",

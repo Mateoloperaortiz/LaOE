@@ -1,18 +1,19 @@
-// Calendario de The Games sin I/O (ADR-089 regla 8): quién juega contra quién, en qué base y en qué
-// rotación, más el validador de un calendario ya cargado y los mapas de calor.
+// Calendario de The Games sin I/O (ADR-089): quién juega contra quién, en qué base y en qué
+// rotación, más el validador de un calendario ya cargado.
 //
-// Con 2n equipos y n bases por jornada, cada rotación ocupa las n bases y hace jugar a todos. Los
-// equipos se nombran por su número de siembra (1..2n) y se parten en dos mitades: A_i = i+1 y
-// B_k = 2n−k, con i, k ∈ Z_n.
-// - Jornada 1: A_i contra B_(i+r) en la base (2i+r) mod n. La rotación 1 queda 1–2n, 2–(2n−1)…
+// Con 2n equipos y n bases, cada rotación ocupa todas las bases y hace jugar a todos. Los equipos van por
+// siembra (1..2n) en dos mitades: A_i = i+1 y B_k = 2n−k, con i, k ∈ Z_n.
+// - Jornada 1: A_i contra B_(i+r) en la base (2i+r) mod n.
 // - Jornada 2: todos contra todos dentro de cada mitad, desde un starter de Z_n con dos adders
-//   complementarios (un par de cuadrados de Room que se reparten las celdas). Los dos equipos que
-//   quedan libres en cada rotación, uno por mitad, se enfrentan entre sí en la base r.
-// Así cada equipo pasa una vez por cada base de cada jornada, y entre las dos se repite a lo sumo un
-// rival por equipo: con n rotaciones el jueves la revancha es inevitable (2n partidos, 2n−1 rivales);
-// con menos, la mitad B se desplaza R1 posiciones y no hay ninguna.
+//   complementarios; los dos equipos libres, uno por mitad, se cruzan en la base r. La mitad B se
+//   desplaza las rotaciones de la jornada 1 para no repetir rival (con n rotaciones es inevitable).
+// Así cada equipo pasa una vez por cada base de cada jornada.
 
-export type Day = 1 | 2;
+export const DAYS = [1, 2] as const;
+export type Day = (typeof DAYS)[number];
+
+export const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
+export type RotationStatus = (typeof ROTATION_STATUSES)[number];
 
 /** Un enfrentamiento por siembra: `a` y `b` son números de equipo (1..2n); `base` es 0..n−1. */
 export interface SeedPairing {
@@ -22,13 +23,13 @@ export interface SeedPairing {
 }
 
 /** Un starter de Z_n (pares que cubren Z_n∖{0} con todas las diferencias) y sus dos adders. */
-export interface StarterAdders {
+interface StarterAdders {
   starter: ReadonlyArray<readonly [number, number]>;
   addersA: readonly number[];
   addersB: readonly number[];
 }
 
-/** La construcción de 15 bases y 30 equipos, verificada el 2026-09-23 (ADR-089 regla 8). */
+/** La construcción de 15 bases y 30 equipos. */
 export const STARTER_ADDERS_15: StarterAdders = {
   starter: [
     [1, 2],
@@ -115,17 +116,6 @@ export function dayTwoRounds(
   return rounds;
 }
 
-/** Las dos jornadas completas para 2n equipos y n bases por jornada. */
-export function buildSeedSchedule(
-  n: number,
-  rotations: { day1: number; day2: number },
-): Record<Day, SeedPairing[][]> {
-  return {
-    1: dayOneRounds(n, rotations.day1),
-    2: dayTwoRounds(n, rotations.day1, rotations.day2),
-  };
-}
-
 function differenceClass(value: number, n: number): number {
   const d = mod(value, n);
   return Math.min(d, n - d);
@@ -176,7 +166,6 @@ export function findStarterAdders(n: number): StarterAdders | null {
   assertBaseCount(n);
   if (n > 29) return null;
   const full = ((1 << n) - 1) & ~1;
-  const half = (n - 1) / 2;
   let result: StarterAdders | null = null;
   const pairs: Array<[number, number]> = [];
   const usedClass = new Set<number>();
@@ -194,36 +183,33 @@ export function findStarterAdders(n: number): StarterAdders | null {
       }
       return;
     }
-    for (let j = 0; j < rest.length; j++) {
-      const q = rest[j] as number;
-      const c = differenceClass(q - p, n);
-      if (usedClass.has(c)) continue;
-      usedClass.add(c);
+    for (const q of rest) {
+      const pairClass = differenceClass(q - p, n);
+      if (usedClass.has(pairClass)) continue;
+      usedClass.add(pairClass);
       pairs.push([p, q]);
-      visit(rest.filter((_, index) => index !== j));
+      visit(rest.filter((other) => other !== q));
       pairs.pop();
-      usedClass.delete(c);
+      usedClass.delete(pairClass);
       if (result) return;
     }
   };
-  if (half >= 1) visit(Array.from({ length: n - 1 }, (_, i) => i + 1));
+  visit(Array.from({ length: n - 1 }, (_, i) => i + 1));
   return result;
 }
 
-// --- Validación de un calendario cargado --------------------------------------------------------
-
-export interface ScheduleTeam {
+interface ScheduleTeam {
   id: string;
   number: number;
   active: boolean;
 }
 
-export interface ScheduleBase {
+interface ScheduleBase {
   id: string;
   day: Day;
 }
 
-export interface ScheduleMatchup {
+interface ScheduleMatchup {
   id?: string;
   baseId: string;
   teamAId: string;
@@ -237,8 +223,8 @@ export interface ScheduleRotation {
   matchups: readonly ScheduleMatchup[];
 }
 
-/** Los errores bloquean guardar; las advertencias piden confirmar (ADR-089 regla 8). Un equipo que
- *  repite base en la jornada es error: cada equipo juega todas las bases (ADR-093). */
+/** Los errores bloquean guardar; las advertencias piden confirmar. Repetir base en la jornada es
+ *  error: cada equipo juega todas las bases (ADR-093). */
 export type ScheduleIssue =
   | { kind: "SELF_MATCH"; rotation: number; day: Day; teamId: string }
   | { kind: "TEAM_TWICE_IN_ROTATION"; rotation: number; day: Day; teamId: string }
@@ -249,16 +235,6 @@ export type ScheduleIssue =
   | { kind: "REPEATED_PAIR"; teamAId: string; teamBId: string; times: number }
   | { kind: "BASE_REPEATED_IN_DAY"; day: Day; teamId: string; baseId: string; times: number }
   | { kind: "TEAM_IDLE"; rotation: number; day: Day; teamId: string };
-
-export const SCHEDULE_ERROR_KINDS = [
-  "SELF_MATCH",
-  "TEAM_TWICE_IN_ROTATION",
-  "BASE_TWICE_IN_ROTATION",
-  "BASE_OF_OTHER_DAY",
-  "UNKNOWN_TEAM",
-  "WITHDRAWN_TEAM",
-  "BASE_REPEATED_IN_DAY",
-] as const satisfies ReadonlyArray<ScheduleIssue["kind"]>;
 
 /** Todos los tipos, en el orden de sus textos (T-2841). */
 export const SCHEDULE_ISSUE_KINDS = [
@@ -278,106 +254,135 @@ export interface ScheduleReport {
   warnings: ScheduleIssue[];
 }
 
-function pairKey(x: string, y: string): string {
-  return x < y ? `${x}|${y}` : `${y}|${x}`;
+function rotationErrors(
+  { day, number: rotation, matchups }: ScheduleRotation,
+  teamById: ReadonlyMap<string, ScheduleTeam>,
+  baseById: ReadonlyMap<string, ScheduleBase>,
+): ScheduleIssue[] {
+  const errors: ScheduleIssue[] = [];
+  const playing = new Set<string>();
+  const usedBases = new Set<string>();
+  for (const { baseId, teamAId, teamBId } of matchups) {
+    if (teamAId === teamBId) errors.push({ kind: "SELF_MATCH", rotation, day, teamId: teamAId });
+    if (usedBases.has(baseId)) {
+      errors.push({ kind: "BASE_TWICE_IN_ROTATION", rotation, day, baseId });
+    }
+    usedBases.add(baseId);
+    if (baseById.get(baseId)?.day !== day) {
+      errors.push({ kind: "BASE_OF_OTHER_DAY", rotation, day, baseId });
+    }
+    for (const teamId of new Set([teamAId, teamBId])) {
+      const team = teamById.get(teamId);
+      if (!team) errors.push({ kind: "UNKNOWN_TEAM", rotation, day, teamId });
+      else if (!team.active) errors.push({ kind: "WITHDRAWN_TEAM", rotation, day, teamId });
+      if (playing.has(teamId)) {
+        errors.push({ kind: "TEAM_TWICE_IN_ROTATION", rotation, day, teamId });
+      }
+      playing.add(teamId);
+    }
+  }
+  return errors;
 }
 
-/** Revisa un calendario completo: errores por rotación y advertencias entre rotaciones. */
+function idleTeams(
+  { day, number: rotation, matchups }: ScheduleRotation,
+  teams: readonly ScheduleTeam[],
+): ScheduleIssue[] {
+  const playing = new Set(matchups.flatMap(({ teamAId, teamBId }) => [teamAId, teamBId]));
+  return teams
+    .filter((team) => team.active && !playing.has(team.id))
+    .map((team) => ({ kind: "TEAM_IDLE", rotation, day, teamId: team.id }));
+}
+
+function repeatedVisits(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
+  const visits = new Map<string, { day: Day; teamId: string; baseId: string; times: number }>();
+  for (const { day, matchups } of rotations) {
+    for (const { baseId, teamAId, teamBId } of matchups) {
+      for (const teamId of new Set([teamAId, teamBId])) {
+        const key = `${day}|${teamId}|${baseId}`;
+        const visit = visits.get(key) ?? { day, teamId, baseId, times: 0 };
+        visits.set(key, visit);
+        visit.times++;
+      }
+    }
+  }
+  return [...visits.values()]
+    .filter((visit) => visit.times > 1)
+    .map((visit) => ({ kind: "BASE_REPEATED_IN_DAY", ...visit }));
+}
+
+function repeatedPairs(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
+  const counts = new Map<string, number>();
+  for (const { teamAId, teamBId } of rotations.flatMap((rotation) => rotation.matchups)) {
+    if (teamAId === teamBId) continue;
+    const key = [teamAId, teamBId].sort().join("|");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].flatMap(([key, times]): ScheduleIssue[] => {
+    if (times < 2) return [];
+    const [teamAId = "", teamBId = ""] = key.split("|");
+    return [{ kind: "REPEATED_PAIR", teamAId, teamBId, times }];
+  });
+}
+
 export function validateSchedule(
   rotations: readonly ScheduleRotation[],
   teams: readonly ScheduleTeam[],
   bases: readonly ScheduleBase[],
 ): ScheduleReport {
-  const errors: ScheduleIssue[] = [];
-  const warnings: ScheduleIssue[] = [];
   const teamById = new Map(teams.map((team) => [team.id, team]));
   const baseById = new Map(bases.map((base) => [base.id, base]));
-  const pairs = new Map<string, number>();
-  const visits = new Map<string, number>();
-
   const ordered = [...rotations].sort((x, y) => x.day - y.day || x.number - y.number);
-  for (const rotation of ordered) {
-    const { day, number } = rotation;
-    const playing = new Set<string>();
-    const usedBases = new Set<string>();
-    for (const matchup of rotation.matchups) {
-      if (matchup.teamAId === matchup.teamBId) {
-        errors.push({ kind: "SELF_MATCH", rotation: number, day, teamId: matchup.teamAId });
-      }
-      if (usedBases.has(matchup.baseId)) {
-        errors.push({
-          kind: "BASE_TWICE_IN_ROTATION",
-          rotation: number,
-          day,
-          baseId: matchup.baseId,
-        });
-      }
-      usedBases.add(matchup.baseId);
-      const base = baseById.get(matchup.baseId);
-      if (!base || base.day !== day) {
-        errors.push({ kind: "BASE_OF_OTHER_DAY", rotation: number, day, baseId: matchup.baseId });
-      }
-      for (const teamId of new Set([matchup.teamAId, matchup.teamBId])) {
-        const team = teamById.get(teamId);
-        if (!team) errors.push({ kind: "UNKNOWN_TEAM", rotation: number, day, teamId });
-        else if (!team.active)
-          errors.push({ kind: "WITHDRAWN_TEAM", rotation: number, day, teamId });
-        if (playing.has(teamId)) {
-          errors.push({ kind: "TEAM_TWICE_IN_ROTATION", rotation: number, day, teamId });
-        }
-        playing.add(teamId);
-        const visitKey = `${day}|${teamId}|${matchup.baseId}`;
-        visits.set(visitKey, (visits.get(visitKey) ?? 0) + 1);
-      }
-      if (matchup.teamAId !== matchup.teamBId) {
-        const key = pairKey(matchup.teamAId, matchup.teamBId);
-        pairs.set(key, (pairs.get(key) ?? 0) + 1);
-      }
-    }
-    for (const team of teams) {
-      if (team.active && !playing.has(team.id)) {
-        warnings.push({ kind: "TEAM_IDLE", rotation: number, day, teamId: team.id });
-      }
-    }
-  }
-
-  for (const [key, times] of pairs) {
-    if (times < 2) continue;
-    const [teamAId = "", teamBId = ""] = key.split("|");
-    warnings.push({ kind: "REPEATED_PAIR", teamAId, teamBId, times });
-  }
-  for (const [key, times] of visits) {
-    if (times < 2) continue;
-    const [day = "1", teamId = "", baseId = ""] = key.split("|");
-    errors.push({ kind: "BASE_REPEATED_IN_DAY", day: Number(day) as Day, teamId, baseId, times });
-  }
-  return { errors, warnings };
+  return {
+    errors: [
+      ...ordered.flatMap((rotation) => rotationErrors(rotation, teamById, baseById)),
+      ...repeatedVisits(ordered),
+    ],
+    warnings: [
+      ...ordered.flatMap((rotation) => idleTeams(rotation, teams)),
+      ...repeatedPairs(ordered),
+    ],
+  };
 }
 
-/** Cuántas veces se cruzó cada par de equipos (para el mapa de calor equipo × equipo). */
-export function pairCounts(rotations: readonly ScheduleRotation[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const rotation of rotations) {
-    for (const matchup of rotation.matchups) {
-      if (matchup.teamAId === matchup.teamBId) continue;
-      const key = pairKey(matchup.teamAId, matchup.teamBId);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return counts;
+/** Lo que `after` trae y `before` no: un calendario que ya venía con problemas no los repite. */
+export function newIssues(before: ScheduleReport, after: ScheduleReport): ScheduleReport {
+  const added = (known: readonly ScheduleIssue[], issues: readonly ScheduleIssue[]) => {
+    const keys = new Set(known.map((issue) => JSON.stringify(issue)));
+    return issues.filter((issue) => !keys.has(JSON.stringify(issue)));
+  };
+  return {
+    errors: added(before.errors, after.errors),
+    warnings: added(before.warnings, after.warnings),
+  };
 }
 
-/** Clave de `pairCounts` para dos equipos, en cualquier orden. */
-export const pairCountKey = pairKey;
+/** Las filas de la base como las lee el validador. */
+export function toSchedule(
+  rotations: ReadonlyArray<{ id: string; day: Day; number: number }>,
+  matchups: ReadonlyArray<ScheduleMatchup & { rotationId: string }>,
+  teams: ReadonlyArray<{ id: string; number: number; status: string }>,
+  bases: ReadonlyArray<{ id: string; day: Day }>,
+) {
+  return {
+    schedule: rotations.map(
+      ({ id, day, number }): ScheduleRotation => ({
+        id,
+        day,
+        number,
+        matchups: matchups.filter((matchup) => matchup.rotationId === id),
+      }),
+    ),
+    teams: teams.map(({ id, number, status }) => ({ id, number, active: status === "ACTIVE" })),
+    bases: bases.map(({ id, day }) => ({ id, day })),
+  };
+}
 
-/**
- * La rotación que sigue (ADR-118 regla 28): la primera pendiente, por jornada y número, de la jornada
- * en curso o de una posterior. La jornada en curso es la más alta que ya tiene una rotación iniciada,
- * en curso o cerrada: la jornada 1 termina cuando empieza la 2, como en `finishedDays`. Una pendiente
- * que quedó de una jornada anterior no es «la siguiente»; se inicia a mano.
- */
+/** La rotación que sigue (ADR-118): la primera pendiente de la jornada en curso, que es la más alta
+ *  con una rotación iniciada, o de una posterior. Una pendiente de una jornada anterior se inicia a
+ *  mano. */
 export function nextPendingRotation<
-  T extends { day: number; number: number; status: "PENDING" | "ACTIVE" | "CLOSED" },
+  T extends { day: number; number: number; status: RotationStatus },
 >(rotations: readonly T[]): T | null {
   const currentDay = Math.max(
     0,

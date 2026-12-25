@@ -1,4 +1,4 @@
-import sharp, { type ResizeOptions } from "sharp";
+import sharp, { type ResizeOptions, type Sharp } from "sharp";
 import { describe, expect, it } from "vitest";
 import { FULL_VARIANT_MAX_SIDE, VARIANT_WIDTHS } from "@/modules/content/domain/media-pure";
 import { tList } from "@/shared/copy";
@@ -11,10 +11,10 @@ import {
   outputBox,
 } from "@/shared/lib/image-decoder";
 
-// El decodificador compartido de medios y evidencias (ADR-113 regla 4). Las imágenes se generan acá:
-// un solo color pesa poco y ocupa todos sus píxeles al decodificarse.
+// El decodificador compartido de medios y evidencias (ADR-113). Las imágenes se generan acá: un
+// solo color pesa poco y ocupa todos sus píxeles al decodificarse.
 
-const motives = tList("T-3207");
+const messages = tList("T-3207");
 
 function flat(width: number, height: number, channels: 3 | 4 = 3) {
   const color = { r: 10, g: 120, b: 200 };
@@ -30,12 +30,16 @@ function flat(width: number, height: number, channels: 3 | 4 = 3) {
   });
 }
 
-/** El rechazo del decodificador; cualquier otra cosa (que la acepte o que rompa distinto) falla. */
-async function rejectionOf(work: Promise<unknown>): Promise<ImageRejectedError> {
-  const outcome = await work.then(
+/** El error con que rompe, o `null` si no rompe. */
+const outcomeOf = (work: Promise<unknown>): Promise<unknown> =>
+  work.then(
     () => null,
     (error: unknown) => error,
   );
+
+/** El rechazo del decodificador; cualquier otra cosa (que la acepte o que rompa distinto) falla. */
+async function rejectionOf(work: Promise<unknown>): Promise<ImageRejectedError> {
+  const outcome = await outcomeOf(work);
   if (outcome instanceof ImageRejectedError) return outcome;
   throw new Error(`Se esperaba un rechazo del decodificador y llegó: ${String(outcome)}`);
 }
@@ -76,7 +80,7 @@ describe("decodificador de imágenes", () => {
     };
     for (const [detected, bytes] of Object.entries(others)) {
       const rejection = await rejectionOf(decodeImage(bytes));
-      expect(rejection).toMatchObject({ reason: "format", detail: detected, message: motives[1] });
+      expect(rejection).toMatchObject({ reason: "format", detail: detected, message: messages[1] });
     }
   });
 
@@ -84,7 +88,7 @@ describe("decodificador de imágenes", () => {
     const text = Buffer.from("esto no es una imagen ".repeat(400));
     for (const bytes of [text, Buffer.alloc(0)]) {
       const rejection = await rejectionOf(decodeImage(bytes));
-      expect(rejection).toMatchObject({ reason: "unreadable", message: motives[0] });
+      expect(rejection).toMatchObject({ reason: "unreadable", message: messages[0] });
     }
   });
 
@@ -93,7 +97,7 @@ describe("decodificador de imágenes", () => {
     expect(await rejectionOf(decodeImage(justOver))).toMatchObject({
       reason: "pixels",
       detail: "8000x5001",
-      message: motives[2],
+      message: messages[2],
     });
     // Pasa también el tope propio de sharp (268 megapíxeles) y sale con el mismo motivo.
     const enormous = await flat(16_400, 16_400).png().toBuffer();
@@ -104,7 +108,7 @@ describe("decodificador de imágenes", () => {
   });
 
   it("el motivo del tope nombra los megapíxeles que el código exige", () => {
-    expect(motives[2]).toContain(`${IMAGE_MAX_PIXELS / 1_000_000} megapíxeles`);
+    expect(messages[2]).toContain(`${IMAGE_MAX_PIXELS / 1_000_000} megapíxeles`);
   });
 
   it("abre y codifica una imagen que está justo en el tope", async () => {
@@ -123,7 +127,7 @@ describe("decodificador de imágenes", () => {
     expect(await rejectionOf(decodeImage(heavy))).toMatchObject({
       reason: "memory",
       detail: "8000x5000, 480000000 bytes",
-      message: motives[4],
+      message: messages[4],
     });
   }, 30_000);
 
@@ -137,7 +141,7 @@ describe("decodificador de imágenes", () => {
         height,
       });
       const over = await rejectionOf(decodeImage(await make(width, height + 1).toBuffer()));
-      expect(over).toMatchObject({ reason: "memory", message: motives[4] });
+      expect(over).toMatchObject({ reason: "memory", message: messages[4] });
     },
     30_000,
   );
@@ -196,24 +200,21 @@ describe("decodificador de imágenes", () => {
       .toBuffer();
     const image = await decodeImage(whole.subarray(0, Math.floor(whole.length / 2)));
     const rejection = await rejectionOf(image.toWebp({ side: 300 }));
-    expect(rejection).toMatchObject({ reason: "encode", message: motives[3] });
+    expect(rejection).toMatchObject({ reason: "encode", message: messages[3] });
   });
 
   it("un límite de reducción que no es un entero positivo rompe en vez de dejar fallida la imagen", async () => {
     const image = await decodeImage(await flat(300, 200).png().toBuffer());
     for (const bound of [{ side: 0 }, { side: 1.5 }, { side: Number.NaN }, { width: -480 }]) {
-      const outcome = await image.toWebp(bound).then(
-        () => null,
-        (error: unknown) => error,
-      );
+      const outcome = await outcomeOf(image.toWebp(bound));
       expect(outcome).toBeInstanceOf(Error);
       expect(outcome).not.toBeInstanceOf(ImageRejectedError);
     }
   });
 });
 
-// El tope de píxeles de salida (ADR-119 regla 10). Reducir a un ancho no acota el alto: una imagen
-// alta y angosta salía casi entera (DT-107). Se prueba por dimensiones, no por memoria medida.
+// El tope de píxeles de salida (ADR-119): reducir a un ancho no acota el alto de una imagen alta y
+// angosta. Se prueba por dimensiones, no por memoria medida.
 describe("tope de píxeles de salida", () => {
   /** Toda codificación que la casa pide: la escalera de anchos, y el lado de la completa y de una evidencia. */
   const BOUNDS = [
@@ -233,7 +234,7 @@ describe("tope de píxeles de salida", () => {
     expect(encoded.map((image) => [image.bound, pixels(image) <= IMAGE_MAX_OUTPUT_PIXELS])).toEqual(
       BOUNDS.map((bound) => [bound, true]),
     );
-    // Lo que ya cabía sale como salía: el ancho de 480 y la completa, que acota el lado.
+    // El ancho de 480 y la completa, que acota el lado, caben: el tope no las toca.
     expect(encoded[0]).toMatchObject({ width: 480, height: 4800 });
     expect(encoded[3]).toMatchObject({ width: 256, height: 2560 });
     // Las de 960 y 1600 salen enteras, con su proporción de 1 a 10 y los píxeles del tope.
@@ -299,7 +300,7 @@ describe("tope de píxeles de salida", () => {
   });
 
   it("una imagen que cabe sale byte a byte como salía antes del tope", async () => {
-    // La referencia es la codificación de antes de ADR-119 regla 10, escrita acá tal cual.
+    // La referencia es la misma codificación sin el tope de píxeles de salida (ADR-119).
     const before = (bytes: Buffer, resize: ResizeOptions) =>
       sharp(bytes)
         .rotate()
@@ -317,33 +318,20 @@ describe("tope de píxeles de salida", () => {
         },
       });
     // Entre todas cruzan cada escalón: la primera pasa del lado de la completa y del ancho mayor.
-    const commons: Array<[string, Buffer]> = await Promise.all([
-      noise(2700, 1800)
-        .jpeg()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["JPEG apaisado de 2700 × 1800", bytes]),
-      noise(1201, 1601)
-        .jpeg()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["JPEG vertical de 1201 × 1601", bytes]),
-      noise(540, 1170)
-        .png()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["PNG de captura de 540 × 1170", bytes]),
-      noise(1000, 563)
-        .webp()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["WebP de 1000 × 563", bytes]),
-      noise(300, 200)
-        .png()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["PNG pequeño de 300 × 200", bytes]),
-      noise(1000, 750)
-        .withMetadata({ orientation: 8 })
-        .jpeg()
-        .toBuffer()
-        .then((bytes): [string, Buffer] => ["JPEG girado por EXIF de 1000 × 750", bytes]),
-    ]);
+    const samples: Array<[string, Sharp]> = [
+      ["JPEG apaisado de 2700 × 1800", noise(2700, 1800).jpeg()],
+      ["JPEG vertical de 1201 × 1601", noise(1201, 1601).jpeg()],
+      ["PNG de captura de 540 × 1170", noise(540, 1170).png()],
+      ["WebP de 1000 × 563", noise(1000, 563).webp()],
+      ["PNG pequeño de 300 × 200", noise(300, 200).png()],
+      [
+        "JPEG girado por EXIF de 1000 × 750",
+        noise(1000, 750).withMetadata({ orientation: 8 }).jpeg(),
+      ],
+    ];
+    const commons = await Promise.all(
+      samples.map(async ([name, image]) => [name, await image.toBuffer()] as const),
+    );
 
     // Cada pareja (imagen, cota) codifica por su cuenta: van en paralelo y el fallo las nombra todas.
     const different = await Promise.all(
@@ -369,10 +357,7 @@ describe("tope de píxeles de salida", () => {
 
   it("un lado cuyo cuadrado pasa del tope rompe en vez de dejar fallida la imagen", async () => {
     const image = await decodeImage(await flat(300, 200).png().toBuffer());
-    const outcome = await image.toWebp({ side: 2561 }).then(
-      () => null,
-      (error: unknown) => error,
-    );
+    const outcome = await outcomeOf(image.toWebp({ side: 2561 }));
     expect(outcome).toBeInstanceOf(Error);
     expect(outcome).not.toBeInstanceOf(ImageRejectedError);
   });

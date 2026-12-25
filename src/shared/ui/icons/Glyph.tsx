@@ -1,13 +1,9 @@
 import type { TablerIcon } from "@tabler/icons-react";
 
-// Biblioteca de iconos de la casa digital (ADR-076). Esta carpeta es la única que importa Tabler
-// Icons: `npm run lint` lo exige con `noRestrictedImports` (biome.json). Cada icono vive en su
-// archivo y se importa por su ruta (`@/shared/ui/icons/HomeIcon`), sin índice: con un índice, un
-// componente cliente arrastra al navegador las definiciones de todos los iconos, también las que
-// solo se pintan en el servidor (medido en el build, ADR-076 regla 2). Para sumar uno se busca en
-// https://tabler.io/icons y se crea su archivo como los demás, con el nombre de su forma y sufijo
-// Icon; knip avisa cuando un archivo deja de usarse. La familia rellena (`…FilledIcon`) solo marca
-// el destino activo de una barra de navegación.
+// Biblioteca de iconos (ADR-076). Solo esta carpeta importa Tabler Icons. Cada icono vive en su
+// archivo, con el nombre de su forma y sufijo Icon, y se importa por su ruta: con un índice, un
+// componente cliente arrastra al navegador todos los iconos. La familia `…FilledIcon` solo marca el
+// destino activo de una barra de navegación.
 
 export type IconProps = {
   /** Lado del icono, en píxeles o en cualquier longitud CSS. Por defecto escala con el texto. */
@@ -19,7 +15,6 @@ export type IconProps = {
   className?: string;
 };
 
-/** Valores de la casa para cualquier icono de Tabler (ADR-076 reglas 3 y 4). */
 export function Glyph({
   shape: Shape,
   size = "1.25em",

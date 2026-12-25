@@ -1,12 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POINT_PATHS } from "@/app/_lib/point-routes";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { adjustPointsAs, collectionFor, unseenBadgesFor } from "@/modules/participation";
 import type { achievement } from "@/modules/participation/schema";
-import { setConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
+import type { MobileScreen } from "@/shared/mobile-screen";
 import {
   seedBooster,
+  seedChallenge,
+  seedConsent,
   seedMember,
   seedOccasion,
   seedSpecialBadge,
@@ -14,52 +16,25 @@ import {
   seedAchievement as seedUnlocked,
   seedVeteran,
 } from "../factories";
+import { memberActor } from "../factories/actor";
+import { enableGamification } from "../helpers/gamification";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// La pestaña GH Points de Mi OE (ADR-035 reglas 9 y 10, ADR-067 regla 9): el puesto propio, el top
-// 10 del tablero elegido y el diálogo de las insignias sin ver. Lo que la vista muestra se fija
-// primero, y después cuánto lee para armarlo (DT-224).
-
-let currentPerson = "";
-
-// La vista monta componentes de marca que cargan sus fuentes con `next/font`, que fuera de Next no
-// existe; ninguno se ejecuta acá, solo se lee el árbol que la página devuelve.
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireActor: () =>
-      Promise.resolve({
-        personId: currentPerson,
-        sessionId: "sesion-test",
-        email: "miembro@test.dev",
-        name: "Miembro Sintético",
-        firstName: "Miembro",
-        membershipStatus: "ACTIVE" as const,
-        permissions: [],
-        otpVerifiedAt: new Date(),
-        sessionLastSeenAt: new Date(),
-      }),
-  };
-});
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
+const { GET } = await import("@/app/api/mobile/screen/route");
+
+async function mobileScreen(path: string): Promise<MobileScreen> {
+  const response = await GET(new Request(`https://example.org/api/mobile/screen?path=${path}`));
+  return response.json();
+}
 
 async function render(personId: string, search: Record<string, string> = {}) {
-  currentPerson = personId;
+  session.actor = memberActor(personId);
   return GhPointsPage({ params: Promise.resolve({}), searchParams: Promise.resolve(search) });
 }
 
@@ -73,26 +48,26 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
     : [];
   const dialog = all.find((item) => "unseen" in item.props);
   return {
-    puesto: position?.props["data-puesto"],
-    texto: position?.props.children,
-    tablero: rows.map((row) => {
+    position: position?.props["data-puesto"],
+    text: position?.props.children,
+    board: rows.map((row) => {
       const [numeral, name, total] = elements(row.props.children as AnyElement);
       return [
-        numeral?.props.valor,
+        numeral?.props.value,
         name?.props.children,
         total?.props.children,
         row.props["aria-current"] === "true",
       ];
     }),
-    sinVer: dialog?.props.unseen,
+    unseen: dialog?.props.unseen,
   };
 }
 
 interface Cast {
   termId: string;
-  nuevos: string[];
-  sinPuntos: string;
-  veteranas: string[];
+  newcomers: string[];
+  withoutPoints: string;
+  veterans: string[];
 }
 
 /** Doce nuevos con puntos (dos empatados arriba), uno sin puntos y dos veteranas con puntos. */
@@ -104,32 +79,32 @@ async function seedBoards(): Promise<Cast> {
       { personId: admin, ip: null },
       { personId, termId, points, reason: "bono de prueba" },
     );
-  const nuevos: string[] = [];
+  const newcomers: string[] = [];
   for (const [index, points] of [90, 90, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25].entries()) {
     const personId = await seedMember(`nuevo${index}@test.dev`, {
       firstName: "Nuevo",
       lastName: String.fromCharCode(65 + index),
     });
     await give(personId, points);
-    nuevos.push(personId);
+    newcomers.push(personId);
   }
-  const sinPuntos = await seedMember("nuevo.sin@test.dev", {
+  const withoutPoints = await seedMember("nuevo.sin@test.dev", {
     firstName: "Sin",
     lastName: "Puntos",
   });
-  const veteranas: string[] = [];
+  const veterans: string[] = [];
   for (const [index, points] of [80, 20].entries()) {
     const personId = await seedVeteran(`veterana${index}@test.dev`, {
       firstName: "Veterana",
       lastName: String.fromCharCode(65 + index),
     });
     await give(personId, points);
-    veteranas.push(personId);
+    veterans.push(personId);
   }
-  return { termId, nuevos, sinPuntos, veteranas };
+  return { termId, newcomers, withoutPoints, veterans };
 }
 
-const TOP_NUEVOS = [
+const TOP_NEW = [
   [1, "Nuevo A", "90"],
   [1, "Nuevo B", "90"],
   [3, "Nuevo C", "70"],
@@ -142,12 +117,11 @@ const TOP_NUEVOS = [
   [10, "Nuevo J", "35"],
 ] as const;
 
-const puestoText = (puesto: number, total: number) =>
-  `${t("T-559")}: ${t("T-540", { puesto, total })}`;
+const rankText = (rank: number, total: number) =>
+  `${t("T-559")}: ${t("T-540", { puesto: rank, total })}`;
 
 let badgeCounter = 0;
 
-/** Un logro de la persona sobre una insignia propia de la prueba. */
 async function seedAchievement(
   personId: string,
   termId: string,
@@ -155,12 +129,12 @@ async function seedAchievement(
   overrides: Partial<typeof achievement.$inferInsert> & { active?: boolean } = {},
 ) {
   badgeCounter += 1;
-  const { active, ...rest } = overrides;
+  const { active = true, ...rest } = overrides;
   const name = `Insignia de la vista ${badgeCounter}`;
   const badgeId = await seedSpecialBadge(
     `vista-${String(badgeCounter).padStart(3, "0")}`,
     { occasionId },
-    { name, active: active ?? true },
+    { name, active },
   );
   const id = await seedUnlocked(personId, badgeId, termId, {
     unlockedAt: new Date(Date.parse("2026-03-02T19:00:00.000Z") + badgeCounter * 60_000),
@@ -201,50 +175,88 @@ async function seedUnseen(personId: string, otherId: string, termId: string) {
   ];
 }
 
-const enableGamification = () =>
-  runCommand(SYSTEM_ACTOR, (ctx) => setConfig(ctx, "gamification.enabled", true));
-
 describe("GH Points: lo que la vista muestra", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
+  it("la app móvil ofrece los retos publicados y solo los boosters e insignias de quien consulta", async () => {
+    await enableGamification();
+    const termId = await seedTerm();
+    const personId = await seedMember("recompensas-movil@example.org");
+    const otherId = await seedMember("recompensas-otra@example.org");
+    await seedConsent(personId);
+    session.actor = memberActor(personId);
+    const challenge = await seedChallenge(termId, { title: "Reto publicado" });
+    const draft = await seedChallenge(termId, { title: "Reto en borrador", status: "DRAFT" });
+    const ownBooster = await seedBooster(personId, termId);
+    const otherBooster = await seedBooster(otherId, termId);
+    const { id: occasionId } = await seedOccasion(termId);
+    const own = await seedAchievement(personId, termId, occasionId);
+    const other = await seedAchievement(otherId, termId, occasionId);
+    const [challenges, boosters, badges] = await Promise.all(
+      POINT_PATHS.slice(1).map(mobileScreen),
+    );
+    const challengePaths = challenges?.sections.flatMap((section) =>
+      section.rows.map((row) => row.href),
+    );
+    expect(challenges?.links?.map((link) => link.href)).toEqual(POINT_PATHS);
+    expect(challengePaths).toContain(`${POINT_PATHS[1]}/${challenge}`);
+    expect(challengePaths).not.toContain(`${POINT_PATHS[1]}/${draft}`);
+    expect(boosters?.sections.find((section) => section.id === ownBooster)?.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: expect.objectContaining({ id: "rewards.booster" }) }),
+      ]),
+    );
+    expect(boosters?.sections.some((section) => section.id === otherBooster)).toBe(false);
+    const emblems = badges?.sections.find((section) => section.id === "special")?.rows;
+    expect(emblems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: own.badge.name,
+          emblem: expect.objectContaining({ unlocked: true }),
+        }),
+      ]),
+    );
+    expect(emblems?.some((row) => row.title === other.badge.name)).toBe(false);
+  });
+
   it("un nuevo ve su puesto y el top 10 de su tablero, con los empates y su fila marcada", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.nuevos[2] ?? ""));
+    const view = shown(await render(cast.newcomers[2] ?? ""));
 
-    expect(view.puesto).toBe(3);
-    expect(view.texto).toBe(puestoText(3, 12));
-    expect(view.tablero).toEqual(TOP_NUEVOS.map((row, index) => [...row, index === 2]));
+    expect(view.position).toBe(3);
+    expect(view.text).toBe(rankText(3, 12));
+    expect(view.board).toEqual(TOP_NEW.map((row, index) => [...row, index === 2]));
   });
 
   it("quien quedó fuera del top 10 conserva su puesto y no aparece en la lista", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.nuevos[11] ?? "", { tablero: "nuevos" }));
+    const view = shown(await render(cast.newcomers[11] ?? "", { tablero: "nuevos" }));
 
-    expect(view.puesto).toBe(12);
-    expect(view.texto).toBe(puestoText(12, 12));
-    expect(view.tablero).toEqual(TOP_NUEVOS.map((row) => [...row, false]));
+    expect(view.position).toBe(12);
+    expect(view.text).toBe(rankText(12, 12));
+    expect(view.board).toEqual(TOP_NEW.map((row) => [...row, false]));
   });
 
   it("una veterana en el tablero de nuevos ve su puesto entre veteranos y el top 10 de nuevos", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.veteranas[1] ?? ""));
+    const view = shown(await render(cast.veterans[1] ?? ""));
 
-    expect(view.puesto).toBe(2);
-    expect(view.texto).toBe(puestoText(2, 2));
-    expect(view.tablero).toEqual(TOP_NUEVOS.map((row) => [...row, false]));
+    expect(view.position).toBe(2);
+    expect(view.text).toBe(rankText(2, 2));
+    expect(view.board).toEqual(TOP_NEW.map((row) => [...row, false]));
   });
 
   it("una veterana en su tablero ve solo a quienes suman puntos, con su fila marcada", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.veteranas[0] ?? "", { tablero: "veteranos" }));
+    const view = shown(await render(cast.veterans[0] ?? "", { tablero: "veteranos" }));
 
-    expect(view.puesto).toBe(1);
-    expect(view.tablero).toEqual([
+    expect(view.position).toBe(1);
+    expect(view.board).toEqual([
       [1, "Veterana A", "80", true],
       [2, "Veterana B", "20", false],
     ]);
@@ -253,36 +265,40 @@ describe("GH Points: lo que la vista muestra", () => {
   it("quien no suma puntos no tiene puesto y ve el tablero de los demás", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.sinPuntos));
+    const view = shown(await render(cast.withoutPoints));
 
-    expect(view.puesto).toBe("");
-    expect(view.texto).toBe(t("T-541"));
-    expect(view.tablero).toEqual(TOP_NUEVOS.map((row) => [...row, false]));
+    expect(view.position).toBe("");
+    expect(view.text).toBe(t("T-541"));
+    expect(view.board).toEqual(TOP_NEW.map((row) => [...row, false]));
   });
 
   it("en el tablero de comités el puesto propio sigue saliendo", async () => {
     const cast = await seedBoards();
 
-    const view = shown(await render(cast.nuevos[0] ?? "", { tablero: "comites" }));
+    const view = shown(await render(cast.newcomers[0] ?? "", { tablero: "comites" }));
 
-    expect(view.puesto).toBe(1);
-    expect(view.tablero).toEqual([]);
+    expect(view.position).toBe(1);
+    expect(view.board).toEqual([]);
   });
 
   it("el diálogo recibe los logros vivos sin ver, del más viejo al más nuevo y con su booster", async () => {
     const cast = await seedBoards();
     await enableGamification();
-    const expected = await seedUnseen(cast.nuevos[0] ?? "", cast.nuevos[1] ?? "", cast.termId);
+    const expected = await seedUnseen(
+      cast.newcomers[0] ?? "",
+      cast.newcomers[1] ?? "",
+      cast.termId,
+    );
 
-    expect(shown(await render(cast.nuevos[0] ?? "")).sinVer).toEqual(expected);
-    expect(shown(await render(cast.sinPuntos)).sinVer).toEqual([]);
+    expect(shown(await render(cast.newcomers[0] ?? "")).unseen).toEqual(expected);
+    expect(shown(await render(cast.withoutPoints)).unseen).toEqual([]);
   });
 
   it("con la gamificación apagada el diálogo no recibe nada", async () => {
     const cast = await seedBoards();
-    await seedUnseen(cast.nuevos[0] ?? "", cast.nuevos[1] ?? "", cast.termId);
+    await seedUnseen(cast.newcomers[0] ?? "", cast.newcomers[1] ?? "", cast.termId);
 
-    expect(shown(await render(cast.nuevos[0] ?? "")).sinVer).toEqual([]);
+    expect(shown(await render(cast.newcomers[0] ?? "")).unseen).toEqual([]);
   });
 });
 
@@ -302,10 +318,10 @@ describe("GH Points: cuánto lee la vista (DT-224)", () => {
   it("con el tablero propio lee a los activos una vez y suma el tablero una vez", async () => {
     const cast = await seedBoards();
 
-    const { result, queries } = await countQueries(() => render(cast.nuevos[2] ?? ""));
+    const { result, queries } = await countQueries(() => render(cast.newcomers[2] ?? ""));
 
-    expect(shown(result).puesto).toBe(3);
-    expect(shown(result).tablero).toHaveLength(10);
+    expect(shown(result).position).toBe(3);
+    expect(shown(result).board).toHaveLength(10);
     expect(activeMemberReads(queries)).toBe(1);
     expect(boardTotals(queries)).toBe(1);
   });
@@ -313,10 +329,10 @@ describe("GH Points: cuánto lee la vista (DT-224)", () => {
   it("con el tablero ajeno lee a los activos una vez y suma cada tablero una vez", async () => {
     const cast = await seedBoards();
 
-    const { result, queries } = await countQueries(() => render(cast.veteranas[1] ?? ""));
+    const { result, queries } = await countQueries(() => render(cast.veterans[1] ?? ""));
 
-    expect(shown(result).puesto).toBe(2);
-    expect(shown(result).tablero).toHaveLength(10);
+    expect(shown(result).position).toBe(2);
+    expect(shown(result).board).toHaveLength(10);
     expect(activeMemberReads(queries)).toBe(1);
     expect(boardTotals(queries)).toBe(2);
   });
@@ -324,11 +340,15 @@ describe("GH Points: cuánto lee la vista (DT-224)", () => {
   it("para el diálogo de insignias trae solo los logros sin ver, no la colección ni la historia que la sostiene", async () => {
     const cast = await seedBoards();
     await enableGamification();
-    const expected = await seedUnseen(cast.nuevos[0] ?? "", cast.nuevos[1] ?? "", cast.termId);
+    const expected = await seedUnseen(
+      cast.newcomers[0] ?? "",
+      cast.newcomers[1] ?? "",
+      cast.termId,
+    );
 
-    const { result, queries } = await countQueries(() => render(cast.nuevos[0] ?? ""));
+    const { result, queries } = await countQueries(() => render(cast.newcomers[0] ?? ""));
 
-    expect(shown(result).sinVer).toEqual(expected);
+    expect(shown(result).unseen).toEqual(expected);
     const achievementReads = queries.filter((query) => query.text.includes('from "achievement"'));
     expect(achievementReads.map((query) => query.rows)).toEqual([expected.length]);
     expect(reads(queries, 'from "wordle_game"')).toBe(0);
@@ -336,15 +356,15 @@ describe("GH Points: cuánto lee la vista (DT-224)", () => {
   });
   it("cada vista lee de nuevo: un ajuste entre una y otra cambia el puesto", async () => {
     const cast = await seedBoards();
-    const personId = cast.nuevos[2] ?? "";
-    expect(shown(await render(personId)).puesto).toBe(3);
+    const personId = cast.newcomers[2] ?? "";
+    expect(shown(await render(personId)).position).toBe(3);
 
     await adjustPointsAs(
-      { personId: cast.veteranas[0] ?? "", ip: null },
+      { personId: cast.veterans[0] ?? "", ip: null },
       { personId, termId: cast.termId, points: 100, reason: "bono de prueba" },
     );
 
-    expect(shown(await render(personId)).puesto).toBe(1);
+    expect(shown(await render(personId)).position).toBe(1);
   });
 });
 

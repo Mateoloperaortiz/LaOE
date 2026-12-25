@@ -1,0 +1,85 @@
+"use server";
+
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAreaContext } from "@/app/_authz/admin-area";
+import { attempt } from "@/app/_lib/action";
+import type { CommandActor } from "@/app/_lib/actor";
+import { formBoardDecision } from "@/app/_lib/board-decision";
+import { formRecordId, formText } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
+import { decideCreativeAs } from "@/modules/comms";
+import {
+  changeEventApprovalRiskAs,
+  decideBudgetApprovalAs,
+  decideContractAs,
+  decideEventApprovalAs,
+  RISK_LEVELS,
+  returnEventApprovalAs,
+  revokePurchaseAs,
+} from "@/modules/finance";
+import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
+import { t } from "@/shared/copy";
+import { APPROVAL_KINDS, type ApprovalKind, approvalHref } from "../_kit/approval-kinds";
+
+// El dominio comprueba que quien decide tenga el cargo (ADR-195); la acción solo lee el formulario
+// y vuelve con el aval abierto.
+
+const PAGE = "/admin/avales";
+
+async function run(
+  formData: FormData,
+  kind: ApprovalKind,
+  work: (actor: CommandActor, id: string) => Promise<unknown>,
+): Promise<void> {
+  const actor = await requireAreaContext(PAGE);
+  const id = formRecordId(formData, "avalId", PAGE);
+  const open = approvalHref(kind, id);
+  await attempt(open, () => work(actor, id), t("T-260"));
+  revalidatePath("/admin", "layout");
+  redirect(withQuery(open, { guardado: "1" }));
+}
+
+const DECIDE = {
+  EVENT: decideEventApprovalAs,
+  SANCTION: decideSanctionAs,
+  CANDIDACY: decideCandidacyAs,
+  TRANSFER: decideBudgetApprovalAs,
+  EXTRAORDINARY: decideBudgetApprovalAs,
+  PURCHASE: decideBudgetApprovalAs,
+  CONTRACT: decideContractAs,
+  CREATIVE: decideCreativeAs,
+  ORDINARY: decideBudgetApprovalAs,
+};
+
+export async function decideApprovalAction(formData: FormData): Promise<void> {
+  const kind = APPROVAL_KINDS.find((value) => value === formText(formData, "tipo"));
+  if (!kind) {
+    await requireAreaContext(PAGE);
+    redirect(PAGE);
+  }
+  await run(formData, kind, (actor, id) => DECIDE[kind](actor, id, formBoardDecision(formData)));
+}
+
+export async function revokePurchaseAction(formData: FormData): Promise<void> {
+  await run(formData, "PURCHASE", (actor, id) =>
+    revokePurchaseAs(actor, id, { note: formText(formData, "note") }),
+  );
+}
+
+export async function returnEventApprovalAction(formData: FormData): Promise<void> {
+  await run(formData, "EVENT", (actor, id) =>
+    returnEventApprovalAs(actor, id, { note: formText(formData, "note") }),
+  );
+}
+
+export async function changeEventApprovalRiskAction(formData: FormData): Promise<void> {
+  await run(formData, "EVENT", (actor, id) =>
+    changeEventApprovalRiskAs(actor, id, {
+      riskLevel: z.enum(RISK_LEVELS).parse(formText(formData, "riskLevel")),
+      note: formText(formData, "note"),
+    }),
+  );
+}

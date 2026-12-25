@@ -1,0 +1,102 @@
+import { notFound } from "next/navigation";
+import { requireStepUp } from "@/app/_lib/actor";
+import type { SearchParams } from "@/app/_lib/search";
+import type { Actor } from "@/modules/identity";
+import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
+import { type RowAction, resolveFields } from "@/shared/admin-kit/types";
+import { t, tList } from "@/shared/copy";
+import { uniqueIds } from "@/shared/lib/unique-ids";
+import { AppLink as Link } from "@/shared/ui/AppLink";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { batchRowAction, saveResourceAction } from "./actions";
+import { BATCH_LIMIT, type ListView, rowName } from "./list-view";
+
+// Los paneles del listado. Son funciones y no componentes: el 404 y el paso de seguridad se
+// resuelven antes de que la página empiece a responder.
+
+function selectedIds(ids: SearchParams[string]): string[] {
+  const all = (Array.isArray(ids) ? ids : [ids ?? ""]).flatMap((item) => item.split(","));
+  return uniqueIds(all).slice(0, BATCH_LIMIT);
+}
+
+/** La vista previa de un lote: qué filas entran y a cuáles no les aplica la acción. */
+export async function batchPanel(
+  { resource, href }: ListView,
+  action: RowAction<{ id: string }>,
+  ids: SearchParams[string],
+) {
+  const found = (await Promise.all(selectedIds(ids).map((id) => resource.get(id)))).filter(
+    (row) => row !== null,
+  );
+  const applies = found.filter((row) => action.applies?.(row) ?? true);
+  const [confirm, cancel, notApplicable] = tList("T-4940");
+  return (
+    <ResourcePanel
+      key={`${resource.key}:lote`}
+      title={t("T-4938", { acción: action.label })}
+      closeHref={href}
+    >
+      <div className="flex flex-col gap-4">
+        <p className="font-semibold">{t("T-4939", { n: applies.length, total: found.length })}</p>
+        <ul className="m-0 flex max-h-80 list-none flex-col gap-1 overflow-y-auto p-0 text-sm">
+          {found.map((row) => (
+            <li key={row.id} className="flex justify-between gap-3">
+              <span>{rowName(resource, row)}</span>
+              {applies.includes(row) ? null : (
+                <span className="text-tinta-secundaria">{notApplicable}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form action={batchRowAction} className="flex flex-wrap gap-2">
+          <HiddenFields
+            values={{ __resource: resource.key, __action: action.key, __returnTo: href }}
+          />
+          {applies.map((row) => (
+            <input key={row.id} type="hidden" name="ids" value={row.id} />
+          ))}
+          <button type="submit" disabled={applies.length === 0} className="boton-primario">
+            {confirm}
+          </button>
+          <Link href={href} className="boton-secundario">
+            {cancel}
+          </Link>
+        </form>
+      </div>
+    </ResourcePanel>
+  );
+}
+
+/** El alta (sin `editId`) o la edición de un registro. */
+export async function formPanel(
+  { resource, basePath, params, href }: ListView,
+  actor: Actor,
+  editId: string | null,
+  fixedFilters: Record<string, string>,
+) {
+  const row = editId ? await resource.get(editId) : null;
+  if (editId && !row) notFound();
+  if (resource.stepUp) {
+    const open = editId ? { editar: editId } : { nuevo: "1" };
+    requireStepUp(actor, buildHref(basePath, { ...params, ...open }));
+  }
+  const fields = await resolveFields(resource);
+  return (
+    <ResourcePanel
+      key={`${resource.key}:${editId ?? "new"}`}
+      title={`${editId ? t("T-252") : t("T-251")} · ${resource.names.singular}`}
+      closeHref={href}
+    >
+      <ResourceForm
+        resourceKey={resource.key}
+        id={row ? row.id : null}
+        returnTo={href}
+        fields={fields}
+        initialValues={row ? resource.toFormValues(row) : fixedFilters}
+        action={saveResourceAction}
+        cancelHref={href}
+        labels={{ save: t("T-253"), cancel: t("T-254") }}
+      />
+    </ResourcePanel>
+  );
+}

@@ -1,0 +1,101 @@
+"use client";
+
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
+import { XIcon } from "@/shared/ui/icons/XIcon";
+import { isTextEntry } from "@/shared/ui/list-navigation";
+import { useCloseTo, useModalPanel, useWideLayout } from "@/shared/ui/use-overlay";
+
+// Detalle de la vista dividida (ADR-159): desde 1280 px, un panel junto a la lista; por debajo, un
+// diálogo. La URL lleva el registro abierto y cerrar vuelve a `closeHref`. Esc no cierra mientras
+// se escribe, para no perder lo escrito. El panel no es modal y deja el foco en la lista, para
+// seguir con J, K y Enter; el diálogo sí, y lo lleva a su título.
+
+const CLOSE_BUTTON =
+  "flex size-10 shrink-0 items-center justify-center rounded-control bg-relleno text-tinta-secundaria hover:text-titulo disabled:opacity-60";
+
+export function DetailPanel({
+  title,
+  eyebrow,
+  closeHref,
+  closeLabel,
+  children,
+}: {
+  title: string;
+  /** Una línea corta arriba del título: el tipo de registro. */
+  eyebrow?: ReactNode;
+  closeHref: string;
+  closeLabel: string;
+  children: ReactNode;
+}) {
+  const wide = useWideLayout();
+  const root = useRef<HTMLElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const { close, closing } = useCloseTo(closeHref, wide ? root : dialog);
+  useModalPanel(dialog, heading, !wide);
+
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && isTextEntry(active)) return;
+    if (active?.closest("dialog[open]")) return;
+    event.preventDefault();
+    close();
+  });
+  useEffect(() => {
+    if (!wide) return;
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [wide]);
+
+  const header = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        {eyebrow ? <div className="text-secundario text-tinta-secundaria">{eyebrow}</div> : null}
+        <h2 ref={heading} id={titleId} tabIndex={-1} className="titulo-seccion outline-none">
+          {title}
+        </h2>
+      </div>
+      <button
+        type="button"
+        onClick={close}
+        disabled={closing}
+        aria-label={closeLabel}
+        className={CLOSE_BUTTON}
+      >
+        <XIcon size={16} />
+      </button>
+    </div>
+  );
+
+  if (wide) {
+    return (
+      <section
+        ref={root}
+        aria-labelledby={titleId}
+        className="sticky top-4 flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-4 overflow-y-auto rounded-tarjeta border border-superficie-borde bg-superficie p-5 text-tinta sombra-flota"
+      >
+        {header}
+        {children}
+      </section>
+    );
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      className="fixed inset-y-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 border-l border-superficie-borde bg-superficie p-0 text-tinta backdrop:bg-oe-navy/40 sm:max-w-[32rem]"
+    >
+      <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-5">
+        {header}
+        {children}
+      </div>
+    </dialog>
+  );
+}

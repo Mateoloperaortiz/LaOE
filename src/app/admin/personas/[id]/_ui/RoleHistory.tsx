@@ -1,0 +1,60 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import type { CurrentCommittees, Person360, RoleHistoryEntry } from "@/modules/people";
+import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
+import { AdminBlock } from "@/shared/admin-kit/AdminFields";
+import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { removeAppointmentAction } from "../actions";
+import { PanelLink } from "./PanelLink";
+import { personHref, roleHistoryOf } from "./person";
+
+export function RoleHistory({
+  data,
+  currentCommittees,
+}: {
+  data: Person360;
+  currentCommittees: CurrentCommittees;
+}) {
+  const { current, past, upcoming } = roleHistoryOf(data, currentCommittees);
+  const [add, remove] = tList("T-447");
+  const actions = (entry: RoleHistoryEntry) =>
+    entry.appointmentId ? (
+      <RecordForm
+        action={removeAppointmentAction}
+        hidden={{ personId: data.person.id, appointmentId: entry.appointmentId }}
+      >
+        <SubmitButton
+          className="boton-secundario"
+          aria-label={`${remove}: ${entry.label} · ${entry.scope} · ${entry.termCode}`}
+        >
+          {remove}
+        </SubmitButton>
+      </RecordForm>
+    ) : null;
+  return (
+    <>
+      <AdminBlock title={t("T-374")}>
+        <PanelLink href={personHref(data.person.id, "membresia", { accion: "cargo" })}>
+          {add}
+        </PanelLink>
+        {current.length ? (
+          <RoleHistoryList entries={current} actions={actions} />
+        ) : (
+          <p className="text-sm text-tinta-suave">{t("T-2396")}</p>
+        )}
+      </AdminBlock>
+      {upcoming.length ? (
+        <AdminBlock title={t("T-2397")}>
+          <RoleHistoryList entries={upcoming} actions={actions} />
+        </AdminBlock>
+      ) : null}
+      <AdminBlock title={tList("T-443")[2]}>
+        {past.length ? (
+          <RoleHistoryList entries={past} actions={actions} />
+        ) : (
+          <p className="text-sm text-tinta-suave">{t("T-2400")}</p>
+        )}
+      </AdminBlock>
+    </>
+  );
+}

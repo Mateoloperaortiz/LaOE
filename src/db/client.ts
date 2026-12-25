@@ -5,11 +5,9 @@ import { getEnv } from "@/env";
 import { markConnectionFailure, printableError } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 
-// Next imprime con `console.error` el error que una action o una ruta dejan escapar, y lo hace
-// antes de avisarle a `onRequestError` (ADR-120 regla 12). Un error de consulta impreso así trae sus
-// valores tres veces: en el mensaje, en `params` y en el `detail` de su causa. Con esto, quien lo
-// imprima, Next o cualquier `console.error`, escribe en su lugar la copia que se puede escribir. El
-// error no cambia: el serializador del registro sigue leyendo sus `params` para recortarlos.
+// Next imprime con `console.error` el error que una action o una ruta dejan escapar, antes de
+// avisarle a `onRequestError`, y uno de consulta trae sus valores. Con esto se imprime la copia
+// recortada (ADR-120); el error no cambia.
 Object.defineProperty(DrizzleQueryError.prototype, Symbol.for("nodejs.util.inspect.custom"), {
   configurable: true,
   writable: true,
@@ -24,12 +22,11 @@ Object.defineProperty(DrizzleQueryError.prototype, Symbol.for("nodejs.util.inspe
 });
 
 /**
- * Lo que va al registro de una conexión que falló: qué pasó y el código de PostgreSQL, si lo trae.
- * Nunca el error entero, que puede traer la consulta, sus valores o dónde iba (`detail`, `where`,
- * `internalQuery`).
+ * Lo que va al registro de una conexión que falló. Nunca el error entero: puede traer la consulta,
+ * sus valores o dónde iba.
  */
 function connectionFailure(error: Error): { name: string; code: string | null; message: string } {
-  const code = (error as { code?: unknown }).code;
+  const code = "code" in error ? error.code : null;
   return { name: error.name, code: typeof code === "string" ? code : null, message: error.message };
 }
 
@@ -40,11 +37,9 @@ type ConnectCallback = (
 ) => void;
 
 /**
- * El pool de la casa. Todo fallo al abrir o prestar una conexión sale de él marcado con a dónde iba
- * (ADR-123 regla 16): solo acá se sabe que el error es de una conexión y contra qué host, y con esa
- * marca el registro le quita el host configurado, vaya o no entre comillas. `pool.query` y Drizzle
- * piden la conexión por `connect`, con callback o con promesa, así que basta redefinirlo. El error
- * es el mismo: quien lo recibe lo sigue leyendo igual.
+ * El pool de la casa. Marca todo fallo al abrir o prestar una conexión con a dónde iba (ADR-123),
+ * para que el registro le quite ese host. `pool.query` y Drizzle piden la conexión por `connect`,
+ * con callback o con promesa, así que basta redefinirlo.
  */
 class MarkingPool extends Pool {
   private readonly connectionString: string;
@@ -79,7 +74,6 @@ function createDb() {
   const pool = new MarkingPool({
     connectionString: env.DATABASE_URL,
     max: 10,
-    // ADR-079: pedir una conexión, una sentencia y una transacción abierta tienen límite.
     connectionTimeoutMillis: env.DB_CONNECTION_TIMEOUT_MS,
     statement_timeout: env.DB_STATEMENT_TIMEOUT_MS,
     idle_in_transaction_session_timeout: env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
@@ -90,12 +84,10 @@ function createDb() {
   pool.on("error", (error) => {
     logger.error({ err: connectionFailure(error) }, "un cliente inactivo del pool falló");
   });
-  // El de arriba solo cubre a las inactivas: pg-pool le pone su oyente a la conexión que guarda y se
-  // lo quita al prestarla. Si PostgreSQL cierra una prestada con la transacción abierta y sin consulta
-  // en curso (reinicio, failover, `pg_terminate_backend`, el límite de ADR-079 regla 1), su `error`
-  // no tenía quién lo oyera y era una excepción sin atrapar del proceso (ADR-119 regla 13). Este
-  // oyente dura lo que la conexión y solo deja constancia: la operación que la usaba falla con su
-  // propio error en su siguiente consulta, y el pool la retira al devolverla.
+  // El de arriba solo cubre a las inactivas: pg-pool le quita su oyente a la conexión que presta.
+  // Si PostgreSQL cierra una prestada sin consulta en curso, su `error` sin oyente sería una
+  // excepción que tumba el proceso (ADR-119). Este solo deja constancia: la operación falla en su
+  // siguiente consulta.
   pool.on("connect", (client) => {
     client.on("error", (error) => {
       // Inactiva, la oye también pg-pool, que avisa por el `error` del pool: no se registra dos veces.
@@ -118,7 +110,7 @@ export function getDb(): Db {
   return globalRef.__casaDigitalDb;
 }
 
-/** Cierra el pool; solo lo usan scripts y pruebas para que el proceso termine. */
+/** Solo lo usan scripts y pruebas, para que el proceso termine. */
 export async function closeDb(): Promise<void> {
   const db = globalRef.__casaDigitalDb;
   globalRef.__casaDigitalDb = undefined;

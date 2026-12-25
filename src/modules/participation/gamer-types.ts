@@ -12,7 +12,8 @@ export interface GamerCredit extends GamerParticipation {
   points: number;
 }
 
-export type GamerRankingMetric = "POINTS" | "PARTICIPATIONS";
+export const GAMER_RANKING_METRICS = ["POINTS", "PARTICIPATIONS"] as const;
+export type GamerRankingMetric = (typeof GAMER_RANKING_METRICS)[number];
 
 export interface GamerStanding {
   personId: string;

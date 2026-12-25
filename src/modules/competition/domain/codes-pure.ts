@@ -1,12 +1,12 @@
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
+import { sha256Hex } from "@/shared/lib/sha256";
 
-// Código de equipo sin I/O (ADR-089 regla 3, ADR-091 regla 3): ocho caracteres Crockford base32,
-// que se muestran en claro una sola vez para la tarjeta del capitán. La casa guarda solo el hash con
-// secreto, y un operador lo pide para actuar en nombre del equipo.
+// El código se muestra en claro una sola vez, para la tarjeta del capitán; la casa guarda solo el
+// hash con secreto. Un operador lo pide para actuar en nombre del equipo (ADR-089, ADR-091).
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const TEAM_CODE_LENGTH = 8;
-export const TEAM_CODE_MAX_FAILURES = 5;
+const TEAM_CODE_MAX_FAILURES = 5;
 export const TEAM_CODE_LOCK_MS = 15 * 60_000;
 
 export function generateTeamCode(): string {
@@ -23,13 +23,12 @@ export function normalizeTeamCode(raw: string): string | null {
   return code;
 }
 
-/** Para imprimir: ABCD-EFGH. */
 export function formatTeamCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
 export function hashTeamCode(secret: string, teamId: string, code: string): string {
-  return createHash("sha256").update(`competition-team:${secret}:${teamId}:${code}`).digest("hex");
+  return sha256Hex(`competition-team:${secret}:${teamId}:${code}`);
 }
 
 export function teamCodeMatches(
@@ -45,7 +44,6 @@ export function teamCodeMatches(
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-/** Tras cinco fallos seguidos, el código queda bloqueado 15 minutos. */
 export function lockAfterFailure(failures: number, now: Date): Date | null {
   return failures >= TEAM_CODE_MAX_FAILURES ? new Date(now.getTime() + TEAM_CODE_LOCK_MS) : null;
 }

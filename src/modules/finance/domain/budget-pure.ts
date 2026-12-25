@@ -1,33 +1,37 @@
-// Presupuesto del comité sin I/O (ADR-059, ADR-060 regla 12): disponible por rubro, totales, sanción
-// por presentación tardía y la clave del mes de un gasto.
+import { roundToHundredths, sumToHundredths } from "@/shared/lib/round";
+import type { budgetApproval } from "../schema";
 
-export const BUDGET_KINDS = ["ORDINARY", "EXTRAORDINARY"] as const;
-
-export const BUDGET_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
-
-export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+// Lo comprometido por las compras aprobadas sin pago descuenta el disponible (ADR-207).
 
 export const APPROVERS = ["STUDENT_DEVELOPMENT", "VP_FINANCE"] as const;
 
 /** No presentar el presupuesto a tiempo sin aplazamiento descuenta el 10 % (Regl. art. 67). */
 export const LATE_BUDGET_SANCTION_PERCENT = 10;
 
-export interface LineLike {
+interface LineLike {
   id: string;
   name: string;
   assigned: number;
   sortOrder: number;
 }
 
-export interface ExpenseLike {
+/** Lo que un rubro gasta, o lo que le aparta una compra aprobada. */
+interface LineAmount {
   lineId: string;
   amount: number;
 }
 
-export interface TransferLike {
+interface TransferLike {
   fromLineId: string;
   toLineId: string;
   amount: number;
+}
+
+export interface BudgetMovements {
+  lines: readonly LineLike[];
+  expenses: readonly LineAmount[];
+  transfers: readonly TransferLike[];
+  committed: readonly LineAmount[];
 }
 
 export interface LineSummary {
@@ -38,46 +42,63 @@ export interface LineSummary {
   spent: number;
   transferredIn: number;
   transferredOut: number;
+  /** Lo apartado por las compras aprobadas que todavía no se pagan. */
+  committed: number;
   available: number;
 }
 
 export interface BudgetTotals {
   assigned: number;
   spent: number;
+  committed: number;
   available: number;
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+/**
+ * Lo que apartan las compras: las aprobadas, sin pago y sin anular. La pendiente no aparta, igual
+ * que la reasignación pendiente (ADR-199).
+ */
+export function committedOf(
+  rows: readonly Pick<
+    typeof budgetApproval.$inferSelect,
+    "status" | "expenseId" | "cancellation" | "proposal"
+  >[],
+): LineAmount[] {
+  return rows.flatMap((row) =>
+    row.status === "APPROVED" &&
+    row.expenseId === null &&
+    row.cancellation === null &&
+    row.proposal.kind === "PURCHASE"
+      ? [{ lineId: row.proposal.lineId, amount: row.proposal.amount }]
+      : [],
+  );
+}
+
+function totalAmount(rows: readonly { amount: number }[]): number {
+  return sumToHundredths(rows.map((row) => row.amount));
 }
 
 /** Lo asignado tras la sanción por presentación tardía (Regl. art. 67), a dos decimales. */
 export function sanctioned(assigned: number, percent: number): number {
-  return round2(assigned * (1 - Math.min(Math.max(percent, 0), 100) / 100));
+  return roundToHundredths(assigned * (1 - Math.min(Math.max(percent, 0), 100) / 100));
 }
 
-/** Disponible = asignado + traslados recibidos − traslados salientes − gastos (ADR-059 regla 3). */
+/**
+ * Disponible = asignado + traslados recibidos − traslados salientes − gastos − comprometido
+ * (ADR-059, con lo comprometido de ADR-207). Una solicitud pendiente no aparta nada.
+ */
 export function summarizeLines(
-  lines: readonly LineLike[],
-  expenses: readonly ExpenseLike[],
-  transfers: readonly TransferLike[],
-  sanctionPercent = 0,
+  { lines, expenses, transfers, committed }: BudgetMovements,
+  sanctionPercent: number,
 ): LineSummary[] {
   return [...lines]
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "es"))
     .map((line) => {
       const assigned = sanctioned(line.assigned, sanctionPercent);
-      const spent = round2(
-        expenses.filter((item) => item.lineId === line.id).reduce((sum, i) => sum + i.amount, 0),
-      );
-      const transferredIn = round2(
-        transfers.filter((item) => item.toLineId === line.id).reduce((sum, i) => sum + i.amount, 0),
-      );
-      const transferredOut = round2(
-        transfers
-          .filter((item) => item.fromLineId === line.id)
-          .reduce((sum, i) => sum + i.amount, 0),
-      );
+      const spent = totalAmount(expenses.filter((item) => item.lineId === line.id));
+      const transferredIn = totalAmount(transfers.filter((item) => item.toLineId === line.id));
+      const transferredOut = totalAmount(transfers.filter((item) => item.fromLineId === line.id));
+      const reserved = totalAmount(committed.filter((item) => item.lineId === line.id));
       return {
         id: line.id,
         name: line.name,
@@ -85,29 +106,28 @@ export function summarizeLines(
         spent,
         transferredIn,
         transferredOut,
-        available: round2(assigned + transferredIn - transferredOut - spent),
+        committed: reserved,
+        available: roundToHundredths(assigned + transferredIn - transferredOut - spent - reserved),
       };
     });
 }
 
 export function availableOf(
   lineId: string,
-  lines: readonly LineLike[],
-  expenses: readonly ExpenseLike[],
-  transfers: readonly TransferLike[],
-  sanctionPercent = 0,
+  movements: BudgetMovements,
+  sanctionPercent: number,
 ): number {
   return (
-    summarizeLines(lines, expenses, transfers, sanctionPercent).find((l) => l.id === lineId)
-      ?.available ?? 0
+    summarizeLines(movements, sanctionPercent).find((line) => line.id === lineId)?.available ?? 0
   );
 }
 
 export function totalsOf(summaries: readonly LineSummary[]): BudgetTotals {
   return {
-    assigned: round2(summaries.reduce((sum, line) => sum + line.assigned, 0)),
-    spent: round2(summaries.reduce((sum, line) => sum + line.spent, 0)),
-    available: round2(summaries.reduce((sum, line) => sum + line.available, 0)),
+    assigned: sumToHundredths(summaries.map((line) => line.assigned)),
+    spent: sumToHundredths(summaries.map((line) => line.spent)),
+    committed: sumToHundredths(summaries.map((line) => line.committed)),
+    available: sumToHundredths(summaries.map((line) => line.available)),
   };
 }
 
@@ -117,7 +137,7 @@ export function monthKey(dateKey: string): string {
 }
 
 /** Un presupuesto se abre con las dos aprobaciones y al menos un rubro (Regl. art. 51 par. 1). */
-export function canOpen(budget: {
+export function openingBlocker(budget: {
   studentDevelopmentApprovedOn: string | null;
   vpFinanceApprovedOn: string | null;
   lines: number;

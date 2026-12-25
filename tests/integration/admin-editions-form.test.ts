@@ -1,20 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getResource } from "@/app/admin/_kit/registry";
 import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedCommittee } from "../factories";
 import { truncateAll } from "./db";
 
-// El formulario de ediciones tal como lo arma el registro del admin, que es el que usan la pantalla
-// de ediciones y la action de guardar. `events` no importa `people` (ADR-110): las opciones de comité
-// las pone el registro.
-
-// El barrel del admin kit trae componentes con `next/font`, que no carga fuera de Next; de él los
-// recursos solo usan el separador de las listas, que vive en `types` (DT-384).
-vi.mock("@/shared/admin-kit", async () => {
-  const { MULTI_SEPARATOR } = await import("@/shared/admin-kit/types");
-  return { MULTI_SEPARATOR };
-});
+// El formulario tal como lo arma el registro del admin: `events` no importa `people` (ADR-110) y
+// las opciones de comité las pone el registro.
 
 describe("formulario de ediciones del admin", () => {
   beforeEach(() => truncateAll());

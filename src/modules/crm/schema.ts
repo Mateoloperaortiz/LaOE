@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -12,8 +13,11 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, timestampTz, updatedAt } from "@/db/columns";
-import { announcement } from "@/modules/content/schema";
+import { publicationStatus } from "@/db/enums";
+import { creativeApproval } from "@/modules/comms/schema";
+import { announcement, mediaAsset } from "@/modules/content/schema";
 import { eventEdition } from "@/modules/events/schema";
+import { financeContract } from "@/modules/finance/schema";
 import { form, formSubmission } from "@/modules/forms/schema";
 import { occasion } from "@/modules/participation/schema";
 import { committee, person, tag } from "@/modules/people/schema";
@@ -32,7 +36,7 @@ export const organizationKind = pgEnum("organization_kind", [
   "OTHER",
 ]);
 export const pipelineKind = pgEnum("pipeline_kind", ["ADMISSION", "SPONSORSHIP", "CUSTOM"]);
-// EXCUSE: excusa válida sobre una ocasión (ADR-060 regla 5).
+// EXCUSE: excusa válida sobre una ocasión (ADR-060).
 export const requestKind = pgEnum("request_kind", ["LEAVE", "RESIGNATION", "TRANSFER", "EXCUSE"]);
 export const requestStatus = pgEnum("request_status", [
   "PENDING",
@@ -49,7 +53,6 @@ export const callEntryStatus = pgEnum("call_entry_status", [
   "REJECTED",
 ]);
 
-/** Tipos de interacción: fase 2, PARTICIPATION (fase 3), PERMANENCE (fase 4) y FORM, PIPELINE, REQUEST y CALL (fase 5). */
 export type InteractionKind =
   | "NOTE"
   | "IMPORTED"
@@ -67,7 +70,8 @@ export type InteractionKind =
   | "CALL"
   | "OTHER";
 
-// Organización (ADR-037): empresa, unidad de EAFIT, grupo estudiantil u otra; sus contactos son personas EXTERNAL.
+// Organización: empresa, unidad de EAFIT, grupo estudiantil u otra; sus contactos son personas
+// EXTERNAL.
 export const organization = pgTable(
   "organization",
   {
@@ -189,7 +193,6 @@ export const card = pgTable(
 );
 
 // Automáticas inmutables (escritas por el handler crm.timeline con refType = 'outbox'); notas editables por su autor.
-// Desde la fase 5 el sujeto puede ser una organización.
 export const interaction = pgTable(
   "interaction",
   {
@@ -224,7 +227,6 @@ export const task = pgTable(
   {
     id: id(),
     title: text().notNull(),
-    // GENERAL, DELETION_REQUEST, REQUEST, COMMITTEE_REMOVAL, LEAVE_EXPIRED
     kind: text().notNull().default("GENERAL"),
     assigneeId: text().references(() => person.id, { onDelete: "set null" }),
     dueAt: timestampTz(),
@@ -233,9 +235,9 @@ export const task = pgTable(
     organizationId: text().references(() => organization.id, { onDelete: "cascade" }),
     cardId: text().references(() => card.id, { onDelete: "set null" }),
     /**
-     * El motivo y el sujeto de una tarea que abrió el sistema (ADR-115 regla 9), por ejemplo
+     * El motivo y el sujeto de una tarea que abrió el sistema (ADR-115), por ejemplo
      * `LEAVE_EXPIRED:person:<id>`: hay una sola abierta por clave. Nula en las creadas a mano y en
-     * las anteriores a la regla. Todavía sin índice único (DT-123).
+     * las anteriores a la regla. Sin índice único: la cuida el candado de `openTaskForReason`.
      */
     reasonKey: text(),
     createdById: text().references(() => person.id, { onDelete: "set null" }),
@@ -252,8 +254,8 @@ export const task = pgTable(
   ],
 );
 
-// Solicitud del miembro (ADR-031, ADR-037): nada cambia hasta que GH la aprueba; aprobar ejecuta el
-// comando de `people` en la misma transacción; una pendiente por persona y tipo.
+// Solicitud del miembro (ADR-031): nada cambia hasta que GH la aprueba; aprobar ejecuta el comando
+// de `people` en la misma transacción; una pendiente por persona y tipo.
 export const request = pgTable(
   "request",
   {
@@ -265,7 +267,7 @@ export const request = pgTable(
     termId: text()
       .notNull()
       .references(() => term.id),
-    /** La ocasión de una excusa (ADR-060 regla 5); nula en los demás tipos. */
+    /** La ocasión de una excusa; nula en los demás tipos. */
     occasionId: text().references(() => occasion.id, { onDelete: "cascade" }),
     payload: jsonb().$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
     status: requestStatus().notNull().default("PENDING"),
@@ -301,7 +303,7 @@ export const request = pgTable(
   ],
 );
 
-// Convocatoria interna a un grupo de trabajo (ADR-031, ADR-037): formulario opcional, cupo, ventana y selección.
+// Convocatoria interna a un grupo de trabajo: formulario opcional, cupo, ventana y selección.
 export const internalCall = pgTable(
   "internal_call",
   {
@@ -356,7 +358,7 @@ export const internalCallEntry = pgTable(
   ],
 );
 
-// Pasos de la primera semana (ADR-031): los pasos viven en AppConfig (onboarding.steps).
+// Pasos de la primera semana: los pasos viven en AppConfig (onboarding.steps).
 export const onboardingProgress = pgTable(
   "onboarding_progress",
   {
@@ -377,7 +379,7 @@ export const onboardingProgress = pgTable(
 
 export const recognitionKind = pgEnum("recognition_kind", ["MEMBER_OF_MONTH", "OTHER", "OE_AWARD"]);
 
-// Reconocimiento (ADR-031, ADR-036): el destacado del mes que nombra el líder desde su tabla de permanencia
+// Reconocimiento (ADR-036): el destacado del mes que nombra el líder desde su tabla de permanencia
 // u otro mérito de ADMIN; con consentimiento de directorio se publica como anuncio del comité.
 export const recognition = pgTable(
   "recognition",
@@ -393,7 +395,7 @@ export const recognition = pgTable(
       .references(() => term.id),
     month: integer(),
     title: text().notNull(),
-    /** Categoría de Premios OE (Regl. art. 72; ADR-060 regla 13); solo en `OE_AWARD`. */
+    /** Categoría de Premios OE (Regl. art. 72; ADR-060); solo en `OE_AWARD`. */
     award: text(),
     announcementId: text().references(() => announcement.id, { onDelete: "set null" }),
     grantedById: text().references(() => person.id, { onDelete: "set null" }),
@@ -412,6 +414,184 @@ export const recognition = pgTable(
     check(
       "recognition_member_of_month_complete",
       sql`${t.kind} <> 'MEMBER_OF_MONTH' or (${t.committeeId} is not null and ${t.month} is not null)`,
+    ),
+  ],
+);
+
+// Trayectoria verificable (ADR-171): lo que la persona eligió publicar de lo que hizo en la OE. Guarda
+// la foto de lo que dice al publicarla; se revoca y se vuelve a publicar con el mismo identificador.
+export const trajectoryCredentialKind = pgEnum("trajectory_credential_kind", [
+  "COMMITTEE",
+  "RECOGNITION",
+]);
+
+export const trajectoryCredential = pgTable(
+  "trajectory_credential",
+  {
+    id: id(),
+    publicId: text().notNull(),
+    personId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    kind: trajectoryCredentialKind().notNull(),
+    sourceId: text().notNull(),
+    title: text().notNull(),
+    termCode: text().notNull(),
+    publishedAt: timestampTz().notNull(),
+    revokedAt: timestampTz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("trajectory_credential_public_id_unique").on(t.publicId),
+    uniqueIndex("trajectory_credential_source_unique").on(t.personId, t.kind, t.sourceId),
+  ],
+);
+
+// Oportunidades de los aliados (ADR-186): una organización le ofrece a la OE una práctica, un empleo, un
+// voluntariado o un evento, para miembros, egresados o los dos. Sin datos personales.
+export const opportunityKind = pgEnum("opportunity_kind", [
+  "INTERNSHIP",
+  "JOB",
+  "VOLUNTEER",
+  "EVENT",
+  "OTHER",
+]);
+export const opportunityAudience = pgEnum("opportunity_audience", ["MEMBERS", "ALUMNI", "BOTH"]);
+
+export const opportunity = pgTable(
+  "opportunity",
+  {
+    id: id(),
+    organizationId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: opportunityKind().notNull().default("OTHER"),
+    audience: opportunityAudience().notNull().default("BOTH"),
+    title: text().notNull(),
+    description: text().notNull().default(""), // Markdown
+    url: text(),
+    closesOn: date(),
+    status: publicationStatus().notNull().default("DRAFT"),
+    createdById: text().references(() => person.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("opportunity_status_closes_idx").on(t.status, t.closesOn),
+    index("opportunity_organization_idx").on(t.organizationId),
+  ],
+);
+
+// El directorio institucional (ADR-197): lo que se publica de cada contacto de una «Unidad EAFIT».
+// Solo datos de trabajo; la foto, de la mediateca y con la autorización de la persona.
+export const institutionalDirectoryEntry = pgTable(
+  "institutional_directory_entry",
+  {
+    contactId: text()
+      .primaryKey()
+      .references(() => organizationContact.id, { onDelete: "cascade" }),
+    functions: text().notNull().default(""),
+    handles: text().notNull().default(""),
+    published: boolean().notNull().default(false),
+    photoAssetId: text().references(() => mediaAsset.id, { onDelete: "set null" }),
+    photoAuthorizedAt: timestampTz(),
+    updatedById: text().references(() => person.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      "institutional_directory_entry_photo_authorized",
+      sql`${t.photoAssetId} is null or ${t.photoAuthorizedAt} is not null`,
+    ),
+  ],
+);
+
+// El compromiso posterior a la firma (ADR-219) conserva su propia historia. Los expedientes
+// de contratos y piezas siguen siendo de Finanzas y Comunicaciones.
+export const BRAND_STATUSES = ["PENDING", "IN_PROGRESS", "DELIVERED", "CONFIRMED"] as const;
+export const BRAND_UPDATES = ["NOTE", "START", "DELIVER", "CONFIRM", "REQUEST_CHANGES"] as const;
+
+export const brandCommitment = pgTable(
+  "brand_commitment",
+  {
+    id: id(),
+    termId: text()
+      .notNull()
+      .references(() => term.id),
+    committeeId: text()
+      .notNull()
+      .references(() => committee.id),
+    brand: text().notNull(),
+    contractId: text().references(() => financeContract.id),
+    agreementRef: text(),
+    signedOn: date({ mode: "string" }).notNull(),
+    title: text().notNull(),
+    channel: text().notNull(),
+    freeRein: boolean().notNull(),
+    requirements: text(),
+    marketingId: text()
+      .notNull()
+      .references(() => person.id),
+    liaisonId: text()
+      .notNull()
+      .references(() => person.id),
+    dueOn: date({ mode: "string" }).notNull(),
+    status: text().$type<(typeof BRAND_STATUSES)[number]>().notNull().default("PENDING"),
+    revision: integer().notNull().default(0),
+    createdById: text()
+      .notNull()
+      .references(() => person.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("brand_commitment_committee_due_idx").on(t.termId, t.committeeId, t.dueOn),
+    check(
+      "brand_commitment_agreement",
+      sql`num_nonnulls(${t.contractId}, nullif(trim(${t.agreementRef}), '')) = 1`,
+    ),
+    check(
+      "brand_commitment_brief",
+      sql`${t.freeRein} = (nullif(trim(${t.requirements}), '') is null)`,
+    ),
+    check("brand_commitment_dates", sql`${t.signedOn} <= ${t.dueOn}`),
+    check(
+      "brand_commitment_status",
+      sql`${t.status} in ('PENDING', 'IN_PROGRESS', 'DELIVERED', 'CONFIRMED')`,
+    ),
+  ],
+);
+
+export const brandCommitmentUpdate = pgTable(
+  "brand_commitment_update",
+  {
+    id: id(),
+    commitmentId: text()
+      .notNull()
+      .references(() => brandCommitment.id),
+    revision: integer().notNull(),
+    kind: text().$type<(typeof BRAND_UPDATES)[number]>().notNull(),
+    body: text().notNull().default(""),
+    evidenceUrl: text(),
+    creativeId: text().references(() => creativeApproval.id),
+    authorId: text()
+      .notNull()
+      .references(() => person.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("brand_commitment_update_history_idx").on(t.commitmentId, t.revision),
+    check(
+      "brand_commitment_update_kind",
+      sql`${t.kind} in ('NOTE', 'START', 'DELIVER', 'CONFIRM', 'REQUEST_CHANGES')`,
+    ),
+    check(
+      "brand_commitment_update_body",
+      sql`${t.kind} not in ('NOTE','REQUEST_CHANGES') or length(trim(${t.body})) > 0`,
+    ),
+    check(
+      "brand_commitment_update_evidence",
+      sql`(${t.kind} = 'DELIVER') = (${t.evidenceUrl} is not null or ${t.creativeId} is not null)`,
     ),
   ],
 );

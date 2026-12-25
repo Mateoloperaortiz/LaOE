@@ -1,21 +1,19 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { getDb } from "@/db/client";
 import { page as contentPage } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
-import { seedCommittee } from "../factories";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
+import { seedCommittee, seedTerm } from "../factories";
+import { expectNoViolations } from "./axe";
+import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
-import { pasarStepUp } from "./stepup";
-
-const CODE = process.env.OTP_FIXED_CODE ?? "123456";
+import { adminPerson } from "./identities";
+import { signInWithCode } from "./sessions";
+import { expireStepUp, passStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-// "Listo cuando" de la fase 2: un miembro importado entra por OTP y ve su ficha.
 test("el asistente importa un roster con step-up y el nuevo miembro entra por OTP", async ({
   page,
 }) => {
@@ -23,7 +21,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   test.setTimeout(120_000);
   await page.goto("/admin/personas/importar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-509")[1]);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.getByLabel(t("T-476")).setInputFiles({
     name: "roster-e2e.csv",
     mimeType: "text/csv",
@@ -44,7 +42,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   await expect(page).toHaveURL(/paso=revision/);
   await expect(page.getByText(t("T-166", { n: 3, m: 0, k: 0 }))).toBeVisible();
   await expect(page.getByRole("cell", { name: "e2e-roster-rosa@eafit.edu.co" })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await expect(page.getByRole("button", { name: tList("T-479")[2] })).toHaveCount(0);
   await page.getByRole("link", { name: t("T-1476") }).click();
@@ -53,15 +51,11 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
     page.getByRole("heading", { level: 2, name: tList("T-1487")[3], exact: true }),
   ).toBeVisible();
 
-  // Aplicar exige un código nuevo: se envejece el OTP del ingreso y se limpia el límite por correo.
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
-  await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
-  await closeDb();
+  // Aplicar exige un step-up reciente.
+  await expireStepUp((await adminPerson()).id);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/admin\/personas\/importar\?job=/);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page.getByText(t("T-487", { n: 3, m: 0 }))).toBeVisible();
@@ -80,11 +74,7 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
   // cierra la sesión del admin: la comparten las demás pruebas de la suite).
   await page.context().clearCookies();
   // ADR-048: la importación no crea autorizaciones, así que Rosa da la suya al entrar. Para eso la
-  // política tiene que estar publicada; se restaura al terminar (el sitemap la espera en borrador).
-  const [politicaPrevia] = await getDb()
-    .select()
-    .from(contentPage)
-    .where(eq(contentPage.slug, "privacidad"));
+  // política tiene que estar publicada.
   await getDb()
     .update(contentPage)
     .set({
@@ -93,39 +83,26 @@ test("el asistente importa un roster con step-up y el nuevo miembro entra por OT
       audience: "PUBLIC",
     })
     .where(eq(contentPage.slug, "privacidad"));
-  try {
-    await page.goto("/ingresar/codigo");
-    await page.getByLabel(t("T-042")).fill("e2e-roster-rosa@eafit.edu.co");
-    await page.getByRole("button", { name: t("T-043") }).click();
-    await page.getByLabel(t("T-238")).fill(CODE);
-    await page.getByRole("button", { name: t("T-046") }).click();
-    await expect(page).toHaveURL(/\/autorizacion$/);
-    await page.getByRole("button", { name: t("T-2087"), exact: true }).click();
-    await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      t("T-060", { "nombre preferido": "Rosa" }),
-    );
-    await page.goto("/app/ajustes#mis-datos");
-    await expect(page.getByText("000123456", { exact: true })).toBeVisible();
-    await expect(page.getByText("000654321", { exact: true })).toBeVisible();
-    await expect(page.getByText("29 de febrero de 2004", { exact: true })).toBeVisible();
-  } finally {
-    if (politicaPrevia) {
-      await getDb()
-        .update(contentPage)
-        .set(politicaPrevia)
-        .where(eq(contentPage.slug, "privacidad"));
-    }
-    await closeDb();
-  }
+  await signInWithCode(page, "e2e-roster-rosa@eafit.edu.co");
+  await expect(page).toHaveURL(/\/autorizacion$/);
+  await page.getByRole("button", { name: t("T-2087"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    t("T-060", { "nombre preferido": "Rosa" }),
+  );
+  await page.goto("/app/ajustes#mis-datos");
+  await expect(page.getByText("000123456", { exact: true })).toBeVisible();
+  await expect(page.getByText("000654321", { exact: true })).toBeVisible();
+  await expect(page.getByText("29 de febrero de 2004", { exact: true })).toBeVisible();
 });
 
 test("la reautenticación conserva una propuesta de líder desmarcada", async ({ page }) => {
   test.setTimeout(90_000);
   const email = "e2e-roster-sin-lider@eafit.edu.co";
   const committeeName = "E2E Roster UI";
+  await seedTerm(E2E_CALENDAR.previous.code);
   await seedCommittee("e2e-roster-ui", committeeName, { publicationStatus: "DRAFT" });
-  const csv = `NOMBRE;APELLIDO;CORREO;COMITES;ENTRADA A LA OE;ESTADO;CARGO\nPrueba;Sin liderazgo;${email};${committeeName};${E2E_TERM.code};Activo;General de ${committeeName}\n`;
+  const csv = `NOMBRE;APELLIDO;CORREO;COMITES;ENTRADA A LA OE;ESTADO;CARGO\nPrueba;Sin liderazgo;${email};${committeeName};${E2E_CALENDAR.previous.code};Activo;General de ${committeeName}\n`;
   await page.goto("/admin/personas/importar");
   await page.getByLabel(t("T-476")).setInputFiles({
     name: "roster-e2e-sin-lider.csv",
@@ -138,15 +115,11 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
   const proposal = page.getByRole("checkbox");
   await expect(proposal).toHaveCount(1);
   await proposal.uncheck();
-  await getDb().execute(
-    sql`update session set otp_verified_at = now() - interval '20 minutes' where person_id = (select id from person where email = ${E2E_EMAIL})`,
-  );
-  await getDb().execute(sql`delete from otp_challenge where email = ${E2E_EMAIL}`);
-  await closeDb();
+  await expireStepUp((await adminPerson()).id);
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
   expect(decodeURIComponent(page.url())).not.toContain(email);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/paso=confirmacion/);
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("button", { name: tList("T-479")[2] }).click();
@@ -155,5 +128,4 @@ test("la reautenticación conserva una propuesta de líder desmarcada", async ({
     sql`select count(*)::int as count from permission where person_id = (select id from person where email = ${email}) and code = 'COMMITTEE_LEADER'`,
   );
   expect(result.rows[0]?.count).toBe(0);
-  await closeDb();
 });

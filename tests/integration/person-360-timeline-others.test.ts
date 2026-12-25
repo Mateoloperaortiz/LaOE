@@ -1,46 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { type InteractionView, listInteractions } from "@/modules/crm";
 import type { InteractionKind } from "@/modules/crm/schema";
 import { seedInteractions as seedInteractionRows, seedMember } from "../factories";
+import { adminActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
-// El filtro «Otros» de la línea de tiempo de la Persona 360 (DT-226 inciso a, ADR-121 regla 10).
-// La pantalla pedía las 200 interacciones más recientes de todos los tipos y descartaba en memoria
-// las de los tipos con filtro propio: a un miembro con más de 200 filas de participación (asistencias
-// y juegos diarios) «Otros» le salía vacía aunque tuviera, más atrás, un cargo o una permanencia.
-// La pantalla se monta entera contra Postgres; solo se reemplaza quién tiene la sesión.
+// El filtro «Otros» (ADR-121) descarta en la consulta los tipos con filtro propio: a un miembro con
+// más de 200 filas de participación le sigue mostrando un cargo o una permanencia de más atrás.
 
-const session = vi.hoisted(() => ({ personId: "" }));
+const { default: PersonPage } = await import("@/app/admin/personas/[id]/page");
+const { TimelineTab } = await import("@/app/admin/personas/[id]/_ui/TimelineTab");
 
-vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-  notFound: () => {
-    throw new Error("notFound");
-  },
-}));
-vi.mock("@/modules/identity", async (importOriginal) => {
-  const mod = await importOriginal<typeof import("@/modules/identity")>();
-  return {
-    ...mod,
-    requireAdminActor: () => Promise.resolve({ personId: session.personId, ip: null }),
-  };
-});
-
-const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
-const { TabLinea } = await import("@/app/admin/personas/[id]/_ui/Tabs");
-
-/** El primer instante de la siembra; cada fila que sigue ocurre un minuto después. */
 const START = new Date("2031-03-02T15:00:00.000Z");
-
-function minutesAfterStart(minutes: number): Date {
-  return new Date(START.getTime() + minutes * 60_000);
-}
 
 async function seedInteractions(
   personId: string,
@@ -53,18 +26,17 @@ async function seedInteractions(
     Array.from({ length: amount }, (_, index) => ({
       kind,
       summary: `${kind} ${index + 1}`,
-      occurredAt: minutesAfterStart(firstMinute + index),
+      occurredAt: new Date(START.getTime() + (firstMinute + index) * 60_000),
     })),
   );
 }
 
-/** Lo que la pestaña «Línea de tiempo» recibe para pintar con ese filtro en la URL. */
-async function timelineShown(personId: string, tipo?: string): Promise<InteractionView[]> {
-  const tree = await PersonaPage({
+async function timelineShown(personId: string, kind?: string): Promise<InteractionView[]> {
+  const tree = await PersonPage({
     params: Promise.resolve({ id: personId }),
-    searchParams: Promise.resolve({ pestana: "linea", ...(tipo ? { tipo } : {}) }),
+    searchParams: Promise.resolve({ pestana: "linea", ...(kind ? { tipo: kind } : {}) }),
   });
-  const tab = elements(tree).find((element) => element.type === TabLinea);
+  const tab = elements(tree).find((element) => element.type === TimelineTab);
   if (!tab) {
     throw new Error("la pantalla no montó la pestaña de la línea de tiempo");
   }
@@ -75,7 +47,7 @@ let personId = "";
 
 beforeEach(async () => {
   await truncateAll();
-  session.personId = await seedMember("admin.linea@eafit.edu.co");
+  session.actor = adminActor(await seedMember("admin.linea@eafit.edu.co"));
   personId = await seedMember("miembro.linea@eafit.edu.co");
   // Lo más viejo: un cargo, una permanencia y un permiso, que no tienen filtro propio, y una nota.
   await seedInteractions(personId, "APPOINTMENT", 1, 0);
@@ -107,7 +79,7 @@ describe("la línea de tiempo de la Persona 360 con más de 200 filas de partici
     ]);
   });
 
-  // La paginación de «Todos» no es de este arreglo (DT-226 inciso a, segunda parte): sigue cortando.
+  // «Todos» no pagina: corta en las 200 más recientes.
   it("«Todos» sigue trayendo las 200 más recientes, de todos los tipos", async () => {
     const shown = await timelineShown(personId);
     expect(shown).toHaveLength(200);

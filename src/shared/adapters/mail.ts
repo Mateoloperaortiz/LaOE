@@ -8,8 +8,9 @@ import {
 } from "resend";
 import { withTimeout } from "@/shared/lib/timeout";
 import { logger } from "@/shared/log";
+import type { MailProvider, QuotaReason } from "./mail-values";
 
-// Transportes de correo (ADR-023). Sin reglas de negocio: quién elige el transporte es el módulo comms.
+// Sin reglas de negocio: quién elige el transporte es el módulo comms (ADR-023).
 
 /** Límite por llamada al proveedor (ADR-079): un envío colgado falla en vez de frenar el outbox. */
 export const MAIL_REQUEST_TIMEOUT_MS = 30_000;
@@ -19,17 +20,14 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
-  /** Cabeceras extra (ADR-038 regla 8): `List-Unsubscribe` y `List-Unsubscribe-Post` en las campañas. */
+  /** Cabeceras extra (ADR-038): `List-Unsubscribe` y `List-Unsubscribe-Post` en las campañas. */
   headers?: Record<string, string>;
   /**
-   * Clave de idempotencia del proveedor (ADR-116 regla 18), de hasta 256 caracteres. Resend la recibe en
-   * el encabezado `Idempotency-Key` y durante 24 horas no entrega dos veces un correo con la misma clave
-   * y el mismo contenido. SES no tiene nada parecido: ese transporte y el de consola la ignoran.
+   * Clave de idempotencia (ADR-116), de hasta 256 caracteres: durante 24 horas Resend no entrega
+   * dos veces un correo con la misma clave y el mismo contenido. SES y consola la ignoran.
    */
   idempotencyKey?: string;
 }
-
-export type MailProvider = "console" | "resend" | "ses";
 
 export interface MailTransport {
   readonly name: MailProvider;
@@ -37,15 +35,8 @@ export interface MailTransport {
 }
 
 /**
- * Por qué el proveedor no aceptó un correo por cuota (ADR-116 regla 19): una ráfaga que no cedió con
- * los reintentos, el cupo del día o el del mes.
- */
-export type QuotaReason = "BURST" | "DAILY" | "MONTHLY";
-
-/**
- * Resend agotó su cuota o los reintentos de ráfaga; comms decide si existe desbordamiento. Lleva su
- * causa y, si fue una ráfaga, lo que el proveedor pidió esperar en su último rechazo. Quien lo arma
- * sin decir la causa obtiene la del cupo del día, que es como se trataba todo rechazo.
+ * Resend agotó su cuota o los reintentos de ráfaga; comms decide si hay desbordamiento. Lleva su
+ * causa (por defecto, el cupo del día) y, si fue una ráfaga, lo que el proveedor pidió esperar.
  */
 export class QuotaExceededError extends Error {
   readonly reason: QuotaReason;
@@ -82,7 +73,7 @@ function retryAfterMs(headers: Record<string, string> | null | undefined): numbe
 }
 
 export class ConsoleTransport implements MailTransport {
-  readonly name = "console" as const;
+  readonly name = "console";
 
   async send(message: MailMessage): Promise<{ id: string | null }> {
     // El código de un OTP se imprime aquí a propósito: es la forma de entrar en local (05-acceso.md).
@@ -101,22 +92,21 @@ export class ConsoleTransport implements MailTransport {
   }
 }
 
+type SendEmail = (
+  message: CreateEmailOptions,
+  options?: CreateEmailRequestOptions,
+) => Promise<CreateEmailResponse>;
+
 export class ResendTransport implements MailTransport {
-  readonly name = "resend" as const;
-  private readonly sendEmail: (
-    message: CreateEmailOptions,
-    options?: CreateEmailRequestOptions,
-  ) => Promise<CreateEmailResponse>;
+  readonly name = "resend";
+  private readonly sendEmail: SendEmail;
   private readonly wait: (milliseconds: number) => Promise<void>;
 
   constructor(
     apiKey: string,
     private readonly from: string,
     dependencies: {
-      send?: (
-        message: CreateEmailOptions,
-        options?: CreateEmailRequestOptions,
-      ) => Promise<CreateEmailResponse>;
+      send?: SendEmail;
       wait?: (milliseconds: number) => Promise<void>;
     } = {},
   ) {
@@ -170,7 +160,7 @@ export class ResendTransport implements MailTransport {
 }
 
 export class SesTransport implements MailTransport {
-  readonly name = "ses" as const;
+  readonly name = "ses";
   private readonly client: SESv2Client;
 
   constructor(
@@ -216,7 +206,7 @@ export interface MailTransports {
   overflow: MailTransport | null;
 }
 
-export interface MailConfig {
+interface MailConfig {
   mailer: "console" | "resend";
   from: string;
   resendApiKey: string | undefined;

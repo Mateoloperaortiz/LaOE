@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { SESSION_COOKIE } from "@/modules/identity/cookie";
 import { proxy } from "@/proxy";
+import { redirectTarget } from "../helpers/redirects";
 
 vi.mock("@/env", () => ({
   getEnv: () => ({
@@ -35,7 +37,7 @@ describe("proxy y autenticación de Mi OE", () => {
     { path: "/admin/personas", method: "POST", headers: { "Next-Action": "accion-sintetica" } },
   ])("conserva la redirección optimista de $method $path", ({ path, method, headers }) => {
     const response = proxy(new NextRequest(`http://localhost:3105${path}`, { method, headers }));
-    const target = new URL(response.headers.get("location") ?? "http://sin-redireccion.invalid");
+    const target = redirectTarget(response);
     expect(response.status).toBe(307);
     expect(target.pathname).toBe("/ingresar");
     expect(target.searchParams.get("next")).toBe(path);
@@ -47,5 +49,23 @@ describe("proxy y autenticación de Mi OE", () => {
     );
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it.each([
+    ["/app", "camera=(self)"],
+    ["/app/asistencia", "camera=(self)"],
+    ["/admin/ocasiones/ocasion-1/anfitrion", "camera=(self)"],
+    ["/admin/inventario/entregas", "camera=(self)"],
+    ["/admin/eventos/evento-1/ediciones/edicion-1/entrada", "camera=(self)"],
+    ["/", "camera=()"],
+    ["/aplausos", "camera=()"],
+    ["/ingresar", "camera=()"],
+  ])("la cámara se permite donde hay un lector: %s da %s", (path, camera) => {
+    const response = proxy(
+      new NextRequest(`http://localhost:3105${path}`, {
+        headers: { cookie: `${SESSION_COOKIE}=sesion-sintetica` },
+      }),
+    );
+    expect(response.headers.get("permissions-policy")?.split(", ")[0]).toBe(camera);
   });
 });

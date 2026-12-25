@@ -5,8 +5,9 @@ import type { AvailabilityGroup, PollActionState } from "@/modules/availability"
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { MAX_POLL_DATES, minutesBetween } from "../slots";
 import styles from "./availability.module.css";
-import { timeLabel } from "./SlotGrid";
+import { TimeSelect } from "./TimeSelect";
 
 type PollAction = (previous: PollActionState, data: FormData) => Promise<PollActionState>;
 
@@ -25,7 +26,6 @@ export function MeetingPollForm({
 }) {
   const id = useId();
   const [title, setTitle] = useState("");
-  const [date, setDate] = useState("");
   const [dates, setDates] = useState<string[]>([]);
   const [start, setStart] = useState(480);
   const [end, setEnd] = useState(1200);
@@ -34,7 +34,7 @@ export function MeetingPollForm({
     { status: "idle" },
     ({ message }) => ({ status: "error", message }),
   );
-  const times = Array.from({ length: 49 }, (_, index) => index * 30);
+  const times = minutesBetween(0, 1440);
   return (
     <details className={styles.range}>
       <summary>{t("T-4626")}</summary>
@@ -63,76 +63,24 @@ export function MeetingPollForm({
             <h3>{t("T-4628")}</h3>
             <p className={styles.meta}>{t("T-4629")}</p>
           </div>
+          <PollDates id={`${id}-date`} min={today} max={endsOn} dates={dates} setDates={setDates} />
           <div className={styles.toolbar}>
-            <label htmlFor={`${id}-date`}>
-              {t("T-4630")}
-              <input
-                id={`${id}-date`}
-                type="date"
-                min={today}
-                max={endsOn}
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="boton-secundario"
-              disabled={
-                !date || date < today || date > endsOn || dates.length >= 14 || dates.includes(date)
-              }
-              onClick={() => {
-                setDates([...dates, date].sort());
-                setDate("");
-              }}
-            >
-              {t("T-4630")}
-            </button>
-          </div>
-          <ul className={styles.dates}>
-            {dates.map((value) => (
-              <li key={value}>
-                <button
-                  type="button"
-                  aria-label={t("T-4631", { fecha: value })}
-                  onClick={() => setDates(dates.filter((item) => item !== value))}
-                >
-                  {value}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className={styles.toolbar}>
-            <label htmlFor={`${id}-start`}>
-              {t("T-4632")}
-              <select
-                id={`${id}-start`}
-                name="startMinute"
-                value={start}
-                onChange={(event) => setStart(Number(event.target.value))}
-              >
-                {times.slice(0, -1).map((value) => (
-                  <option key={value} value={value}>
-                    {timeLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label htmlFor={`${id}-end`}>
-              {t("T-4633")}
-              <select
-                id={`${id}-end`}
-                name="endMinute"
-                value={end}
-                onChange={(event) => setEnd(Number(event.target.value))}
-              >
-                {times.slice(1).map((value) => (
-                  <option key={value} value={value}>
-                    {timeLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TimeSelect
+              id={`${id}-start`}
+              name="startMinute"
+              label={t("T-4632")}
+              minutes={times.slice(0, -1)}
+              value={start}
+              onChange={setStart}
+            />
+            <TimeSelect
+              id={`${id}-end`}
+              name="endMinute"
+              label={t("T-4633")}
+              minutes={times.slice(1)}
+              value={end}
+              onChange={setEnd}
+            />
           </div>
           <button
             type="submit"
@@ -149,6 +97,65 @@ export function MeetingPollForm({
         ) : null}
       </ActionForm>
     </details>
+  );
+}
+
+function PollDates({
+  id,
+  min,
+  max,
+  dates,
+  setDates,
+}: {
+  id: string;
+  min: string;
+  max: string;
+  dates: string[];
+  setDates: (dates: string[]) => void;
+}) {
+  const [date, setDate] = useState("");
+  const canAdd =
+    date >= min && date <= max && dates.length < MAX_POLL_DATES && !dates.includes(date);
+  return (
+    <>
+      <div className={styles.toolbar}>
+        <label htmlFor={id}>
+          {t("T-4630")}
+          <input
+            id={id}
+            type="date"
+            min={min}
+            max={max}
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="boton-secundario"
+          disabled={!canAdd}
+          onClick={() => {
+            setDates([...dates, date].sort());
+            setDate("");
+          }}
+        >
+          {t("T-4630")}
+        </button>
+      </div>
+      <ul className={styles.dates}>
+        {dates.map((value) => (
+          <li key={value}>
+            <button
+              type="button"
+              aria-label={t("T-4631", { fecha: value })}
+              onClick={() => setDates(dates.filter((item) => item !== value))}
+            >
+              {value}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

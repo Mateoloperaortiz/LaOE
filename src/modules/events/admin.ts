@@ -1,6 +1,8 @@
 import { runCommand } from "@/db/tx";
 import { listReadyPublicMedia } from "@/modules/content";
 import { MULTI_SEPARATOR } from "@/shared/admin-kit";
+import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
+import { audienceOptions, statusCell, statusOptions } from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
@@ -24,26 +26,6 @@ import {
   updateEvent,
 } from "./domain/events";
 
-// Recursos del admin de eventos y ediciones (ADR-017, ADR-033).
-
-const [borrador, publicado] = tList("T-288");
-const [publico, soloMiembros] = tList("T-339");
-
-const statusOptions = [
-  { value: "DRAFT", label: borrador },
-  { value: "PUBLISHED", label: publicado },
-];
-const audienceOptions = [
-  { value: "PUBLIC", label: publico },
-  { value: "MEMBERS", label: soloMiembros },
-];
-
-function publicationCell(status: "DRAFT" | "PUBLISHED") {
-  return status === "PUBLISHED"
-    ? { text: publicado, badge: "azul" as const }
-    : { text: borrador, badge: "sky" as const };
-}
-
 async function coverField(): Promise<FieldDefinition> {
   const media = await listReadyPublicMedia();
   return {
@@ -51,34 +33,56 @@ async function coverField(): Promise<FieldDefinition> {
     label: t("T-346"),
     type: "select",
     emptyOption: t("T-368"),
-    options: media.map((item) => ({ value: item.id, label: item.label })),
+    options: labeledOptions(media),
   };
 }
 
-// Eventos permanentes.
+function slugField(placeholder: string): FieldDefinition {
+  return {
+    name: "slug",
+    label: t("T-349"),
+    type: "text",
+    required: true,
+    lockedOnEdit: true,
+    placeholder,
+  };
+}
+
+function descriptionField(rows: number): FieldDefinition {
+  return {
+    name: "description",
+    label: t("T-345"),
+    type: "textarea",
+    textVariant: "code",
+    rows,
+    help: t("T-337"),
+  };
+}
+
+const publicationField: FieldDefinition = {
+  name: "publicationStatus",
+  label: t("T-279"),
+  type: "select",
+  required: true,
+  options: statusOptions,
+};
+
+const publicationColumn = {
+  key: "publicationStatus",
+  label: t("T-279"),
+  render: (row: Pick<EventListRow, "publicationStatus">) => statusCell(row.publicationStatus),
+};
+
+const publicationFilter = { key: "publicationStatus", label: t("T-279"), options: statusOptions };
 
 const [eventsPlural, eventsSingular] = tList("T-332");
 
 async function eventFields(): Promise<FieldDefinition[]> {
   return [
-    {
-      name: "slug",
-      label: t("T-349"),
-      type: "text",
-      required: true,
-      lockedOnEdit: true,
-      placeholder: "dias-eafit",
-    },
+    slugField("dias-eafit"),
     { name: "name", label: t("T-273"), type: "text", required: true },
     { name: "summary", label: t("T-344"), type: "text" },
-    {
-      name: "description",
-      label: t("T-345"),
-      type: "textarea",
-      textVariant: "code",
-      rows: 12,
-      help: t("T-337"),
-    },
+    descriptionField(12),
     await coverField(),
     {
       name: "audience",
@@ -87,13 +91,7 @@ async function eventFields(): Promise<FieldDefinition[]> {
       required: true,
       options: audienceOptions,
     },
-    {
-      name: "publicationStatus",
-      label: t("T-279"),
-      type: "select",
-      required: true,
-      options: statusOptions,
-    },
+    publicationField,
     { name: "sortOrder", label: t("T-355"), type: "number" },
   ];
 }
@@ -105,22 +103,18 @@ export const eventsResource: ResourceDefinition<EventListRow, EventInput> = {
   columns: [
     { key: "name", label: t("T-273"), render: (row) => row.name },
     { key: "slug", label: t("T-349"), render: (row) => row.slug },
-    {
-      key: "publicationStatus",
-      label: t("T-279"),
-      render: (row) => publicationCell(row.publicationStatus),
-    },
+    publicationColumn,
     { key: "sortOrder", label: t("T-355"), render: (row) => row.sortOrder },
     {
       key: "editions",
-      label: t("T-333").split("·")[0]?.trim() ?? "",
+      label: tList("T-333")[0],
       render: (row) => ({
         text: t("T-369", { n: row.editionCount }),
         href: `/admin/eventos/${row.id}/ediciones`,
       }),
     },
   ],
-  filters: [{ key: "publicationStatus", label: t("T-279"), options: statusOptions }],
+  filters: [publicationFilter],
   schema: eventInputSchema,
   fields: eventFields,
   list: (params) =>
@@ -155,7 +149,7 @@ export const eventsResource: ResourceDefinition<EventListRow, EventInput> = {
   }),
 };
 
-// Ediciones: se montan bajo /admin/eventos/[id]/ediciones con el evento como filtro fijo.
+// Se montan bajo `/admin/eventos/[id]/ediciones` con el evento como filtro fijo.
 
 const [editionsPlural, editionsSingular] = tList("T-333");
 
@@ -168,39 +162,19 @@ async function editionFields(): Promise<FieldDefinition[]> {
       type: "select",
       required: true,
       lockedOnEdit: true,
-      options: events.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(events),
     },
     { name: "name", label: t("T-348"), type: "text", required: true, placeholder: "2026-2" },
-    {
-      name: "slug",
-      label: t("T-349"),
-      type: "text",
-      required: true,
-      lockedOnEdit: true,
-      placeholder: "2026-2",
-    },
+    slugField("2026-2"),
     { name: "startsAt", label: t("T-350"), type: "datetime", required: true },
     { name: "endsAt", label: t("T-351"), type: "datetime" },
     { name: "location", label: t("T-352"), type: "text" },
-    {
-      name: "description",
-      label: t("T-345"),
-      type: "textarea",
-      textVariant: "code",
-      rows: 10,
-      help: t("T-337"),
-    },
+    descriptionField(10),
     cover,
     // Las opciones las pone el registro del admin: `events` no importa `people` (ADR-110).
     { name: "committeeIds", label: t("T-354"), type: "multiselect", options: [] },
     { name: "registrationUrl", label: t("T-353"), type: "url" },
-    {
-      name: "publicationStatus",
-      label: t("T-279"),
-      type: "select",
-      required: true,
-      options: statusOptions,
-    },
+    publicationField,
   ];
 }
 
@@ -213,11 +187,7 @@ export const editionsResource: ResourceDefinition<EditionListRow, EditionInput> 
     { key: "slug", label: t("T-349"), render: (row) => row.slug },
     { key: "startsAt", label: t("T-350"), render: (row) => formatDateTime(row.startsAt) },
     { key: "location", label: t("T-352"), render: (row) => row.location || null },
-    {
-      key: "publicationStatus",
-      label: t("T-279"),
-      render: (row) => publicationCell(row.publicationStatus),
-    },
+    publicationColumn,
     {
       key: "board",
       label: t("T-2266"),
@@ -227,7 +197,7 @@ export const editionsResource: ResourceDefinition<EditionListRow, EditionInput> 
       }),
     },
   ],
-  filters: [{ key: "publicationStatus", label: t("T-279"), options: statusOptions }],
+  filters: [publicationFilter],
   schema: editionInputSchema,
   fields: editionFields,
   list: (params) =>

@@ -1,32 +1,33 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import {
   anonymizePersonAs,
   applyRosterImportAs,
-  createRosterPreviewAs,
   endMembershipAs,
-  recordSanctionAs,
   requestDeletionAs,
-  setProbationAs,
 } from "@/modules/people";
-import { membership, membershipTerm, person, sanction } from "@/modules/people/schema";
-import { todayKey } from "@/shared/lib/dates";
+import { membership, membershipTerm, sanction } from "@/modules/people/schema";
 import { seedMember, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
-  holdTransaction,
+  holdPerson,
+  launch,
   outcome,
   waitingForLock,
   waitingOn,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { rosterCsv } from "../helpers/roster";
+import { previewRoster } from "../helpers/roster-preview";
+import { db, truncateAll } from "./db";
 
-// ADR-127 regla 2 (DT-339): registrar una sanción y fijar el periodo de prueba toman el consultivo del
-// ciclo de membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él, los dos
-// confirmaban al instante sobre alguien que una importación del roster ya había validado y tenía
-// tomada, y la importación entera caía con T-2331 al llegar a su fila. Cada prueba cae al quitar el
-// candado de su comando.
+// ADR-127: registrar una sanción y fijar el periodo de prueba toman el consultivo del ciclo de
+// membresía (`wallet-member:<persona>`) al empezar, antes de cualquier fila. Sin él confirmarían al
+// instante sobre alguien que una importación del roster ya validó y tiene tomada, y la importación
+// entera caería con T-2331 al llegar a su fila.
 
 const STAYS = "prueba.sigue@eafit.edu.co";
 const HONORARY = "prueba.honoraria@eafit.edu.co";
@@ -36,23 +37,17 @@ interface Admin {
   ip: null;
 }
 
-const db = () => getDb();
-
 /** Dos personas activas y un archivo que deja a la primera como está y pasa a la segunda a honoraria. */
 async function scenario() {
   const termId = await seedTerm();
-  const admin: Admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
+  const admin: Admin = actor(await seedAppointee("admin.roster@eafit.edu.co", termId, "VP_GH"));
   const stays = await seedMember(STAYS);
   const honorary = await seedMember(HONORARY);
-  const bytes = new TextEncoder().encode(
-    `${["CORREO;ESTADO", `${STAYS};Activo`, `${HONORARY};Honorario`].join("\r\n")}\r\n`,
-  );
-  const { jobId } = await createRosterPreviewAs(admin, {
-    filename: "estados.csv",
-    contentType: "text/csv",
-    bytes,
+  const { jobId } = await previewRoster(
+    admin.personId,
     termId,
-  });
+    rosterCsv([`${STAYS};Activo`, `${HONORARY};Honorario`], "CORREO;ESTADO"),
+  );
   return { termId, admin, stays, honorary, jobId };
 }
 
@@ -82,46 +77,15 @@ async function stateOf(personId: string, termId: string) {
   };
 }
 
-/**
- * La importación es una sola transacción: toma los consultivos de las dos personas y se queda
- * esperando la fila de la primera, que la prueba retiene. La segunda sigue tomada hasta que confirme.
- */
-const holdPersonRow = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
-
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
-
 const COMMANDS = [
   {
     name: "registrar una suspensión",
-    run: (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-      recordSanctionAs(
-        admin,
-        personId,
-        {
-          termId,
-          kind: "SUSPENSION",
-          cause: "Uso indebido de la oficina, con descargos",
-          occurredOn: todayKey(),
-          suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-        },
-        { by: "ADMIN" },
-      ),
+    run: suspendMember,
     leaves: { sanctions: 1, onProbation: false },
   },
   {
     name: "fijar el periodo de prueba",
-    run: (admin: Admin, personId: string, termId: string): Promise<unknown> =>
-      setProbationAs(admin, personId, termId, {
-        probation: true,
-        reason: "Bajo desempeño el semestre pasado",
-      }),
+    run: putOnProbation,
     leaves: { sanctions: 0, onProbation: true },
   },
 ];
@@ -147,11 +111,13 @@ describe("sancionar o fijar la prueba a alguien que una importación del roster 
   afterAll(() => closeDb());
 
   describe.each(COMMANDS)("$name", ({ run, leaves }) => {
+    // La importación es una sola transacción: toma los consultivos de las dos personas y se queda
+    // esperando la fila de la primera, que la prueba retiene. La segunda sigue tomada hasta que confirme.
     it("hace cola detrás de la importación detenida en otra fila y confirma después, sin tumbarla", async () => {
       const { termId, admin, stays, honorary, jobId } = await scenario();
 
       const results = await firstThenSecond(
-        await holdPersonRow(stays),
+        await holdPerson(stays),
         () => applyRosterImportAs(admin, jobId),
         () => run(admin, honorary, termId),
       );
@@ -169,7 +135,7 @@ describe("sancionar o fijar la prueba a alguien que una importación del roster 
     }) => {
       const { termId, admin, stays, honorary, jobId } = await scenario();
       await requestDeletionAs({ personId: honorary, ip: null });
-      const held = await holdPersonRow(stays);
+      const held = await holdPerson(stays);
       let results: PromiseSettledResult<unknown>[];
       try {
         const importing = launch(applyRosterImportAs(admin, jobId));

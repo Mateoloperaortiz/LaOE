@@ -2,19 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { publicationAction } from "@/app/admin/documentos/actions";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { ADMIN_SESSION, IP, resolveActor } from "../helpers/admin-session";
+import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
-  actor: vi.fn(),
   publish: vi.fn(),
   unpublish: vi.fn(),
   revalidate: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
 vi.mock("@/modules/content", () => ({
   publishDocumentAs: state.publish,
   unpublishDocumentAs: state.unpublish,
@@ -22,42 +18,27 @@ vi.mock("@/modules/content", () => ({
   replaceArticlesAs: vi.fn(),
 }));
 // Se simula la sesión, no el guard: `requireAdminActor` corre de verdad, con su regla de licencia.
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => ({ value: "token-sintetico" }) }),
-  headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
-}));
-vi.mock("@/modules/identity/domain/session", () => ({
-  resolveActor: state.actor,
-  findSessionByToken: vi.fn().mockResolvedValue(null),
-  touchSession: vi.fn(),
-}));
+vi.mock("next/headers", () => import("../helpers/admin-session"));
+vi.mock("@/modules/identity/domain/session", () => import("../helpers/admin-session"));
 
 const documentId = "documentosintetico123";
-const actor = {
-  personId: "admin-sintetico",
-  membershipStatus: "ACTIVE",
-  isAdmin: true,
-  permissions: [{ code: "ADMIN", committeeId: null }],
-};
 // La action entrega al dominio quién ejecuta y desde dónde (ADR-082), no el actor de sesión.
-const commandActor = { personId: actor.personId, ip: "203.0.113.7" };
+const commandActor = { personId: ADMIN_SESSION.personId, ip: IP };
 function publication(checksum: string | null) {
-  const form = new FormData();
-  form.set("id", documentId);
-  form.set("intent", "publish");
+  const form = formData({ id: documentId, intent: "publish" });
   if (checksum !== null) form.set("contentSha256", checksum);
   return publicationAction(form);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.actor.mockResolvedValue(actor);
+  resolveActor.mockResolvedValue(ADMIN_SESSION);
   state.publish.mockResolvedValue(undefined);
 });
 
 describe("huella revisada en la publicación administrativa", () => {
   it("el ADMIN en licencia no publica aunque conserve su concesión", async () => {
-    state.actor.mockResolvedValue({ ...actor, membershipStatus: "ON_LEAVE" });
+    resolveActor.mockResolvedValue({ ...ADMIN_SESSION, membershipStatus: "ON_LEAVE" });
     await expect(publication("a".repeat(64))).rejects.toThrow("redirect:/app");
     expect(state.publish).not.toHaveBeenCalled();
     expect(state.unpublish).not.toHaveBeenCalled();

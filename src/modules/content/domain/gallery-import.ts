@@ -1,10 +1,12 @@
 import { and, asc, count, countDistinct, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type CommandContext, runCommand } from "@/db/tx";
+import { requireRow, writtenRow } from "@/db/rows";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 import {
   galleryAlbum,
   galleryAlbumPhoto,
@@ -16,9 +18,7 @@ import {
 import { GALLERY_HASH, GALLERY_SLUG, validGalleryVariants } from "./gallery-pure";
 
 /** El CLI resuelve identidad y permisos; content conserva el guard sin crear un ciclo entre módulos. */
-export interface GalleryAdminActor {
-  personId: string;
-  ip: string | null;
+interface GalleryAdminActor extends PersonActor {
   isAdmin: boolean;
   membershipStatus: string;
 }
@@ -33,17 +33,16 @@ function assertGalleryAdmin(actor: GalleryAdminActor) {
   }
 }
 
-const slug = z.string().max(100).regex(GALLERY_SLUG);
-const sourceHash = z.string().regex(GALLERY_HASH);
-const identifier = z.string().regex(/^[a-z0-9]{10,40}$/);
+const slugSchema = z.string().max(100).regex(GALLERY_SLUG);
+const sourceHashSchema = z.string().regex(GALLERY_HASH);
 const collectionSchema = z.object({
-  slug,
+  slug: slugSchema,
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000),
 });
 const albumSchema = z.object({
-  collectionId: identifier,
-  slug,
+  collectionId: generatedIdSchema,
+  slug: slugSchema,
   title: z.string().trim().min(1).max(200),
   caption: z.string().trim().max(300),
   sortOrder: z.number().int().nonnegative(),
@@ -56,39 +55,56 @@ const variantSchema = z.object({
   contentType: z.literal("image/webp"),
 });
 const photoSchema = z.object({
-  collectionId: identifier,
-  sourceHash,
+  collectionId: generatedIdSchema,
+  sourceHash: sourceHashSchema,
   width: z.number().int().positive().max(100_000),
   height: z.number().int().positive().max(100_000),
   alt: z.string().trim().min(1).max(500),
   variants: z.record(z.string(), variantSchema),
   albums: z
-    .array(z.object({ slug, sortOrder: z.number().int().nonnegative() }))
+    .array(z.object({ slug: slugSchema, sortOrder: z.number().int().nonnegative() }))
     .min(1)
     .max(100),
 });
 const selectionSchema = z.object({
-  collectionId: identifier,
-  heroSourceHash: sourceHash,
-  albumCovers: z.record(slug, sourceHash),
-  featuredSourceHashes: z.array(sourceHash).max(96),
+  collectionId: generatedIdSchema,
+  heroSourceHash: sourceHashSchema,
+  albumCovers: z.record(slugSchema, sourceHashSchema),
+  featuredSourceHashes: z.array(sourceHashSchema).max(96),
 });
 const publishSchema = z.object({
-  collectionId: identifier,
-  expectedAlbumCounts: z.record(slug, z.number().int().positive()),
+  collectionId: generatedIdSchema,
+  expectedAlbumCounts: z.record(slugSchema, z.number().int().positive()),
   expectedPhotoCount: z.number().int().positive(),
   expectedFeaturedCount: z.number().int().nonnegative().max(96),
 });
 
+type PhotoInput = z.infer<typeof photoSchema>;
+type Collection = typeof galleryCollection.$inferSelect;
+type Album = typeof galleryAlbum.$inferSelect;
+type CollectionPhoto = Awaited<ReturnType<typeof collectionPhotos>>[number];
+
+/** Lo publicado no cambia: sobre una colección publicada todo rechazo dice eso. */
+function rejection(
+  collection: Pick<Collection, "status">,
+  code: "T-3302" | "T-3303" | "T-3304" | "T-3305" | "T-3306",
+): DomainError {
+  return new DomainError(t(collection.status === "PUBLISHED" ? "T-3307" : code));
+}
+
+const readyPhoto = (hash: string) =>
+  and(eq(galleryPhoto.sourceHash, hash), eq(galleryPhoto.status, "READY"));
+
 async function lockCollection(ctx: CommandContext, id: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(galleryCollection)
-    .where(eq(galleryCollection.id, id))
-    .for("update")
-    .limit(1);
-  if (!row) throw new DomainError(t("T-3301"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(galleryCollection)
+      .where(eq(galleryCollection.id, id))
+      .for("update")
+      .limit(1),
+    t("T-3301"),
+  );
 }
 
 export async function upsertGalleryCollectionAs(
@@ -158,15 +174,16 @@ export async function upsertGalleryAlbumAs(
         throw new DomainError(t("T-3307"));
       return { id: existing.id };
     }
-    const [row] = await ctx.tx
-      .insert(galleryAlbum)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [galleryAlbum.collectionId, galleryAlbum.slug],
-        set: { title: data.title, caption: data.caption, sortOrder: data.sortOrder },
-      })
-      .returning({ id: galleryAlbum.id });
-    if (!row) throw new Error("gallery_album: upsert sin resultado");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(galleryAlbum)
+        .values(data)
+        .onConflictDoUpdate({
+          target: [galleryAlbum.collectionId, galleryAlbum.slug],
+          set: { title: data.title, caption: data.caption, sortOrder: data.sortOrder },
+        })
+        .returning({ id: galleryAlbum.id }),
+    );
     await ctx.audit({
       action: "gallery.album-upserted",
       entityType: "gallery_album",
@@ -184,8 +201,8 @@ export async function findGalleryPhotoForImportAs(
   collectionId?: string,
 ) {
   assertGalleryAdmin(actor);
-  sourceHash.parse(hash);
-  if (collectionId !== undefined) identifier.parse(collectionId);
+  sourceHashSchema.parse(hash);
+  if (collectionId !== undefined) generatedIdSchema.parse(collectionId);
   const db = getDb();
   const columns = {
     id: galleryPhoto.id,
@@ -194,12 +211,12 @@ export async function findGalleryPhotoForImportAs(
     alt: galleryPhoto.alt,
     variants: galleryPhoto.variants,
   };
-  const ready = and(eq(galleryPhoto.sourceHash, hash), eq(galleryPhoto.status, "READY"));
+  const ready = readyPhoto(hash);
   if (collectionId === undefined) {
     const [row] = await db.select(columns).from(galleryPhoto).where(ready).limit(1);
     return row ? { ...row, albums: null } : null;
   }
-  // Una sola lectura acredita foto y relaciones del mismo snapshot, sin otra ida a la base.
+  // Una sola lectura: la foto y sus relaciones salen del mismo snapshot.
   const scoped = db
     .select({
       photoId: galleryAlbumPhoto.photoId,
@@ -216,14 +233,15 @@ export async function findGalleryPhotoForImportAs(
     .leftJoin(scoped, eq(scoped.photoId, galleryPhoto.id))
     .where(ready)
     .orderBy(asc(scoped.slug));
-  const row = rows[0];
+  const [row] = rows;
   if (!row) return null;
+  const { id, width, height, alt, variants } = row;
   return {
-    id: row.id,
-    width: row.width,
-    height: row.height,
-    alt: row.alt,
-    variants: row.variants,
+    id,
+    width,
+    height,
+    alt,
+    variants,
     albums: rows.flatMap(({ albumSlug, albumSortOrder }) =>
       albumSlug !== null && albumSortOrder !== null
         ? [{ slug: albumSlug, sortOrder: albumSortOrder }]
@@ -232,42 +250,112 @@ export async function findGalleryPhotoForImportAs(
   };
 }
 
+/** Solo el importador autorizado escribe estas claves deterministas; se comprueban fuera de la transacción. */
+async function assertUploadedVariants(data: PhotoInput, collectionSlug: string): Promise<void> {
+  const { variants, sourceHash, width, height } = data;
+  if (!validGalleryVariants(variants, sourceHash, collectionSlug, width, height))
+    throw new DomainError(t("T-3304"));
+  for (const variant of Object.values(variants)) {
+    const stored = await headObject(variant.key);
+    if (!stored || stored.contentType !== "image/webp" || stored.byteSize !== variant.byteSize)
+      throw new DomainError(t("T-3304"));
+  }
+}
+
+/** La foto ya registrada, si es la misma y ocupa el mismo lugar en los álbumes que ya no cambian. */
+async function requireUnchangedPhoto(
+  ctx: CommandContext,
+  data: PhotoInput,
+  collection: Collection,
+  albums: Pick<Album, "id" | "slug" | "status">[],
+): Promise<{ id: string }> {
+  const [photo] = await ctx.tx
+    .select()
+    .from(galleryPhoto)
+    .where(readyPhoto(data.sourceHash))
+    .limit(1);
+  if (
+    !photo ||
+    photo.width !== data.width ||
+    photo.height !== data.height ||
+    photo.alt !== data.alt ||
+    !sameVariants(photo.variants, data.variants)
+  )
+    throw new DomainError(t("T-3307"));
+  const relations = await ctx.tx
+    .select({ albumId: galleryAlbumPhoto.albumId, sortOrder: galleryAlbumPhoto.sortOrder })
+    .from(galleryAlbumPhoto)
+    .where(
+      and(
+        eq(galleryAlbumPhoto.photoId, photo.id),
+        inArray(
+          galleryAlbumPhoto.albumId,
+          albums.map((album) => album.id),
+        ),
+      ),
+    );
+  const current = new Map(relations.map((relation) => [relation.albumId, relation.sortOrder]));
+  const wanted = new Map(data.albums.map((album) => [album.slug, album.sortOrder]));
+  const moved = albums.some(
+    (album) =>
+      (collection.status === "PUBLISHED" || album.status === "PUBLISHED") &&
+      current.get(album.id) !== wanted.get(album.slug),
+  );
+  if (moved) throw new DomainError(t("T-3307"));
+  return photo;
+}
+
+/** Guarda la foto, o encuentra la que ya tenía ese mismo original. */
+async function savePhoto(ctx: CommandContext, data: PhotoInput) {
+  const [inserted] = await ctx.tx
+    .insert(galleryPhoto)
+    .values({
+      sourceHash: data.sourceHash,
+      width: data.width,
+      height: data.height,
+      alt: data.alt,
+      variants: data.variants,
+      status: "READY",
+      uploadedById: ctx.actor.personId,
+    })
+    .onConflictDoNothing({ target: galleryPhoto.sourceHash })
+    .returning({ id: galleryPhoto.id });
+  if (inserted) return { id: inserted.id, created: true };
+  const existing = await requireRow(
+    ctx.tx
+      .select({ id: galleryPhoto.id })
+      .from(galleryPhoto)
+      .where(readyPhoto(data.sourceHash))
+      .limit(1),
+    t("T-3304"),
+  );
+  return { id: existing.id, created: false };
+}
+
 export async function registerGalleryPhotoAs(
   actor: GalleryAdminActor,
-  input: z.infer<typeof photoSchema>,
+  input: PhotoInput,
 ): Promise<{ id: string; created: boolean }> {
   assertGalleryAdmin(actor);
   const data = photoSchema.parse(input);
-  const [collection] = await getDb()
-    .select({ slug: galleryCollection.slug, status: galleryCollection.status })
-    .from(galleryCollection)
-    .where(eq(galleryCollection.id, data.collectionId))
-    .limit(1);
-  if (!collection) throw new DomainError(t("T-3301"));
+  const found = await requireRow(
+    getDb()
+      .select({ slug: galleryCollection.slug, status: galleryCollection.status })
+      .from(galleryCollection)
+      .where(eq(galleryCollection.id, data.collectionId))
+      .limit(1),
+    t("T-3301"),
+  );
   const existing = await findGalleryPhotoForImportAs(actor, data.sourceHash);
-  if (collection.status === "PUBLISHED" && !existing) throw new DomainError(t("T-3307"));
   if (!existing) {
-    if (
-      !validGalleryVariants(
-        data.variants,
-        data.sourceHash,
-        collection.slug,
-        data.width,
-        data.height,
-      )
-    )
-      throw new DomainError(t("T-3304"));
-    // I/O fuera de la transacción. Solo el importador autorizado escribe estas claves deterministas.
-    for (const variant of Object.values(data.variants)) {
-      const stored = await headObject(variant.key);
-      if (!stored || stored.contentType !== "image/webp" || stored.byteSize !== variant.byteSize)
-        throw new DomainError(t("T-3304"));
-    }
+    if (found.status === "PUBLISHED") throw new DomainError(t("T-3307"));
+    await assertUploadedVariants(data, found.slug);
   } else if (existing.width !== data.width || existing.height !== data.height) {
-    throw new DomainError(t(collection.status === "PUBLISHED" ? "T-3307" : "T-3304"));
+    throw rejection(found, "T-3304");
   }
   return runCommand(actor, async (ctx) => {
-    const currentCollection = await lockCollection(ctx, data.collectionId);
+    const collection = await lockCollection(ctx, data.collectionId);
+    const orders = new Map(data.albums.map((album) => [album.slug, album.sortOrder]));
     const albums = await ctx.tx
       .select({ id: galleryAlbum.id, slug: galleryAlbum.slug, status: galleryAlbum.status })
       .from(galleryAlbum)
@@ -280,74 +368,13 @@ export async function registerGalleryPhotoAs(
           ),
         ),
       );
-    if (albums.length !== new Set(data.albums.map((album) => album.slug)).size)
-      throw new DomainError(t(currentCollection.status === "PUBLISHED" ? "T-3307" : "T-3306"));
-    const orders = new Map(data.albums.map((album) => [album.slug, album.sortOrder]));
-    if (
-      currentCollection.status === "PUBLISHED" ||
-      albums.some((album) => album.status === "PUBLISHED")
-    ) {
-      const [photo] = await ctx.tx
-        .select()
-        .from(galleryPhoto)
-        .where(and(eq(galleryPhoto.sourceHash, data.sourceHash), eq(galleryPhoto.status, "READY")))
-        .limit(1);
-      if (
-        !photo ||
-        photo.width !== data.width ||
-        photo.height !== data.height ||
-        photo.alt !== data.alt ||
-        !sameVariants(photo.variants, data.variants)
-      )
-        throw new DomainError(t("T-3307"));
-      const relations = await ctx.tx
-        .select({ albumId: galleryAlbumPhoto.albumId, sortOrder: galleryAlbumPhoto.sortOrder })
-        .from(galleryAlbumPhoto)
-        .where(
-          and(
-            eq(galleryAlbumPhoto.photoId, photo.id),
-            inArray(
-              galleryAlbumPhoto.albumId,
-              albums.map((album) => album.id),
-            ),
-          ),
-        );
-      const relationOrders = new Map(
-        relations.map((relation) => [relation.albumId, relation.sortOrder]),
-      );
-      if (
-        albums.some(
-          (album) =>
-            (currentCollection.status === "PUBLISHED" || album.status === "PUBLISHED") &&
-            relationOrders.get(album.id) !== orders.get(album.slug),
-        )
-      )
-        throw new DomainError(t("T-3307"));
-      if (currentCollection.status === "PUBLISHED") return { id: photo.id, created: false };
+    if (albums.length !== orders.size) throw rejection(collection, "T-3306");
+    const published = collection.status === "PUBLISHED";
+    if (published || albums.some((album) => album.status === "PUBLISHED")) {
+      const photo = await requireUnchangedPhoto(ctx, data, collection, albums);
+      if (published) return { id: photo.id, created: false };
     }
-    const [inserted] = await ctx.tx
-      .insert(galleryPhoto)
-      .values({
-        sourceHash: data.sourceHash,
-        width: data.width,
-        height: data.height,
-        alt: data.alt,
-        variants: data.variants,
-        status: "READY",
-        uploadedById: actor.personId,
-      })
-      .onConflictDoNothing({ target: galleryPhoto.sourceHash })
-      .returning({ id: galleryPhoto.id });
-    const [saved] = inserted
-      ? [inserted]
-      : await ctx.tx
-          .select({ id: galleryPhoto.id })
-          .from(galleryPhoto)
-          .where(
-            and(eq(galleryPhoto.sourceHash, data.sourceHash), eq(galleryPhoto.status, "READY")),
-          )
-          .limit(1);
-    if (!saved) throw new DomainError(t("T-3304"));
+    const saved = await savePhoto(ctx, data);
     for (const album of albums) {
       if (album.status === "PUBLISHED") continue;
       const sortOrder = orders.get(album.slug) ?? 0;
@@ -367,10 +394,10 @@ export async function registerGalleryPhotoAs(
         collectionId: data.collectionId,
         sourceHash: data.sourceHash,
         albums: data.albums,
-        created: Boolean(inserted),
+        created: saved.created,
       },
     });
-    return { id: saved.id, created: Boolean(inserted) };
+    return saved;
   });
 }
 
@@ -382,13 +409,11 @@ function sameVariants(left: MediaVariants, right: MediaVariants): boolean {
       const a = left[name];
       const b = right[name];
       return (
-        a !== undefined &&
-        b !== undefined &&
-        a.key === b.key &&
-        a.width === b.width &&
-        a.height === b.height &&
-        a.byteSize === b.byteSize &&
-        a.contentType === b.contentType
+        a?.key === b?.key &&
+        a?.width === b?.width &&
+        a?.height === b?.height &&
+        a?.byteSize === b?.byteSize &&
+        a?.contentType === b?.contentType
       );
     })
   );
@@ -408,6 +433,28 @@ async function collectionPhotos(ctx: CommandContext, collectionId: string) {
     .where(and(eq(galleryAlbum.collectionId, collectionId), eq(galleryPhoto.status, "READY")));
 }
 
+async function applyAlbumCovers(
+  ctx: CommandContext,
+  collection: Collection,
+  albums: Album[],
+  photos: CollectionPhoto[],
+  covers: Record<string, string>,
+): Promise<void> {
+  for (const [albumSlug, hash] of Object.entries(covers)) {
+    const photo = photos.find((item) => item.albumSlug === albumSlug && item.hash === hash);
+    if (!photo) throw rejection(collection, "T-3303");
+    const album = albums.find((item) => item.id === photo.albumId);
+    if (collection.status === "PUBLISHED" || album?.status === "PUBLISHED") {
+      if (album?.coverPhotoId !== photo.id) throw new DomainError(t("T-3307"));
+      continue;
+    }
+    await ctx.tx
+      .update(galleryAlbum)
+      .set({ coverPhotoId: photo.id })
+      .where(eq(galleryAlbum.id, photo.albumId));
+  }
+}
+
 export async function configureGalleryCollectionAs(
   actor: GalleryAdminActor,
   input: z.infer<typeof selectionSchema>,
@@ -419,12 +466,10 @@ export async function configureGalleryCollectionAs(
     const photos = await collectionPhotos(ctx, data.collectionId);
     const byHash = new Map(photos.map((photo) => [photo.hash, photo.id]));
     const heroPhotoId = byHash.get(data.heroSourceHash);
-    if (
-      !heroPhotoId ||
-      data.featuredSourceHashes.some((hash) => !byHash.has(hash)) ||
-      new Set(data.featuredSourceHashes).size !== data.featuredSourceHashes.length
-    )
-      throw new DomainError(t(collection.status === "PUBLISHED" ? "T-3307" : "T-3302"));
+    const featuredIds = data.featuredSourceHashes.flatMap((hash) => byHash.get(hash) ?? []);
+    // Un hash ajeno a la colección o repetido deja menos fotos que las pedidas.
+    if (!heroPhotoId || new Set(featuredIds).size !== data.featuredSourceHashes.length)
+      throw rejection(collection, "T-3302");
     const albums = await ctx.tx
       .select()
       .from(galleryAlbum)
@@ -434,29 +479,16 @@ export async function configureGalleryCollectionAs(
       .from(galleryFeaturedPhoto)
       .where(eq(galleryFeaturedPhoto.collectionId, data.collectionId))
       .orderBy(asc(galleryFeaturedPhoto.sortOrder), asc(galleryFeaturedPhoto.id));
+    const published = collection.status === "PUBLISHED";
     if (
-      collection.status === "PUBLISHED" &&
+      published &&
       (collection.heroPhotoId !== heroPhotoId ||
-        currentFeatured.length !== data.featuredSourceHashes.length ||
-        currentFeatured.some(
-          (photo, index) => photo.photoId !== byHash.get(data.featuredSourceHashes[index] ?? ""),
-        ))
+        currentFeatured.length !== featuredIds.length ||
+        currentFeatured.some((photo, index) => photo.photoId !== featuredIds[index]))
     )
       throw new DomainError(t("T-3307"));
-    for (const [albumSlug, hash] of Object.entries(data.albumCovers)) {
-      const photo = photos.find((item) => item.albumSlug === albumSlug && item.hash === hash);
-      if (!photo) throw new DomainError(t(collection.status === "PUBLISHED" ? "T-3307" : "T-3303"));
-      const album = albums.find((item) => item.id === photo.albumId);
-      if (collection.status === "PUBLISHED" || album?.status === "PUBLISHED") {
-        if (album?.coverPhotoId !== photo.id) throw new DomainError(t("T-3307"));
-        continue;
-      }
-      await ctx.tx
-        .update(galleryAlbum)
-        .set({ coverPhotoId: photo.id })
-        .where(eq(galleryAlbum.id, photo.albumId));
-    }
-    if (collection.status === "PUBLISHED") return;
+    await applyAlbumCovers(ctx, collection, albums, photos, data.albumCovers);
+    if (published) return;
     await ctx.tx
       .update(galleryCollection)
       .set({ heroPhotoId })
@@ -464,11 +496,11 @@ export async function configureGalleryCollectionAs(
     await ctx.tx
       .delete(galleryFeaturedPhoto)
       .where(eq(galleryFeaturedPhoto.collectionId, data.collectionId));
-    if (data.featuredSourceHashes.length > 0)
+    if (featuredIds.length > 0)
       await ctx.tx.insert(galleryFeaturedPhoto).values(
-        data.featuredSourceHashes.map((hash, sortOrder) => ({
+        featuredIds.map((photoId, sortOrder) => ({
           collectionId: data.collectionId,
-          photoId: byHash.get(hash) ?? "",
+          photoId,
           sortOrder,
         })),
       );
@@ -479,6 +511,27 @@ export async function configureGalleryCollectionAs(
       after: data,
     });
   });
+}
+
+/** Los álbumes son los esperados, con sus fotos y su portada, y la portada general es de la colección. */
+function hasExpectedAlbums(
+  expectedCounts: Record<string, number>,
+  collection: Collection,
+  albums: Album[],
+  photos: CollectionPhoto[],
+): boolean {
+  return (
+    albums.length > 0 &&
+    albums.length === Object.keys(expectedCounts).length &&
+    photos.some((photo) => photo.id === collection.heroPhotoId) &&
+    albums.every((album) => {
+      const own = photos.filter((photo) => photo.albumId === album.id);
+      return (
+        own.length === expectedCounts[album.slug] &&
+        own.some((photo) => photo.id === album.coverPhotoId)
+      );
+    })
+  );
 }
 
 export async function publishGalleryCollectionAs(
@@ -506,28 +559,18 @@ export async function publishGalleryCollectionAs(
       .select({ n: count() })
       .from(galleryFeaturedPhoto)
       .where(eq(galleryFeaturedPhoto.collectionId, data.collectionId));
-    const counts = new Map<string, number>();
-    for (const photo of photos) counts.set(photo.albumId, (counts.get(photo.albumId) ?? 0) + 1);
     const ids = new Set(photos.map((photo) => photo.id));
     const featuredRows = await ctx.tx
       .select({ photoId: galleryFeaturedPhoto.photoId })
       .from(galleryFeaturedPhoto)
       .where(eq(galleryFeaturedPhoto.collectionId, data.collectionId));
-    const invalid =
-      albums.length === 0 ||
-      albums.length !== Object.keys(data.expectedAlbumCounts).length ||
-      albums.some(
-        (album) =>
-          !album.coverPhotoId ||
-          !photos.some((photo) => photo.albumId === album.id && photo.id === album.coverPhotoId) ||
-          counts.get(album.id) !== data.expectedAlbumCounts[album.slug],
-      ) ||
-      !collection.heroPhotoId ||
-      !ids.has(collection.heroPhotoId) ||
+    if (
+      !hasExpectedAlbums(data.expectedAlbumCounts, collection, albums, photos) ||
       totals?.n !== data.expectedPhotoCount ||
       featured?.n !== data.expectedFeaturedCount ||
-      featuredRows.some((photo) => !ids.has(photo.photoId));
-    if (invalid) throw new DomainError(t(collection.status === "PUBLISHED" ? "T-3307" : "T-3305"));
+      featuredRows.some((photo) => !ids.has(photo.photoId))
+    )
+      throw rejection(collection, "T-3305");
     if (collection.status === "PUBLISHED") {
       if (albums.some((album) => album.status !== "PUBLISHED")) throw new DomainError(t("T-3307"));
       return;

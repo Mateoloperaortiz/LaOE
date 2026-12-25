@@ -7,10 +7,11 @@ import {
   panalPuzzleForDay,
   panalPuzzleView,
 } from "@/modules/participation/domain/panal-dictionary";
+import { normalizeGameWord } from "@/modules/participation/game-word";
 import {
   hasPanalCheckpoints,
   isPanalPangram,
-  normalizePanalWord,
+  owedPanalCheckpoints,
   panalGeniusScore,
   panalRank,
   panalWordError,
@@ -20,9 +21,9 @@ import {
 
 describe("Panal en español", () => {
   it("normaliza tildes y diéresis sin confundir Ñ con N", () => {
-    expect(normalizePanalWord("  piN\u0303ón  ")).toBe("PIÑON");
-    expect(normalizePanalWord("pingüino")).toBe("PINGUINO");
-    expect(normalizePanalWord("año")).not.toBe(normalizePanalWord("ano"));
+    expect(normalizeGameWord("  piN\u0303ón  ")).toBe("PIÑON");
+    expect(normalizeGameWord("pingüino")).toBe("PINGUINO");
+    expect(normalizeGameWord("año")).not.toBe(normalizeGameWord("ano"));
   });
   it("valida longitud, central, alfabeto y permite repetir letras", () => {
     expect(panalWordError("CASA", "ACILORT", "A")).toBe("OUTSIDE_LETTERS");
@@ -93,5 +94,14 @@ describe("Panal en español", () => {
     expect(reachedPanalCheckpoints(9, 60, 70).map((c) => c.points)).toEqual([1]);
     expect(reachedPanalCheckpoints(10, 69, 70).map((c) => c.points)).toEqual([1, 2]);
     expect(reachedPanalCheckpoints(10, 70, 70).map((c) => c.points)).toEqual([1, 2, 3]);
+  });
+  it("solo debe las metas alcanzadas que no se han pagado", () => {
+    const game = {
+      words: new Array<string>(10).fill("LATA"),
+      score: 70,
+      awardedCheckpoints: [1 as const],
+    };
+    expect(owedPanalCheckpoints(game, 70).map((c) => c.id)).toEqual([2, 3]);
+    expect(owedPanalCheckpoints({ ...game, awardedCheckpoints: [1, 2, 3] }, 70)).toEqual([]);
   });
 });

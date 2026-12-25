@@ -1,15 +1,17 @@
 import { listApprovedCheckInsForTerm, listOccasionsForTerm } from "@/modules/participation";
-import { listCommitteesByIds, listTermRoster, type TermRosterRow } from "@/modules/people";
+import { listTermRoster, type TermRosterRow } from "@/modules/people";
 import { getTerm, listAllTerms } from "@/modules/terms";
 import { tList } from "@/shared/copy";
-import { type Distribution, distribution, round2 } from "./permanence-pure";
-import { listSnapshots } from "./snapshots";
+import { groupBy } from "@/shared/lib/group-by";
+import { roundToHundredths } from "@/shared/lib/round";
+import { loadCommitteeNames } from "./names";
+import { type Distribution, distribution } from "./permanence-pure";
+import { latestComputedAt, listSnapshots } from "./snapshots";
 
-// Panel de la junta (ADR-036 regla 12): indicadores agregados del término sin nombres ni ids de
-// personas. Se arma con las lecturas existentes de `people`, `participation` y los snapshots; los
-// comités se nombran, las personas nunca.
+// Panel de la junta (ADR-036): indicadores agregados del término, sin nombres ni ids de personas. Los
+// comités sí se nombran.
 
-export interface RetentionRow {
+interface RetentionRow {
   termCode: string;
   /** Personas con alguna pertenencia a comité en el término. */
   withCommittee: number;
@@ -21,37 +23,37 @@ export interface RetentionRow {
   newcomers: number;
 }
 
-export interface CommitteeIndicators {
+interface CommitteeIndicators {
   committeeId: string;
   committeeName: string;
   members: number;
   newcomers: number;
-  enCamino: number;
-  enRiesgo: number;
-  noAlcanza: number;
+  onTrack: number;
+  atRisk: number;
+  outOfReach: number;
   /** Reuniones del comité ya celebradas en el término. */
   meetings: number;
   /** Check-ins aprobados sobre elegibles × reuniones, en porcentaje; null sin reuniones. */
   attendance: number | null;
 }
 
-export interface CategoryIndicators {
+interface CategoryIndicators {
   held: number;
   checkIns: number;
   /** Check-ins aprobados por ocasión celebrada; null sin ocasiones. */
   average: number | null;
 }
 
-export interface BoardIndicators {
+interface BoardIndicators {
   termId: string;
   termCode: string;
   cards: {
     active: number;
     newcomers: number;
     retention: number | null;
-    enCamino: number;
-    enRiesgo: number;
-    noAlcanza: number;
+    onTrack: number;
+    atRisk: number;
+    outOfReach: number;
     meetingAttendance: number | null;
     integrations: number;
     assemblies: number;
@@ -73,12 +75,12 @@ function distinct(rows: TermRosterRow[]): Set<string> {
   return new Set(rows.map((row) => row.personId));
 }
 
-function alive(row: TermRosterRow, at: Date): boolean {
+function wasMemberAt(row: TermRosterRow, at: Date): boolean {
   return (row.joinedAt === null || row.joinedAt <= at) && (row.leftAt === null || row.leftAt > at);
 }
 
 /** Retención término a término: de quienes tenían comité en T, cuántos lo tienen en T+1 (T-826). */
-export async function retentionByTerm(): Promise<RetentionRow[]> {
+async function retentionByTerm(): Promise<RetentionRow[]> {
   const terms = (await listAllTerms()).slice().sort((a, b) => a.code.localeCompare(b.code));
   const rosters = new Map<string, TermRosterRow[]>();
   for (const term of terms) {
@@ -100,6 +102,49 @@ export async function retentionByTerm(): Promise<RetentionRow[]> {
   });
 }
 
+type HeldOccasion = { id: string; startsAt: Date };
+type CheckInsOf = (occasion: HeldOccasion) => number;
+
+/** Asistencia a las reuniones de un comité, sobre quienes pertenecían el día de cada una. */
+function meetingAttendance(
+  rows: TermRosterRow[],
+  meetings: HeldOccasion[],
+  checkInsOf: CheckInsOf,
+): number | null {
+  if (meetings.length === 0) {
+    return null;
+  }
+  let eligible = 0;
+  let attended = 0;
+  for (const meeting of meetings) {
+    eligible += rows.filter((row) => wasMemberAt(row, meeting.startsAt)).length;
+    attended += checkInsOf(meeting);
+  }
+  return percent(attended, eligible);
+}
+
+/** El promedio de la asistencia de los comités, cada uno con el peso de sus reuniones. */
+function overallAttendance(committees: CommitteeIndicators[]): number | null {
+  let sum = 0;
+  let meetings = 0;
+  for (const item of committees) {
+    if (item.attendance !== null) {
+      sum += item.attendance * item.meetings;
+      meetings += item.meetings;
+    }
+  }
+  return meetings > 0 ? Math.round(sum / meetings) : null;
+}
+
+function categoryIndicators(held: HeldOccasion[], checkInsOf: CheckInsOf): CategoryIndicators {
+  const checkIns = held.reduce((acc, item) => acc + checkInsOf(item), 0);
+  return {
+    held: held.length,
+    checkIns,
+    average: held.length > 0 ? roundToHundredths(checkIns / held.length) : null,
+  };
+}
+
 export async function boardIndicators(
   termId: string,
   now = new Date(),
@@ -114,12 +159,10 @@ export async function boardIndicators(
   const checkIns = await listApprovedCheckInsForTerm(termId);
   const retention = await retentionByTerm();
   const committeeIds = [...new Set(roster.map((row) => row.committeeId))];
-  const names = new Map((await listCommitteesByIds(committeeIds)).map((c) => [c.id, c.name]));
+  const committeeName = await loadCommitteeNames(committeeIds);
   const held = occasions.filter((item) => item.startsAt <= now);
-  const checkInsByOccasion = new Map<string, number>();
-  for (const item of checkIns) {
-    checkInsByOccasion.set(item.occasionId, (checkInsByOccasion.get(item.occasionId) ?? 0) + 1);
-  }
+  const byOccasion = groupBy(checkIns, (item) => item.occasionId);
+  const checkInsOf: CheckInsOf = (item) => byOccasion.get(item.id)?.length ?? 0;
   const committeeResults = snapshots
     .filter((item) => item.status === "ACTIVE")
     .flatMap((item) => item.results);
@@ -129,48 +172,32 @@ export async function boardIndicators(
       const meetings = held.filter(
         (item) => item.category === "COMMITTEE_MEETING" && item.committeeId === committeeId,
       );
-      let eligible = 0;
-      let attended = 0;
-      for (const meeting of meetings) {
-        eligible += rows.filter((row) => alive(row, meeting.startsAt)).length;
-        attended += checkInsByOccasion.get(meeting.id) ?? 0;
-      }
-      const states = distribution(committeeResults.filter((r) => r.committeeId === committeeId));
+      const { onTrack, atRisk, outOfReach } = distribution(
+        committeeResults.filter((item) => item.committeeId === committeeId),
+      );
       return {
         committeeId,
-        committeeName: names.get(committeeId) ?? "",
+        committeeName: committeeName(committeeId),
         members: distinct(rows.filter((row) => row.leftAt === null && row.status === "ACTIVE"))
           .size,
         newcomers: distinct(rows.filter((row) => row.firstTermId === termId)).size,
-        enCamino: states.enCamino,
-        enRiesgo: states.enRiesgo,
-        noAlcanza: states.noAlcanza,
+        onTrack,
+        atRisk,
+        outOfReach,
         meetings: meetings.length,
-        attendance: meetings.length > 0 ? percent(attended, eligible) : null,
+        attendance: meetingAttendance(rows, meetings, checkInsOf),
       };
     })
     .sort((a, b) => a.committeeName.localeCompare(b.committeeName, "es"));
-  const category = (rows: typeof held): CategoryIndicators => {
-    const total = rows.reduce((acc, item) => acc + (checkInsByOccasion.get(item.id) ?? 0), 0);
-    return {
-      held: rows.length,
-      checkIns: total,
-      average: rows.length > 0 ? round2(total / rows.length) : null,
-    };
-  };
-  const integrations = category(held.filter((item) => item.category === "INTEGRATION"));
-  const assemblies = category(held.filter((item) => item.kind === "ASSEMBLY"));
-  const states = distribution(committeeResults);
-  const meetingTotals = committees.reduce(
-    (acc, item) => {
-      if (item.attendance !== null) {
-        acc.sum += item.attendance * item.meetings;
-        acc.weight += item.meetings;
-      }
-      return acc;
-    },
-    { sum: 0, weight: 0 },
+  const integrations = categoryIndicators(
+    held.filter((item) => item.category === "INTEGRATION"),
+    checkInsOf,
   );
+  const assemblies = categoryIndicators(
+    held.filter((item) => item.kind === "ASSEMBLY"),
+    checkInsOf,
+  );
+  const states = distribution(committeeResults);
   const previous = retention.find((_row, index) => retention[index + 1]?.termCode === term.code);
   return {
     termId,
@@ -179,11 +206,10 @@ export async function boardIndicators(
       active: distinct(roster.filter((row) => row.status === "ACTIVE" && row.leftAt === null)).size,
       newcomers: distinct(roster.filter((row) => row.firstTermId === termId)).size,
       retention: previous?.retention ?? null,
-      enCamino: states.enCamino,
-      enRiesgo: states.enRiesgo,
-      noAlcanza: states.noAlcanza,
-      meetingAttendance:
-        meetingTotals.weight > 0 ? Math.round(meetingTotals.sum / meetingTotals.weight) : null,
+      onTrack: states.onTrack,
+      atRisk: states.atRisk,
+      outOfReach: states.outOfReach,
+      meetingAttendance: overallAttendance(committees),
       integrations: integrations.held,
       assemblies: assemblies.held,
     },
@@ -192,10 +218,7 @@ export async function boardIndicators(
     integrations,
     assemblies,
     states,
-    computedAt: snapshots.reduce<Date | null>(
-      (acc, item) => (acc === null || item.computedAt > acc ? item.computedAt : acc),
-      null,
-    ),
+    computedAt: latestComputedAt(snapshots),
   };
 }
 
@@ -208,45 +231,49 @@ export interface BoardExportRow {
 }
 
 /**
- * Formato largo para el CSV de la junta (T-837): un indicador por fila, sin personas. Las etiquetas son
- * las de la pantalla (T-823, T-825 y T-828) y se toman acá: el exporte y el aviso del tope de la
- * pantalla cuentan las mismas filas porque las arma la misma llamada (ADR-121 regla 12).
+ * Formato largo para el CSV de la junta (T-837): un indicador por fila, sin personas, con las
+ * etiquetas de la pantalla.
  */
 export function boardExportRows(data: BoardIndicators): BoardExportRow[] {
-  const labels = { cards: tList("T-823"), retention: tList("T-825"), committees: tList("T-828") };
-  const rows: BoardExportRow[] = [];
-  const push = (indicator: string, committee: string, term: string, value: number | null) => {
-    rows.push({
-      id: `${indicator}:${committee}:${term}`,
-      indicator,
-      committee,
-      term,
-      value: value ?? "",
-    });
-  };
-  const card = (index: number) => labels.cards[index] ?? String(index);
-  push(card(0), "", data.termCode, data.cards.active);
-  push(card(1), "", data.termCode, data.cards.newcomers);
-  push(card(2), "", data.termCode, data.cards.retention);
-  push(card(3), "", data.termCode, data.cards.enCamino);
-  push(card(4), "", data.termCode, data.cards.enRiesgo);
-  push(card(5), "", data.termCode, data.cards.noAlcanza);
-  push(card(6), "", data.termCode, data.cards.meetingAttendance);
-  push(card(7), "", data.termCode, data.cards.integrations);
-  push(card(8), "", data.termCode, data.cards.assemblies);
-  for (const row of data.retention) {
-    push(labels.retention[1] ?? "", "", row.termCode, row.withCommittee);
-    push(labels.retention[2] ?? "", "", row.termCode, row.continued);
-    push(labels.retention[3] ?? "", "", row.termCode, row.retention);
-    push(labels.retention[4] ?? "", "", row.termCode, row.newcomers);
-  }
-  for (const item of data.committees) {
-    push(labels.committees[1] ?? "", item.committeeName, data.termCode, item.members);
-    push(labels.committees[2] ?? "", item.committeeName, data.termCode, item.enCamino);
-    push(labels.committees[3] ?? "", item.committeeName, data.termCode, item.enRiesgo);
-    push(labels.committees[4] ?? "", item.committeeName, data.termCode, item.noAlcanza);
-    push(labels.committees[5] ?? "", item.committeeName, data.termCode, item.meetings);
-    push(labels.committees[6] ?? "", item.committeeName, data.termCode, item.attendance);
-  }
-  return rows;
+  const cards = tList("T-823");
+  const retention = tList("T-825");
+  const committees = tList("T-828");
+  const row = (
+    indicator: string,
+    committee: string,
+    term: string,
+    value: number | null,
+  ): BoardExportRow => ({
+    id: `${indicator}:${committee}:${term}`,
+    indicator,
+    committee,
+    term,
+    value: value ?? "",
+  });
+  const { termCode } = data;
+  return [
+    row(cards[0], "", termCode, data.cards.active),
+    row(cards[1], "", termCode, data.cards.newcomers),
+    row(cards[2], "", termCode, data.cards.retention),
+    row(cards[3], "", termCode, data.cards.onTrack),
+    row(cards[4], "", termCode, data.cards.atRisk),
+    row(cards[5], "", termCode, data.cards.outOfReach),
+    row(cards[6], "", termCode, data.cards.meetingAttendance),
+    row(cards[7], "", termCode, data.cards.integrations),
+    row(cards[8], "", termCode, data.cards.assemblies),
+    ...data.retention.flatMap((item) => [
+      row(retention[1], "", item.termCode, item.withCommittee),
+      row(retention[2], "", item.termCode, item.continued),
+      row(retention[3], "", item.termCode, item.retention),
+      row(retention[4], "", item.termCode, item.newcomers),
+    ]),
+    ...data.committees.flatMap((item) => [
+      row(committees[1], item.committeeName, termCode, item.members),
+      row(committees[2], item.committeeName, termCode, item.onTrack),
+      row(committees[3], item.committeeName, termCode, item.atRisk),
+      row(committees[4], item.committeeName, termCode, item.outOfReach),
+      row(committees[5], item.committeeName, termCode, item.meetings),
+      row(committees[6], item.committeeName, termCode, item.attendance),
+    ]),
+  ];
 }

@@ -1,6 +1,4 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import {
   advanceRotationAs,
   assignStaffAs,
@@ -23,40 +21,29 @@ import {
 } from "@/modules/competition";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
-import { event } from "@/modules/events/schema";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
-import { seedEdition, seedMembership, seedPerson } from "../factories";
-import { sinViolaciones } from "./axe";
-import { E2E_TERM, withinTermInput } from "./calendar";
+import { macroeventId, seedEdition, seedMember } from "../factories";
+import { expectNoViolations } from "./axe";
+import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, memberPerson } from "./identities";
 
-// The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
-// registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
-// (ADR-098), el líder registra las tarjetas, empieza la base y ve el resultado oficial. El personal de
-// cada base sale de la hoja del GAP (ADR-101), con nombres sintéticos.
+// The Games (ADR-089, ADR-090), con los poderes (ADR-098) y el personal de cada base desde la hoja
+// del GAP (ADR-101), con nombres sintéticos.
 
-async function personId(email: string): Promise<string> {
-  const [row] = await getDb().select({ id: person.id }).from(person).where(eq(person.email, email));
-  if (!row) throw new Error(`Falta la persona sintética ${email}`);
-  return row.id;
-}
+/** DÍAS en local; la casa de las pruebas lo tiene en PUBLIC_API_ORIGINS. */
+const DIAS_ORIGIN = "http://localhost:3101";
+const fromDias = { headers: { origin: DIAS_ORIGIN } };
 
 /** Una competencia de 6 equipos y 3 bases por jornada, sembrada con los comandos del dominio. */
 async function seedCompetition(slug: string) {
-  const db = getDb();
-  const [dias] = await db.select().from(event).where(eq(event.slug, "dias-eafit"));
-  if (!dias) throw new Error("Falta el evento dias-eafit");
-  const edition = {
-    id: await seedEdition(dias.id, `edicion-${slug}`, `Edición ${slug}`, {
-      startsAt: new Date(`${withinTermInput()}-05:00`),
-    }),
-  };
-  const admin: CompetitionActor = { personId: await personId(E2E_EMAIL), isAdmin: true, ip: null };
+  const eventId = await macroeventId("dias-eafit");
+  const editionId = await seedEdition(eventId, `edicion-${slug}`, `Edición ${slug}`, {
+    startsAt: new Date(`${withinTermInput()}-05:00`),
+  });
+  const admin: CompetitionActor = { personId: (await adminPerson()).id, isAdmin: true, ip: null };
   const { id } = await createCompetitionAs(admin, {
-    editionId: edition.id,
+    editionId,
     slug,
     name: "The Games de prueba",
   });
@@ -83,8 +70,8 @@ test.describe("operador", () => {
     page,
     request,
   }) => {
-    // Recorre toda la operación de una jornada y tarda de 17 a 20 s: con el límite de 30 s se quedaba
-    // sin tiempo cuando la máquina estaba cargada.
+    // Recorre toda la operación de una jornada y tarda de 17 a 20 s: los 30 s del límite no alcanzan
+    // con la máquina cargada.
     test.setTimeout(90_000);
     const { id } = await seedCompetition("the-games-e2e");
     await page.goto("/admin/the-games");
@@ -92,15 +79,9 @@ test.describe("operador", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Games de prueba");
 
     await page.goto(`/admin/the-games/${id}?area=rotaciones`);
-    const [rotaciones, minutos] = tList("T-2832");
-    await page
-      .getByLabel(rotaciones ?? "")
-      .first()
-      .fill("3");
-    await page
-      .getByLabel(minutos ?? "")
-      .first()
-      .fill("15");
+    const [rotations, minutes] = tList("T-2832");
+    await page.getByLabel(rotations).first().fill("3");
+    await page.getByLabel(minutes).first().fill("15");
     await page.getByRole("button", { name: t("T-2831", { dia: 1 }) }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
     await expect(page.getByText(t("T-2843"))).toBeVisible();
@@ -108,7 +89,7 @@ test.describe("operador", () => {
     await expect(page.getByText(t("T-2837", { n: 1, dia: 1 })).first()).toBeVisible();
 
     await page.goto(`/admin/the-games/${id}?area=resultados`);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByRole("button", { name: t("T-2846", { equipo: "Equipo sintético 1" }) }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
 
@@ -120,9 +101,7 @@ test.describe("operador", () => {
     await page.goto(`/admin/the-games/${id}?area=resumen`);
     await page.getByRole("button", { name: tList("T-2808")[1] }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    const response = await request.get("/api/v1/the-games/the-games-e2e", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-e2e", fromDias);
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toContain("max-age=5");
     const body = await response.json();
@@ -131,26 +110,28 @@ test.describe("operador", () => {
     expect(JSON.stringify(body)).not.toContain("@");
 
     // El recorrido del equipo 1 (ADR-097): tres rotaciones y ganó la primera.
-    const route = await request.get("/api/v1/the-games/the-games-e2e/equipos/1", {
-      headers: { origin: "http://localhost:3101" },
-    });
-    expect(route.status()).toBe(200);
-    const recorrido = await route.json();
-    expect(recorrido.team).toMatchObject({ number: 1, name: "Equipo sintético 1" });
-    expect(recorrido.stops).toHaveLength(3);
-    expect(recorrido.stops[0]).toMatchObject({ day: 1, rotation: 1, result: "WIN" });
+    const journeyResponse = await request.get(
+      "/api/v1/the-games/the-games-e2e/equipos/1",
+      fromDias,
+    );
+    expect(journeyResponse.status()).toBe(200);
+    const journey = await journeyResponse.json();
+    expect(journey.team).toMatchObject({ number: 1, name: "Equipo sintético 1" });
+    expect(journey.stops).toHaveLength(3);
+    expect(journey.stops[0]).toMatchObject({ day: 1, rotation: 1, result: "WIN" });
 
     // Seguimiento (ADR-105): la rotación en curso con una base registrada por la operación, en celular.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/the-games/${id}?area=seguimiento`);
     await expect(page.getByText(t("T-3182", { registradas: 1, total: 3 }))).toBeVisible();
-    await expect(page.getByText(t("T-3183")).first()).toBeVisible();
-    await expect(page.getByText(tList("T-3187")[1] ?? "").first()).toBeVisible();
+    // Dentro del contenido: el menú tiene «Faltas» (ADR-196), que también contiene «Falta».
+    await expect(page.getByRole("main").getByText(t("T-3183")).first()).toBeVisible();
+    await expect(page.getByText(tList("T-3187")[1]).first()).toBeVisible();
     await expect(page.getByText(t("T-3189"))).toBeVisible();
     await expect(
       page.getByRole("table", { name: `${t("T-3190")} · ${t("T-2825", { dia: 1 })}` }),
     ).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -174,21 +155,21 @@ test.describe("importar", () => {
     await page.goto(`/admin/the-games/${id}?area=rotaciones`);
     const importer = page.locator("details").filter({ hasText: t("T-2902", { dia: 1 }) });
     await importer.getByText(t("T-2902", { dia: 1 })).click();
-    const [hoja, minutos] = tList("T-2904");
+    const [sheetLabel, minutes] = tList("T-2904");
     const typo = sheet((seed) =>
       seed === 4 ? "Equipo sintetico cuatro" : `Equipo sintético ${seed}`,
     );
-    await importer.getByLabel(hoja ?? "").fill(typo);
-    await importer.getByLabel(minutos ?? "").fill("15");
+    await importer.getByLabel(sheetLabel).fill(typo);
+    await importer.getByLabel(minutes).fill("15");
     await importer.getByRole("button", { name: t("T-2905", { dia: 1 }) }).click();
     await expect(importer.getByText(t("T-2924"))).toBeVisible();
     await expect(
       importer.getByText(t("T-2917", { nombre: "Equipo sintetico cuatro" })),
     ).toBeVisible();
-    await expect(importer.getByLabel(hoja ?? "")).toHaveValue(typo);
-    await sinViolaciones(page);
+    await expect(importer.getByLabel(sheetLabel)).toHaveValue(typo);
+    await expectNoViolations(page);
 
-    await importer.getByLabel(hoja ?? "").fill(sheet((seed) => `equipo sintético ${seed}`));
+    await importer.getByLabel(sheetLabel).fill(sheet((seed) => `equipo sintético ${seed}`));
     await importer.getByRole("button", { name: t("T-2905", { dia: 1 }) }).click();
     await expect(
       page.getByText(
@@ -223,10 +204,10 @@ test.describe("rúbrica", () => {
     for (const input of await row.locator('input[name="scores"]').all()) await input.fill("10");
     await row.getByRole("button", { name: t("T-253") }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByText(`Competencia de talentos · ${t("T-2825", { dia: 1 })}`).click();
     await expect(
-      page.getByText(t("T-2896", { total: "100", nivel: tList("T-2895")[0] ?? "", puntos: 1000 })),
+      page.getByText(t("T-2896", { total: "100", nivel: tList("T-2895")[0], puntos: 1000 })),
     ).toBeVisible();
     await page.goto(`/admin/the-games/${id}?area=posiciones&alcance=day1`);
     await expect(page.getByRole("row").nth(1)).toContainText("1000");
@@ -239,7 +220,7 @@ test.describe("juez", () => {
   test("registra el resultado de su base desde el celular", async ({ page }) => {
     const { id, admin, bases } = await seedCompetition("the-games-juez");
     await assignStaffAs(admin, id, {
-      personId: await personId(E2E_MEMBER_EMAIL),
+      personId: (await memberPerson()).id,
       role: "JUDGE",
       baseId: bases[0] ?? "",
     });
@@ -249,11 +230,11 @@ test.describe("juez", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL(new RegExp(`/admin/the-games/${id}/juez`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-2875"));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     // ADR-106: cada resultado pide confirmar y después queda bloqueado para el líder.
     await page.getByText(t("T-2847"), { exact: true }).click();
     await expect(page.getByText(t("T-3196", { resultado: "empate" }))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByRole("button", { name: t("T-3198") }).click();
     await expect(page.getByText(t("T-2879", { resultado: t("T-2847") }))).toBeVisible();
     await expect(page.getByText(t("T-3199", { resultado: t("T-2847") }))).toBeVisible();
@@ -273,7 +254,7 @@ test.describe("poderes", () => {
     }) => {
       const { id, admin, bases } = await seedCompetition("the-games-poderes");
       await assignStaffAs(admin, id, {
-        personId: await personId(E2E_MEMBER_EMAIL),
+        personId: (await memberPerson()).id,
         role: "JUDGE",
         baseId: bases[0] ?? "",
       });
@@ -284,19 +265,19 @@ test.describe("poderes", () => {
       });
       await deliverPowerGrantsAs(admin, id, { day: 1 });
       await advanceRotationAs(admin, id);
-      const [x2, tarde] = tList("T-3040").filter((_, index) => index === 1 || index === 3);
+      const [, x2, , late] = tList("T-3040");
 
       await page.goto("/admin");
       await expect(page).toHaveURL(new RegExp(`/admin/the-games/${id}/juez`));
-      await sinViolaciones(page);
-      await page.getByText(t("T-3098", { poder: x2 ?? "", n: 1 }), { exact: true }).click();
+      await expectNoViolations(page);
+      await page.getByText(t("T-3098", { poder: x2, n: 1 }), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3101") }).click();
       await expect(
-        page.getByText(t("T-3115", { poder: x2 ?? "", equipo: "Equipo sintético 1" })),
+        page.getByText(t("T-3115", { poder: x2, equipo: "Equipo sintético 1" })),
       ).toBeVisible();
       // Con un poder registrado, el resultado espera a que se confirmen los poderes (ADR-106).
       await expect(page.getByText(t("T-3201"))).toBeVisible();
-      await page.getByText(t("T-3098", { poder: tarde ?? "", n: 1 }), { exact: true }).click();
+      await page.getByText(t("T-3098", { poder: late, n: 1 }), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3101") }).click();
       await page.getByText(t("T-3104"), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3106") }).click();
@@ -306,11 +287,13 @@ test.describe("poderes", () => {
       await expect(waiting).toBeVisible();
       const clock = page.getByText(/^0:\d\d$/);
       const seconds = async () => Number((await clock.textContent())?.split(":")[1] ?? "99");
+      // Una cuenta reiniciada volvería a 0:59: se deja correr para poder distinguirla.
+      await expect(clock).toHaveText(/^0:(5[0-5]|[0-4]\d)$/, { timeout: 10_000 });
       const before = await seconds();
       await page.reload();
       await expect(waiting).toBeVisible();
       expect(await seconds()).toBeLessThanOrEqual(before);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
 
       await page.getByText(t("T-2846", { equipo: "Equipo sintético 1" }), { exact: true }).click();
       await page.getByRole("button", { name: t("T-3198") }).click();
@@ -340,19 +323,19 @@ test.describe("poderes", () => {
       await sheet.fill("1\tMultiplicador x2\tjueves\n2\tSúper poder\tjueves");
       await page.getByRole("button", { name: t("T-3067") }).click();
       await expect(page.getByText(t("T-3071", { linea: 2, poder: "Súper poder" }))).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await sheet.fill("1\tMultiplicador x2\tjueves\n2\tCambio de resultados\tjueves");
       await page.getByRole("button", { name: t("T-3067") }).click();
       await expect(page.getByText(t("T-3068", { tarjetas: 2, equipos: 2 }))).toBeVisible();
       await page
         .getByRole("button", {
-          name: t("T-3080", { dia: tList("T-3048")[0]?.toLowerCase() ?? "" }),
+          name: t("T-3080", { dia: tList("T-3048")[0].toLowerCase() }),
         })
         .click();
       await expect(
         page.getByText(t("T-3077", { entregadas: 2, total: 2, completos: 0, equipos: 6 })),
       ).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
     });
   });
 });
@@ -368,16 +351,16 @@ test.describe("capitanes", () => {
     await page.goto(`/admin/the-games/${id}?area=equipos`);
     const importer = page.locator("details").filter({ hasText: t("T-3017") });
     await importer.getByText(t("T-3017")).click();
-    const campo = importer.getByLabel(t("T-3018"));
+    const field = importer.getByLabel(t("T-3018"));
     // La fila completa de la hoja (sintética) no entra: trae más de tres columnas.
-    const completa = "Equipo 1\tAna Sintética\t3000000001\t1000000000\tO+";
-    await campo.fill(completa);
+    const complete = "Equipo 1\tAna Sintética\t3000000001\t1000000000\tO+";
+    await field.fill(complete);
     await importer.getByRole("button", { name: t("T-3019") }).click();
     await expect(importer.getByText(t("T-3023", { linea: 1 }))).toBeVisible();
-    await expect(campo).toHaveValue(completa);
-    await sinViolaciones(page);
+    await expect(field).toHaveValue(complete);
+    await expectNoViolations(page);
 
-    await campo.fill(
+    await field.fill(
       [
         "Equipo\tNombre\tCelular",
         "Equipo 1\tAna Sintética\t300 000 0001",
@@ -387,20 +370,18 @@ test.describe("capitanes", () => {
     );
     await importer.getByRole("button", { name: t("T-3019") }).click();
     await expect(page.getByText(t("T-3021", { capitanes: 3, equipos: 2 }))).toBeVisible();
-    const fila = page.getByRole("row").filter({ hasText: "Equipo sintético 1" });
-    await expect(fila).toContainText("Luis Sintético");
+    const row = page.getByRole("row").filter({ hasText: "Equipo sintético 1" });
+    await expect(row).toContainText("Luis Sintético");
     await expect(
-      fila.getByRole("link", { name: `${t("T-3035", { nombre: "Ana Sintética" })} 300 000 0001` }),
+      row.getByRole("link", { name: `${t("T-3035", { nombre: "Ana Sintética" })} 300 000 0001` }),
     ).toHaveAttribute("href", "tel:+573000000001");
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     await page.getByRole("button", { name: tList("T-3031")[0] }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    await expect(page.getByText(tList("T-3030")[0] ?? "")).toBeVisible();
+    await expect(page.getByText(tList("T-3030")[0])).toBeVisible();
     await setCompetitionStatusAs(admin, id, "LIVE");
-    const response = await request.get("/api/v1/the-games/the-games-capitanes", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-capitanes", fromDias);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.captains).toEqual([
@@ -437,14 +418,12 @@ test.describe("hub de capitanes", () => {
     });
     await setMarketOpenAs(admin, id, market.id, true);
 
-    // DÍAS en local; la casa de las pruebas lo tiene en PUBLIC_API_ORIGINS.
-    const origin = "http://localhost:3101";
-    const json = { origin, "content-type": "application/json" };
+    const jsonHeaders = { origin: DIAS_ORIGIN, "content-type": "application/json" };
     const hub = "/api/v1/the-games/hub";
 
-    const anon = await request.get(hub, { headers: { origin } });
+    const anon = await request.get(hub, fromDias);
     expect(anon.status()).toBe(401);
-    expect(anon.headers()["access-control-allow-origin"]).toBe(origin);
+    expect(anon.headers()["access-control-allow-origin"]).toBe(DIAS_ORIGIN);
     expect(anon.headers()["access-control-allow-credentials"]).toBe("true");
     expect(anon.headers()["cache-control"]).toBe("no-store");
 
@@ -455,7 +434,7 @@ test.describe("hub de capitanes", () => {
     expect(foreign.status()).toBe(403);
 
     const wrong = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: "ZZZZ-ZZZZ" },
     });
     expect(wrong.status()).toBe(400);
@@ -463,14 +442,14 @@ test.describe("hub de capitanes", () => {
 
     // La primera vez hay que aceptar las instrucciones del hub (ADR-099).
     const terms = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: formatTeamCode(team(1).code).toLowerCase() },
     });
     expect(terms.status()).toBe(409);
     expect(await terms.json()).toEqual({ error: t("T-3120"), terms: HUB_TERMS_VERSION });
 
     const entered = await request.post(`${hub}/sesion`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { code: formatTeamCode(team(1).code).toLowerCase(), accept: HUB_TERMS_VERSION },
     });
     expect(entered.status()).toBe(200);
@@ -483,7 +462,7 @@ test.describe("hub de capitanes", () => {
     });
 
     const bet = await request.post(`${hub}/apuestas`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { marketId: market.id, pick: 2, stake: 300 },
     });
     expect(bet.status()).toBe(200);
@@ -493,30 +472,25 @@ test.describe("hub de capitanes", () => {
       bets: [{ pick: { number: 2 }, stake: 300, result: "PENDING" }],
     });
     const again = await request.post(`${hub}/apuestas`, {
-      headers: json,
+      headers: jsonHeaders,
       data: { marketId: market.id, pick: 3, stake: 100 },
     });
     expect(again.status()).toBe(400);
     expect((await again.json()).error).toBe(t("T-2783"));
 
-    const state = await request.get(hub, { headers: { origin } });
+    const state = await request.get(hub, fromDias);
     expect(state.status()).toBe(200);
     expect(JSON.stringify(await state.json())).not.toContain(team(1).teamId);
 
-    const out = await request.delete(`${hub}/sesion`, { headers: { origin } });
+    const out = await request.delete(`${hub}/sesion`, fromDias);
     expect(out.status()).toBe(200);
-    expect((await request.get(hub, { headers: { origin } })).status()).toBe(401);
+    expect((await request.get(hub, fromDias)).status()).toBe(401);
   });
 });
 
-/** Un miembro activo sintético para la hoja del GAP; el escenario restaura la base al terminar. */
-async function seedHelper(email: string, firstName: string, lastName: string): Promise<void> {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("No se creó el miembro sintético");
-  const personId = await seedPerson(email, { firstName, lastName, source: "E2E" });
-  await seedMembership(personId, current.id);
-}
+/** Un miembro activo sintético para la hoja del GAP. */
+const seedHelper = (email: string, firstName: string, lastName: string) =>
+  seedMember(email, { firstName, lastName, source: "E2E" });
 
 test.describe("personal desde la hoja del GAP", () => {
   test.describe("operación", () => {
@@ -541,7 +515,7 @@ test.describe("personal desde la hoja del GAP", () => {
       await page.getByRole("button", { name: t("T-3128") }).click();
       const missing = t("T-3147", { linea: 4, nombre: "XQZ WVK" }).split(" entre")[0] ?? "";
       await expect(page.getByText(missing)).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
 
       await sheet.fill([...lines, "VEEDOR PERSONAL SINTETICO\t\tVEEDORES"].join("\n"));
       await page.getByRole("button", { name: t("T-3128") }).click();
@@ -554,7 +528,7 @@ test.describe("personal desde la hoja del GAP", () => {
           }),
         ),
       ).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page.getByRole("button", { name: t("T-3129", { dia: "jueves" }) }).click();
       await expect(
         page.getByText(t("T-3139", { dia: "jueves", lideres: 1, apoyo: 2, bases: 1 })),
@@ -565,7 +539,7 @@ test.describe("personal desde la hoja del GAP", () => {
         base.getByText("Calificadora Personal Sintética", { exact: true }),
       ).toBeVisible();
       await expect(base.getByText("Veedor Personal Sintético", { exact: true })).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
     });
   });
 
@@ -580,6 +554,7 @@ test.describe("personal desde la hoja del GAP", () => {
       await seedHelper("calificadora.equipo@eafit.edu.co", "Calificadora", "Equipo Sintética");
       const text = "MIEMBRO E2E\t1\tLIDER DE BASE\nCALIFICADORA EQUIPO SINTETICA\t\tCALIFICADOR";
       const preview = await importStaffSheetAs(admin, id, { day: 1, text });
+      if (preview.kind !== "REVIEW") throw new Error("la hoja no cuadra");
       await importStaffSheetAs(admin, id, { day: 1, text, fingerprint: preview.fingerprint });
 
       await page.goto("/admin");
@@ -590,7 +565,7 @@ test.describe("personal desde la hoja del GAP", () => {
       await expect(
         page.getByText(`${tList("T-3155")[1]}: Calificadora Equipo Sintética`),
       ).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
     });
   });
 });
@@ -602,8 +577,8 @@ test.describe("jurados de The Challenge", () => {
     const { id, admin } = await seedCompetition("the-games-jurados");
     await createExtraAs(admin, id, { name: "The Challenge", day: 1 });
     await page.goto(`/admin/the-games/${id}?area=extras`);
-    const extra = t("T-2825", { dia: 1 });
-    await page.getByText(`The Challenge · ${extra}`).click();
+    const dayLabel = t("T-2825", { dia: 1 });
+    await page.getByText(`The Challenge · ${dayLabel}`).click();
     await page.getByText(t("T-3163"), { exact: true }).click();
     await page.getByLabel(t("T-3165"), { exact: true }).fill("Jurado sintético");
     await page
@@ -616,21 +591,21 @@ test.describe("jurados de The Challenge", () => {
           "3\tEquipo sintético 3\tCanto\t7\t7\t7\t7\t7\t#REF!\t",
         ].join("\n"),
       );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByRole("button", { name: t("T-3167") }).click();
     await expect(
       page.getByText(t("T-3168", { jurado: "Jurado sintético", equipos: 3 })),
     ).toBeVisible();
-    await page.getByText(`The Challenge · ${extra}`).click();
+    await page.getByText(`The Challenge · ${dayLabel}`).click();
     const table = page.getByRole("table", { name: t("T-3180") });
     await expect(table).toBeVisible();
     const first = table.getByRole("row").nth(1);
     await expect(first).toContainText("2 Equipo sintético 2");
     await expect(first).toContainText(t("T-3177", { puntos: (2000).toLocaleString("es-CO") }));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     // En el celular la tabla se desplaza: su región tiene que admitir el teclado.
     await page.setViewportSize({ width: 390, height: 844 });
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -643,27 +618,25 @@ test.describe("tabla oculta", () => {
   }) => {
     const { id, admin } = await seedCompetition("the-games-tabla");
     await setCompetitionStatusAs(admin, id, "LIVE");
-    const [publicada, oculta] = tList("T-3202");
-    const [mostrar, ocultar] = tList("T-3203");
+    const [published, hidden] = tList("T-3202");
+    const [show, hide] = tList("T-3203");
 
     await page.goto(`/admin/the-games/${id}?area=posiciones`);
-    await expect(page.getByText(publicada ?? "")).toBeVisible();
-    await page.getByRole("button", { name: ocultar }).click();
+    await expect(page.getByText(published)).toBeVisible();
+    await page.getByRole("button", { name: hide }).click();
     await expect(page.getByText(t("T-259"), { exact: true })).toBeVisible();
-    await expect(page.getByText(oculta ?? "")).toBeVisible();
-    await sinViolaciones(page);
+    await expect(page.getByText(hidden)).toBeVisible();
+    await expectNoViolations(page);
 
     // ADR-107: las posiciones no salen de la casa, pero los equipos sí, para «Buscá tu equipo».
-    const response = await request.get("/api/v1/the-games/the-games-tabla", {
-      headers: { origin: "http://localhost:3101" },
-    });
+    const response = await request.get("/api/v1/the-games/the-games-tabla", fromDias);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.standingsHidden).toBe(true);
     expect(body.standings).toEqual({ overall: [], day1: [], day2: [] });
     expect(body.teams).toHaveLength(6);
 
-    await page.getByRole("button", { name: mostrar }).click();
-    await expect(page.getByText(publicada ?? "")).toBeVisible();
+    await page.getByRole("button", { name: show }).click();
+    await expect(page.getByText(published)).toBeVisible();
   });
 });

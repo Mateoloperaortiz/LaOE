@@ -1,10 +1,11 @@
-import { and, asc, count, eq, ilike, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { containsText } from "@/db/filters";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { personTag, tag } from "../schema";
 
 // Etiquetas: marcas libres sobre personas; describen, no deciden (02-crm.md).
@@ -22,24 +23,14 @@ export const tagInputSchema = z.object({
 
 export type TagInput = z.infer<typeof tagInputSchema>;
 
-export async function listTags(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: TagRow[]; total: number }> {
-  const where = params.q ? ilike(tag.name, `%${params.q}%`) : undefined;
+export async function listTags(params: PageRequest & { q: string }): Promise<Page<TagRow>> {
+  const where = containsText(params.q, tag.name);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(tag)
-      .where(where)
-      .orderBy(asc(tag.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(tag).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(tag).where(where).orderBy(asc(tag.name)),
+    db.$count(tag, where),
+  );
 }
 
 export async function getTag(id: string): Promise<TagRow | null> {
@@ -60,40 +51,34 @@ export async function listPersonTags(personId: string): Promise<TagRow[]> {
     .orderBy(asc(tag.name));
 }
 
+function tagWriteError(error: unknown): unknown {
+  return duplicateError(error, "tag_name_unique", t("T-466"), "name");
+}
+
 export async function createTag(ctx: CommandContext, input: TagInput): Promise<{ id: string }> {
   try {
-    const [row] = await ctx.tx
-      .insert(tag)
-      .values({ name: input.name, color: input.color ?? null })
-      .returning({ id: tag.id });
-    if (!row) {
-      throw new Error("No se pudo crear la etiqueta");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(tag)
+        .values({ name: input.name, color: input.color ?? null })
+        .returning({ id: tag.id }),
+    );
     await ctx.audit({ action: "tag.created", entityType: "tag", entityId: row.id, after: input });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "tag_name_unique")) {
-      throw new DomainError(t("T-466"), "name");
-    }
-    throw error;
+    throw tagWriteError(error);
   }
 }
 
 export async function updateTag(ctx: CommandContext, id: string, input: TagInput): Promise<void> {
-  const [before] = await ctx.tx.select().from(tag).where(eq(tag.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(tag).where(eq(tag.id, id)));
   try {
     await ctx.tx
       .update(tag)
       .set({ name: input.name, color: input.color ?? null })
       .where(eq(tag.id, id));
   } catch (error) {
-    if (isUniqueViolation(error, "tag_name_unique")) {
-      throw new DomainError(t("T-466"), "name");
-    }
-    throw error;
+    throw tagWriteError(error);
   }
   await ctx.audit({ action: "tag.updated", entityType: "tag", entityId: id, before, after: input });
 }

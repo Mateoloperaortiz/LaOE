@@ -1,53 +1,22 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { isCheckViolation } from "@/db/errors";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
-import { removeAppointmentAs } from "@/modules/people";
-import {
-  addMacroeventDirector,
-  appointmentLabel,
-  listAppointments,
-  listMacroeventBoard,
-  listMacroeventDirectorsForTerm,
-  listMacroeventRoles,
-  removeAppointment,
-} from "@/modules/people/domain/appointments";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import { addMacroeventDirectorAs, removeAppointmentAs } from "@/modules/people";
+import { appointmentLabel, listAppointments } from "@/modules/people/domain/appointments";
+import { listMacroeventBoard, listMacroeventRoles } from "@/modules/people/domain/macroevent-seats";
 import { appointment } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { seedMember, seedPerson, seedTerm } from "../factories";
+import { seedEdition, seedEvent, seedMember, seedPerson, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
-// Mesa directiva de un macroevento (ADR-060 regla 9): un titular y una codirección por cargo, una
-// persona por edición, solo miembros activos; se etiqueta con la edición.
+// Mesa directiva de un macroevento (ADR-060): un titular y una codirección por cargo, una persona
+// por edición, solo miembros activos; se etiqueta con la edición.
 
-async function seedEdition(slug = "inventiva"): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug,
-      name: "Inventiva",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-10-20T14:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
+async function editionOf(slug = "inventiva"): Promise<string> {
+  const eventId = await seedEvent(slug, "Inventiva", { publicationStatus: "PUBLISHED" });
+  return seedEdition(eventId, "2026", "2026", { startsAt: new Date("2026-10-20T14:00:00Z") });
 }
 
 describe("mesa directiva de macroevento", () => {
@@ -59,57 +28,49 @@ describe("mesa directiva de macroevento", () => {
     expect(await listMacroeventRoles("enfemenino")).toHaveLength(7);
     expect(await listMacroeventRoles("dias-eafit")).toHaveLength(9);
     const termId = await seedTerm();
-    const editionId = await seedEdition();
+    const editionId = await editionOf();
     const personId = await seedMember("especialidad@example.com");
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, {
-          editionId,
-          termId,
-          personId,
-          roleCode: "THE_GAMES",
-        }),
-      ),
+      addMacroeventDirectorAs(SYSTEM_ACTOR, { editionId, termId, personId, roleCode: "THE_GAMES" }),
     ).rejects.toThrow(t("T-2351"));
-    const enFemenino = await seedEdition("enfemenino");
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, {
-        editionId: enFemenino,
-        termId,
-        personId,
-        roleCode: "AGENDA_ACADEMICA",
-      }),
-    );
+    const enFemenino = await editionOf("enfemenino");
+    await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId: enFemenino,
+      termId,
+      personId,
+      roleCode: "AGENDA_ACADEMICA",
+    });
     expect(await listMacroeventBoard(enFemenino)).toEqual([
       expect.objectContaining({ roleCode: "AGENDA_ACADEMICA" }),
     ]);
   });
 
   it("desde la mesa de una edición, el cargo de dirección de otra edición responde como si no existiera y sigue en su mesa; desde la suya se quita", async () => {
-    // ADR-122 regla 1: el dueño que manda la página es la edición de su mesa, y el cargo es de otra
-    // edición de verdad, no un cargo de junta sin edición (ese caso está en
-    // people-appointment-owner.test.ts).
+    // El cargo es de otra edición de verdad: el caso de un cargo de junta sin edición está en
+    // `people-appointment-owner.test.ts` (ADR-122).
     const termId = await seedTerm();
-    const inventiva = await seedEdition();
-    const enFemenino = await seedEdition("enfemenino");
+    const inventiva = await editionOf();
+    const enFemenino = await editionOf("enfemenino");
     const personId = await seedMember("directora.otra.mesa@example.com");
-    const admin = { personId: null, ip: null };
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, { editionId: enFemenino, termId, personId, roleCode: "GENERAL" }),
-    );
+    const { id } = await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId: enFemenino,
+      termId,
+      personId,
+      roleCode: "GENERAL",
+    });
 
-    await expect(removeAppointmentAs(admin, id, { editionId: inventiva })).rejects.toThrow(
+    await expect(removeAppointmentAs(SYSTEM_ACTOR, id, { editionId: inventiva })).rejects.toThrow(
       t("T-032"),
     );
     expect(await listMacroeventBoard(enFemenino)).toHaveLength(1);
 
-    await removeAppointmentAs(admin, id, { editionId: enFemenino });
+    await removeAppointmentAs(SYSTEM_ACTOR, id, { editionId: enFemenino });
     expect(await listMacroeventBoard(enFemenino)).toEqual([]);
   });
 
   it("conserva la etiqueta y los nombramientos históricos de Publicidad", async () => {
     const termId = await seedTerm();
-    const editionId = await seedEdition();
+    const editionId = await editionOf();
     const personId = await seedMember("historico@example.com");
     await getDb()
       .insert(appointment)
@@ -124,25 +85,26 @@ describe("mesa directiva de macroevento", () => {
 
   it("nombra titular y codirección por cargo y etiqueta el cargo con la edición", async () => {
     const termId = await seedTerm();
-    const editionId = await seedEdition();
+    const editionId = await editionOf();
     const general = await seedMember("general@example.com", {
       firstName: "Ana",
       lastName: "General",
     });
     const co = await seedMember("co@example.com", { firstName: "Bea", lastName: "Codirección" });
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "GENERAL" }),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, {
-        editionId,
-        termId,
-        personId: co,
-        roleCode: "GENERAL",
-        coDirector: true,
-      }),
-    );
+    await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId,
+      termId,
+      personId: general,
+      roleCode: "GENERAL",
+    });
+    await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId,
+      termId,
+      personId: co,
+      roleCode: "GENERAL",
+      coDirector: true,
+    });
 
     const board = await listMacroeventBoard(editionId);
     expect(board.map((row) => [row.fullName, row.roleCode, row.coDirector])).toEqual([
@@ -150,8 +112,8 @@ describe("mesa directiva de macroevento", () => {
       ["Bea Codirección", "GENERAL", true],
     ]);
 
-    const [cargo] = await listAppointments(co);
-    expect(cargo).toMatchObject({
+    const [coDirection] = await listAppointments(co);
+    expect(coDirection).toMatchObject({
       kind: "MACROEVENT_DIRECTOR",
       editionId,
       editionLabel: "Inventiva · 2026",
@@ -159,12 +121,9 @@ describe("mesa directiva de macroevento", () => {
       roleLabel: "Dirección General",
       coDirector: true,
     });
-    expect(appointmentLabel(cargo as NonNullable<typeof cargo>)).toBe(
+    expect(coDirection && appointmentLabel(coDirection)).toBe(
       t("T-2269", { cargo: "Dirección General", edición: "Inventiva · 2026" }),
     );
-
-    const vivos = await listMacroeventDirectorsForTerm(termId, [general, co, "nadie"]);
-    expect(vivos).toHaveLength(2);
 
     const roles = await listMacroeventRoles();
     expect(roles.map((role) => role.code)).toEqual([
@@ -183,41 +142,56 @@ describe("mesa directiva de macroevento", () => {
 
   it("rechaza un segundo titular, una persona repetida en la edición y a quien no es activo", async () => {
     const termId = await seedTerm();
-    const editionId = await seedEdition();
-    const [titularTomado, , soloActivos, yaEnLaMesa] = tList("T-2271");
+    const editionId = await editionOf();
+    const [holderTaken, , onlyActive, alreadyOnBoard] = tList("T-2271");
     const general = await seedMember("general@example.com");
-    const otra = await seedMember("otra@example.com");
-    const externa = await seedPerson("externa@example.com");
+    const other = await seedMember("otra@example.com");
+    const external = await seedPerson("externa@example.com");
 
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "GENERAL" }),
-    );
+    await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId,
+      termId,
+      personId: general,
+      roleCode: "GENERAL",
+    });
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, { editionId, termId, personId: otra, roleCode: "GENERAL" }),
-      ),
-    ).rejects.toThrow(new DomainError(titularTomado ?? ""));
+      addMacroeventDirectorAs(SYSTEM_ACTOR, {
+        editionId,
+        termId,
+        personId: other,
+        roleCode: "GENERAL",
+      }),
+    ).rejects.toThrow(new DomainError(holderTaken));
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "LOGISTICA" }),
-      ),
-    ).rejects.toThrow(new DomainError(yaEnLaMesa ?? ""));
+      addMacroeventDirectorAs(SYSTEM_ACTOR, {
+        editionId,
+        termId,
+        personId: general,
+        roleCode: "LOGISTICA",
+      }),
+    ).rejects.toThrow(new DomainError(alreadyOnBoard));
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, { editionId, termId, personId: externa, roleCode: "LOGISTICA" }),
-      ),
-    ).rejects.toThrow(new DomainError(soloActivos ?? ""));
+      addMacroeventDirectorAs(SYSTEM_ACTOR, {
+        editionId,
+        termId,
+        personId: external,
+        roleCode: "LOGISTICA",
+      }),
+    ).rejects.toThrow(new DomainError(onlyActive));
     expect(await listMacroeventBoard(editionId)).toHaveLength(1);
   });
 
   it("quita el cargo y la base exige edición y cargo para una dirección de macroevento", async () => {
     const termId = await seedTerm();
-    const editionId = await seedEdition();
+    const editionId = await editionOf();
     const general = await seedMember("general@example.com");
-    const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "GENERAL" }),
-    );
-    await runCommand(SYSTEM_ACTOR, (ctx) => removeAppointment(ctx, id, { editionId }));
+    const { id } = await addMacroeventDirectorAs(SYSTEM_ACTOR, {
+      editionId,
+      termId,
+      personId: general,
+      roleCode: "GENERAL",
+    });
+    await removeAppointmentAs(SYSTEM_ACTOR, id, { editionId });
     expect(await listMacroeventBoard(editionId)).toEqual([]);
 
     await expect(

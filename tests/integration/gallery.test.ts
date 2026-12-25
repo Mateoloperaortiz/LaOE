@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { count, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
@@ -21,8 +21,10 @@ import { galleryAlbum, galleryCollection, galleryPhoto } from "@/modules/content
 import { auditLog } from "@/modules/system/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { DomainError } from "@/shared/lib/errors";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { seedMember, seedPermission } from "../factories";
 import { seedSyntheticGallery } from "../factories/gallery";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const keys: string[] = [];
@@ -34,7 +36,7 @@ async function adminActor() {
 }
 
 async function preparedPhoto(slug: string) {
-  const sourceHash = createHash("sha256").update(randomUUID()).digest("hex");
+  const sourceHash = sha256Hex(randomUUID());
   const data = await sharp({
     create: { width: 300, height: 200, channels: 3, background: "#001f3e" },
   })
@@ -100,7 +102,7 @@ describe("colección privada de fotos", () => {
     const first = await registerGalleryPhotoAs(actor, input);
     expect(first.created).toBe(true);
     expect(await registerGalleryPhotoAs(actor, input)).toEqual({ id: first.id, created: false });
-    expect((await getDb().select({ n: count() }).from(galleryPhoto))[0]?.n).toBe(1);
+    expect(await getDb().$count(galleryPhoto)).toBe(1);
     expect(await getGalleryCollection("prueba")).toBeNull();
     expect(await openGalleryPhoto(first.id, 480)).toBeNull();
     await configureGalleryCollectionAs(actor, {
@@ -145,12 +147,7 @@ describe("colección privada de fotos", () => {
     ).metadata();
     expect(metadata).toMatchObject({ format: "webp", width: 300, height: 200 });
     expect(metadata.exif).toBeUndefined();
-    expect(
-      await getDb()
-        .select()
-        .from(auditLog)
-        .where(eq(auditLog.action, "gallery.collection-published")),
-    ).toHaveLength(1);
+    expect(await auditRows("gallery.collection-published")).toHaveLength(1);
   });
 
   it("rechaza no ADMIN, portadas ajenas y variantes no preparadas sin publicar", async () => {
@@ -257,7 +254,7 @@ describe("colección privada de fotos", () => {
       collectionId: second.id,
       albums: [{ slug: "momentos", sortOrder: 5 }],
     });
-    const before = (await getDb().select({ n: count() }).from(auditLog))[0]?.n;
+    const before = await getDb().$count(auditLog);
     expect(await findGalleryPhotoForImportAs(actor, prepared.sourceHash, first.id)).toMatchObject({
       id: photo.id,
       alt: prepared.alt,
@@ -273,7 +270,7 @@ describe("colección privada de fotos", () => {
     await expect(
       findGalleryPhotoForImportAs({ ...actor, isAdmin: false }, prepared.sourceHash, first.id),
     ).rejects.toBeInstanceOf(DomainError);
-    expect((await getDb().select({ n: count() }).from(auditLog))[0]?.n).toBe(before);
+    expect(await getDb().$count(auditLog)).toBe(before);
   });
 
   it("repetir una importación publicada es un no-op y los cambios quedan rechazados", async () => {
@@ -309,7 +306,7 @@ describe("colección privada de fotos", () => {
     };
     await configureGalleryCollectionAs(actor, selection);
     await publishGalleryCollectionAs(actor, publication);
-    const auditCount = (await getDb().select({ n: count() }).from(auditLog))[0]?.n;
+    const auditCount = await getDb().$count(auditLog);
     expect(await upsertGalleryCollectionAs(actor, collectionInput)).toEqual(collection);
     expect(await upsertGalleryAlbumAs(actor, albumInput)).toEqual(album);
     expect(await registerGalleryPhotoAs(actor, photoInput)).toEqual({
@@ -318,7 +315,7 @@ describe("colección privada de fotos", () => {
     });
     await configureGalleryCollectionAs(actor, selection);
     await publishGalleryCollectionAs(actor, publication);
-    expect((await getDb().select({ n: count() }).from(auditLog))[0]?.n).toBe(auditCount);
+    expect(await getDb().$count(auditLog)).toBe(auditCount);
 
     await expect(
       upsertGalleryCollectionAs(actor, { ...collectionInput, title: "Otro título" }),
@@ -343,7 +340,7 @@ describe("colección privada de fotos", () => {
     ).rejects.toBeInstanceOf(DomainError);
 
     // Un hash nuevo no exige subirlo para saber que ya no puede entrar a una colección publicada.
-    const newHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const newHash = sha256Hex(randomUUID());
     await expect(
       registerGalleryPhotoAs(actor, {
         ...photoInput,
@@ -357,7 +354,7 @@ describe("colección privada de fotos", () => {
     const view = await getGalleryAlbum("publicada", "momentos");
     expect(view?.photos.map((item) => item.id)).toEqual([photo.id]);
     expect(view?.photoCount).toBe(1);
-    expect((await getDb().select({ n: count() }).from(galleryPhoto))[0]?.n).toBe(1);
+    expect(await getDb().$count(galleryPhoto)).toBe(1);
   });
 
   it("no cambia la portada ni la selección de una colección publicada", async () => {

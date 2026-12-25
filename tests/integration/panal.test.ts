@@ -1,10 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { getTermStanding } from "@/modules/participation/domain/closing";
-import { closeTermPointsAs } from "@/modules/participation/domain/commands";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import {
   getTodayPanal,
   listPanalGamesFor,
@@ -18,15 +16,22 @@ import {
 import { panalWordScore } from "@/modules/participation/panal-engine";
 import { panalGame, panalWord, pointEntry } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember, seedPerson } from "../factories";
-import { heldThenSettled, holdTransaction } from "../helpers/locks";
+import {
+  firstThenSecond,
+  heldThenSettled,
+  holdTerm,
+  holdTransaction,
+  outcome,
+} from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { warmPool } from "../helpers/pool";
-import { truncateAll } from "./db";
+import { auditRows, outboxRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const submit = (personId: string, gameId: string, word: string) =>
   submitPanalWordAs({ personId, ip: null }, { gameId, word });
 async function start(personId: string) {
@@ -35,6 +40,21 @@ async function start(personId: string) {
   return result.game;
 }
 const credits = () => db().select().from(pointEntry).where(eq(pointEntry.kind, "PANAL"));
+
+/** Encuentra palabras hasta que la que sigue, `puzzle.words[next]`, llega a Genio. */
+async function playUpToGenius(id: string, game: { id: string; day: string }) {
+  const puzzle = panalPuzzleForDay(game.day);
+  const threshold = panalPuzzleView(puzzle).geniusScore;
+  let score = 0;
+  let next = 0;
+  while (score + panalWordScore(puzzle.words[next] ?? "") < threshold) {
+    const word = puzzle.words[next] ?? "";
+    next += 1;
+    await submit(id, game.id, word);
+    score += panalWordScore(word);
+  }
+  return { puzzle, next };
+}
 
 describe("Panal diario persistido", () => {
   beforeEach(async () => {
@@ -46,17 +66,17 @@ describe("Panal diario persistido", () => {
   afterAll(closeDb);
 
   it("GET no crea juegos, las respuestas no viajan y todos reciben el mismo panal", async () => {
-    const a = await seedMember("panal.a@eafit.edu.co");
-    const b = await seedMember("panal.b@eafit.edu.co");
-    const first = await getTodayPanal(a);
+    const personId = await seedMember("panal.a@eafit.edu.co");
+    const otherId = await seedMember("panal.b@eafit.edu.co");
+    const first = await getTodayPanal(personId);
     expect(first).toMatchObject({ availability: "AVAILABLE", game: null });
-    expect(first.puzzle).toEqual((await getTodayPanal(b)).puzzle);
+    expect(first.puzzle).toEqual((await getTodayPanal(otherId)).puzzle);
     expect(first.puzzle).not.toHaveProperty("words");
     expect(await db().select().from(panalGame)).toHaveLength(0);
-    const game = await start(a);
-    expect((await getTodayPanal(a)).game).toEqual(game);
-    expect(await listPanalGamesFor(a)).toEqual([game]);
-    expect(await listPanalGamesFor(b)).toEqual([]);
+    const game = await start(personId);
+    expect((await getTodayPanal(personId)).game).toEqual(game);
+    expect(await listPanalGamesFor(personId)).toEqual([game]);
+    expect(await listPanalGamesFor(otherId)).toEqual([]);
   });
 
   it("inicios concurrentes crean una única partida y una sola auditoría", async () => {
@@ -65,9 +85,7 @@ describe("Panal diario persistido", () => {
     const games = await Promise.all(Array.from({ length: 12 }, () => start(id)));
     expect(new Set(games.map((game) => game.id)).size).toBe(1);
     expect(await db().select().from(panalGame)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.started")),
-    ).toHaveLength(1);
+    expect(await auditRows("panal.started")).toHaveLength(1);
   });
 
   it("normaliza y deduplica reintentos concurrentes, sin perder palabras de otras pestañas", async () => {
@@ -91,9 +109,9 @@ describe("Panal diario persistido", () => {
     const id = await seedMember("panal.espera@eafit.edu.co");
     const game = await start(id);
     const [word = ""] = panalPuzzleForDay(game.day).words;
-    // El otro escritor es sintético: guarda la misma palabra con la fila de la partida tomada y sin el
-    // consultivo de la persona, que hoy toman todos los comandos del Panal y por eso cubre a la prueba
-    // de arriba. Así lo único que hace esperar al envío es el `for update` de la partida (DT-335).
+    // El otro escritor es sintético: guarda la misma palabra con la fila de la partida tomada y sin
+    // el consultivo de la persona, que hoy toman todos los comandos del Panal y por eso cubre a la
+    // prueba de arriba. Así lo único que hace esperar al envío es el `for update` de la partida.
     const held = await holdTransaction(async (tx) => {
       await tx
         .select({ id: panalGame.id })
@@ -109,9 +127,7 @@ describe("Panal diario persistido", () => {
     expect(during).toBe("hizo cola");
     expect(after).toMatchObject({ status: "fulfilled", value: { ok: true, added: false } });
     expect(await db().select().from(panalWord)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "panal.word-found")),
-    ).toHaveLength(0);
+    expect(await auditRows("panal.word-found")).toHaveLength(0);
   });
 
   it("rechaza reglas inválidas, palabras desconocidas y partidas ajenas", async () => {
@@ -160,9 +176,7 @@ describe("Panal diario persistido", () => {
     expect(last).toMatchObject({ game: { complete: true } });
     expect(await credits()).toHaveLength(3);
     expect((await credits()).map((entry) => entry.points).sort()).toEqual([1, 2, 3]);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "panal.completed")),
-    ).toHaveLength(1);
+    expect(await outboxRows("panal.completed")).toHaveLength(1);
     await drainOutbox();
     const timeline = await db().select().from(interaction).where(eq(interaction.personId, id));
     expect(timeline.some((row) => JSON.stringify(row.metadata).includes(game.id))).toBe(true);
@@ -173,18 +187,10 @@ describe("Panal diario persistido", () => {
   it("dos palabras cruzando Genio a la vez no duplican el premio", async () => {
     const id = await seedMember("panal.concurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next } = await playUpToGenius(id, game);
     await warmPool();
     const result = await Promise.all(
-      puzzle.words.slice(i).map((word) => submit(id, game.id, word)),
+      puzzle.words.slice(next).map((word) => submit(id, game.id, word)),
     );
     expect(result.every((r) => r.ok)).toBe(true);
     expect(await credits()).toHaveLength(3);
@@ -208,7 +214,6 @@ describe("Panal diario persistido", () => {
   });
 
   it("medianoche rechaza el día anterior y permite el nuevo sin borrar progreso", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-24T04:59:59Z"));
     const id = await seedMember("panal.medianoche@eafit.edu.co");
     const game = await start(id);
@@ -248,38 +253,42 @@ describe("Panal diario persistido", () => {
     expect(await submit(id, game.id, word)).toMatchObject({ reason: "NOT_ELIGIBLE" });
   });
 
-  it("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito", async () => {
+  it.each([
+    "el envío",
+    "el cierre",
+  ])("acreditar a la vez que se cierra queda en el snapshot o se rechaza sin crédito: primero %s", async (first) => {
     const id = await seedMember("panal.cierreconcurrente@eafit.edu.co");
     const game = await start(id);
-    const puzzle = panalPuzzleForDay(game.day);
-    const threshold = panalPuzzleView(puzzle).geniusScore;
-    let score = 0;
-    let i = 0;
-    while (score + panalWordScore(puzzle.words[i] ?? "") < threshold) {
-      const word = puzzle.words[i++] ?? "";
-      await submit(id, game.id, word);
-      score += panalWordScore(word);
-    }
+    const { puzzle, next } = await playUpToGenius(id, game);
     const [row] = await db().select().from(panalGame).where(eq(panalGame.id, game.id));
     if (!row) throw new Error("Falta partida");
-    await warmPool();
-    const [result] = await Promise.all([
-      submit(id, game.id, puzzle.words[i] ?? ""),
-      closeTermPointsAs({ personId: id, ip: null }, row.termId),
-    ]);
+    const genius = () => submit(id, game.id, puzzle.words[next] ?? "");
+    const closing = () => closeTermPointsAs({ personId: id, ip: null }, row.termId);
+    const credited = first === "el envío";
+    const held = await holdTerm(row.termId);
+    const results = credited
+      ? await firstThenSecond(held, genius, closing)
+      : await firstThenSecond(held, closing, genius);
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(results[credited ? 0 : 1]).toMatchObject({
+      value: credited ? { ok: true, added: true } : { ok: false, reason: "TERM_CLOSED" },
+    });
+    const points = credited ? 6 : 3;
     const standing = await getTermStanding(row.termId);
     expect(standing?.stats.pointsAwarded).toBe(0);
-    expect(standing?.topGamer).toMatchObject([{ personId: id, participations: 1, activeDays: 1 }]);
-    expect((await credits()).reduce((sum, entry) => sum + entry.points, 0)).toBe(result.ok ? 6 : 3);
-    expect(await credits()).toHaveLength(result.ok ? 3 : 2);
-    if (!result.ok) expect(result.reason).toBe("TERM_CLOSED");
+    expect(standing?.topGamer).toMatchObject([
+      { personId: id, points, participations: 1, activeDays: 1 },
+    ]);
+    expect((await credits()).reduce((sum, entry) => sum + entry.points, 0)).toBe(points);
+    expect(await credits()).toHaveLength(credited ? 3 : 2);
     expect(
       await db()
         .select()
         .from(panalWord)
-        .where(and(eq(panalWord.gameId, game.id), eq(panalWord.word, puzzle.words[i] ?? ""))),
-    ).toHaveLength(result.ok ? 1 : 0);
+        .where(and(eq(panalWord.gameId, game.id), eq(panalWord.word, puzzle.words[next] ?? ""))),
+    ).toHaveLength(credited ? 1 : 0);
   });
+
   it("el 23 conserva las letras, el premio único y los textos de la política original hasta medianoche", async () => {
     vi.setSystemTime(new Date("2026-09-24T04:59:59Z"));
     const id = await seedMember("panal.hoy@eafit.edu.co");
@@ -348,9 +357,14 @@ describe("Panal diario persistido", () => {
       points: 6,
       reason: "Premio histórico de prueba",
     });
-    for (const word of puzzle.words.slice(0, 11)) await submit(id, game.id, word);
+    const words = puzzle.words.slice(0, 11);
+    for (const word of words) {
+      expect(await submit(id, game.id, word)).toMatchObject({ ok: true, added: true });
+    }
     expect((await getTodayPanal(id)).puzzle).toEqual(panalPuzzleView(puzzle));
-    expect((await start(id)).points).toBe(6);
+    const resumed = await start(id);
+    expect(resumed.points).toBe(6);
+    expect([...resumed.words].sort()).toEqual([...words].sort());
     expect(await credits()).toHaveLength(1);
   });
 

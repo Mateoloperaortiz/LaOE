@@ -1,31 +1,38 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { writtenRow } from "@/db/rows";
+import {
+  type CommandContext,
+  type Executor,
+  type PersonActor,
+  readSnapshot,
+  runCommand,
+} from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { panalCheckpointReached, panalCompleted } from "@/domain-events/participation";
-import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { normalizeGameWord } from "../game-word";
 import {
   hasPanalCheckpoints,
   isSupportedPanalRules,
-  normalizePanalWord,
+  owedPanalCheckpoints,
+  PANAL_CHECKPOINT_WORDS,
+  PANAL_LEGACY_RULES_VERSION,
   PANAL_REWARD,
   PANAL_RULES_VERSION,
   panalWordError,
   panalWordScore,
-  reachedPanalCheckpoints,
 } from "../panal-engine";
 import type { PanalCheckpointId, PanalGameView, PanalResult, TodayPanal } from "../panal-types";
 import { panalGame, panalWord, pointEntry } from "../schema";
 import {
   type DailyGameRules,
-  isEligibleToPlay,
   lockDailyGame,
+  readToday,
   refusalToContinue,
   startDailyGame,
 } from "./daily-game-guard";
-import { dayKeyFor, nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 import {
   getPanalPuzzle,
@@ -35,29 +42,32 @@ import {
 } from "./panal-dictionary";
 
 type Row = typeof panalGame.$inferSelect;
-type MemberActor = Actor & { personId: string };
 const submitSchema = z.object({
   gameId: z.string().min(1).max(80),
   word: z.string().min(1).max(64),
 });
 
-/** Lo que el Panal le declara a la guardia de la partida diaria (ADR-119 regla 7). */
 const DAILY_RULES = {
   lock: { key: "panal", per: "PERSON" },
-  // Con el semestre cerrado responde antes de mirar la partida guardada (decisión abierta 49).
   startWhenClosed: "REFUSE",
   expiredAndClosed: "EXPIRED",
   movedTerm: "TERM_CLOSED",
 } as const satisfies DailyGameRules;
 
+/** El tablero con que se repartió la partida, si esta versión todavía sabe jugarlo. */
+function playablePuzzle(row: Row) {
+  return isSupportedPanalRules(row.rulesVersion)
+    ? getPanalPuzzle(row.dictionaryVersion, row.puzzleId)
+    : null;
+}
+
 async function gameView(row: Row, db: Executor): Promise<PanalGameView> {
-  const words = (
-    await db
-      .select({ word: panalWord.word })
-      .from(panalWord)
-      .where(eq(panalWord.gameId, row.id))
-      .orderBy(asc(panalWord.createdAt), asc(panalWord.word))
-  ).map((item) => item.word);
+  const found = await db
+    .select({ word: panalWord.word })
+    .from(panalWord)
+    .where(eq(panalWord.gameId, row.id))
+    .orderBy(asc(panalWord.createdAt), asc(panalWord.word));
+  const words = found.map((item) => item.word);
   const entries = await db
     .select({ points: pointEntry.points, checkpoint: pointEntry.panalCheckpoint })
     .from(pointEntry)
@@ -78,40 +88,57 @@ async function gameView(row: Row, db: Executor): Promise<PanalGameView> {
   };
 }
 
+function panalAvailability(
+  today: TodayPanal["availability"],
+  row: Row | undefined,
+  termId: string | undefined,
+  puzzle: ReturnType<typeof getPanalPuzzle>,
+): TodayPanal["availability"] {
+  if (today !== "AVAILABLE") return today;
+  if (row && row.termId !== termId) return "TERM_CLOSED";
+  return puzzle && (!row || isSupportedPanalRules(row.rulesVersion))
+    ? "AVAILABLE"
+    : "DICTIONARY_UNAVAILABLE";
+}
+
 export async function getTodayPanal(personId: string): Promise<TodayPanal> {
-  const day = dayKeyFor(new Date());
-  return getDb().transaction(
-    async (db) => {
-      const current = await findTermContaining(day, db);
-      const allowed = await isEligibleToPlay(personId, db);
-      const [row] = await db
-        .select()
-        .from(panalGame)
-        .where(and(eq(panalGame.personId, personId), eq(panalGame.day, day)))
-        .limit(1);
-      const puzzle = row
-        ? getPanalPuzzle(row.dictionaryVersion, row.puzzleId)
-        : panalPuzzleForDay(day);
-      const availability = !allowed
-        ? "NOT_ELIGIBLE"
-        : !current
-          ? "NO_TERM"
-          : current.pointsClosedAt || (row && row.termId !== current.id)
-            ? "TERM_CLOSED"
-            : !puzzle || (row && !isSupportedPanalRules(row.rulesVersion))
-              ? "DICTIONARY_UNAVAILABLE"
-              : "AVAILABLE";
-      return {
-        day,
-        nextAvailableAt: nextDayAt(day),
-        checkpointsEnabled: hasPanalCheckpoints(day),
-        availability,
-        puzzle: puzzle ? panalPuzzleView(puzzle) : null,
-        game: row ? await gameView(row, db) : null,
-      };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readToday(personId, async (db, { day, term, header }) => {
+    const [row] = await db
+      .select()
+      .from(panalGame)
+      .where(and(eq(panalGame.personId, personId), eq(panalGame.day, day)))
+      .limit(1);
+    const puzzle = row
+      ? getPanalPuzzle(row.dictionaryVersion, row.puzzleId)
+      : panalPuzzleForDay(day);
+    return {
+      day,
+      nextAvailableAt: header.nextAvailableAt,
+      checkpointsEnabled: hasPanalCheckpoints(day),
+      availability: panalAvailability(header.availability, row, term?.id, puzzle),
+      puzzle: puzzle ? panalPuzzleView(puzzle) : null,
+      game: row ? await gameView(row, db) : null,
+    };
+  });
+}
+
+/** Los premios alcanzados y sin entregar; `null` es el premio único de antes de las metas. */
+function pendingRewards(
+  day: string,
+  game: PanalGameView,
+  geniusScore: number,
+): Array<{ id: PanalCheckpointId | null; points: number }> {
+  if (!hasPanalCheckpoints(day)) {
+    return game.score >= geniusScore ? [{ id: null, points: PANAL_REWARD }] : [];
+  }
+  return owedPanalCheckpoints(game, geniusScore);
+}
+
+function rewardReason(day: string, checkpoint: PanalCheckpointId | null): string {
+  if (checkpoint === null) return t("T-2752", { fecha: day });
+  const checkpointLabel =
+    checkpoint === 3 ? t("T-3003") : t("T-3002", { n: PANAL_CHECKPOINT_WORDS[checkpoint] });
+  return t("T-3010", { fecha: day, meta: checkpointLabel });
 }
 
 /** Se llama bajo locks de semestre, persona y partida; el ledger es la fuente del premio. */
@@ -123,16 +150,11 @@ async function grantRewards(
   now: Date,
 ): Promise<PanalGameView> {
   if (game.points >= PANAL_REWARD) return game;
-  const checkpoints = hasPanalCheckpoints(row.day)
-    ? reachedPanalCheckpoints(game.words.length, game.score, geniusScore).filter(
-        (checkpoint) => !game.awardedCheckpoints.includes(checkpoint.id),
-      )
-    : game.score >= geniusScore
-      ? [{ id: null, points: PANAL_REWARD }]
-      : [];
+  const checkpoints = pendingRewards(row.day, game, geniusScore);
   if (!checkpoints.length) return game;
   const delta = checkpoints.reduce((sum, checkpoint) => sum + checkpoint.points, 0);
-  if (game.points + delta > PANAL_REWARD) throw new Error("Premio de Panal inconsistente");
+  const points = game.points + delta;
+  if (points > PANAL_REWARD) throw new Error("Premio de Panal inconsistente");
   for (const checkpoint of checkpoints) {
     await creditGame(ctx, {
       game: "PANAL",
@@ -141,16 +163,7 @@ async function grantRewards(
       personId: row.personId,
       termId: row.termId,
       points: checkpoint.points,
-      reason:
-        checkpoint.id === null
-          ? t("T-2752", { fecha: row.day })
-          : t("T-3010", {
-              fecha: row.day,
-              meta:
-                checkpoint.id === 3
-                  ? t("T-3003")
-                  : t("T-3002", { n: checkpoint.id === 1 ? 5 : 10 }),
-            }),
+      reason: rewardReason(row.day, checkpoint.id),
     });
     const payload = {
       personId: row.personId,
@@ -169,7 +182,6 @@ async function grantRewards(
           }),
     );
   }
-  const points = game.points + delta;
   await ctx.tx
     .update(panalGame)
     .set({
@@ -192,35 +204,30 @@ async function grantRewards(
   return {
     ...game,
     points,
-    awardedCheckpoints: checkpoints.some((checkpoint) => checkpoint.id === null)
+    awardedCheckpoints: checkpoints.some(({ id }) => id === null)
       ? [1, 2, 3]
-      : [
-          ...game.awardedCheckpoints,
-          ...checkpoints.flatMap((checkpoint) => (checkpoint.id === null ? [] : [checkpoint.id])),
-        ].sort(),
+      : [...game.awardedCheckpoints, ...checkpoints.flatMap(({ id }) => id ?? [])].sort(),
   };
 }
 
-export async function startPanalAs(actor: MemberActor, expectedDay: string): Promise<PanalResult> {
+export async function startPanalAs(actor: PersonActor, expectedDay: string): Promise<PanalResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expectedDay)) return { ok: false, reason: "INVALID_INPUT" };
   return runCommand(actor, async (ctx): Promise<PanalResult> => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
       personId: actor.personId,
-      now: () => new Date(),
       expectedDay,
     });
     if (!start.ok) return { ok: false, reason: start.reason };
-    const { day, term: current } = start;
+    const { day, term } = start;
     const [existing] = await ctx.tx
       .select()
       .from(panalGame)
       .where(and(eq(panalGame.personId, actor.personId), eq(panalGame.day, day)))
       .for("update");
     if (existing) {
-      if (existing.termId !== current.id) return { ok: false, reason: "TERM_CLOSED" };
-      const puzzle = getPanalPuzzle(existing.dictionaryVersion, existing.puzzleId);
-      if (!puzzle || !isSupportedPanalRules(existing.rulesVersion))
-        return { ok: false, reason: "DICTIONARY_UNAVAILABLE" };
+      if (existing.termId !== term.id) return { ok: false, reason: "TERM_CLOSED" };
+      const puzzle = playablePuzzle(existing);
+      if (!puzzle) return { ok: false, reason: "DICTIONARY_UNAVAILABLE" };
       const saved = await gameView(existing, ctx.tx);
       const game = hasPanalCheckpoints(day)
         ? await grantRewards(ctx, existing, saved, panalPuzzleView(puzzle).geniusScore, new Date())
@@ -228,37 +235,39 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
       return { ok: true, game, added: false };
     }
     const puzzle = panalPuzzleForDay(day);
-    const [row] = await ctx.tx
-      .insert(panalGame)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        puzzleId: puzzle.id,
-        dictionaryVersion: panalDictionaryVersion(day),
-        rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : "es-7-v1",
-      })
-      .returning();
-    if (!row) throw new Error("No se pudo crear Panal");
+    const row = await writtenRow(
+      ctx.tx
+        .insert(panalGame)
+        .values({
+          personId: actor.personId,
+          termId: term.id,
+          day,
+          puzzleId: puzzle.id,
+          dictionaryVersion: panalDictionaryVersion(day),
+          rulesVersion: hasPanalCheckpoints(day) ? PANAL_RULES_VERSION : PANAL_LEGACY_RULES_VERSION,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "panal.started",
       entityType: "panal_game",
       entityId: row.id,
-      after: { day, termId: current.id, personId: actor.personId },
+      after: { day, termId: term.id, personId: actor.personId },
     });
     return { ok: true, game: await gameView(row, ctx.tx), added: false };
   });
 }
 
-export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promise<PanalResult> {
+export async function submitPanalWordAs(actor: PersonActor, raw: unknown): Promise<PanalResult> {
   const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const { gameId } = parsed.data;
-  const word = normalizePanalWord(parsed.data.word);
+  const word = normalizeGameWord(parsed.data.word);
+  const own = and(eq(panalGame.id, gameId), eq(panalGame.personId, actor.personId));
   const [ref] = await getDb()
     .select({ termId: panalGame.termId })
     .from(panalGame)
-    .where(and(eq(panalGame.id, gameId), eq(panalGame.personId, actor.personId)))
+    .where(own)
     .limit(1);
   if (!ref) return { ok: false, reason: "NOT_FOUND" };
   return runCommand(actor, async (ctx): Promise<PanalResult> => {
@@ -266,26 +275,16 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
       personId: actor.personId,
       termId: ref.termId,
     });
-    const [row] = await ctx.tx
-      .select()
-      .from(panalGame)
-      .where(and(eq(panalGame.id, gameId), eq(panalGame.personId, actor.personId)))
-      .for("update");
+    const [row] = await ctx.tx.select().from(panalGame).where(own).for("update");
     if (!row) return { ok: false, reason: "NOT_FOUND" };
     const game = await gameView(row, ctx.tx);
     // La palabra es la clave idempotente: también reconoce una respuesta de red perdida.
     if (game.words.includes(word)) return { ok: true, game, added: false };
     const now = new Date();
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
     if (refusal) return { ok: false, reason: refusal, game };
-    const puzzle = getPanalPuzzle(row.dictionaryVersion, row.puzzleId);
-    if (!puzzle || !isSupportedPanalRules(row.rulesVersion))
-      return { ok: false, reason: "DICTIONARY_UNAVAILABLE", game };
+    const puzzle = playablePuzzle(row);
+    if (!puzzle) return { ok: false, reason: "DICTIONARY_UNAVAILABLE", game };
     const error = panalWordError(word, puzzle.letters, puzzle.center);
     if (error) return { ok: false, reason: error, game };
     if (!puzzle.words.includes(word)) return { ok: false, reason: "UNKNOWN_WORD", game };
@@ -314,15 +313,12 @@ export async function submitPanalWordAs(actor: MemberActor, raw: unknown): Promi
 }
 
 export async function listPanalGamesFor(personId: string): Promise<PanalGameView[]> {
-  return getDb().transaction(
-    async (db) => {
-      const rows = await db
-        .select()
-        .from(panalGame)
-        .where(eq(panalGame.personId, personId))
-        .orderBy(desc(panalGame.day));
-      return Promise.all(rows.map((row) => gameView(row, db)));
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readSnapshot(async (db) => {
+    const rows = await db
+      .select()
+      .from(panalGame)
+      .where(eq(panalGame.personId, personId))
+      .orderBy(desc(panalGame.day));
+    return Promise.all(rows.map((row) => gameView(row, db)));
+  });
 }

@@ -1,21 +1,31 @@
 // Contrato serializable de la gamificación (ADR-067): sin `server-only`, lo pueden leer las páginas.
 
-export type ChallengeKind = "PRESENTIAL" | "TRIVIA" | "EVIDENCE";
-export type ChallengeAudience = "ALL" | "NEW" | "VETERAN" | "COMMITTEES";
+export const CHALLENGE_KINDS = ["PRESENTIAL", "TRIVIA", "EVIDENCE"] as const;
+export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
+/** La base de datos lo limita igual. */
+export const CHALLENGE_MAX_BASE_POINTS = 20;
+export const TRIVIA_MAX_QUESTIONS = 5;
+export const TRIVIA_MAX_OPTIONS = 6;
+/** Orden de la lista T-2411. */
+export const CHALLENGE_AUDIENCES = ["ALL", "NEW", "VETERAN", "COMMITTEES"] as const;
+export type ChallengeAudience = (typeof CHALLENGE_AUDIENCES)[number];
 /** Lo que persiste `challenge.status`; el resto se deriva de la ventana con `challengeState`. */
 export type ChallengeStoredStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
-export type ChallengeState = "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED" | "CANCELLED";
+/** Orden de la lista T-2511. */
+export const CHALLENGE_STATES = ["DRAFT", "SCHEDULED", "OPEN", "CLOSED", "CANCELLED"] as const;
+export type ChallengeState = (typeof CHALLENGE_STATES)[number];
 export type ParticipationStatus = "PENDING" | "COMPLETED" | "REJECTED" | "ANNULLED";
 /** Lo que ve el miembro; SENT es transitorio del cliente tras enviar. Orden de la lista T-2410. */
-export type MemberChallengeStatus =
-  | "AVAILABLE"
-  | "SENT"
-  | "PENDING"
-  | "COMPLETED"
-  | "REJECTED"
-  | "EXPIRED";
+export const MEMBER_CHALLENGE_STATES = [
+  "AVAILABLE",
+  "SENT",
+  "PENDING",
+  "COMPLETED",
+  "REJECTED",
+  "EXPIRED",
+] as const;
+export type MemberChallengeStatus = (typeof MEMBER_CHALLENGE_STATES)[number];
 
-/** Motivo de rechazo de una entrega del miembro (trivia o evidencia). */
 export type SubmitDenial =
   | "DISABLED"
   | "NOT_FOUND"
@@ -38,21 +48,33 @@ export type ChallengeSubmitReply =
       reason?: string | null;
     }
   | { ok: false; reason: SubmitDenial };
-export type BoosterKind = "PLUS_50" | "PLUS_100";
+export const BOOSTER_KINDS = ["PLUS_50", "PLUS_100"] as const;
+export type BoosterKind = (typeof BOOSTER_KINDS)[number];
 export type BoosterStoredStatus = "AVAILABLE" | "RESERVED" | "CONSUMED" | "REVOKED";
 /** EXPIRED se deriva: un AVAILABLE con `expiresAt` pasado. Orden de la lista T-2455. */
-export type BoosterState = BoosterStoredStatus | "EXPIRED";
-export type RewardStatus = "RESERVED" | "GRANTED" | "RELEASED" | "REVERSED";
+export const BOOSTER_STATES = [
+  "AVAILABLE",
+  "RESERVED",
+  "CONSUMED",
+  "EXPIRED",
+  "REVOKED",
+] as const satisfies readonly (BoosterStoredStatus | "EXPIRED")[];
+export type BoosterState = (typeof BOOSTER_STATES)[number];
+export type BoosterTarget = { challengeId: string } | { occasionId: string };
 export type RewardSource = "CHALLENGE" | "CHECKIN";
-export type CampaignPercent = 25 | 50 | 100;
+/** Orden de la lista T-2534. */
+export const CAMPAIGN_PERCENTS = [25, 50, 100] as const;
+export type CampaignPercent = (typeof CAMPAIGN_PERCENTS)[number];
 export type PersonalPercent = 0 | 50 | 100;
 /** Orden de la lista T-2473. */
-export type BadgeFamily =
-  | "EN_PARCHE"
-  | "EXPLORADOR"
-  | "RELAMPAGO"
-  | "PALABRA_A_PALABRA"
-  | "SPECIAL";
+export const BADGE_FAMILIES = [
+  "EN_PARCHE",
+  "EXPLORADOR",
+  "RELAMPAGO",
+  "PALABRA_A_PALABRA",
+  "SPECIAL",
+] as const;
+export type BadgeFamily = (typeof BADGE_FAMILIES)[number];
 
 export interface RewardCaps {
   daily: number;
@@ -71,23 +93,13 @@ export interface RewardBreakdown {
   capped: boolean;
 }
 
-export const CHALLENGE_KINDS = [
-  "PRESENTIAL",
-  "TRIVIA",
-  "EVIDENCE",
-] as const satisfies readonly ChallengeKind[];
-export const BOOSTER_KINDS = ["PLUS_50", "PLUS_100"] as const satisfies readonly BoosterKind[];
-export const BOOSTER_STATES = [
-  "AVAILABLE",
-  "RESERVED",
-  "CONSUMED",
-  "EXPIRED",
-  "REVOKED",
-] as const satisfies readonly BoosterState[];
-export const BADGE_FAMILIES = [
-  "EN_PARCHE",
-  "EXPLORADOR",
-  "RELAMPAGO",
-  "PALABRA_A_PALABRA",
-  "SPECIAL",
-] as const satisfies readonly BadgeFamily[];
+export interface MemberReward {
+  base: number;
+  extra: number;
+  capped: boolean;
+  /** Pidió booster y la campaña o el tope lo cubrieron: quedó disponible (T-2437). */
+  boosterReturned: boolean;
+}
+
+export const challengePrize = (card: { basePoints: number; rewardPoints?: number | null }) =>
+  card.rewardPoints ?? card.basePoints;

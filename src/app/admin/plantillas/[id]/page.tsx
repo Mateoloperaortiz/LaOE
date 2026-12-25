@@ -1,77 +1,69 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { RecordButton } from "@/app/admin/_kit/RecordForm";
 import { getTemplate, previewTemplateFor } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { BarraTitulo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { sendTestAction } from "./actions";
 
-// Vista previa de una plantilla con los datos del actor (ADR-038 regla 8) y "Enviarme una prueba".
 // Se inserta el fragmento del cuerpo (`preview`), nunca el documento completo: al insertar un `<body>`
-// con estilos el navegador se los aplica a la página (en oscuro desaparecían título, asunto y botones).
-
-const ID = /^[a-z0-9]{10,40}$/;
+// con estilos el navegador se los aplica a toda la página (ADR-038).
 
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/plantillas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const template = ID.test(id) ? await getTemplate(id) : null;
+  const template = isGeneratedId(id) ? await getTemplate(id) : null;
   return { title: template?.name ?? t("T-1115") };
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/plantillas/[id]">) {
   const { id } = await params;
   const actor = await requireAdminActor(`/admin/plantillas/${id}`);
-  const template = ID.test(id) ? await getTemplate(id) : null;
+  const template = isGeneratedId(id) ? await getTemplate(id) : null;
   if (!template) {
     notFound();
   }
   const search = await searchParams;
-  const prueba = typeof search.prueba === "string" ? search.prueba : "";
-  const pruebaRechazada = typeof search.pruebaRechazada === "string" ? search.pruebaRechazada : "";
+  const sentTo = typeof search.prueba === "string" ? search.prueba : "";
+  const rejectedTo = typeof search.pruebaRechazada === "string" ? search.pruebaRechazada : "";
   const preview = await previewTemplateFor(id, actor.personId);
-  const [colIdentificador, , colAsunto] = tList("T-1116");
+  const [slugLabel, , subjectLabel] = tList("T-1116");
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <p className="eyebrow">
-          <Link href="/admin/plantillas">{t("T-1115")}</Link> · {colIdentificador}: {template.slug}
+          <Link href="/admin/plantillas">{t("T-1115")}</Link> · {slugLabel}: {template.slug}
         </p>
-        <BarraTitulo nivel="h1" color="azul" className="self-start">
+        <BarraTitulo level="h1" color="azul" className="self-start">
           {template.name}
         </BarraTitulo>
         <p className="text-tinta-suave">
-          {colAsunto}:{" "}
+          {subjectLabel}:{" "}
           <span className="font-semibold text-tinta">{preview?.subject ?? template.subject}</span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={`/admin/plantillas?editar=${template.id}`}
-            className="boton-secundario text-sm"
-          >
+          <Link href={`/admin/plantillas?editar=${template.id}`} className="boton-secundario">
             {t("T-252")}
           </Link>
-          <ActionForm action={sendTestAction}>
-            <AdminFormBody>
-              <input type="hidden" name="templateId" value={template.id} />
-              <AdminSubmitButton type="submit" className="boton-primario text-sm">
-                {t("T-1120")}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
-          {prueba ? (
+          <RecordButton
+            action={sendTestAction}
+            hidden={{ templateId: template.id }}
+            className="boton-primario"
+          >
+            {t("T-1120")}
+          </RecordButton>
+          {sentTo ? (
             <output className="text-sm font-semibold text-titulo">
-              {t("T-1121", { correo: prueba })}
+              {t("T-1121", { correo: sentTo })}
             </output>
           ) : null}
-          {pruebaRechazada ? (
+          {rejectedTo ? (
             <p role="alert" className="text-sm font-semibold text-titulo">
-              {t("T-3250", { correo: pruebaRechazada })}
+              {t("T-3250", { correo: rejectedTo })}
             </p>
           ) : null}
         </div>
@@ -84,7 +76,9 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-1118")}</p>
         {preview ? (
           <div
-            className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde bg-white text-black"
+            // El correo se ve con su propio diseño de marca, no con el de la pantalla (ADR-158).
+            data-capa="marca"
+            className="overflow-x-auto rounded-cartel border border-borde bg-white text-black"
             // biome-ignore lint/security/noDangerouslySetInnerHtml: HTML generado por la app desde Markdown escapado (ADR-038 regla 8)
             dangerouslySetInnerHTML={{ __html: preview.preview }}
           />

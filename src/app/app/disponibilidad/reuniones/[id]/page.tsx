@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { groupParam } from "@/app/_lib/group-param";
 import { getMeetingPollAs } from "@/modules/availability";
 import { AvailabilityEditor } from "@/modules/availability/components/AvailabilityEditor";
 import styles from "@/modules/availability/components/availability.module.css";
@@ -7,39 +7,29 @@ import { GroupComparison } from "@/modules/availability/components/GroupComparis
 import { CloseMeetingPoll } from "@/modules/availability/components/MeetingPollForm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
+import { formatWeekday } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
+import { notFoundOnRefusal } from "../../../_ui/not-found-on-refusal";
 import { closeMeetingPollAction, saveAvailabilityAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 // La metadata no contiene nombres ni títulos de propuestas privadas.
 export const metadata: Metadata = { title: t("T-4602"), robots: { index: false, follow: false } };
 
-export default async function MeetingPollPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeetingPollPage({
+  params,
+}: PageProps<"/app/disponibilidad/reuniones/[id]">) {
   const { id } = await params;
   const actor = await requireActor(`/app/disponibilidad/reuniones/${id}`);
   const data = await getMeetingPollAs({ personId: actor.personId, ip: null }, id).catch(
-    (error: unknown) => {
-      if (error instanceof DomainError) notFound();
-      throw error;
-    },
+    notFoundOnRefusal,
   );
-  const days = data.poll.dates.map((date) =>
-    new Intl.DateTimeFormat("es-CO", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }).format(new Date(`${date}T12:00:00Z`)),
-  );
+  const days = data.poll.dates.map(formatWeekday);
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
-        <Link
-          className="underline"
-          href={`/app/disponibilidad?grupo=${data.group.type}:${data.group.id}`}
-        >
+        <Link className="underline" href={`/app/disponibilidad?grupo=${groupParam(data.group)}`}>
           {t("T-4659")}
         </Link>
         <h1>{data.poll.title}</h1>

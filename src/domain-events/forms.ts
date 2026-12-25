@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `forms`.
-
 const id = z.string().min(1);
 
 /** Una respuesta inscribió a la persona en una edición de un macroevento. */
@@ -18,8 +16,8 @@ export const registrationCreated = defineEvent(
 );
 
 /**
- * Llegó una respuesta. `actions` es lo que el formulario pide hacer con ella; quien escucha lee solo
- * la acción que le toca y deja pasar las demás.
+ * `actions` es lo que el formulario pide hacer con la respuesta; quien escucha lee solo la acción
+ * que le toca y deja pasar las demás.
  */
 export const submissionReceived = defineEvent(
   "submission.received",

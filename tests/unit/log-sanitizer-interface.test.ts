@@ -4,10 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { sourceFiles } from "../helpers/ratchet";
 
-// El saneo de errores salió de `src/shared/log.ts` a su propio archivo (DT-312 inciso 2, ADR-129
-// regla 8). Esta prueba lee `src` y fija el corte por sus tres bordes: el registro exporta solo el
-// registro, el saneo no conoce al registro ni a la casa, y el saneo no exporta nada que no le pida
-// código de producción. Lo que hace cada función lo fijan las demás pruebas `log-*`.
+// El registro y el saneo de errores viven en archivos separados (ADR-129): el registro exporta solo
+// el registro, y el saneo no conoce al registro ni a la casa ni exporta nada que no le pida código
+// de producción.
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const LOG = "src/shared/log.ts";
@@ -51,7 +50,7 @@ function askedOfSanitizer(source: string): string[] {
 describe("el registro y el saneo de errores viven cada uno en su archivo", () => {
   it("`src/shared/log.ts` exporta solo el registro", () => {
     expect(exportedNames(read(LOG))).toEqual(["logger"]);
-    // Tampoco reexporta: lo que era suyo se pide donde vive.
+    // Tampoco reexporta: lo del saneo se pide donde vive.
     expect(read(LOG)).not.toMatch(LOOSE_EXPORT);
   });
 

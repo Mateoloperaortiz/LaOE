@@ -16,10 +16,10 @@ import { auditLog } from "@/modules/system/schema";
 import { DomainError } from "@/shared/lib/errors";
 import { truncateAll } from "./db";
 
-describe("páginas", () => {
-  beforeEach(truncateAll);
-  afterAll(() => closeDb());
+beforeEach(truncateAll);
+afterAll(() => closeDb());
 
+describe("páginas", () => {
   it("crea con auditoría, rechaza el identificador repetido y no cambia el slug al editar", async () => {
     const created = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createPage(ctx, {
@@ -87,59 +87,56 @@ describe("páginas", () => {
     expect(await findPublicPage("interna")).toBeNull();
     expect(await findPublicPage("no-existe")).toBeNull();
 
-    const publicadas = await listPages({ q: "", status: "PUBLISHED", page: 1, pageSize: 10 });
-    expect(publicadas.total).toBe(1);
-    const buscadas = await listPages({ q: "datos", page: 1, pageSize: 10 });
-    expect(buscadas.rows.map((row) => row.slug)).toEqual(["privacidad"]);
+    const published = await listPages({ q: "", status: "PUBLISHED", page: 1, pageSize: 10 });
+    expect(published.total).toBe(1);
+    const found = await listPages({ q: "datos", page: 1, pageSize: 10 });
+    expect(found.rows.map((row) => row.slug)).toEqual(["privacidad"]);
   });
 });
 
 describe("cartelera", () => {
-  beforeEach(truncateAll);
-
   it("publica y despublica con auditoría, y al público salen los publicados con los fijados primero", async () => {
-    const crear = (title: string, audience: "PUBLIC" | "MEMBERS" = "PUBLIC", pinned = false) =>
+    const create = (title: string, audience: "PUBLIC" | "MEMBERS" = "PUBLIC", pinned = false) =>
       runCommand(SYSTEM_ACTOR, (ctx) =>
         createAnnouncement(ctx, { title, body: `## ${title}\n\nCuerpo.`, audience, pinned }),
       );
-    const viejo = await crear("Viejo");
-    const fijado = await crear("Fijado", "PUBLIC", true);
-    const nuevo = await crear("Nuevo");
-    const interno = await crear("Interno", "MEMBERS");
-    const borrador = await crear("Borrador");
+    const old = await create("Viejo");
+    const pinned = await create("Fijado", "PUBLIC", true);
+    const newcomer = await create("Nuevo");
+    const internal = await create("Interno", "MEMBERS");
+    const draft = await create("Borrador");
 
-    const hace2h = new Date(Date.now() - 2 * 60 * 60_000);
-    const hace1h = new Date(Date.now() - 60 * 60_000);
-    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, viejo.id, hace2h));
-    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, fijado.id, hace2h));
-    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, nuevo.id, hace1h));
-    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, interno.id, hace1h));
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60_000);
+    const oneHourAgo = new Date(Date.now() - 60 * 60_000);
+    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, old.id, twoHoursAgo));
+    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, pinned.id, twoHoursAgo));
+    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, newcomer.id, oneHourAgo));
+    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, internal.id, oneHourAgo));
     // Publicar de nuevo no cambia la fecha ni audita otra vez.
-    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, nuevo.id));
-    const [row] = await getDb().select().from(announcement).where(eq(announcement.id, nuevo.id));
-    expect(row?.publishedAt?.getTime()).toBe(hace1h.getTime());
+    await runCommand(SYSTEM_ACTOR, (ctx) => publishAnnouncement(ctx, newcomer.id));
+    const [row] = await getDb().select().from(announcement).where(eq(announcement.id, newcomer.id));
+    expect(row?.publishedAt?.getTime()).toBe(oneHourAgo.getTime());
 
-    const publicos = await listPublicAnnouncements();
-    expect(publicos.map((item) => item.title)).toEqual(["Fijado", "Nuevo", "Viejo"]);
-    expect(await getPublicAnnouncement(interno.id)).toBeNull();
-    expect(await getPublicAnnouncement(borrador.id)).toBeNull();
-    expect((await getPublicAnnouncement(fijado.id))?.pinned).toBe(true);
+    const publicOnes = await listPublicAnnouncements();
+    expect(publicOnes.map((item) => item.title)).toEqual(["Fijado", "Nuevo", "Viejo"]);
+    expect(await getPublicAnnouncement(internal.id)).toBeNull();
+    expect(await getPublicAnnouncement(draft.id)).toBeNull();
+    expect((await getPublicAnnouncement(pinned.id))?.pinned).toBe(true);
 
-    // Un anuncio programado hacia el futuro todavía no sale.
-    const futuro = await crear("Futuro");
+    const future = await create("Futuro");
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      publishAnnouncement(ctx, futuro.id, new Date(Date.now() + 60 * 60_000)),
+      publishAnnouncement(ctx, future.id, new Date(Date.now() + 60 * 60_000)),
     );
     expect((await listPublicAnnouncements()).map((item) => item.title)).not.toContain("Futuro");
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => unpublishAnnouncement(ctx, nuevo.id));
+    await runCommand(SYSTEM_ACTOR, (ctx) => unpublishAnnouncement(ctx, newcomer.id));
     expect((await listPublicAnnouncements()).map((item) => item.title)).toEqual([
       "Fijado",
       "Viejo",
     ]);
 
-    const listado = await listAnnouncements({ q: "", publication: "DRAFT", page: 1, pageSize: 10 });
-    expect(listado.rows.map((item) => item.title).sort()).toEqual(["Borrador", "Nuevo"]);
+    const listing = await listAnnouncements({ q: "", publication: "DRAFT", page: 1, pageSize: 10 });
+    expect(listing.rows.map((item) => item.title).sort()).toEqual(["Borrador", "Nuevo"]);
 
     const [audits] = await getDb()
       .select({ n: count() })

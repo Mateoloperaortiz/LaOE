@@ -1,9 +1,8 @@
 import { isSudokuGivens, respectsGivens, SUDOKU_PEERS } from "./sudoku-engine";
-import type { SudokuPlay } from "./sudoku-types";
+import type { SudokuDenial, SudokuPlay } from "./sudoku-types";
 
-// Estado de juego del Sudoku (ADR-078): lo que la persona lleva escrito, como reductor puro. Vive
-// fuera del componente porque las unitarias corren sin navegador: lo que quedara adentro solo lo
-// cubriría el E2E. Nada de aquí conoce la solución salvo quien la pasa: una pista llega con su dígito.
+// Estado de juego del Sudoku (ADR-078) como reductor puro, fuera del componente para que lo cubran
+// las unitarias. El reductor no conoce la solución: una pista llega con su dígito.
 
 const CELLS = 81;
 const ALL_NOTES = 0b111111111;
@@ -15,21 +14,29 @@ export type SudokuAction =
   /** Solo con ayudas: quien llama conoce la solución y pasa el dígito de esa casilla. */
   | { type: "hint"; cell: number; digit: number };
 
+/** La partida sigue abierta con estas negativas: el tablero no se suelta. */
+export function sudokuKeptAfter(reason: SudokuDenial): boolean {
+  return reason === "NOT_SOLVED" || reason === "INVALID_INPUT" || reason === "REQUEST_CONFLICT";
+}
+
 export function newSudokuPlay(givens: string): SudokuPlay {
   return { values: givens, notes: new Array<number>(CELLS).fill(0), hinted: [] };
 }
 
-function isCell(cell: number): boolean {
-  return Number.isInteger(cell) && cell >= 0 && cell < CELLS;
+function isCell(cell: unknown): cell is number {
+  return typeof cell === "number" && Number.isInteger(cell) && cell >= 0 && cell < CELLS;
 }
 
 function isDigit(digit: number): boolean {
   return Number.isInteger(digit) && digit >= 1 && digit <= 9;
 }
 
-/** Una dada o una casilla revelada por pista: no se escribe encima. */
 export function isSudokuCellLocked(play: SudokuPlay, givens: string, cell: number): boolean {
   return givens[cell] !== "0" || play.hinted.includes(cell);
+}
+
+function replaceCell(values: string, cell: number, digit: number): string {
+  return `${values.slice(0, cell)}${digit}${values.slice(cell + 1)}`;
 }
 
 /** Poner un dígito borra las notas de su casilla y ese dígito de las notas de sus pares. */
@@ -45,7 +52,7 @@ function write(
     notes[peer] = (notes[peer] as number) & keep;
   }
   return {
-    values: play.values.slice(0, cell) + String(digit) + play.values.slice(cell + 1),
+    values: replaceCell(play.values, cell, digit),
     notes,
   };
 }
@@ -88,14 +95,13 @@ export function applySudokuAction(
       notes[cell] = 0;
       return {
         ...play,
-        values: `${play.values.slice(0, cell)}0${play.values.slice(cell + 1)}`,
+        values: replaceCell(play.values, cell, 0),
         notes,
       };
     }
   }
 }
 
-/** Los dígitos anotados en una casilla, en orden. */
 export function sudokuNoteDigits(mask: number): number[] {
   const digits: number[] = [];
   for (let digit = 1; digit <= 9; digit += 1) {
@@ -117,8 +123,20 @@ export function sudokuMistakes(values: string, solution: string): Set<number> {
   return mistakes;
 }
 
-export function sudokuEmptyCells(values: string): number {
+export function countSudokuEmptyCells(values: string): number {
   return values.split("0").length - 1;
+}
+
+function isNotes(notes: unknown): notes is number[] {
+  return (
+    Array.isArray(notes) &&
+    notes.length === CELLS &&
+    notes.every((mask) => Number.isInteger(mask) && mask >= 0 && mask <= ALL_NOTES)
+  );
+}
+
+function isUniqueList(list: unknown): list is unknown[] {
+  return Array.isArray(list) && new Set(list).size === list.length;
 }
 
 /**
@@ -133,19 +151,10 @@ export function restoreSudokuPlay(raw: unknown, givens: string): SudokuPlay | nu
   if (typeof values !== "string" || !isSudokuGivens(values) || !respectsGivens(values, givens)) {
     return null;
   }
-  if (
-    !Array.isArray(notes) ||
-    notes.length !== CELLS ||
-    !notes.every((mask) => Number.isInteger(mask) && mask >= 0 && mask <= ALL_NOTES)
-  ) {
+  const isHint = (cell: unknown): cell is number =>
+    isCell(cell) && givens[cell] === "0" && values[cell] !== "0";
+  if (!isNotes(notes) || !isUniqueList(hinted) || !hinted.every(isHint)) {
     return null;
   }
-  if (
-    !Array.isArray(hinted) ||
-    new Set(hinted).size !== hinted.length ||
-    !hinted.every((cell) => isCell(cell) && givens[cell] === "0" && values[cell] !== "0")
-  ) {
-    return null;
-  }
-  return { values, notes: notes as number[], hinted: hinted as number[] };
+  return { values, notes, hinted };
 }

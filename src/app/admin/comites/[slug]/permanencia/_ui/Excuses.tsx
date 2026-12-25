@@ -1,0 +1,63 @@
+import type { RequestView } from "@/modules/crm";
+import { t, tList } from "@/shared/copy";
+import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { RecordButton, RecordForm } from "../../../../_kit/RecordForm";
+import { Section } from "../../../../_kit/Section";
+import { decideExcuseAction } from "../actions";
+
+export function Excuses({ slug, excuses }: { slug: string; excuses: RequestView[] }) {
+  return (
+    <Section id="excusas" title={t("T-2225")}>
+      {excuses.length === 0 ? (
+        <p className="text-sm text-tinta-suave">{t("T-2226")}</p>
+      ) : (
+        <ul className="flex list-none flex-col gap-3 p-0">
+          {excuses.map((excuse) => (
+            <Excuse key={excuse.id} slug={slug} excuse={excuse} />
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
+  const [approve, reject] = tList("T-1001");
+  const reasonId = `excusa-motivo-${excuse.id}`;
+  const fields = { slug, requestId: excuse.id };
+  return (
+    <li className="flex flex-col gap-3 rounded-xl border border-borde bg-fondo p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{excuse.personName}</span>
+        <span className="text-sm text-tinta-suave">{excuse.detail}</span>
+      </div>
+      {excuse.statedReason !== null ? (
+        <p className="whitespace-pre-wrap break-words text-sm">{excuse.statedReason}</p>
+      ) : null}
+      {excuse.evidence ? (
+        <p className="break-words text-sm text-tinta-suave">{excuse.evidence}</p>
+      ) : null}
+      <div className="flex flex-wrap items-end gap-3">
+        <RecordButton
+          action={decideExcuseAction}
+          hidden={{ ...fields, decision: "APPROVED" }}
+          className="boton-calido"
+        >
+          {approve}
+        </RecordButton>
+        <RecordForm
+          action={decideExcuseAction}
+          hidden={{ ...fields, decision: "REJECTED" }}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <label className="flex flex-col gap-1 text-sm" htmlFor={reasonId}>
+            {t("T-1002")}
+            <input id={reasonId} name="reason" type="text" className={inputClass} />
+          </label>
+          <SubmitButton className="boton-secundario">{reject}</SubmitButton>
+        </RecordForm>
+      </div>
+    </li>
+  );
+}

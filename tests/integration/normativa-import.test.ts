@@ -1,11 +1,9 @@
 import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -22,8 +20,11 @@ import { grantPermissionAs, listSessionsFor } from "@/modules/identity";
 import { changeMembershipStatus, getMemberSummary } from "@/modules/people";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { deleteObject, getObject } from "@/shared/adapters/storage";
+import { sha256Hex } from "@/shared/lib/sha256";
 import { leaveUntilSoon, seedMember } from "../factories";
-import { sampleNormativaPdf } from "../helpers/pdf";
+import { first } from "../helpers/first";
+import { noisePng } from "../helpers/noise-png";
+import { sampleDocumentPdf } from "../helpers/pdf";
 import { truncateAll } from "./db";
 import { isTestDatabaseUrl } from "./test-database";
 
@@ -31,11 +32,10 @@ const runFile = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
 let directory = "";
 
-function hash(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
+/** Una página en la que cabe todo lo que carga una prueba. */
+const FULL_PAGE = { q: "", page: 1, pageSize: 100 };
 
-/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga .env ni hereda NODE_OPTIONS. */
+/** Solo las variables de la base/bucket de pruebas; el hijo nunca carga `.env` ni hereda NODE_OPTIONS. */
 function childEnvironment(): NodeJS.ProcessEnv {
   const env = getEnv();
   if (!isTestDatabaseUrl(env.DATABASE_URL)) {
@@ -94,18 +94,14 @@ async function runCli(manifest: string, args: string[] = []) {
 
 async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash = false) {
   const name = kind.toLowerCase();
-  const pdf = sampleNormativaPdf();
-  const png = await sharp(randomBytes(96 * 96 * 3), {
-    raw: { width: 96, height: 96, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const pdf = sampleDocumentPdf();
+  const png = await noisePng(96, 96);
   const json = {
     format: "oe-normativa/2",
     kind,
     source: `${name}.pdf`,
     pages: 2,
-    sha256: wrongHash ? "0".repeat(64) : hash(pdf),
+    sha256: wrongHash ? "0".repeat(64) : sha256Hex(pdf),
     units: [
       {
         key: "art-1",
@@ -149,7 +145,7 @@ async function fixture(kind: "ESTATUTOS" | "REGLAMENTO" = "ESTATUTOS", wrongHash
       title: `${kind} sintéticos del CLI`,
       version: "2040-05-08",
       audience: "MEMBERS",
-      assets: { organigrama: { path: `${name}.png`, sha256: hash(png) } },
+      assets: { organigrama: { path: `${name}.png`, sha256: sha256Hex(png) } },
     },
     pdf,
     png,
@@ -164,12 +160,18 @@ async function manifestFile(documents: unknown[]): Promise<string> {
 
 async function writesSnapshot() {
   const [documents, media, audit, jobs] = await Promise.all([
-    listDocuments({ q: "", page: 1, pageSize: 100 }),
-    listMedia({ q: "", page: 1, pageSize: 100 }),
+    listDocuments(FULL_PAGE),
+    listMedia(FULL_PAGE),
     getDb().select().from(auditLog),
     getDb().select().from(outbox),
   ]);
   return { documents: documents.total, media: media.total, audit: audit.length, jobs: jobs.length };
+}
+
+async function seedAdmin(email: string): Promise<string> {
+  const personId = await seedMember(email);
+  await grantPermissionAs(SYSTEM_ACTOR, { email, code: "ADMIN" });
+  return personId;
 }
 
 describe("comando operativo de normativa", () => {
@@ -179,10 +181,7 @@ describe("comando operativo de normativa", () => {
   });
 
   afterEach(async () => {
-    const [documents, media] = await Promise.all([
-      listDocuments({ q: "", page: 1, pageSize: 100 }),
-      listMedia({ q: "", page: 1, pageSize: 100 }),
-    ]);
+    const [documents, media] = await Promise.all([listDocuments(FULL_PAGE), listMedia(FULL_PAGE)]);
     const keys = [
       ...documents.rows.map((row) => row.fileKey),
       ...media.rows.flatMap((row) => [
@@ -202,9 +201,7 @@ describe("comando operativo de normativa", () => {
     "simula, carga un borrador con imagen privada, repite sin duplicados y publica la carga idéntica",
     { timeout: 90_000 },
     async () => {
-      const email = "cli.admin.sintetico@eafit.edu.co";
-      const actorId = await seedMember(email);
-      await grantPermissionAs(SYSTEM_ACTOR, { email, code: "ADMIN" });
+      const actorId = await seedAdmin("cli.admin.sintetico@eafit.edu.co");
       const input = await fixture();
       const path = await manifestFile([input.manifest]);
       const before = await writesSnapshot();
@@ -220,24 +217,22 @@ describe("comando operativo de normativa", () => {
       expect(await writesSnapshot()).toEqual(before);
       const applied = await runCli(path, actorArgs);
       expect(applied.code, applied.stderr).toBe(0);
-      const documents = await listDocuments({ q: "", page: 1, pageSize: 100 });
+      const documents = await listDocuments(FULL_PAGE);
       expect(documents.total).toBe(1);
-      const document = documents.rows[0];
-      if (!document) throw new Error("Falta el documento cargado por el CLI");
+      const document = first(documents.rows);
       expect(document).toMatchObject({
         status: "DRAFT",
         articleCount: 1,
         unitCount: 2,
-        sha256: hash(input.pdf),
+        sha256: sha256Hex(input.pdf),
         uploadedById: actorId,
       });
       expect(document.contentSha256).toMatch(/^[a-f0-9]{64}$/);
       const detail = await getDocumentWithArticles(document.id);
       expect(detail?.articles.map((article) => article.articleKey)).toEqual(["art-1", "anexo-1"]);
-      const media = await listMedia({ q: "", page: 1, pageSize: 100 });
+      const media = await listMedia(FULL_PAGE);
       expect(media.total).toBe(1);
-      const image = media.rows[0];
-      if (!image) throw new Error("Falta la imagen cargada por el CLI");
+      const image = first(media.rows);
       expect(image).toMatchObject({
         visibility: "PRIVATE",
         status: "READY",
@@ -245,7 +240,7 @@ describe("comando operativo de normativa", () => {
         height: 96,
         uploadedById: actorId,
       });
-      expect(hash(await getObject(image.objectKey))).toBe(hash(input.png));
+      expect(sha256Hex(await getObject(image.objectKey))).toBe(sha256Hex(input.png));
       expect(detail?.articles[0]?.blocks).toContainEqual({
         type: "image",
         assetId: image.id,
@@ -273,7 +268,7 @@ describe("comando operativo de normativa", () => {
         (await resolveDocumentRedirect(document.id, { authenticated: true, isAdmin: false }))
           .status,
       ).toBe(302);
-      expect((await listMedia({ q: "", page: 1, pageSize: 100 })).rows).toEqual(media.rows);
+      expect((await listMedia(FULL_PAGE)).rows).toEqual(media.rows);
       const audit = await getDb()
         .select({ action: auditLog.action, actorId: auditLog.actorId })
         .from(auditLog);
@@ -293,9 +288,7 @@ describe("comando operativo de normativa", () => {
   );
 
   it("un SHA incompatible en el segundo documento impide escribir el primero", async () => {
-    const email = "cli.hash.sintetico@eafit.edu.co";
-    const actorId = await seedMember(email);
-    await grantPermissionAs(SYSTEM_ACTOR, { email, code: "ADMIN" });
+    const actorId = await seedAdmin("cli.hash.sintetico@eafit.edu.co");
     const first = await fixture();
     const second = await fixture("REGLAMENTO", true);
     const path = await manifestFile([first.manifest, second.manifest]);
@@ -306,8 +299,7 @@ describe("comando operativo de normativa", () => {
     expect(await writesSnapshot()).toEqual(before);
   });
 
-  it("un miembro sin ADMIN no puede cargar archivos ni crear sesiones", async () => {
-    const actorId = await seedMember("cli.miembro.sintetico@eafit.edu.co");
+  async function expectRefusedActor(actorId: string): Promise<void> {
     const input = await fixture();
     const path = await manifestFile([input.manifest]);
     const before = await writesSnapshot();
@@ -316,12 +308,15 @@ describe("comando operativo de normativa", () => {
     expect(result.stderr).toContain("ADMIN existente y habilitado");
     expect(await writesSnapshot()).toEqual(before);
     expect(await listSessionsFor(actorId)).toEqual([]);
+  }
+
+  it("un miembro sin ADMIN no puede cargar archivos ni crear sesiones", async () => {
+    const actorId = await seedMember("cli.miembro.sintetico@eafit.edu.co");
+    await expectRefusedActor(actorId);
   });
 
   it("un ADMIN en licencia conserva Mi OE pero no puede importar normativa", async () => {
-    const email = "cli.licencia.sintetica@eafit.edu.co";
-    const actorId = await seedMember(email);
-    await grantPermissionAs(SYSTEM_ACTOR, { email, code: "ADMIN" });
+    const actorId = await seedAdmin("cli.licencia.sintetica@eafit.edu.co");
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       changeMembershipStatus(ctx, actorId, {
         to: "ON_LEAVE",
@@ -329,14 +324,7 @@ describe("comando operativo de normativa", () => {
         leaveUntil: leaveUntilSoon(),
       }),
     );
-    expect((await getMemberSummary(actorId))?.canSignIn).toBe(true);
-    const input = await fixture();
-    const path = await manifestFile([input.manifest]);
-    const before = await writesSnapshot();
-    const result = await runCli(path, ["--actor-id", actorId, "--apply"]);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("ADMIN existente y habilitado");
-    expect(await writesSnapshot()).toEqual(before);
-    expect(await listSessionsFor(actorId)).toEqual([]);
+    expect((await getMemberSummary(actorId))?.access).toBe("MEMBER");
+    await expectRefusedActor(actorId);
   });
 });

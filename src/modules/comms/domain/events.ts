@@ -1,3 +1,4 @@
+import type { NotificationKind } from "@/domain-events/comms";
 import type { announcementPushRequested } from "@/domain-events/content";
 import type { callOpened, recognitionGranted, requestDecided } from "@/domain-events/crm";
 import type { EventPayload } from "@/domain-events/define";
@@ -9,24 +10,17 @@ import type {
   challengeRejected,
   checkinApproved,
 } from "@/domain-events/participation";
-import type { permanenceDecided } from "@/domain-events/permanence";
-import { getEnv } from "@/env";
 import { markAnnouncementPushSent } from "@/modules/content";
 import { balanceFor } from "@/modules/participation";
-import { listActiveMemberRefs, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
-import { getTerm } from "@/modules/terms";
+import { listActiveMemberRefs, listTermCommitteeMembers } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
-import { renderHtml, renderPlain } from "@/shared/copy/render";
+import { splitTitleBody } from "@/shared/copy/render";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { committeeAudience, membersAudience } from "./audiences";
 import { countSentNotifications } from "./messages";
 import { type DeliveryStats, deliverNotification, emptyDeliveryStats } from "./notify";
-import { type NotificationKind, splitPush } from "./pure";
-import { type SendReceipt, sendTransactionalEmail } from "./send";
-import { unlessAnonymized } from "./unless-anonymized";
 
-// Push por evento (ADR-038 reglas 6 y 7): cada evento de dominio se traduce a una notificación del bus
-// con su texto del inventario (14-copy §6), su URL, su tipo y su clave de deduplicación.
+// Cada evento de dominio se traduce a una notificación del bus (ADR-038).
 
 async function notify(
   kind: NotificationKind,
@@ -34,12 +28,12 @@ async function notify(
   text: string,
   url: string,
   dedupeKey: string,
-  tag?: string,
+  options: { tag?: string; inbox?: false } = {},
 ): Promise<DeliveryStats> {
   if (personIds.length === 0) {
     return emptyDeliveryStats();
   }
-  const { title, body } = splitPush(text);
+  const { title, body } = splitTitleBody(text);
   return deliverNotification({
     kind,
     recipients: personIds.map((personId) => ({ personId })),
@@ -47,33 +41,29 @@ async function notify(
     body,
     url,
     dedupeKey,
-    ...(tag ? { tag } : {}),
+    ...options,
   });
 }
 
-/** Anuncio con push (regla 6): a los miembros del comité si lo tiene, si no a activos y honorarios. */
 export async function pushAnnouncement(
   payload: EventPayload<typeof announcementPushRequested>,
 ): Promise<DeliveryStats> {
   const audience = payload.committeeId
     ? await committeeAudience(payload.committeeId)
     : await membersAudience();
+  const dedupeKey = `announcement:${payload.announcementId}`;
   const stats = await notify(
     "ANNOUNCEMENT",
     audience,
     t("T-180", { "título del anuncio": payload.title, "primera línea": payload.excerpt }),
     payload.url,
-    `announcement:${payload.announcementId}`,
-    `announcement-${payload.announcementId}`,
+    dedupeKey,
+    { tag: `announcement-${payload.announcementId}` },
   );
-  await markAnnouncementPushSent(
-    payload.announcementId,
-    await countSentNotifications(`announcement:${payload.announcementId}`),
-  );
+  await markAnnouncementPushSent(payload.announcementId, await countSentNotifications(dedupeKey));
   return stats;
 }
 
-/** Puntos acreditados (T-181), solo cuando la ocasión da puntos. */
 export async function pushPointsCredited(
   payload: EventPayload<typeof checkinApproved>,
 ): Promise<DeliveryStats | null> {
@@ -90,17 +80,17 @@ export async function pushPointsCredited(
   );
 }
 
-/** Solicitud respondida (T-189): además del correo T-205, siempre (transaccional). */
+/** Va además del correo T-205. */
 export async function pushRequestDecided(
   payload: EventPayload<typeof requestDecided>,
 ): Promise<DeliveryStats> {
-  const [aprobada, rechazada] = tList("T-195");
+  const [approved, rejected] = tList("T-195");
   return notify(
     "TRANSACTIONAL",
     [payload.personId],
     t("T-189", {
       tipo: payload.kindLabel,
-      decisión: payload.status === "APPROVED" ? aprobada : rechazada,
+      decisión: payload.status === "APPROVED" ? approved : rejected,
     }),
     "/app/solicitudes",
     `request:${payload.requestId}`,
@@ -108,11 +98,9 @@ export async function pushRequestDecided(
 }
 
 /**
- * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional: llega aunque
- * la persona haya apagado las notificaciones, porque es la única forma de que se entere si el
- * enlace lo pidió alguien más. La clave es la de su evento (ADR-116 regla 17): cada emisión es un evento
- * y avisa, y un reintento de ese evento, que trae el mismo id, no avisa otra vez. Sin id falla: la clave
- * sería la misma para todos los enlaces de esa persona y el primer aviso taparía los siguientes.
+ * Se emitió un enlace de acceso para esta persona (T-2132, ADR-051). Transaccional, porque es la única
+ * forma de que se entere si lo pidió alguien más. Sin el id del evento falla: la clave sería la misma
+ * para todos sus enlaces y el primer aviso taparía los siguientes (ADR-116).
  */
 export async function pushAccessGrantIssued(
   payload: EventPayload<typeof accessGrantIssued>,
@@ -127,18 +115,19 @@ export async function pushAccessGrantIssued(
     t("T-2132"),
     "/app/ajustes",
     `access-grant:${payload.personId}:${eventId}`,
+    // Un aviso sobre el acceso a la cuenta no se guarda en el centro (ADR-166).
+    { inbox: false },
   );
 }
 
-/** Convocatoria abierta (T-190, o T-194 sin cupo) a activos y honorarios. */
 export async function pushCallOpened(
   payload: EventPayload<typeof callOpened>,
 ): Promise<DeliveryStats> {
-  const fecha = formatDate(new Date(payload.closesAt));
+  const closingDate = formatDate(new Date(payload.closesAt));
   const text =
     payload.capacity && payload.capacity > 0
-      ? t("T-190", { convocatoria: payload.title, cupo: payload.capacity, fecha })
-      : t("T-194", { convocatoria: payload.title, fecha });
+      ? t("T-190", { convocatoria: payload.title, cupo: payload.capacity, fecha: closingDate })
+      : t("T-194", { convocatoria: payload.title, fecha: closingDate });
   return notify(
     "ANNOUNCEMENT",
     await membersAudience(),
@@ -148,7 +137,6 @@ export async function pushCallOpened(
   );
 }
 
-/** Reconocimiento publicado (T-192) a los miembros del comité. */
 export async function pushRecognition(
   payload: EventPayload<typeof recognitionGranted>,
 ): Promise<DeliveryStats> {
@@ -161,76 +149,47 @@ export async function pushRecognition(
   );
 }
 
-/**
- * Resultado de permanencia por correo (ADR-038 regla 10): solo la fila por persona y solo cuando
- * cumple (T-202). Prueba (T-203) y salida (T-204) esperan el texto de GH. Idempotente por clave. La
- * persona se lee retenida y así sigue mientras sale el correo y queda su registro (ADR-119 regla 11).
- */
-export async function emailPermanenceOutcome(
-  payload: EventPayload<typeof permanenceDecided>,
-): Promise<SendReceipt | null> {
-  if (payload.committeeId || payload.decision !== "CONTINUES") {
-    return null;
-  }
-  const term = await getTerm(payload.termId);
-  if (!term) {
-    return null;
-  }
-  return unlessAnonymized(payload.personId, async () => {
-    const ref = (await listMailingRefs([payload.personId])).get(payload.personId);
-    if (!ref || ref.anonymized) {
-      return null;
-    }
-    const { title, body } = splitPush(t("T-202", { término: term.code }));
-    const link = `${getEnv().APP_URL}/app/permanencia`;
-    const pie = t("T-208").replace("{enlace de baja si aplica}", "").trim();
-    return sendTransactionalEmail(
-      {
-        personId: payload.personId,
-        to: ref.email,
-        subject: title,
-        text: `${renderPlain(body)}\n\n${t("T-699")}: ${link}\n\n${pie}`,
-        html: `<p>${renderHtml(body)}</p><p><a href="${link}">${t("T-699")}</a></p><p style="color:#666;font-size:12px">${renderHtml(pie)}</p>`,
-      },
-      new Date(),
-      { dedupeKey: `permanence-outcome:${payload.termId}` },
-    );
-  });
-}
-
 /** Recorta un valor interpolado para que el push quepa en sus límites (título 40, cuerpo 120). */
 function clip(value: string, max = 60): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-/**
- * Reto publicado (T-2566): a la audiencia del reto — todos, nuevos, veteranos o sus comités. Una
- * audiencia que este código no conozca no le llega a nadie: es preferible a avisarle a toda la OE.
- */
+/** Una audiencia que este código no conozca queda vacía: es preferible a avisarle a toda la OE. */
+async function challengeAudience({
+  audience,
+  audienceCommitteeIds,
+  termId,
+}: EventPayload<typeof challengePublished>): Promise<string[]> {
+  const members = (await listActiveMemberRefs({ includeHonorary: true })).filter(
+    (ref) => !ref.anonymized,
+  );
+  const idsWhere = (belongs: (ref: (typeof members)[number]) => boolean) =>
+    members.filter(belongs).map((ref) => ref.personId);
+  switch (audience) {
+    case "ALL":
+      return idsWhere(() => true);
+    case "NEW":
+      return idsWhere((ref) => ref.firstTermId === termId);
+    case "VETERAN":
+      return idsWhere((ref) => ref.firstTermId !== termId);
+    case "COMMITTEES": {
+      const roster = (await listTermCommitteeMembers(termId)).filter((row) =>
+        audienceCommitteeIds.includes(row.committeeId),
+      );
+      const inCommittee = new Set(roster.map((row) => row.personId));
+      return idsWhere((ref) => inCommittee.has(ref.personId));
+    }
+    default:
+      return [];
+  }
+}
+
 export async function pushChallengePublished(
   payload: EventPayload<typeof challengePublished>,
 ): Promise<DeliveryStats> {
-  const members = (await listActiveMemberRefs(true)).filter((ref) => !ref.anonymized);
-  let ids: string[];
-  if (payload.audience === "COMMITTEES") {
-    const wanted = new Set(payload.audienceCommitteeIds);
-    const roster = await listTermCommitteeMembers(payload.termId);
-    const inCommittee = new Set(
-      roster.filter((row) => wanted.has(row.committeeId)).map((row) => row.personId),
-    );
-    ids = members.filter((ref) => inCommittee.has(ref.personId)).map((ref) => ref.personId);
-  } else if (payload.audience === "NEW") {
-    ids = members.filter((ref) => ref.firstTermId === payload.termId).map((ref) => ref.personId);
-  } else if (payload.audience === "VETERAN") {
-    ids = members.filter((ref) => ref.firstTermId !== payload.termId).map((ref) => ref.personId);
-  } else if (payload.audience === "ALL") {
-    ids = members.map((ref) => ref.personId);
-  } else {
-    ids = [];
-  }
   return notify(
     "POINTS",
-    ids,
+    await challengeAudience(payload),
     t("T-2566", {
       reto: clip(payload.title),
       fecha: formatDateTime(new Date(payload.closesAt)),
@@ -240,7 +199,6 @@ export async function pushChallengePublished(
   );
 }
 
-/** Entrega aprobada (T-2567): puntos del premio y saldo actualizado. */
 export async function pushChallengeCompleted(
   payload: EventPayload<typeof challengeCompleted>,
 ): Promise<DeliveryStats> {
@@ -258,7 +216,7 @@ export async function pushChallengeCompleted(
   );
 }
 
-/** Entrega rechazada (T-2568): la misma clave del reto con sufijo para no tapar una aprobación. */
+/** La clave lleva sufijo para no tapar el aviso de una aprobación. */
 export async function pushChallengeRejected(
   payload: EventPayload<typeof challengeRejected>,
 ): Promise<DeliveryStats> {
@@ -274,7 +232,7 @@ export async function pushChallengeRejected(
   );
 }
 
-/** Insignia desbloqueada (T-2569); los logros históricos de la conciliación no notifican. */
+/** Los logros históricos de la conciliación no notifican. */
 export async function pushBadgeUnlocked(
   payload: EventPayload<typeof badgeUnlocked>,
 ): Promise<DeliveryStats | null> {

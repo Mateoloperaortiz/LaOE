@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { showcaseSchema, toShowcase } from "@/modules/competition/domain/showcase-pure";
 import { corsHeaders } from "@/shared/lib/cors";
+import { DIAS } from "../helpers/hub";
 
 // Vitrina pública de The Games (ADR-090): JSON versionado sin datos personales, CORS de origen fijo.
 
@@ -36,7 +37,9 @@ const standingsRow = (teamId: string, rank: number, points: number) => ({
   losses: points > 0 ? 0 : 1,
 });
 
-function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
+type ShowcaseSource = Parameters<typeof toShowcase>[0];
+
+function source(overrides: Partial<ShowcaseSource> = {}): ShowcaseSource {
   return {
     competition,
     teams,
@@ -47,18 +50,18 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
     },
     rotations: {
       current: {
-        day: 1,
+        day: 1 as const,
         number: 1,
-        status: "ACTIVE" as const,
+        status: "ACTIVE",
         plannedSeconds: 1200,
         startsAt: new Date("2026-10-01T18:00:00Z"),
         endsAt: new Date("2026-10-01T18:20:00Z"),
         matchups: [
           {
-            base: { name: "Inflable 1", kind: "MACRO" as const, location: null },
+            base: { name: "Inflable 1", kind: "MACRO", location: null },
             teamA: { id: "team-a" },
             teamB: { id: "team-b" },
-            outcome: "A_WIN" as const,
+            official: "A_WIN",
           },
         ],
       },
@@ -68,7 +71,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "an-1",
         message: "La rotación 2 arranca en 5 minutos",
-        level: "INFO" as const,
+        level: "INFO",
         createdAt: new Date("2026-10-01T18:15:00Z"),
       },
     ],
@@ -76,7 +79,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "mk-1",
         title: "¿Quién gana el inflable?",
-        status: "OPEN" as const,
+        status: "OPEN",
         closesAt: null,
         winnerTeamId: null,
         options: ["team-a", "team-b"],
@@ -85,7 +88,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
       {
         id: "mk-2",
         title: "Borrador",
-        status: "DRAFT" as const,
+        status: "DRAFT",
         closesAt: null,
         winnerTeamId: null,
         options: ["team-a", "team-b"],
@@ -135,11 +138,10 @@ describe("vitrina", () => {
           ...current,
           matchups: [
             {
-              base: { name: "Base 3", kind: "NORMAL" as const, location: null },
+              base: { name: "Base 3", kind: "NORMAL", location: null },
               teamA: { id: "team-a" },
               teamB: { id: "team-b" },
-              outcome: "A_WIN" as const,
-              official: "B_WIN" as const,
+              official: "B_WIN",
             },
           ],
         },
@@ -176,8 +178,8 @@ describe("vitrina", () => {
 
 describe("CORS de la API v1", () => {
   it("con un solo origen lo devuelve fijo, sin importar quién pide", () => {
-    const headers = corsHeaders(["https://dias.oeeafit.com"], "https://otro.example");
-    expect(headers["access-control-allow-origin"]).toBe("https://dias.oeeafit.com");
+    const headers = corsHeaders([DIAS], "https://otro.example");
+    expect(headers["access-control-allow-origin"]).toBe(DIAS);
     expect(headers.vary).toBeUndefined();
     expect(headers["access-control-allow-methods"]).toBe("GET, OPTIONS");
   });
@@ -195,14 +197,14 @@ describe("CORS de la API v1", () => {
 
 const competitionModule = vi.hoisted(() => ({ getShowcase: vi.fn() }));
 vi.mock("@/modules/competition", () => competitionModule);
-vi.mock("@/env", () => ({ getEnv: () => ({ PUBLIC_API_ORIGINS: ["https://dias.oeeafit.com"] }) }));
+vi.mock("@/env", () => import("../helpers/hub"));
 
 describe("ruta GET /api/v1/the-games/[slug]", async () => {
   const { GET, OPTIONS } = await import("@/app/api/v1/the-games/[slug]/route");
   const call = (slug: string) =>
     GET(
       new Request(`http://localhost/api/v1/the-games/${slug}`, {
-        headers: { origin: "https://dias.oeeafit.com" },
+        headers: { origin: DIAS },
       }),
       {
         params: Promise.resolve({ slug }),
@@ -218,7 +220,7 @@ describe("ruta GET /api/v1/the-games/[slug]", async () => {
     expect(response.headers.get("cache-control")).toBe(
       "public, max-age=5, s-maxage=5, stale-while-revalidate=30",
     );
-    expect(response.headers.get("access-control-allow-origin")).toBe("https://dias.oeeafit.com");
+    expect(response.headers.get("access-control-allow-origin")).toBe(DIAS);
     expect(await response.json()).toEqual({ version: 1 });
   });
 

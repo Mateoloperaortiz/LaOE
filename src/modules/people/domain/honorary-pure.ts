@@ -1,5 +1,5 @@
-// Elegibilidad a miembro honorario (Regl. art. 23; ADR-060 regla 13), sin I/O: cuatro de cinco
-// requisitos derivados del historial. La app informa; la junta decide y la asamblea resuelve apelaciones.
+// Elegibilidad a miembro honorario (Regl. art. 23; ADR-060), sin I/O: cuatro de cinco requisitos
+// derivados del historial. La app informa; la junta decide y la asamblea resuelve apelaciones.
 
 export const HONORARY_REQUIREMENTS = [
   "COMMITTEE_ROLE_COMPLETE",
@@ -9,22 +9,21 @@ export const HONORARY_REQUIREMENTS = [
   "WORK_COMMITTEE_YEAR",
 ] as const;
 
-export type HonoraryRequirement = (typeof HONORARY_REQUIREMENTS)[number];
+type HonoraryRequirement = (typeof HONORARY_REQUIREMENTS)[number];
 
-/** Cuatro de los cinco requisitos (Regl. art. 23). */
-export const MIN_HONORARY_REQUIREMENTS = 4;
+const MIN_HONORARY_REQUIREMENTS = 4;
 /** Seis semestres acumulados como miembro activo (art. 23.3). */
-export const MIN_ACTIVE_SEMESTERS = 6;
+const MIN_ACTIVE_SEMESTERS = 6;
 /** Un año en un comité de trabajo: dos términos (art. 23.5). */
-export const MIN_WORK_COMMITTEE_TERMS = 2;
+const MIN_WORK_COMMITTEE_TERMS = 2;
 
-export interface TermRef {
+interface TermRef {
   id: string;
   code: string;
   endsOn: string;
 }
 
-export interface RoleSpan {
+interface RoleSpan {
   termId: string;
   startedAt: Date;
   endedAt: Date | null;
@@ -35,17 +34,15 @@ export interface HonoraryFacts {
   terms: readonly TermRef[];
   /** Cargos de dirección de comité con su vigencia. */
   committeeRoles: readonly RoleSpan[];
-  /** Direcciones de macroevento con la fecha de la edición. */
   macroeventRoles: ReadonlyArray<{ editionStartsAt: Date | null }>;
   /** Términos en los que la persona perteneció a algún comité. */
   memberTermIds: readonly string[];
-  /** Términos con cargo de junta. */
   boardTermIds: readonly string[];
-  /** Términos con pertenencia a un comité de trabajo (los lee `permanence`). */
+  /** Los agrega la app desde `permanence`, que este módulo no puede importar. */
   workCommitteeTermIds: readonly string[];
 }
 
-export interface HonoraryItem {
+interface HonoraryItem {
   code: HonoraryRequirement;
   met: boolean;
   /** Cuánto lleva: cargos completos, semestres, años de junta, términos de CT. */
@@ -92,11 +89,11 @@ export function completeBoardYears(
     if (!year || !semester) {
       continue;
     }
-    const set = byYear.get(year) ?? new Set<number>();
-    set.add(Number.parseInt(semester, 10));
-    byYear.set(year, set);
+    const semesters = byYear.get(year) ?? new Set<number>();
+    semesters.add(Number.parseInt(semester, 10));
+    byYear.set(year, semesters);
   }
-  return [...byYear.values()].filter((set) => set.has(1) && set.has(2)).length;
+  return [...byYear.values()].filter((semesters) => semesters.has(1) && semesters.has(2)).length;
 }
 
 export function honoraryEligibility(facts: HonoraryFacts, now = new Date()): HonoraryEligibility {

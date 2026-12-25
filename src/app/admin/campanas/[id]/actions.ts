@@ -3,87 +3,67 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { actorContext } from "@/app/_lib/actor";
-import { formText } from "@/app/_lib/form";
+import { attempt, reject } from "@/app/_lib/action";
+import {
+  actorContext,
+  type CommandActor,
+  requireAdminContext,
+  requireStepUp,
+} from "@/app/_lib/actor";
+import { cuidSchema, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { cancelCampaignAs, scheduleCampaignAs, sendTemplateTestAs } from "@/modules/comms";
-import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { requireAdminActor } from "@/modules/identity";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 
-// Detalle de una campaña (ADR-038 regla 8): programar y enviar ahora exigen ADMIN con step-up;
-// cancelar y la prueba al propio correo solo ADMIN.
-
-const idSchema = z.string().regex(/^[a-z0-9]+$/);
+// Detalle de una campaña (ADR-038): programar y enviar ahora exigen ADMIN con step-up; cancelar y
+// la prueba al propio correo solo ADMIN.
 
 function back(id: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/campanas/${id}`, extra);
 }
 
-export async function scheduleAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const when = formText(formData, "scheduledAt");
+/** ADMIN con el paso de seguridad reciente; al confirmarlo vuelve al panel de `action`. */
+async function requireAdminWithStepUp(id: string, action: string): Promise<CommandActor> {
   const actor = await requireAdminActor(back(id));
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(back(id, { accion: "programar" }))}`);
-  }
-  if (!LOCAL_INPUT.test(when)) {
-    redirect(back(id, { error: "fecha" }));
-  }
-  try {
-    await scheduleCampaignAs(await actorContext(actor), id, bogotaInputToUtc(when));
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
-  }
+  requireStepUp(actor, back(id, { accion: action }));
+  return actorContext(actor);
+}
+
+async function finish(id: string, saved: string, command: () => Promise<unknown>): Promise<never> {
+  await attempt(back(id), command);
   revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "programada" }));
+  redirect(back(id, { guardado: saved }));
+}
+
+export async function scheduleAction(formData: FormData): Promise<void> {
+  const id = cuidSchema.parse(formData.get("campaignId"));
+  const when = formText(formData, "scheduledAt");
+  const actor = await requireAdminWithStepUp(id, "programar");
+  if (!LOCAL_INPUT.test(when)) reject(back(id), "fecha");
+  await finish(id, "programada", () => scheduleCampaignAs(actor, id, bogotaInputToUtc(when)));
 }
 
 export async function sendNowAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const actor = await requireAdminActor(back(id));
-  if (!hasRecentStepUp(actor)) {
-    redirect(`/ingresar/paso?next=${encodeURIComponent(back(id, { accion: "enviar" }))}`);
-  }
-  try {
-    await scheduleCampaignAs(await actorContext(actor), id, new Date());
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "enviando" }));
+  const id = cuidSchema.parse(formData.get("campaignId"));
+  const actor = await requireAdminWithStepUp(id, "enviar");
+  await finish(id, "enviando", () => scheduleCampaignAs(actor, id, new Date()));
 }
 
 export async function cancelAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const actor = await requireAdminActor(back(id));
-  try {
-    await cancelCampaignAs(await actorContext(actor), id);
-  } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
-  }
-  revalidatePath(`/admin/campanas/${id}`);
-  redirect(back(id, { guardado: "cancelada" }));
+  const id = cuidSchema.parse(formData.get("campaignId"));
+  const actor = await requireAdminContext(back(id));
+  await finish(id, "cancelada", () => cancelCampaignAs(actor, id));
 }
 
 export async function sendTestFromCampaignAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("campaignId"));
-  const templateId = idSchema.parse(formData.get("templateId"));
-  const actor = await requireAdminActor(back(id));
-  const result = await sendTemplateTestAs(await actorContext(actor), templateId);
+  const id = cuidSchema.parse(formData.get("campaignId"));
+  const templateId = cuidSchema.parse(formData.get("templateId"));
+  const actor = await requireAdminContext(back(id));
+  const result = await sendTemplateTestAs(actor, templateId);
   if (!result) {
     redirect(back(id));
   }
-  // La pantalla dice lo que contestó el proveedor (ADR-118 regla 14).
   redirect(back(id, result.sent ? { prueba: result.to } : { pruebaRechazada: result.to }));
 }

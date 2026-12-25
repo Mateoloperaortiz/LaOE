@@ -59,8 +59,8 @@ export const outbox = pgTable(
     eventType: text().notNull(),
     payload: jsonb().$type<Record<string, unknown>>().notNull(),
     dedupeKey: text(),
-    // La clave que la fila tenía cuando el poller la tomó (ADR-118 regla 3). Mientras corre no la lleva
-    // en `dedupeKey`; acá queda para devolvérsela, también si el proceso muere con ella tomada.
+    // La clave que la fila tenía cuando el poller la tomó (ADR-118). Mientras corre no la lleva en
+    // `dedupeKey`; acá queda para devolvérsela, también si el proceso muere con ella tomada.
     takenDedupeKey: text(),
     attempts: integer().notNull().default(0),
     nextAttemptAt: timestampTz().notNull().defaultNow(),
@@ -70,8 +70,8 @@ export const outbox = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    // Un solo pendiente por clave: una ráfaga de check-ins colapsa en un recompute. El poller le quita
-    // la clave a la fila mientras la tiene tomada (ADR-118 regla 3), así que «pendiente» es «sin tomar».
+    // Un solo pendiente por clave: una ráfaga de check-ins colapsa en un recompute. El poller le
+    // quita la clave a la fila mientras la tiene tomada, así que «pendiente» es «sin tomar».
     uniqueIndex(OUTBOX_PENDING_KEY_INDEX)
       .on(t.dedupeKey)
       .where(sql`${t.processedAt} is null and ${t.deadLetterAt} is null`),
@@ -114,4 +114,26 @@ export const importJob = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("import_job_created_idx").on(t.createdAt)],
+);
+
+// Vistas guardadas de las tablas de la Operación (ADR-170): una dirección con nombre, de quien la
+// guarda o compartida con quienes pueden abrir esa tabla. Nunca guarda filas.
+export const savedView = pgTable(
+  "saved_view",
+  {
+    id: id(),
+    ownerId: text()
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    basePath: text().notNull(),
+    name: text().notNull(),
+    query: text().notNull().default(""),
+    shared: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("saved_view_owner_table_name_unique").on(t.ownerId, t.basePath, t.name),
+    index("saved_view_table_idx").on(t.basePath),
+  ],
 );

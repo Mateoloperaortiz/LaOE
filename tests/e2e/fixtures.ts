@@ -3,11 +3,11 @@ import { basename, join } from "node:path";
 import { test as base, type TestInfo } from "@playwright/test";
 import { closeDb } from "@/db/client";
 import { restoreBaseline } from "./database";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 
 /**
  * Una línea por restauración en `test-results/restore-baseline.jsonl`: con ella se ve si la
- * preparación de alguna prueba se quedó esperando a Postgres (DT-111).
+ * preparación de alguna prueba se quedó esperando a Postgres.
  */
 function logRestore(testInfo: TestInfo, startedAt: Date, ms: number): void {
   mkdirSync(testInfo.project.outputDir, { recursive: true });
@@ -22,7 +22,25 @@ function logRestore(testInfo: TestInfo, startedAt: Date, ms: number): void {
 }
 
 /** Antes de los beforeEach del spec, también cuando se filtra un caso o se reintenta. */
-export const test = base.extend<{ isolatedData: undefined }>({
+export const test = base.extend<{ isolatedData: undefined; newBarWelcomeSeen: boolean }>({
+  /**
+   * La bienvenida a la barra de Mi OE (ADR-160) sale una vez por navegador y correría lo que miden
+   * las pruebas: va ya vista, salvo con `test.use({ newBarWelcomeSeen: false })`. Un contexto
+   * propio sí la ve, pero no es modal.
+   */
+  newBarWelcomeSeen: [true, { option: true }],
+  context: async ({ context, newBarWelcomeSeen }, use) => {
+    if (newBarWelcomeSeen) {
+      await context.addInitScript(() => {
+        try {
+          window.localStorage.setItem("oe.mi-oe.barra-nueva", "vista");
+        } catch {
+          // Sin almacenamiento la bienvenida tampoco sale.
+        }
+      });
+    }
+    await use(context);
+  },
   isolatedData: [
     async ({ browser }, use, testInfo) => {
       if (testInfo.config.workers !== 1)
@@ -36,7 +54,7 @@ export const test = base.extend<{ isolatedData: undefined }>({
       } finally {
         for (const context of browser.contexts()) await context.close();
         try {
-          await drenarOutbox();
+          await drainEvents();
           testInfo.annotations.push({ type: "outbox", description: "sin fallos" });
         } finally {
           await closeDb();

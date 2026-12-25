@@ -1,6 +1,7 @@
-import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import type { Executor } from "@/db/tx";
+import { advisoryLock } from "@/db/locks";
+import type { Executor, Tx } from "@/db/tx";
 import { getEnv } from "@/env";
 import { findEligibleMemberByEmail } from "@/modules/people";
 import { logger } from "@/shared/log";
@@ -27,10 +28,9 @@ import { createSession, destroySessionsFor, markStepUp } from "./session";
 // tiempo. Los límites se cuentan en Postgres, igual que los del OTP.
 
 /**
- * Fallos de la ventana en `login_attempt`, por la columna del correo (un correo, o la clave de una
- * persona con sesión) o por la IP. Recibe con qué consulta, sin valor por omisión: el ingreso cuenta
- * suelto y el contador de la persona cuenta dentro de su transacción, bajo su candado. Sin cuenta no
- * hay número que comparar, y falla cerrado para los dos.
+ * Fallos de la ventana en `login_attempt`, por la columna del correo (un correo o la clave de una
+ * persona con sesión) o por la IP. Quien llama dice con qué consulta, porque el contador de la
+ * persona cuenta dentro de su transacción. Sin cuenta falla cerrado.
  */
 async function countFailures(
   executor: Executor,
@@ -51,8 +51,12 @@ async function countFailures(
   return row.n;
 }
 
-async function recordAttempt(email: string, ip: string | null, succeeded: boolean): Promise<void> {
-  await getDb().insert(loginAttempt).values({ email, ip, succeeded });
+async function recordAttempt(attempt: {
+  email: string;
+  ip: string | null;
+  succeeded: boolean;
+}): Promise<void> {
+  await getDb().insert(loginAttempt).values(attempt);
 }
 
 /** Hash guardado de una persona, o null si todavía no eligió contraseña. */
@@ -69,7 +73,6 @@ export async function hasPassword(personId: string): Promise<boolean> {
   return (await findPasswordHash(personId)) !== null;
 }
 
-/** Quiénes de esta lista ya eligieron contraseña, para la jornada de activación (ADR-051). */
 export async function listPeopleWithPassword(personIds: string[]): Promise<Set<string>> {
   if (personIds.length === 0) {
     return new Set();
@@ -81,11 +84,30 @@ export async function listPeopleWithPassword(personIds: string[]): Promise<Set<s
   return new Set(rows.map((row) => row.personId));
 }
 
-export type SignInResult =
+/** Sin credencial se gasta el mismo tiempo que con una: si no, el reloj enumeraría el roster. */
+async function matchesStored(stored: string | null, given: string): Promise<boolean> {
+  if (stored) return verifyPassword(stored, given);
+  await burnPasswordTime();
+  return false;
+}
+
+export async function savePasswordHash(
+  tx: Tx,
+  personId: string,
+  passwordHash: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .insert(credential)
+    .values({ personId, passwordHash })
+    .onConflictDoUpdate({ target: credential.personId, set: { passwordHash, updatedAt: now } });
+}
+
+type SignInResult =
   | { ok: true; token: string; sessionId: string; expiresAt: Date; personId: string }
   | { ok: false; reason: "INVALID" | "LOCKED" };
 
-export interface SignInInput {
+interface SignInInput {
   email: string;
   password: string;
   ip: string | null;
@@ -97,7 +119,6 @@ export interface SignInInput {
 export async function signInWithPassword(input: SignInInput): Promise<SignInResult> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
-  // A los registros va el resumen del correo, nunca el correo que alguien tecleó (ADR-114, regla 5).
   const emailDigest = emailLogDigest(getEnv().SESSION_SECRET, email);
   const since = new Date(now.getTime() - OTP_WINDOW_MS);
 
@@ -114,13 +135,10 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
 
   const member = await findEligibleMemberByEmail(email);
   const stored = member ? await findPasswordHash(member.personId) : null;
-  // Sin credencial se gasta el mismo tiempo que con una: si no, el reloj enumeraría el roster.
-  const matches = stored
-    ? await verifyPassword(stored, input.password)
-    : await burnPasswordTime().then(() => false);
+  const matches = await matchesStored(stored, input.password);
 
   if (!member || !stored || !matches) {
-    await recordAttempt(email, input.ip, false);
+    await recordAttempt({ email, ip: input.ip, succeeded: false });
     logger.info(
       { emailDigest, hadCredential: Boolean(stored) },
       "ingreso: credenciales incorrectas",
@@ -137,29 +155,36 @@ export async function signInWithPassword(input: SignInInput): Promise<SignInResu
       now,
     }),
   );
-  await recordAttempt(email, input.ip, true);
+  await recordAttempt({ email, ip: input.ip, succeeded: true });
   logger.info({ personId: member.personId }, "sesión abierta con contraseña");
   return { ok: true, ...created, personId: member.personId };
 }
 
 /**
- * Borra la contraseña de una persona. La llaman el retiro y la anonimización (ADR-014, ADR-030):
- * quien ya no entra no necesita credencial, y un hash de contraseña no es historia institucional.
+ * Borra la contraseña de una persona: la llaman el retiro y la anonimización (ADR-014, ADR-030).
+ * Con `upTo`, solo la fijada hasta ese instante (la baja de un egresado; ADR-184).
  */
-export async function deleteCredentialFor(exec: Executor, personId: string): Promise<number> {
+export async function deletePasswordFor(
+  exec: Executor,
+  personId: string,
+  upTo?: Date,
+): Promise<number> {
   const rows = await exec
     .delete(credential)
-    .where(eq(credential.personId, personId))
+    .where(
+      and(
+        eq(credential.personId, personId),
+        upTo === undefined ? undefined : lte(credential.updatedAt, upTo),
+      ),
+    )
     .returning({ id: credential.id });
   return rows.length;
 }
 
-// Quien ya tiene sesión cuenta sus contraseñas equivocadas aparte (ADR-114, regla 2). El paso de
-// seguridad y el cambio de contraseña gastan un mismo contador, que es de la persona: el ingreso sin
-// sesión no lo lee ni lo escribe, y ellos no miran los contadores del ingreso, ni el del correo ni
-// el de la IP, que cualquiera mueve desde afuera.
+// Quien ya tiene sesión cuenta sus contraseñas equivocadas en un contador propio, que comparten el
+// paso de seguridad y el cambio de contraseña. No se mezcla con los del ingreso, por correo y por
+// IP, que cualquiera mueve desde afuera.
 
-/** Quién prueba su contraseña, desde dónde y a qué hora: lo que identifica un intento en el contador. */
 interface OwnAttempt {
   personId: string;
   ip: string | null;
@@ -167,17 +192,16 @@ interface OwnAttempt {
 }
 
 /**
- * Anota el intento de una persona con sesión antes de comparar la contraseña y devuelve su fila, o
- * null si ya gastó los de la ventana. Contar y anotar van juntos bajo un candado por persona: los
- * intentos que llegan a la vez hacen fila y ninguno cae entre la cuenta y la escritura. El intento
- * nace como fallo y `settlePersonAttempt` lo corrige si la contraseña era la buena, así que uno que
- * queda a medias cuenta en contra. Uno bloqueado no se anota: insistir no alarga el bloqueo.
+ * Anota el intento antes de comparar la contraseña y devuelve su fila, o null si ya gastó los de la
+ * ventana. Contar y anotar van juntos bajo un candado por persona. Nace como fallo y
+ * `settlePersonAttempt` lo corrige: el que queda a medias cuenta en contra. El bloqueado no se
+ * anota: insistir no alarga el bloqueo.
  */
 async function openPersonAttempt({ personId, ip, now }: OwnAttempt): Promise<string | null> {
   const key = personAttemptKey(personId);
   const since = new Date(now.getTime() - PERSON_PASSWORD_WINDOW_MS);
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`password:${key}`}, 0))`);
+    await advisoryLock(tx, `password:${key}`);
     const failures = await countFailures(tx, "email", key, since);
     // Negado a propósito: con una cuenta que no es un número no hay intento.
     if (!(failures < PERSON_PASSWORD_MAX_FAILED)) {
@@ -208,19 +232,16 @@ async function checkOwnPassword(
   if (attemptId === null) {
     return "LOCKED";
   }
-  const matches = secret.stored
-    ? await verifyPassword(secret.stored, secret.given)
-    : await burnPasswordTime().then(() => false);
-  if (!matches) {
+  if (!(await matchesStored(secret.stored, secret.given))) {
     return "INVALID";
   }
   await settlePersonAttempt(attemptId);
   return "OK";
 }
 
-export type StepUpResult = { ok: true } | { ok: false; reason: "INVALID" | "LOCKED" };
+type StepUpResult = { ok: true } | { ok: false; reason: "INVALID" | "LOCKED" };
 
-export interface StepUpPasswordInput {
+interface StepUpPasswordInput {
   personId: string;
   password: string;
   sessionId: string;
@@ -229,9 +250,8 @@ export interface StepUpPasswordInput {
 }
 
 /**
- * Step-up con la contraseña propia (ADR-051, regla 7). Estampa la misma marca de sesión que
- * estampaba el código, así que la ventana de 15 minutos y los guards no cambian. Los fallos se
- * cuentan por persona (ADR-114, regla 2).
+ * Step-up con la contraseña propia: estampa la misma marca de sesión que el código. Los fallos se
+ * cuentan por persona.
  */
 export async function verifyStepUpPassword(input: StepUpPasswordInput): Promise<StepUpResult> {
   const now = input.now ?? new Date();
@@ -247,13 +267,13 @@ export async function verifyStepUpPassword(input: StepUpPasswordInput): Promise<
   return { ok: true };
 }
 
-export type SetPasswordResult =
+type SetPasswordResult =
   | { ok: true; closed: number }
   | { ok: false; reason: "CURRENT" }
   | { ok: false; reason: "LOCKED" }
   | { ok: false; reason: "PASSWORD"; problem: PasswordProblem };
 
-export interface SetOwnPasswordInput {
+interface SetOwnPasswordInput {
   personId: string;
   email: string;
   names: readonly string[];
@@ -267,10 +287,9 @@ export interface SetOwnPasswordInput {
 }
 
 /**
- * Crear o cambiar la contraseña propia desde Ajustes (ADR-051, regla 8). Cierra las demás sesiones:
- * cambiarla es lo que hace alguien que sospecha que su acceso quedó en otro lado. La contraseña
- * actual se prueba contra el contador de la persona (ADR-114, regla 2): quien tenga la sesión no la
- * adivina acá sin tope.
+ * Crear o cambiar la contraseña propia desde Ajustes. Cierra las demás sesiones: la cambia quien
+ * sospecha que su acceso quedó en otro lado. La actual se prueba contra el contador de la persona,
+ * para que quien tenga la sesión no la adivine sin tope.
  */
 export async function setOwnPassword(input: SetOwnPasswordInput): Promise<SetPasswordResult> {
   const now = input.now ?? new Date();
@@ -290,10 +309,7 @@ export async function setOwnPassword(input: SetOwnPasswordInput): Promise<SetPas
   }
   const passwordHash = await hashPassword(input.password);
   return getDb().transaction(async (tx) => {
-    await tx
-      .insert(credential)
-      .values({ personId: input.personId, passwordHash })
-      .onConflictDoUpdate({ target: credential.personId, set: { passwordHash, updatedAt: now } });
+    await savePasswordHash(tx, input.personId, passwordHash, now);
     const closed = await destroySessionsFor(tx, input.personId, input.keepSessionId);
     logger.info({ personId: input.personId, closed }, "contraseña propia guardada");
     return { ok: true, closed };

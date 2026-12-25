@@ -29,7 +29,6 @@ import {
 } from "@/modules/participation/schema";
 import { endMembershipAs } from "@/modules/people";
 import { setConfigAs } from "@/modules/system";
-import { outbox } from "@/modules/system/schema";
 import { deleteObject, getObject, headObject, putObject } from "@/shared/adapters/storage";
 import {
   seedBooster,
@@ -42,8 +41,11 @@ import {
   seedTerm,
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { enableGamification } from "../helpers/gamification";
+import { uploadAsBrowser } from "../helpers/media";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 beforeEach(truncateAll);
@@ -52,7 +54,7 @@ afterAll(closeDb);
 async function presential(approval: "MANUAL" | "AUTO" = "AUTO") {
   const termId = await seedTerm();
   const personId = await seedMember("revision.gamificacion@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const occasion = await seedOccasion(termId, { points: 10, approval });
   const challengeId = await seedChallenge(termId, {
     kind: "PRESENTIAL",
@@ -62,6 +64,19 @@ async function presential(approval: "MANUAL" | "AUTO" = "AUTO") {
   const result = await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId });
   if (!result.ok) throw new Error("check-in inicial falló");
   return { termId, personId, challengeId, checkInId: result.checkInId };
+}
+
+/** Una foto de ruido, que pesa lo que una evidencia de verdad. */
+function noisyPhoto() {
+  return sharp({
+    create: {
+      width: 300,
+      height: 300,
+      channels: 3,
+      background: "red",
+      noise: { type: "gaussian", mean: 128, sigma: 40 },
+    },
+  });
 }
 
 it("revisión: reaprueba una asistencia rechazada con reto presencial", async () => {
@@ -106,7 +121,7 @@ it("no revive el premio de un reto cancelado al reaprobar su asistencia", async 
 it("absorbe envíos simultáneos y conserva el replay después del cierre", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("replay.concurrente@test.dev");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId);
   await seedQuestion(challengeId, { prompt: "¿Una?", options: ["A", "B"] });
   const input = { challengeId, requestId: randomUUID(), answers: [0] };
@@ -129,20 +144,10 @@ it("absorbe envíos simultáneos y conserva el replay después del cierre", asyn
 it("reintenta la evidencia con las mismas claves aunque el original ya se haya eliminado", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("replay.evidencia@test.dev");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const key = `evidence/${personId}/replayevidenciaprueba.jpg`;
-  const bytes = await sharp({
-    create: {
-      width: 300,
-      height: 300,
-      channels: 3,
-      background: "red",
-      noise: { type: "gaussian", mean: 128, sigma: 40 },
-    },
-  })
-    .jpeg()
-    .toBuffer();
+  const bytes = await noisyPhoto().jpeg().toBuffer();
   let processed = "";
   try {
     await putObject(key, bytes, "image/jpeg");
@@ -191,18 +196,11 @@ it("0032 libera posiciones revocadas y reencola evidencias anteriores sin servir
   });
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const participationId = await seedParticipation(challengeId, personId);
-  const [file] = await getDb()
-    .insert(challengeEvidenceFile)
-    .values({
-      participationId,
-      ordinal: 1,
-      objectKey: `evidence/${personId}/migracionprueba.webp`,
-      status: "READY",
-      contentType: "image/webp",
-      byteSize: 10000,
-    })
-    .returning();
-  if (!file) throw new Error("sin archivo");
+  const fileId = await seedChallengeEvidenceFile(
+    participationId,
+    `evidence/${personId}/migracionprueba.webp`,
+    { status: "READY", contentType: "image/webp" },
+  );
   const migration = await readFile(
     new URL("../../drizzle/0032_gamificacion_correcciones.sql", import.meta.url),
     "utf8",
@@ -213,13 +211,12 @@ it("0032 libera posiciones revocadas y reencola evidencias anteriores sin servir
   });
   expect((await getDb().select().from(achievement))[0]?.featuredPosition).toBeNull();
   expect((await getDb().select().from(challengeEvidenceFile))[0]?.status).toBe("PENDING");
-  expect(await resolveEvidenceRedirect(file.id, { personId, isAdmin: true })).toEqual({
+  expect(await resolveEvidenceRedirect(fileId, { personId, isAdmin: true })).toEqual({
     status: 404,
   });
   expect(
-    (await getDb().select().from(outbox)).some(
-      (event) =>
-        event.eventType === "gamification.evidence-process" && event.payload.fileId === file.id,
+    (await outboxRows("gamification.evidence-process")).some(
+      (event) => event.payload.fileId === fileId,
     ),
   ).toBe(true);
 });
@@ -237,7 +234,7 @@ it("revisión: anular la asistencia revierte el premio aunque el reto esté canc
 it("revisión: apagar la bandera no impide revertir un BOOST ya entregado", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.bandera@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const occasion = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   await seedBooster(personId, termId, "PLUS_50", { targetOccasionId: occasion.id });
   const result = await checkInSelfAs({ personId, ip: null }, { publicId: occasion.publicId });
@@ -267,7 +264,7 @@ it("revisión: con la bandera apagada no emite boosters por un check-in ordinari
 it("revisión: requestId repetido con respuestas distintas se rechaza", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.request@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const challengeId = await seedChallenge(termId);
   await seedQuestion(challengeId, { prompt: "¿Una?", options: ["A", "B"] });
   const requestId = randomUUID();
@@ -282,7 +279,7 @@ it("revisión: requestId repetido con respuestas distintas se rechaza", async ()
 it("revisión: dos check-ins que compiten por el booster completan ambas asistencias", async () => {
   const termId = await seedTerm();
   const personId = await seedMember("revision.carrera@eafit.edu.co");
-  await setConfigAs({ personId, ip: null }, "gamification.enabled", true);
+  await enableGamification(personId);
   const first = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   const second = await seedOccasion(termId, { points: 10, approval: "AUTO" });
   const boosterId = await seedBooster(personId, termId);
@@ -333,15 +330,7 @@ it("revisión: una evidencia READY no puede sobrescribirse usando el POST origin
   const personId = await seedMember("revision.webp@eafit.edu.co");
   const challengeId = await seedChallenge(termId, { kind: "EVIDENCE" });
   const participationId = await seedParticipation(challengeId, personId);
-  const bytes = await sharp({
-    create: {
-      width: 300,
-      height: 300,
-      channels: 3,
-      background: "red",
-      noise: { type: "gaussian", mean: 128, sigma: 40 },
-    },
-  })
+  const bytes = await noisyPhoto()
     .webp()
     .withMetadata({ exif: { IFD0: { Copyright: "prueba" } } })
     .toBuffer();
@@ -349,27 +338,20 @@ it("revisión: una evidencia READY no puede sobrescribirse usando el POST origin
     { contentType: "image/webp", byteSize: bytes.byteLength },
     { personId },
   );
-  const post = async () => {
-    const form = new FormData();
-    for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
-    form.append("file", new Blob([new Uint8Array(bytes)], { type: "image/webp" }), "prueba.webp");
-    const response = await fetch(upload.url, { method: "POST", body: form });
-    expect(response.ok, await response.text()).toBe(true);
-  };
+  const post = () =>
+    uploadAsBrowser(upload, { bytes, contentType: "image/webp", filename: "prueba.webp" });
   let protectedKey = "";
   try {
     await post();
-    const file = {
-      id: await seedChallengeEvidenceFile(participationId, upload.key, {
-        contentType: "image/webp",
-        byteSize: bytes.byteLength,
-      }),
-    };
-    protectedKey = processedEvidenceKey(file.id);
-    await processEvidenceFile(file.id);
+    const fileId = await seedChallengeEvidenceFile(participationId, upload.key, {
+      contentType: "image/webp",
+      byteSize: bytes.byteLength,
+    });
+    protectedKey = processedEvidenceKey(fileId);
+    await processEvidenceFile(fileId);
     expect((await sharp(await getObject(protectedKey)).metadata()).exif).toBeUndefined();
     await post();
-    expect((await resolveEvidenceRedirect(file.id, { personId, isAdmin: false })).status).toBe(302);
+    expect((await resolveEvidenceRedirect(fileId, { personId, isAdmin: false })).status).toBe(302);
     expect((await sharp(await getObject(protectedKey)).metadata()).exif).toBeUndefined();
   } finally {
     await deleteObject(upload.key);

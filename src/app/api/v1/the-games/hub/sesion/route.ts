@@ -2,20 +2,18 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { enterHubAs, getHubState } from "@/modules/competition";
 import { t } from "@/shared/copy";
+import { ipFromHeaders } from "@/shared/lib/request";
 import { logUnavailable } from "../../unavailable";
 import {
   clearSessionCookie,
   hubJson,
   hubPreflight,
-  requestIp,
   setSessionCookie,
   writeAllowed,
 } from "../shared";
 
-// Entrar y salir del hub de capitanes (ADR-096). Entrar con el código del equipo abre la sesión y
-// devuelve el estado del hub; muchos fallos desde la misma IP responden 429. La primera vez, el equipo
-// acepta las instrucciones: sin `accept` responde 409 con la versión vigente (ADR-099). Salir borra la
-// cookie.
+// Muchos fallos desde la misma IP responden 429 (ADR-096). La primera vez, el equipo acepta las
+// instrucciones: sin `accept` responde 409 con la versión vigente (ADR-099).
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +30,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!body.success) return hubJson(request, METHODS, { error: t("T-3036") }, 400);
   try {
     const result = await enterHubAs(
-      { personId: null, ip: requestIp(request) },
+      { personId: null, ip: ipFromHeaders(request.headers) },
       body.data.code,
       body.data.accept ?? null,
     );

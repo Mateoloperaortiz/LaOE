@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
-import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedCommittee } from "../factories";
 import { test } from "./fixtures";
+import { expectSameDocument, markDocument } from "./same-document";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -19,7 +19,6 @@ async function seedLongCommitteeList(): Promise<{ id: string; slug: string; name
   const slug = "e2e-control-zafirox";
   const name = "Comité sintético ZafiroX";
   const id = await seedCommittee(slug, name, { publicationStatus: "DRAFT" });
-  await closeDb();
   return { id, slug, name };
 }
 
@@ -36,8 +35,7 @@ for (const scenario of [
     await page.locator(".admin-table-row").last().scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);
     expect(before).toBeGreaterThan(500);
-    const marker = crypto.randomUUID();
-    await page.evaluate((value) => Reflect.set(window, "__e2eControlDocument", value), marker);
+    const marker = await markDocument(page);
     const finish = await trackScroll(page);
 
     const palette = page.getByRole("dialog", { name: t("T-299"), exact: true });
@@ -77,12 +75,12 @@ for (const scenario of [
     });
     await expect(editor.getByLabel(t("T-272"), { exact: true })).toHaveValue(committee.slug);
     await expect(palette).not.toBeVisible();
-    expect(await page.evaluate(() => Reflect.get(window, "__e2eControlDocument"))).toBe(marker);
+    await expectSameDocument(page, marker);
 
     await editor.getByRole("button", { name: t("T-291"), exact: true }).click();
     await expect(editor).not.toBeVisible();
     await expect(page).toHaveURL(/\/admin\/comites$/);
-    expect(await page.evaluate(() => Reflect.get(window, "__e2eControlDocument"))).toBe(marker);
+    await expectSameDocument(page, marker);
     expectNoPageJump(await finish(), before);
   });
 }

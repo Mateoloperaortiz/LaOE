@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
 import { workGroup, workGroupMembership } from "../schema";
+import { liveMembersOf } from "./group-reads";
 
 /** El líder pertenece al equipo; evaluar o tener un permiso global no concede este acceso. */
 export async function listAvailabilityWorkGroups(exec: Executor, personId: string, termId: string) {
@@ -22,15 +23,7 @@ export async function listAvailabilityWorkGroups(exec: Executor, personId: strin
   const members = await exec
     .select({ groupId: workGroupMembership.groupId, personId: workGroupMembership.personId })
     .from(workGroupMembership)
-    .where(
-      and(
-        inArray(
-          workGroupMembership.groupId,
-          groups.map((group) => group.id),
-        ),
-        isNull(workGroupMembership.leftAt),
-      ),
-    );
+    .where(liveMembersOf(groups.map((group) => group.id)));
   return groups.map((group) => ({
     id: group.id,
     name: group.name,

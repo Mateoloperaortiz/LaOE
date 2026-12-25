@@ -1,35 +1,34 @@
 import { LogoOE } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ContactItem, publicContacts } from "./_ui/ContactItem";
 import { PublicHeader } from "./_ui/PublicHeader";
 import "./portal.css";
 
-// Cabecera y pie del portal público. La navegación es T-038.
-const RUTAS: Record<string, string> = {
-  Inicio: "/",
-  "La OE": "/la-oe",
-  Cartelera: "/cartelera",
-  Eventos: "/eventos",
-  Comités: "/comites",
-  Unirse: "/unirse",
-};
-
 export default function PublicLayout({ children }: LayoutProps<"/">) {
-  const contacto = tList("T-013").filter((item) => item !== "redes"); // redes: por confirmar (T-013)
-  const enlaces = tList("T-038").filter((nombre) => nombre in RUTAS);
+  const [home, about, announcements, events, committees, join] = tList("T-038");
+  const destinations = [
+    { name: home, href: "/" },
+    { name: about, href: "/la-oe" },
+    { name: announcements, href: "/cartelera" },
+    { name: events, href: "/eventos" },
+    { name: committees, href: "/comites" },
+    { name: join, href: "/unirse" },
+  ];
   return (
-    <div className="portal-shell">
+    // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
+    <div className="portal-shell" data-capa="marca">
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-oe-yellow focus:px-4 focus:py-2 focus:text-oe-navy"
       >
         {t("T-035")}
       </a>
-      <PublicHeader destinations={enlaces.map((name) => ({ name, href: RUTAS[name] ?? "/" }))} />
+      <PublicHeader destinations={destinations} />
       <main id="contenido" tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <footer className="mt-16 border-t border-borde bg-fondo-alterno textura-granito">
+      <footer className="portal-footer">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-end sm:justify-between sm:px-6">
           <div className="text-titulo">
             <LogoOE height={96} />
@@ -37,10 +36,10 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
           <div className="flex flex-col gap-2 text-sm text-tinta-suave">
             <p className="eyebrow text-titulo">{t("T-031")}</p>
             <p>
-              {contacto.map((item, index) => (
+              {publicContacts().map((item, index) => (
                 <span key={item}>
                   {index > 0 ? " · " : null}
-                  {item.includes("@") ? <a href={`mailto:${item}`}>{item}</a> : item}
+                  <ContactItem value={item} />
                 </span>
               ))}
             </p>

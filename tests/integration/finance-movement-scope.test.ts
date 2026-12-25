@@ -1,19 +1,14 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { getBudgetSummary } from "@/modules/finance";
+import { requestPurchaseAs, requestTransferAs } from "@/modules/finance";
 import {
-  approveBudgetAs,
-  createBudgetAs,
   decideEventApprovalAs,
-  openBudgetAs,
-  recordExpenseAs,
-  recordTransferAs,
   requestEventApprovalAs,
-  setBudgetLinesAs,
-  submitPrerequestAs,
-} from "@/modules/finance/domain/commands";
+} from "@/modules/finance/domain/event-approvals";
+import { type MovementScope, submitPrerequestAs } from "@/modules/finance/domain/movements";
 import {
+  budgetApproval,
   budgetExpense,
   budgetPrerequest,
   budgetTransfer,
@@ -21,53 +16,43 @@ import {
 } from "@/modules/finance/schema";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
-import { seedCommittee, seedMember } from "../factories";
+import { seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedAppointee } from "../factories/appointee";
+import { seedOpenBudget } from "../factories/open-budget";
 import { holdTransaction, whileHeld } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122 regla 1: quien tiene FINANCE lo tiene en un comité, y desde la página
-// de finanzas de ese comité registra la presolicitud, el gasto y el traslado. Los tres comandos
-// reciben el comité de la página y lo comprueban: el presupuesto de otro comité responde como uno que
-// no existe (T-032), no se toma y no deja movimiento ni auditoría.
-
-const admin = { personId: null, ip: null };
-
-async function openBudgetFor(committeeId: string) {
-  const { id } = await createBudgetAs(admin, { committeeId, year: 2026 });
-  await setBudgetLinesAs(admin, id, {
-    lines: [
-      { name: "Logística", assigned: 1000, sortOrder: 1 },
-      { name: "Alimentación", assigned: 500, sortOrder: 2 },
-    ],
-  });
-  await approveBudgetAs(admin, id, { approver: "STUDENT_DEVELOPMENT", on: "2026-01-09" });
-  await approveBudgetAs(admin, id, { approver: "VP_FINANCE", on: "2026-01-10" });
-  await openBudgetAs(admin, id);
-  const lines = (await getBudgetSummary(id))?.rawLines ?? [];
-  return {
-    id,
-    logistica: lines.find((line) => line.name === "Logística")?.id ?? "",
-    alimentacion: lines.find((line) => line.name === "Alimentación")?.id ?? "",
-  };
-}
+// La presolicitud, el gasto y el traslado reciben el comité de la página: el presupuesto de otro
+// comité responde como uno que no existe (T-032), no queda bajo candado y no deja movimiento ni
+// auditoría (ADR-122).
 
 /**
- * Dos comités con su presupuesto abierto. El de PIXEL ya tiene la presolicitud del mes y un aval
- * aprobado: lo único que le falta a un movimiento sobre él para entrar es venir de su página.
+ * El presupuesto de PIXEL ya tiene la presolicitud del mes y un aval aprobado: a un movimiento
+ * sobre él solo le falta venir de su página.
  */
 async function setup() {
   const a3 = await seedCommittee("a3", "A3");
   const pixel = await seedCommittee("pixel", "PIXEL");
   const actor = { personId: await seedMember("fin.movimientos@eafit.edu.co"), ip: null };
-  const own = await openBudgetFor(a3);
-  const other = await openBudgetFor(pixel);
+  const own = await seedOpenBudget(a3);
+  const other = await seedOpenBudget(pixel);
   const { id: approvalId } = await requestEventApprovalAs(actor, {
     committeeId: pixel,
     budgetId: other.id,
     title: "Evento sintético",
     eventOn: "2026-11-20",
+    riskLevel: "GREEN",
+    riskJustification: "Actividad de rutina, sin publicaciones sensibles",
   });
-  await decideEventApprovalAs(admin, approvalId, { decision: "APPROVED" }, { budgetId: other.id });
+  // El aval lo decide la Presidencia por su cargo (ADR-195).
+  const presidentId = await seedAppointee(
+    "presidencia.movimientos@eafit.edu.co",
+    await seedTerm(),
+    "PRESIDENT",
+  );
+  await decideEventApprovalAs({ personId: presidentId, ip: null }, approvalId, {
+    decision: "APPROVED",
+  });
   await submitPrerequestAs(actor, { budgetId: other.id, month: "2026-09" }, { committeeId: pixel });
   return { a3, pixel, actor, own, other, approvalId };
 }
@@ -75,28 +60,28 @@ async function setup() {
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
 /** Los tres movimientos sobre el presupuesto de PIXEL, cada uno válido si viniera de su página. */
-function movementsOn(f: Fixture, scope: never) {
+function movementsOn(f: Fixture, scope: MovementScope) {
   return [
     () => submitPrerequestAs(f.actor, { budgetId: f.other.id, month: "2026-10" }, scope),
     () =>
-      recordExpenseAs(
+      requestPurchaseAs(
         f.actor,
         {
           budgetId: f.other.id,
-          lineId: f.other.logistica,
-          spentOn: "2026-09-13",
+          lineId: f.other.logistics,
+          plannedOn: "2026-09-13",
           amount: 100,
           description: "Carpas",
         },
         scope,
       ),
     () =>
-      recordTransferAs(
+      requestTransferAs(
         f.actor,
         {
           budgetId: f.other.id,
-          fromLineId: f.other.logistica,
-          toLineId: f.other.alimentacion,
+          fromLineId: f.other.logistics,
+          toLineId: f.other.catering,
           amount: 100,
           reason: "Sobró logística",
           approvalId: f.approvalId,
@@ -106,12 +91,12 @@ function movementsOn(f: Fixture, scope: never) {
   ];
 }
 
-/** Lo que hay registrado en total: presolicitudes, gastos, traslados y auditoría. */
 async function written() {
   const db = getDb();
   return {
     prerequests: (await db.select({ id: budgetPrerequest.id }).from(budgetPrerequest)).length,
     expenses: (await db.select({ id: budgetExpense.id }).from(budgetExpense)).length,
+    requests: (await db.select({ id: budgetApproval.id }).from(budgetApproval)).length,
     transfers: (await db.select({ id: budgetTransfer.id }).from(budgetTransfer)).length,
     audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
   };
@@ -130,7 +115,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const f = await setup();
     const before = await written();
 
-    for (const movement of movementsOn(f, { committeeId: f.a3 } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.a3 })) {
       await expect(movement()).rejects.toThrow(t("T-032"));
     }
 
@@ -142,7 +127,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const before = await written();
 
     for (const scope of [undefined, null, {}, { committeeId: "" }, { committeeId: "no-existe" }]) {
-      for (const movement of movementsOn(f, scope as never)) {
+      for (const movement of movementsOn(f, scope as MovementScope)) {
         await expect(movement()).rejects.toThrow(t("T-032"));
       }
     }
@@ -153,7 +138,7 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
   it("un movimiento sobre el presupuesto de otro comité no lo toma: responde sin esperar a quien lo retiene", async () => {
     const f = await setup();
 
-    for (const movement of movementsOn(f, { committeeId: f.a3 } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.a3 })) {
       const held = await holdTransaction((tx) =>
         tx.select().from(committeeBudget).where(eq(committeeBudget.id, f.other.id)).for("update"),
       );
@@ -165,14 +150,15 @@ describe("los movimientos de un presupuesto desde la página de finanzas de su c
     const f = await setup();
     const before = await written();
 
-    for (const movement of movementsOn(f, { committeeId: f.pixel } as never)) {
+    for (const movement of movementsOn(f, { committeeId: f.pixel })) {
       await movement();
     }
 
     expect(await written()).toEqual({
       prerequests: before.prerequests + 1,
-      expenses: before.expenses + 1,
-      transfers: before.transfers + 1,
+      expenses: before.expenses,
+      transfers: before.transfers,
+      requests: before.requests + 2,
       audits: before.audits + 3,
     });
   });

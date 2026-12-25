@@ -2,7 +2,12 @@
 
 import { Children, isValidElement, type ReactNode, useEffect, useState } from "react";
 
-/** Las anclas existentes siguen funcionando, también tras guardar o con atrás/adelante. */
+const SECTION_OF_ANCHOR = new Map([
+  ["cardUid", "mis-datos"],
+  ["comunidad", "notificaciones"],
+]);
+
+/** Muestra la sección que nombra el ancla, también tras guardar o con atrás/adelante. */
 export function SettingsSections({
   sections,
   label,
@@ -15,9 +20,12 @@ export function SettingsSections({
   children: ReactNode;
 }) {
   const [active, setActive] = useState(initialSection);
+  const [target, setTarget] = useState("");
   useEffect(() => {
     const sync = () => {
-      const id = window.location.hash.slice(1);
+      const hash = window.location.hash.slice(1);
+      const id = SECTION_OF_ANCHOR.get(hash) ?? hash;
+      setTarget(hash === id ? "" : hash);
       setActive(sections.some((section) => section.id === id) ? id : initialSection);
     };
     sync();
@@ -28,6 +36,16 @@ export function SettingsSections({
       window.removeEventListener("popstate", sync);
     };
   }, [initialSection, sections]);
+  useEffect(() => {
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      const control = document.getElementById(target);
+      if (!control || control.closest("[hidden]")) return;
+      control.focus({ preventScroll: true });
+      control.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   return (
     <div className="settings-layout">
       <nav aria-label={label} className="settings-navigation">

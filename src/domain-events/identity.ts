@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `identity`. El código de un permiso y la clase de un enlace viajan como texto.
-
 const id = z.string().min(1);
 
 /** Se emitió un enlace de activación o de recuperación para la cuenta de esta persona (ADR-051). */

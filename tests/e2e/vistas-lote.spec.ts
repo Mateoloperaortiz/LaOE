@@ -1,0 +1,68 @@
+import { expect } from "@playwright/test";
+import { inArray } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { task } from "@/modules/crm/schema";
+import { t, tList } from "@/shared/copy";
+import { seedTask } from "../factories";
+import { expectNoViolations } from "./axe";
+import { test } from "./fixtures";
+
+// Vistas guardadas y acciones en lote con vista previa en la tabla del kit (ADR-170).
+
+test.use({ storageState: "tests/e2e/.auth/admin.json" });
+
+const [viewsLabel, , viewName, shareView, saveLabel] = tList("T-4930");
+const [, , viewPreview] = tList("T-4935");
+const [confirm] = tList("T-4940");
+
+test("una vista se guarda con sus filtros, se comparte y queda marcada al abrirla", async ({
+  page,
+}) => {
+  await page.goto("/admin/tareas?status=OPEN");
+  const menu = page.locator(".admin-views");
+  await menu.locator("summary").click();
+  await menu.getByRole("textbox", { name: viewName, exact: true }).fill("e2e-Vistas abiertas");
+  await menu.getByRole("checkbox", { name: shareView, exact: true }).check();
+  await menu.getByRole("button", { name: saveLabel, exact: true }).click();
+  await expect(page).toHaveURL(/vista=guardada/);
+  await expect(page.getByText(t("T-4931"), { exact: true })).toBeVisible();
+  await expect(menu.locator("summary")).toContainText(viewsLabel);
+
+  await page.goto("/admin/tareas");
+  await menu.locator("summary").click();
+  await page.getByRole("link", { name: /e2e-Vistas abiertas/ }).click();
+  await expect(page).toHaveURL(/status=OPEN/);
+  // La navegación conserva el menú abierto: se abre solo si quedó cerrado.
+  if (!(await menu.evaluate((details: HTMLDetailsElement) => details.open))) {
+    await menu.locator("summary").click();
+  }
+  await expect(page.getByRole("link", { name: /e2e-Vistas abiertas/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expectNoViolations(page);
+});
+
+test("el lote muestra la vista previa y marca como hechas las tareas elegidas", async ({
+  page,
+}) => {
+  const ids = [await seedTask("e2e-Lote A"), await seedTask("e2e-Lote B")];
+  await page.goto("/admin/tareas?q=e2e-Lote&status=OPEN");
+  for (const title of ["e2e-Lote A", "e2e-Lote B"]) {
+    await page.getByRole("checkbox", { name: t("T-4936", { fila: title }), exact: true }).check();
+  }
+  const batchBar = page.locator(".superficie-flotante");
+  await expect(batchBar).toContainText("2");
+  await batchBar.getByRole("button", { name: viewPreview, exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText(t("T-4939", { n: 2, total: 2 }));
+  await panel.getByRole("button", { name: confirm, exact: true }).click();
+  await expect(
+    page.getByText(t("T-4941", { hechas: 2, fallidas: 0 }), { exact: true }),
+  ).toBeVisible();
+  const rows = await getDb()
+    .select({ status: task.status })
+    .from(task)
+    .where(inArray(task.id, ids));
+  expect(rows.map((row) => row.status)).toEqual(["DONE", "DONE"]);
+});

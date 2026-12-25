@@ -8,27 +8,24 @@ import { unsubscribeAction } from "@/app/baja/[token]/actions";
 import { closeDb, getDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, getPreferences, updatePreferencesAs } from "@/modules/comms";
 import { decideEntryAs } from "@/modules/crm";
-import { getOrCreateCarnetToken } from "@/modules/identity";
-import {
-  groupJoinBlocker,
-  listGroupIdsOf,
-  listGroups,
-  seedWorkCommitteesAs,
-} from "@/modules/permanence";
+import { listGroupIdsOf } from "@/modules/permanence";
 import { auditLog } from "@/modules/system/schema";
 import { seedCall, seedCallEntry, seedMember, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
+import { getOrCreateCarnetToken } from "../helpers/carnet-token";
+import { DEVICE_KEYS } from "../helpers/comms";
+import { session } from "../helpers/current-actor";
+import { jsonRequest } from "../helpers/json-request";
+import { formData, settle } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { auditActors } from "../helpers/records";
+import { seedWorkCommittees } from "../helpers/work-committees";
 import { truncateAll } from "./db";
 
-// La IP del actor de un comando, puerta por puerta (ADR-121 regla 1): una action y una ruta la leen del
-// request y la entregan con el actor; un trabajo del poller no tiene request, así que su auditoría
-// conserva a quien originó el evento y va sin IP. Casi todo lo que acá se afirma es lo que ya quedaba
-// escrito en `audit_log` antes de que el tipo `Actor` exigiera la IP: el cambio de tipo no movió ninguna
-// fila. Lo que sí cambió después: la baja de campañas por el token del correo y la evidencia automática
-// del onboarding que agenda una puerta, que tienen request y salían sin IP, ahora la reciben de sus
-// puertas (ADR-123 reglas 2 y 3).
+// La IP del actor de un comando, puerta por puerta (ADR-121, ADR-123): una action y una ruta la leen
+// del request y la entregan con el actor, también a lo que agendan; un trabajo del poller no tiene
+// request, así que su auditoría conserva a quien originó el evento y va sin IP.
 
-const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 const IP = "203.0.113.7";
 
 vi.mock("next/headers", () => ({
@@ -39,12 +36,6 @@ vi.mock("next/headers", () => ({
       "user-agent": "Chrome/140 Android",
     }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
 // `after` solo existe dentro de un request de Next: acá guarda lo que la puerta agenda, y lo corre a
 // mano la prueba que lo mira.
 const scheduled = vi.hoisted(() => ({ tasks: [] as Array<() => unknown> }));
@@ -54,11 +45,7 @@ vi.mock("next/server", async (importOriginal) => ({
     scheduled.tasks.push(task);
   },
 }));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  getActor: session.getActor,
-  requireActor: session.getActor,
-}));
+vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 // Del lector de normativa acá solo importa lo que agenda al abrir un documento: el documento lo pone
 // la prueba, sin subir un PDF ni publicar nada.
 vi.mock("@/modules/content", async (importOriginal) => ({
@@ -68,26 +55,10 @@ vi.mock("@/modules/content", async (importOriginal) => ({
 // La página devuelve el lector sin pintarlo, y pintarlo pide las fuentes de `next/font`.
 vi.mock("@/modules/content/components/DocumentReader", () => ({ DocumentReader: () => null }));
 
-/** A dónde redirige la action; si no redirige, lo que devolvió o el error con que falló. */
-async function redirectOf(action: Promise<unknown>): Promise<unknown> {
-  try {
-    return await action;
-  } catch (error) {
-    return error instanceof Error ? error.message : error;
-  }
-}
-
-function audits(action: string) {
-  return getDb()
-    .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-    .from(auditLog)
-    .where(eq(auditLog.action, action));
-}
-
 /** Una persona con el token de baja del pie de sus correos: se lo da guardar sus preferencias. */
 async function seedUnsubscribeToken(email: string): Promise<{ personId: string; token: string }> {
   const personId = await seedMember(email);
-  await updatePreferencesAs({ personId, ip: null }, { ...DEFAULT_PREFERENCES });
+  await updatePreferencesAs({ personId, ip: null }, DEFAULT_PREFERENCES);
   const token = (await getPreferences(personId)).unsubscribeToken;
   if (!token) throw new Error("la persona quedó sin token de baja");
   return { personId, token };
@@ -95,25 +66,13 @@ async function seedUnsubscribeToken(email: string): Promise<{ personId: string; 
 
 async function seedSession(email: string): Promise<string> {
   const personId = await seedMember(email);
-  session.getActor.mockResolvedValue({
-    personId,
-    sessionId: "sesion-de-prueba",
-    email,
-    name: "Persona De Prueba",
-    firstName: "Persona",
-    membershipStatus: "ACTIVE",
-    permissions: [],
-    otpVerifiedAt: new Date(),
-    sessionLastSeenAt: new Date(),
-    sessionRemembered: false,
-    isAdmin: false,
-  });
+  session.actor = memberActor(personId, { email });
   return personId;
 }
 
 describe("la IP del actor de un comando llega a la auditoría según la puerta", () => {
   beforeEach(async () => {
-    session.getActor.mockReset();
+    session.actor = null;
     scheduled.tasks.length = 0;
     await truncateAll();
   });
@@ -122,52 +81,43 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
   it("una action audita con la IP del request: revocar el carnet propio", async () => {
     const personId = await seedSession("carnet.ip@eafit.edu.co");
     await getOrCreateCarnetToken(personId);
-    const form = new FormData();
-    form.set("confirm", "1");
+    const revoked = revokeCarnetAction(formData({ confirm: "1" }));
 
-    const revoked = revokeCarnetAction(form);
-
-    expect(await redirectOf(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
-    expect(await audits("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await settle(revoked)).toBe("redirect:/app/carnet?guardado=carnet#billeteras");
+    expect(await auditActors("carnet-token.rotated")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("una ruta audita con la IP del request: registrar un dispositivo para push", async () => {
     const personId = await seedSession("push.ip@eafit.edu.co");
 
     const response = await subscribeToPush(
-      new Request("http://localhost/api/push/subscribe", {
-        method: "POST",
-        body: JSON.stringify({
-          endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-ip",
-          keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-        }),
+      jsonRequest("http://localhost/api/push/subscribe", {
+        endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-ip",
+        keys: DEVICE_KEYS,
       }),
     );
 
     expect(response.status).toBe(200);
-    expect(await audits("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la evidencia automática que agenda esa ruta audita a nombre de la persona y con la IP del request", async () => {
     const personId = await seedSession("push.evidencia@eafit.edu.co");
 
     const response = await subscribeToPush(
-      new Request("http://localhost/api/push/subscribe", {
-        method: "POST",
-        body: JSON.stringify({
-          endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-evidencia",
-          keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-        }),
+      jsonRequest("http://localhost/api/push/subscribe", {
+        endpoint: "https://fcm.googleapis.com/fcm/send/dispositivo-evidencia",
+        keys: DEVICE_KEYS,
       }),
     );
     expect(response.status).toBe(200);
     expect(scheduled.tasks).toHaveLength(1);
     await Promise.all(scheduled.tasks.map((task) => task()));
 
-    // El mismo request deja dos filas, la del dispositivo y la del paso del onboarding, con la misma IP:
-    // la ruta la lee antes de responder y se la entrega a lo que agenda (ADR-123 regla 3).
-    expect(await audits("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
-    expect(await audits("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
+    // El mismo request deja dos filas, la del dispositivo y la del paso del onboarding, con la
+    // misma IP: la ruta la lee antes de responder y se la entrega a lo que agenda.
+    expect(await auditActors("push-subscription.created")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la evidencia automática que agenda abrir un documento de la normativa audita con la IP del request", async () => {
@@ -181,7 +131,7 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     expect(scheduled.tasks).toHaveLength(1);
     await Promise.all(scheduled.tasks.map((task) => task()));
 
-    expect(await audits("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: personId, ip: IP }]);
   });
 
   it("la baja de campañas por el clic único del correo audita a nombre del dueño del token y con la IP del request", async () => {
@@ -193,47 +143,32 @@ describe("la IP del actor de un comando llega a la auditoría según la puerta",
     );
 
     expect(response.status).toBe(200);
-    // Sin sesión: actúa el dueño del token, y la IP es la de quien pulsó la baja (ADR-123 regla 2).
-    expect(await audits("notification-preference.unsubscribed")).toEqual([
+    // Sin sesión: actúa el dueño del token, y la IP es la de quien pulsó la baja.
+    expect(await auditActors("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);
   });
 
   it("la baja de campañas confirmada en su página audita a nombre del dueño del token y con la IP del request", async () => {
     const { personId, token } = await seedUnsubscribeToken("baja.pagina@eafit.edu.co");
-    const form = new FormData();
-    form.set("token", token);
+    const confirmed = unsubscribeAction(formData({ token }));
 
-    const confirmed = unsubscribeAction(form);
-
-    expect(await redirectOf(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
-    expect(await audits("notification-preference.unsubscribed")).toEqual([
+    expect(await settle(confirmed)).toBe(`redirect:/baja/${token}?estado=listo`);
+    expect(await auditActors("notification-preference.unsubscribed")).toEqual([
       { actorId: personId, ip: IP },
     ]);
   });
 
   it("un trabajo audita a nombre de quien originó el evento y sin IP: la inscripción aceptada entra al grupo", async () => {
-    const system = { personId: null, ip: null };
     const termId = await seedTerm();
-    await seedWorkCommitteesAs(system, termId);
-    const { rows } = await listGroups({
-      q: "",
-      termId,
-      kind: "WORK_COMMITTEE",
-      page: 1,
-      pageSize: 20,
-    });
-    const groupId = rows[0]?.id;
-    if (!groupId) throw new Error("faltan comités de trabajo");
+    const [groupId] = await seedWorkCommittees(termId);
     const adminId = await seedMember("acepta.ip@eafit.edu.co");
     const personId = await seedMember("entra.ip@eafit.edu.co");
     const callId = await seedCall(termId, groupId, { selection: "MANUAL" });
     const entryId = await seedCallEntry(callId, personId, "APPLIED");
 
     // Aceptar es el comando del request: lleva la IP de quien aceptó.
-    await decideEntryAs({ personId: adminId, ip: IP }, callId, entryId, "ACCEPTED", undefined, {
-      joinBlocker: groupJoinBlocker,
-    });
+    await decideEntryAs({ personId: adminId, ip: IP }, callId, entryId, "ACCEPTED");
     await drainOutbox();
 
     expect(await listGroupIdsOf(personId)).toContain(groupId);

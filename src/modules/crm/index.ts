@@ -1,7 +1,24 @@
-// API pública del módulo crm.
-
+export {
+  type BoardColumn,
+  type CardView,
+  getBoard,
+  getCard,
+  listCardsByOrganization,
+  listCardsByPerson,
+} from "./domain/boards";
+export {
+  brandFormFor,
+  canAccessBrandCommitments,
+  createBrandCommitmentAs,
+  getBrandCommitment,
+  listBrandCommitments,
+  updateBrandCommitmentAs,
+} from "./domain/brand-commitments";
 export {
   applyToCallAs,
+  type CallEntryView,
+  type CallListRow,
+  callEntryMessage,
   decideEntryAs,
   getCall,
   listCallEntries,
@@ -12,7 +29,6 @@ export {
 export {
   CALL_ENTRY_STATUSES,
   CALL_SELECTIONS,
-  CALL_STATUSES,
 } from "./domain/calls-pure";
 export {
   addCardNoteAs,
@@ -22,24 +38,28 @@ export {
   cardUpdateSchema,
   createCardAs,
   createCardTaskAs,
-  getBoard,
-  getCard,
-  listCardsByOrganization,
-  listCardsByPerson,
   moveCardAs,
   updateCardAs,
 } from "./domain/cards";
 export {
-  addNoteAs,
-  addOrganizationNoteAs,
-  completePersonTaskAs,
-  createTaskAs,
-  editNoteAs,
-  markOnboardingStepAs,
-} from "./domain/commands";
+  getPublicCredential,
+  listTrajectory,
+  publishCredentialAs,
+  revokeCredentialAs,
+} from "./domain/credentials";
+export { linkedInAddUrl } from "./domain/credentials-pure";
 export { dashboardForAdmin } from "./domain/dashboard";
 export { type ExcuseState, listExcuseStates } from "./domain/excuse-states";
 export {
+  addUnitContactAs,
+  createUnitAs,
+  listInstitutionalDirectory,
+  saveDirectoryEntryAs,
+} from "./domain/institutional-directory";
+export {
+  addNoteAs,
+  addOrganizationNoteAs,
+  editNoteAs,
   type InteractionView,
   latestContact,
   listInteractions,
@@ -48,10 +68,13 @@ export {
 } from "./domain/interactions";
 export {
   getOnboarding,
+  markOnboardingStepAs,
   recordOnboardingEvidence,
 } from "./domain/onboarding";
+export { listOpenOpportunitiesFor, OPPORTUNITY_KINDS } from "./domain/opportunities";
 export {
   addContactAs,
+  type ContactView,
   createExternalContactAs,
   createOrganizationAs,
   externalContactSchema,
@@ -61,6 +84,7 @@ export {
   listOrganizationsOfPerson,
   listOrganizationTagIds,
   ORGANIZATION_KINDS,
+  type OrganizationListRow,
   removeContactAs,
   searchOrganizations,
   setOrganizationTagsAs,
@@ -75,10 +99,12 @@ export {
   listPipelineOptions,
   listStages,
   moveStageAs,
+  type PipelineListRow,
   saveStageAs,
   stageInputSchema,
 } from "./domain/pipelines";
 export {
+  daysInStage,
   PIPELINE_KINDS,
   templateStages,
 } from "./domain/pipelines-pure";
@@ -95,30 +121,36 @@ export {
 } from "./domain/recognitions";
 export {
   countPendingRequests,
-  createRequestAs,
-  decideExcuseForCommitteeAs,
-  decideRequestAs,
-  excuseDeadline,
+  findRequest,
   getRequest,
-  getRequestByTask,
   listPendingExcusesForCommittee,
   listRequests,
   listRequestsByPerson,
   type RequestView,
   requestKindLabel,
+  requestStatusLabel,
+} from "./domain/request-reads";
+export {
+  createRequestAs,
+  decideExcuseForCommitteeAs,
+  decideRequestAs,
+  excuseDeadline,
   withdrawRequestAs,
 } from "./domain/requests";
 export {
   EXCUSE_CAUSES,
   REQUEST_KINDS,
   REQUEST_PAYLOAD_SCHEMAS,
-  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
   type RequestKind,
 } from "./domain/requests-pure";
 export {
+  completePersonTaskAs,
   countOpenTasksFor,
+  createTaskAs,
   listTasks,
   type TaskRow,
   taskInputSchema,
 } from "./domain/tasks";
 export type { InteractionKind } from "./schema";
+export { BRAND_STATUSES, BRAND_UPDATES } from "./schema";

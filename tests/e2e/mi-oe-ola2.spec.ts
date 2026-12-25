@@ -1,0 +1,97 @@
+import { expect } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { createSurveyInvites } from "@/modules/participation";
+import { occasion } from "@/modules/participation/schema";
+import { t, tList } from "@/shared/copy";
+import {
+  seedCheckIn,
+  seedCommittee,
+  seedCommitteeMembership,
+  seedCommitteeRole,
+  seedForm,
+  seedOccasion,
+} from "../factories";
+import { expectNoViolations } from "./axe";
+import { test } from "./fixtures";
+import { memberIds, memberPerson } from "./identities";
+
+// La trayectoria verificable (ADR-171), el empalme de un cargo (ADR-172) y las encuestas pendientes
+// (ADR-174).
+
+test.use({ storageState: "tests/e2e/.auth/member.json" });
+
+const [publish, unpublish, viewPage, linkedin] = tList("T-4948");
+const [save, verify] = tList("T-4955");
+
+test("la trayectoria publica un comité, su página lo verifica y se deja de publicar", async ({
+  page,
+}) => {
+  const { termId, memberId } = await memberIds();
+  const name = (await memberPerson()).fullName?.trim() ?? "";
+  const committeeId = await seedCommittee("e2e-ola2-trayectoria", "Comité Trayectoria E2E");
+  await seedCommitteeMembership(memberId, committeeId, termId);
+
+  await page.goto("/app/yo/trayectoria");
+  const item = page.locator("li").filter({ hasText: "Comité Trayectoria E2E" });
+  await item.getByRole("button", { name: publish, exact: true }).click();
+  await expect(item.getByRole("link", { name: linkedin, exact: true })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.linkedin\.com\/profile\/add\?/,
+  );
+  await expectNoViolations(page);
+  await item.getByRole("link", { name: viewPage, exact: true }).click();
+  await expect(page).toHaveURL(/\/verificar\//);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(page.getByText(/Comité Trayectoria E2E/)).toBeVisible();
+  const publicUrl = page.url();
+
+  await page.goto("/app/yo/trayectoria");
+  await item.getByRole("button", { name: unpublish, exact: true }).click();
+  await expect(item.getByRole("button", { name: publish, exact: true })).toBeVisible();
+  await page.goto(publicUrl);
+  await expect(page.getByText(t("T-4952"), { exact: true })).toBeVisible();
+});
+
+test("el empalme de un cargo se escribe, se verifica y lo dice", async ({ page }) => {
+  const { termId, memberId } = await memberIds();
+  const committeeId = await seedCommittee("e2e-ola2-empalme", "Comité Empalme E2E");
+  const membershipId = await seedCommitteeMembership(memberId, committeeId, termId);
+  await seedCommitteeRole(membershipId, "GESTION_HUMANA");
+
+  await page.goto("/app/yo/empalme");
+  const section = page.getByRole("region", { name: /Comité Empalme E2E/ });
+  await section
+    .getByRole("textbox")
+    .fill("Los contactos de la universidad y lo que quedó pendiente.");
+  await section.getByRole("button", { name: save, exact: true }).click();
+  await expect(page).toHaveURL(/guardado=1/);
+  await section.getByRole("button", { name: verify, exact: true }).click();
+  await expect(section).toContainText(/Verificado el/);
+  await expectNoViolations(page);
+});
+
+test("la encuesta pendiente sale en «Te toca» y se responde desde ahí", async ({ page }) => {
+  const { termId, memberId } = await memberIds();
+  const formId = await seedForm("e2e-ola2-encuesta", {
+    audience: "MEMBERS",
+    fields: [{ key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true }],
+    actions: { createPerson: false },
+  });
+  const { id } = await seedOccasion(termId, { title: "e2e-Ola2 taller con encuesta" });
+  await getDb()
+    .update(occasion)
+    .set({ surveyFormId: formId, status: "CLOSED", closedAt: new Date() })
+    .where(eq(occasion.id, id));
+  await seedCheckIn(id, memberId, "APPROVED");
+  await createSurveyInvites(id);
+
+  await page.goto("/app");
+  await page
+    .getByRole("link", { name: /Responde la encuesta de «e2e-Ola2 taller con encuesta»/ })
+    .click();
+  await expect(page).toHaveURL(/\/app\/encuestas\//);
+  await page.getByRole("radio", { name: "5" }).check();
+  await page.getByRole("button", { name: t("T-1097"), exact: true }).click();
+  await expect(page.getByText(t("T-1098"))).toBeVisible();
+});

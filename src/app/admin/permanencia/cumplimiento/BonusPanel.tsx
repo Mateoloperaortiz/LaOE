@@ -3,11 +3,13 @@ import { withQuery } from "@/app/_lib/search";
 import { getPeopleByIds, listCommitteesByIds, listTermRoster } from "@/modules/people";
 import { previewPermanenceBonus } from "@/modules/permanence";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { grantBonusAction } from "./actions";
 import { BonusForm } from "./BonusForm";
 
@@ -19,23 +21,17 @@ function personLabel(person: { fullName: string; email: string }) {
 
 async function PersonPicker({ termId, filter }: { termId: string; filter: string }) {
   const roster = await listTermRoster(termId);
-  const ids = [
-    ...new Set(
-      roster
-        .filter((row) => row.status === "ACTIVE" && row.leftAt === null)
-        .map((row) => row.personId),
-    ),
-  ];
+  const ids = roster
+    .filter((row) => row.status === "ACTIVE" && row.leftAt === null)
+    .map((row) => row.personId);
   const people = [...(await getPeopleByIds(ids)).values()].sort((a, b) =>
     a.fullName.localeCompare(b.fullName, "es-CO"),
   );
   if (people.length === 0) return <p className="text-sm text-tinta-suave">{t("T-4883")}</p>;
   return (
     <ActionForm action={path} method="get" className="flex flex-col gap-3">
-      <input type="hidden" name="termId" value={termId} />
-      <input type="hidden" name="filtro" value={filter} />
-      <input type="hidden" name="bono" value="1" />
-      <Campo id="bonus-person" label={t("T-4861")}>
+      <HiddenFields values={{ termId, filtro: filter, bono: "1" }} />
+      <AdminField id="bonus-person" label={t("T-4861")}>
         <select id="bonus-person" name="persona" defaultValue="" required className={inputClass}>
           <option value="" disabled>
             {t("T-4879")}
@@ -46,8 +42,8 @@ async function PersonPicker({ termId, filter }: { termId: string; filter: string
             </option>
           ))}
         </select>
-      </Campo>
-      <AdminSubmitButton className="boton-secundario self-start">{t("T-4862")}</AdminSubmitButton>
+      </AdminField>
+      <SubmitButton className="boton-secundario self-start">{t("T-4862")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -64,7 +60,7 @@ export async function BonusPanel({
   const back = withQuery(path, { termId, filtro: filter });
   if (!personId) {
     return (
-      <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+      <ResourcePanel title={t("T-4860")} closeHref={back}>
         <PersonPicker termId={termId} filter={filter} />
       </ResourcePanel>
     );
@@ -87,7 +83,7 @@ export async function BonusPanel({
   }));
 
   return (
-    <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+    <ResourcePanel title={t("T-4860")} closeHref={back}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {preview && person ? (
           <p className="min-w-0 break-words font-semibold">{personLabel(person)}</p>

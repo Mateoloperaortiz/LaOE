@@ -1,12 +1,22 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Pedidos que atiende `comms`. No son hechos de un productor sino encargos: cualquier módulo pide una
-// notificación y comms la entrega (ADR-038 regla 2). Por eso el contrato vive con quien lo atiende y no
-// con quien lo emite, y por eso `kind` sí es un enumerado: el vocabulario lo fija comms, y un tipo que
-// comms no conoce es un error de quien pide, no un valor nuevo que haya que dejar pasar.
+export const creativeUploadExpires = defineEvent(
+  "comms.creative-upload-expires",
+  z.object({
+    key: z
+      .string()
+      .regex(
+        /^creatives\/incoming\/[a-z0-9]+\/[a-z0-9]+\/[a-z0-9]{24}\/[a-f0-9]{64}\/[a-z0-9]{24}$/,
+      ),
+  }),
+);
 
-export const NOTIFICATION_KINDS = [
+// Pedidos que atiende `comms`: no son hechos de un productor sino encargos de cualquier módulo
+// (ADR-038). Por eso el contrato vive con quien lo atiende y `kind` es un enumerado: un tipo que
+// comms no conoce es un error de quien pide.
+
+const NOTIFICATION_KINDS = [
   "ANNOUNCEMENT",
   "POINTS",
   "REMINDER",
@@ -23,6 +33,8 @@ export const NOTIFICATION_MAX_RECIPIENTS = 1000;
 
 export const notificationRequestedSchema = z.object({
   kind: z.enum(NOTIFICATION_KINDS),
+  /** Si el aviso entra al centro de avisos de Mi OE (ADR-166). Solo un enlace de acceso dice que no. */
+  inbox: z.boolean().optional(),
   recipients: z
     .array(
       z.object({
@@ -39,10 +51,8 @@ export const notificationRequestedSchema = z.object({
   /** Clave de entrega: una persona no recibe dos veces la misma. No es la del outbox. */
   dedupeKey: z.string().min(1).max(200),
   /**
-   * Desde cuándo el aviso ya no sirve: un instante ISO en UTC, como lo da `toISOString()`. Quien lo
-   * entrega lo descarta a partir de ahí (ADR-122 regla 9). Es opcional y así se queda: un pedido sin él
-   * se entrega siempre, que es lo que hace con todos el poller de la versión anterior mientras dura un
-   * despliegue. Lo que no se lee como instante no pasa el contrato.
+   * Desde cuándo el aviso ya no sirve: un instante ISO en UTC. Quien lo entrega lo descarta a
+   * partir de ahí (ADR-122); sin él se entrega siempre.
    */
   expiresAt: z.iso.datetime().optional(),
 });
@@ -60,4 +70,9 @@ export const notificationRequested = defineEvent(
 export const campaignStart = defineEvent(
   "campaign.start",
   z.object({ campaignId: z.string().min(1), actorId: z.string().nullable() }),
+);
+
+export const sportSurfaceRegistered = defineEvent(
+  "comms.sport-surface-registered",
+  z.object({ matchId: z.string().min(1), deviceId: z.string().min(1) }),
 );

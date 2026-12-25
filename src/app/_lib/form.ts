@@ -1,19 +1,50 @@
-// Lectura de FormData en las server actions (ADR-082). Una sola definición de cada regla: antes había
-// 23 copias de `text`, dos de ellas sin recortar, y la diferencia importa.
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { formRaw } from "@/shared/lib/form-data";
+import { isRecordId } from "@/shared/lib/record-id";
 
 /** Campo de texto recortado; ausente o archivo cuenta como vacío. */
 export function formText(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.trim() : "";
+  return formRaw(formData, name).trim();
 }
 
-/** Campo tal como llegó, sin recortar: contraseñas y cualquier valor donde un espacio es parte del dato. */
-export function formRaw(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
+export { formRaw };
 
 /** Campo recortado, o `undefined` si quedó vacío: para opcionales que Zod no debe ver como `""`. */
 export function formOptional(formData: FormData, name: string): string | undefined {
   return formText(formData, name) || undefined;
+}
+
+/** Una casilla marcada: el navegador solo manda las que lo están. */
+export function formChecked(formData: FormData, name: string): boolean {
+  return formData.get(name) === "on";
+}
+
+/** Los valores de un campo que se repite, sin los vacíos: casillas o selección múltiple de ids. */
+export function formIds(formData: FormData, name: string): string[] {
+  return formData
+    .getAll(name)
+    .filter((value): value is string => typeof value === "string" && value !== "");
+}
+
+export function formLines(formData: FormData, name: string): string[] {
+  return formRaw(formData, name)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** Un id o un slug que llega de la ruta o de un campo oculto. */
+export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
+
+/** Un id que el dominio busca tal como llega: solo se acota su largo. */
+export const boundedIdSchema = z.string().min(1).max(64);
+
+/** Un id que generó la app, sin guiones; el largo lo exige `generatedIdSchema`. */
+export const cuidSchema = z.string().regex(/^[a-z0-9]+$/);
+
+/** El id de un registro; si no tiene la forma de uno, vuelve a `back`. */
+export function formRecordId(formData: FormData, name: string, back: string): string {
+  const id = formText(formData, name);
+  return isRecordId(id) ? id : redirect(back);
 }

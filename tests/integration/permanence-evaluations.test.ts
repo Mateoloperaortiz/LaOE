@@ -1,6 +1,6 @@
 import { and, count, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ruleInputFromForm } from "@/app/admin/permanencia/_ui/reglas";
+import { ruleInputFromForm } from "@/app/admin/_kit/rule-form";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { listCommitteeAnnouncements, listMemberAnnouncements } from "@/modules/content";
@@ -25,7 +25,6 @@ import {
   updateRuleAs,
 } from "@/modules/permanence";
 import { leaderScore } from "@/modules/permanence/schema";
-import { auditLog } from "@/modules/system/schema";
 import { closeTermPermanence, closeTermPoints } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -43,12 +42,11 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { itemPattern } from "../helpers/copy";
+import { dateIn } from "../helpers/date-in";
+import { formData } from "../helpers/next";
 import { drainOutbox } from "../helpers/outbox";
+import { auditActors } from "../helpers/records";
 import { truncateAll } from "./db";
-
-// Evaluaciones, puntajes, créditos y reconocimientos (ADR-026, ADR-028, ADR-036 reglas 6 a 8).
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
 
 async function interactionsOf(personId: string) {
   return (await listInteractions(personId, "PERMANENCE")).map((item) => item.summary);
@@ -69,7 +67,7 @@ describe("evaluaciones", () => {
     // La precondición sigue cerrada aunque la suite corra al final del semestre.
     await getDb()
       .update(term)
-      .set({ endsOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) })
+      .set({ endsOn: dateIn(30) })
       .where(eq(term.id, termId));
     await expect(
       evaluateAs(
@@ -89,7 +87,7 @@ describe("evaluaciones", () => {
     // Abrimos la ventana acercando el fin del término.
     await getDb()
       .update(term)
-      .set({ endsOn: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) })
+      .set({ endsOn: dateIn(5) })
       .where(eq(term.id, termId));
     await expect(
       evaluateAs(
@@ -104,7 +102,7 @@ describe("evaluaciones", () => {
       { isAdmin: false },
     );
     await evaluateAs(
-      { personId: null, ip: null },
+      SYSTEM_ACTOR,
       { groupId, personId: member, evaluation: "GOOD", note: "" },
       { isAdmin: true },
     );
@@ -129,7 +127,7 @@ describe("evaluaciones", () => {
     });
     await seedWorkGroupMembership(groupId, newcomer);
     await evaluateAs(
-      { personId: null, ip: null },
+      SYSTEM_ACTOR,
       { groupId, personId: newcomer, evaluation: "GOOD", note: "" },
       { isAdmin: true },
     );
@@ -144,14 +142,9 @@ describe("evaluaciones", () => {
         ),
       );
     expect(row?.n).toBe(1);
-    // La marcó un trabajo del poller, que no tiene request: a nombre de la persona y sin IP (ADR-123
-    // regla 3).
-    expect(
-      await getDb()
-        .select({ actorId: auditLog.actorId, ip: auditLog.ip })
-        .from(auditLog)
-        .where(eq(auditLog.action, "onboarding.step-done")),
-    ).toEqual([{ actorId: newcomer, ip: null }]);
+    // La marcó un trabajo del poller, que no tiene request: a nombre de la persona y sin IP
+    // (ADR-123).
+    expect(await auditActors("onboarding.step-done")).toEqual([{ actorId: newcomer, ip: null }]);
   });
 
   it("acredita 5 por asistencia o por evaluar el grupo de integración y reserva el paso para decoración", async () => {
@@ -189,8 +182,7 @@ describe("evaluaciones", () => {
       computation: "GROUP_EVALUATED",
       params: { groupKind: "NEW_MEMBER_TASK", code: "OFICINA", mode: "FIXED" },
     });
-    const form = new FormData();
-    for (const [name, value] of Object.entries({
+    const form = formData({
       key: "integracion-de-nuevos",
       label: "Integración de nuevos",
       appliesTo: "NEW",
@@ -202,14 +194,12 @@ describe("evaluaciones", () => {
       groupKind: "NEW_MEMBER_TASK",
       code: "INT-NUEVOS",
       eitherEvidence: "on",
-    })) {
-      form.set(name, value);
-    }
+    });
     await updateRuleAs(
       SYSTEM_ACTOR,
-      { termId, scope: "GENERAL", committeeId: null },
+      { termId, committeeId: null },
       integrationRuleId,
-      ruleInputSchema.parse(ruleInputFromForm(form, false)),
+      ruleInputSchema.parse(ruleInputFromForm(form, { committeeScoped: false })),
       { bypassLock: true },
     );
 
@@ -268,28 +258,32 @@ describe("puntajes del líder y créditos manuales", () => {
       weight: 5,
       params: { mandatory: true },
     });
-    const leader = { personId: null, ip: null };
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId };
+    const ref = { termId, committeeId };
     const names = { personName: "M", committeeName: "A3" };
     await expect(
-      scoreCriterionAs(leader, ref, { ruleId, personId: member, value: 6, note: "" }, names),
+      scoreCriterionAs(SYSTEM_ACTOR, ref, { ruleId, personId: member, value: 6, note: "" }, names),
     ).rejects.toThrow(t("T-774", { peso: 5 }));
     await expect(
-      scoreCriterionAs(leader, ref, { ruleId, personId: member, value: 3, note: "" }, names),
+      scoreCriterionAs(SYSTEM_ACTOR, ref, { ruleId, personId: member, value: 3, note: "" }, names),
     ).rejects.toThrow(t("T-775"));
-    // Quien no está en el comité: el comando lo lee él, nadie se lo declara (ADR-122 regla 2).
+    // Quien no está en el comité: el comando lo lee él, nadie se lo declara (ADR-122).
     const outsider = await seedMember("fuera@eafit.edu.co");
     await expect(
-      scoreCriterionAs(leader, ref, { ruleId, personId: outsider, value: 3, note: "Tarde" }, names),
+      scoreCriterionAs(
+        SYSTEM_ACTOR,
+        ref,
+        { ruleId, personId: outsider, value: 3, note: "Tarde" },
+        names,
+      ),
     ).rejects.toThrow(t("T-776", { nombre: "M", comité: "A3" }));
     await scoreCriterionAs(
-      leader,
+      SYSTEM_ACTOR,
       ref,
       { ruleId, personId: member, value: 3, note: "Llegó tarde" },
       names,
     );
     await scoreCriterionAs(
-      leader,
+      SYSTEM_ACTOR,
       ref,
       { ruleId, personId: member, value: 4, note: "Mejoró" },
       names,
@@ -318,12 +312,16 @@ describe("puntajes del líder y créditos manuales", () => {
     const foreign = await seedRule(termId, "convivencia", { committeeId: pixel, ...scored });
     const general = await seedRule(termId, "actitud", scored);
     const old = await seedRule(previous, "convivencia", { committeeId: a3, ...scored });
-    const leader = { personId: null, ip: null };
-    const ref = { termId, scope: "COMMITTEE" as const, committeeId: a3 };
+    const ref = { termId, committeeId: a3 };
     const names = { personName: "M", committeeName: "A3" };
     for (const ruleId of [foreign, general, old]) {
       await expect(
-        scoreCriterionAs(leader, ref, { ruleId, personId: member, value: 5, note: "" }, names),
+        scoreCriterionAs(
+          SYSTEM_ACTOR,
+          ref,
+          { ruleId, personId: member, value: 5, note: "" },
+          names,
+        ),
       ).rejects.toThrow(t("T-777"));
     }
     expect(await listLeaderScores(termId, pixel)).toEqual([]);
@@ -334,20 +332,29 @@ describe("puntajes del líder y créditos manuales", () => {
     const termId = await seedTerm();
     const member = await seedMember("m@eafit.edu.co");
     await seedCommitteeMembership(member, await seedCommittee("a3"), termId);
-    const manual = await seedRule(termId, "extra", { weight: 6 });
-    const count = await seedRule(termId, "integraciones", {
+    const manualRuleId = await seedRule(termId, "extra", { weight: 6 });
+    const countedRuleId = await seedRule(termId, "integraciones", {
       computation: "CHECKIN_COUNT",
       params: { category: "INTEGRATION", perUnit: 2 },
     });
-    const admin = { personId: null, ip: null };
     await expect(
-      grantManualCreditAs(admin, { ruleId: count, personId: member, value: 2, reason: "Apoyo" }),
+      grantManualCreditAs(SYSTEM_ACTOR, {
+        ruleId: countedRuleId,
+        personId: member,
+        value: 2,
+        reason: "Apoyo",
+      }),
     ).rejects.toThrow(t("T-787"));
     await expect(
-      grantManualCreditAs(admin, { ruleId: manual, personId: member, value: 7, reason: "Apoyo" }),
+      grantManualCreditAs(SYSTEM_ACTOR, {
+        ruleId: manualRuleId,
+        personId: member,
+        value: 7,
+        reason: "Apoyo",
+      }),
     ).rejects.toThrow(t("T-774", { peso: 6 }));
-    await grantManualCreditAs(admin, {
-      ruleId: manual,
+    await grantManualCreditAs(SYSTEM_ACTOR, {
+      ruleId: manualRuleId,
       personId: member,
       value: 4,
       reason: "Apoyo",
@@ -365,7 +372,12 @@ describe("puntajes del líder y créditos manuales", () => {
       await closeTermPermanence(ctx, termId);
     });
     await expect(
-      grantManualCreditAs(admin, { ruleId: manual, personId: member, value: 5, reason: "Tarde" }),
+      grantManualCreditAs(SYSTEM_ACTOR, {
+        ruleId: manualRuleId,
+        personId: member,
+        value: 5,
+        reason: "Tarde",
+      }),
     ).rejects.toThrow(t("T-834"));
   });
 });
@@ -378,13 +390,12 @@ describe("reconocimientos", () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("a3");
     const withConsent = await seedMember("c@eafit.edu.co");
-    const without = await seedMember("s@eafit.edu.co");
-    // El destacado de un comité es de alguien de su roster (ADR-122 regla 2).
+    const withoutConsent = await seedMember("s@eafit.edu.co");
+    // El destacado de un comité es de alguien de su roster.
     await seedCommitteeMembership(withConsent, committeeId, termId);
-    await seedCommitteeMembership(without, committeeId, termId);
+    await seedCommitteeMembership(withoutConsent, committeeId, termId);
     await seedConsent(withConsent, "DIRECTORY_PHOTO");
-    const leader = { personId: null, ip: null };
-    const published = await grantRecognitionAs(leader, {
+    const published = await grantRecognitionAs(SYSTEM_ACTOR, {
       personId: withConsent,
       kind: "MEMBER_OF_MONTH",
       committeeId,
@@ -397,8 +408,8 @@ describe("reconocimientos", () => {
     expect(board).toHaveLength(1);
     expect(board[0]?.title).toBe(t("T-783", { mes: "agosto", nombre: "Persona Sintética" }));
     expect(await listMemberAnnouncements(12)).toHaveLength(0);
-    const registered = await grantRecognitionAs(leader, {
-      personId: without,
+    const registered = await grantRecognitionAs(SYSTEM_ACTOR, {
+      personId: withoutConsent,
       kind: "MEMBER_OF_MONTH",
       committeeId,
       termId,
@@ -407,8 +418,8 @@ describe("reconocimientos", () => {
     });
     expect(registered.published).toBe(false);
     await expect(
-      grantRecognitionAs(leader, {
-        personId: without,
+      grantRecognitionAs(SYSTEM_ACTOR, {
+        personId: withoutConsent,
         kind: "MEMBER_OF_MONTH",
         committeeId,
         termId,
@@ -416,13 +427,13 @@ describe("reconocimientos", () => {
         title: "",
       }),
     ).rejects.toThrow(t("T-780", { comité: "A3", mes: "agosto" }));
-    const byPerson = await listRecognitionsByPeople([withConsent, without], termId);
+    const byPerson = await listRecognitionsByPeople([withConsent, withoutConsent], termId);
     expect(byPerson.get(withConsent)?.[0]?.announcementId).toEqual(expect.any(String));
-    expect(byPerson.get(without)?.[0]?.announcementId).toBeNull();
+    expect(byPerson.get(withoutConsent)?.[0]?.announcementId).toBeNull();
     expect((await interactionsOf(withConsent))[0]).toBe(
       t("T-833", { mes: "agosto", comité: "A3" }),
     );
-    const [rows] = await getDb().select({ n: count() }).from(announcement);
-    expect(rows?.n).toBe(1);
+    const [row] = await getDb().select({ n: count() }).from(announcement);
+    expect(row?.n).toBe(1);
   });
 });

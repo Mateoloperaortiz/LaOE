@@ -5,36 +5,29 @@ import {
   boosterPercent,
   boosterState,
   challengeState,
+  challengeTakesBooster,
   computeReward,
-  dayKeyFor,
   gradeTrivia,
   isVoluntaryOccasion,
   memberChallengeStatus,
   nextDayAt,
+  occasionTakesBoost,
   weekKeyFor,
 } from "@/modules/participation/domain/gamification-pure";
-import type {
-  CampaignPercent,
-  PersonalPercent,
-  RewardBreakdown,
+import {
+  CHALLENGE_STATES,
+  type ChallengeState,
+  type RewardBreakdown,
 } from "@/modules/participation/gamification-types";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 const CAPS = { daily: 20, weekly: 60 };
 
-type RewardCase = [
-  {
-    base: number;
-    personalPercent: PersonalPercent;
-    campaignPercent: 0 | CampaignPercent;
-    usedDaily: number;
-    usedWeekly: number;
-  },
-  Partial<RewardBreakdown>,
-];
+type RewardCase = [Omit<Parameters<typeof computeReward>[0], "caps">, Partial<RewardBreakdown>];
 
 describe("economía de la gamificación (ADR-067)", () => {
   it.each<RewardCase>([
-    // El ejemplo del pedido: 10 base con +50 % personal y +50 % de campaña = 20 antes del tope.
+    // 10 base con +50 % personal y +50 % de campaña = 20 antes del tope.
     [
       { base: 10, personalPercent: 50, campaignPercent: 50, usedDaily: 0, usedWeekly: 0 },
       {
@@ -88,7 +81,6 @@ describe("economía de la gamificación (ADR-067)", () => {
         capped: true,
       },
     ],
-    // Solo campaña del 25 %.
     [
       { base: 10, personalPercent: 0, campaignPercent: 25, usedDaily: 0, usedWeekly: 0 },
       {
@@ -212,30 +204,33 @@ describe("economía de la gamificación (ADR-067)", () => {
   });
 
   it("evalúa el público congelado contra la membresía elegible", () => {
-    const reto = { termId: "term-actual", audience: "ALL" as const, audienceCommitteeIds: [] };
-    const activa = { status: "ACTIVE" as const, firstTermId: "term-actual", committeeIds: [] };
-    const honoraria = { ...activa, status: "HONORARY" as const };
-    expect(audienceIncludes(reto, activa)).toBe(true);
-    expect(audienceIncludes(reto, honoraria)).toBe(true);
-    expect(audienceIncludes(reto, null)).toBe(false);
+    const challenge = { termId: "term-actual", audience: "ALL" as const, audienceCommitteeIds: [] };
+    const active = { status: "ACTIVE" as const, firstTermId: "term-actual", committeeIds: [] };
+    const honorary = { ...active, status: "HONORARY" as const };
+    expect(audienceIncludes(challenge, active)).toBe(true);
+    expect(audienceIncludes(challenge, honorary)).toBe(true);
+    expect(audienceIncludes(challenge, null)).toBe(false);
     for (const status of ["ON_LEAVE", "INACTIVE"] as const) {
-      expect(audienceIncludes(reto, { ...activa, status })).toBe(false);
+      expect(audienceIncludes(challenge, { ...active, status })).toBe(false);
     }
-    expect(audienceIncludes({ ...reto, audience: "NEW" }, activa)).toBe(true);
+    expect(audienceIncludes({ ...challenge, audience: "NEW" }, active)).toBe(true);
     expect(
-      audienceIncludes({ ...reto, audience: "NEW" }, { ...activa, firstTermId: "term-viejo" }),
+      audienceIncludes({ ...challenge, audience: "NEW" }, { ...active, firstTermId: "term-viejo" }),
     ).toBe(false);
     expect(
-      audienceIncludes({ ...reto, audience: "VETERAN" }, { ...activa, firstTermId: "term-viejo" }),
+      audienceIncludes(
+        { ...challenge, audience: "VETERAN" },
+        { ...active, firstTermId: "term-viejo" },
+      ),
     ).toBe(true);
-    expect(audienceIncludes({ ...reto, audience: "VETERAN" }, activa)).toBe(false);
-    const porComites = {
-      ...reto,
+    expect(audienceIncludes({ ...challenge, audience: "VETERAN" }, active)).toBe(false);
+    const byCommittees = {
+      ...challenge,
       audience: "COMMITTEES" as const,
       audienceCommitteeIds: ["c1", "c2"],
     };
-    expect(audienceIncludes(porComites, { ...activa, committeeIds: ["c9"] })).toBe(false);
-    expect(audienceIncludes(porComites, { ...activa, committeeIds: ["c2", "c9"] })).toBe(true);
+    expect(audienceIncludes(byCommittees, { ...active, committeeIds: ["c9"] })).toBe(false);
+    expect(audienceIncludes(byCommittees, { ...active, committeeIds: ["c2", "c9"] })).toBe(true);
   });
 
   it("califica la trivia sin flotantes y exige el umbral", () => {
@@ -261,6 +256,20 @@ describe("economía de la gamificación (ADR-067)", () => {
     expect(isVoluntaryOccasion({ kind: "ACTIVITY", category: "COMMITTEE_MEETING" })).toBe(false);
     expect(isVoluntaryOccasion({ kind: "EDITION_SESSION", category: "INDUCTION" })).toBe(false);
     expect(isVoluntaryOccasion({ kind: "ASSEMBLY", category: "OTHER" })).toBe(false);
+  });
+
+  it("admite booster un reto por abrir o abierto con puntos", () => {
+    const takes = (state: ChallengeState, basePoints = 10) =>
+      challengeTakesBooster({ state, basePoints });
+    expect(CHALLENGE_STATES.filter((state) => takes(state))).toEqual(["SCHEDULED", "OPEN"]);
+    expect(takes("OPEN", 0)).toBe(false);
+  });
+
+  it("admite booster o campaña una actividad voluntaria con puntos", () => {
+    const social = { kind: "ACTIVITY", category: "SOCIAL", points: 5 } as const;
+    expect(occasionTakesBoost(social)).toBe(true);
+    expect(occasionTakesBoost({ ...social, points: 0 })).toBe(false);
+    expect(occasionTakesBoost({ ...social, category: "INDUCTION" })).toBe(false);
   });
 
   it("vence el booster a las 23:59:59.999 del último día del término en Bogotá", () => {

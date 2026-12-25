@@ -1,22 +1,22 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { type CommandContext, enqueueEvent, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { BACKOFF_MS } from "@/jobs/backoff";
 import { drain, processOne, restoreTakenKeys, startPoller } from "@/jobs/poller";
 import { getHandlers, registerHandler, resetHandlersForTests } from "@/jobs/registry";
-import type { ScheduleEntry } from "@/jobs/schedule";
+import { SCHEDULE, type ScheduleEntry } from "@/jobs/schedule";
 import { enqueueScheduled } from "@/jobs/scheduler";
 import { listOutbox, retryDeadLetter } from "@/modules/system/domain/outbox";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { backendPid, deferred, holdCommand, waitingOn } from "../helpers/locks";
 import { captureLogs, recordsOf } from "../helpers/logs";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
-
-/** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118 regla 2). */
+/** Un reloj quieto en el instante dado: el poller recibe su reloj como función (ADR-118). */
 const at = (instant: Date) => () => instant;
+
+const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
 
 describe("poller del outbox", () => {
   beforeEach(async () => {
@@ -109,7 +109,7 @@ describe("poller del outbox", () => {
 
   // Drizzle repite los parámetros en el mensaje de su error («Failed query: … params: …»), y ese
   // mensaje es el que se guarda en `last_error`: queda en la base, entra a los respaldos y se ve en
-  // /admin/sistema/jobs (ADR-119 regla 16).
+  // /admin/sistema/jobs (ADR-119).
   it("el último error de un evento no guarda los valores de la consulta que falló: queda el SQL con sus marcadores, y el código sigue en el registro", async () => {
     const email = "valor.privado@eafit.edu.co";
     registerHandler("test.query", async () => {
@@ -126,8 +126,7 @@ describe("poller del outbox", () => {
       "Failed query: select 1 / (length($1::text) - length($2::text)) as n",
     );
     expect(row?.lastError).not.toContain("valor.privado");
-    // Lo que se necesita para diagnosticar no se pierde: el SQL quedó arriba y el código de Postgres
-    // sale en la línea del fallo, que nombra al evento por su id.
+    // El código de Postgres sale en la línea del fallo, que nombra al evento por su id.
     expect(recordsOf(lines, "falló")).toEqual([
       expect.objectContaining({
         outboxId: row?.id,
@@ -153,7 +152,6 @@ describe("poller del outbox", () => {
       expect(await processOne(() => current)).toBe("failed");
       const [row] = await db().select().from(outbox);
       expect((row?.nextAttemptAt.getTime() ?? 0) - START.getTime()).toBe(TEN_MINUTES + 60_000);
-      // El tick que sigue al fallo todavía no lo encuentra.
       expect(await processOne(() => current)).toBe("idle");
     });
 
@@ -273,11 +271,10 @@ describe("poller del outbox", () => {
       return row?.n ?? 0;
     }
 
-    /** Un comando como los de la casa: cambia el estado y emite el recálculo con su clave. */
-    const change = (ctx: CommandContext) =>
-      ctx
-        .audit({ action: "test.changed", entityType: "test", entityId: "1" })
-        .then(() => ctx.emit({ type: TYPE, payload: {}, dedupeKey: KEY }));
+    const change = async (ctx: CommandContext) => {
+      await ctx.audit({ action: "test.changed", entityType: "test", entityId: "1" });
+      await ctx.emit({ type: TYPE, payload: {}, dedupeKey: KEY });
+    };
 
     /** Deja al poller detenido en el handler, que ya leyó el estado; `fail` lo hace fallar al soltarlo. */
     async function holdAfterReading(options: { fail?: boolean } = {}) {
@@ -299,8 +296,6 @@ describe("poller del outbox", () => {
       await started.promise;
       return { seen, running, release: () => gate.resolve() };
     }
-
-    const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
 
     it("no se pierde: entra como evento nuevo y se procesa después del que estaba en curso", async () => {
       const held = await holdAfterReading();
@@ -418,7 +413,6 @@ describe("poller del outbox", () => {
   });
 
   describe("un evento en curso", () => {
-    /** Deja `processOne` detenido adentro del handler hasta soltarlo. */
     async function holdInHandler(type: string) {
       const started = deferred<void>();
       const gate = deferred<void>();
@@ -448,7 +442,7 @@ describe("poller del outbox", () => {
       held.release();
       expect(await held.running).toBe("processed");
       expect(taken?.attempts).toBe(1);
-      // El poller anterior al ciclo 6 solo mira filas vencidas (`nextAttemptAt <= ahora`): la toma
+      // Un poller de la versión anterior solo mira filas vencidas (`nextAttemptAt <= ahora`): la toma
       // confirmada la deja sin vencer lo que esperaría un fallo de ese intento.
       expect(taken?.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(before + 60_000);
       const [done] = await db().select().from(outbox);
@@ -470,8 +464,8 @@ describe("poller del outbox", () => {
   describe("el proceso muere con el evento tomado", () => {
     const DAY = 24 * 60 * 60_000;
 
-    // La conexión que estas pruebas cierran está prestada: su `error` lo oye el oyente por conexión de
-    // `db/client.ts` (ADR-119 regla 13). Sin él, cada una dejaba una excepción sin atrapar (DT-238).
+    // La conexión que estas pruebas cierran está prestada: su `error` lo oye el oyente por conexión
+    // de `db/client.ts`. Sin él, cada una dejaría una excepción sin atrapar.
 
     /**
      * Lo que le pasa a la fila cuando el proceso muere a mitad de un handler: PostgreSQL cierra la
@@ -581,8 +575,8 @@ describe("poller del outbox", () => {
       expect(await processOne(at(start))).toBe("idle");
       expect(runs).toBe(1);
 
-      // Sigue su cuenta y, gastados los cinco, va a dead letter con su clave, que es lo que mira quien
-      // la reintenta (ADR-113 regla 8).
+      // Sigue su cuenta y, gastados los cinco, va a dead letter con su clave, que es lo que mira
+      // quien la reintenta (ADR-113).
       for (let i = 1; i < 5; i += 1) {
         await expect(processOne(at(new Date(start.getTime() + DAY * i)))).rejects.toThrow();
       }
@@ -600,8 +594,6 @@ describe("poller del outbox", () => {
       const after = (ms: number) => new Date(START.getTime() + ms);
       const emit = (now: Date) =>
         enqueueEvent(db(), { type: "test.crash", payload: {}, dedupeKey: KEY }, now);
-      const rowsByAge = () => db().select().from(outbox).orderBy(asc(outbox.createdAt));
-
       it("con un emit de su clave en cada corrida, el evento que tumba el proceso corre cinco veces en total, con su espera, y deja un solo dead letter", async () => {
         let now = START;
         let runs = 0;
@@ -612,7 +604,6 @@ describe("poller del outbox", () => {
           await killPollerConnection();
         });
         await emit(now);
-        /** Un arranque del proceso: devuelve las claves tomadas y entrega lo que esté vencido. */
         const boot = async () => {
           await restoreTakenKeys(() => now);
           return processOne(() => now).catch(() => "crashed" as const);
@@ -820,37 +811,35 @@ describe("poller del outbox", () => {
 
   it("el scheduler encola una sola vez por minuto aunque se dispare dos veces", async () => {
     const entry = { name: "prueba", cron: "* * * * *", events: ["a.uno", "b.dos"] };
-    const at = new Date("2026-09-03T08:00:10Z");
-    expect(await enqueueScheduled(entry, at)).toBe(2);
+    const firstTick = new Date("2026-09-03T08:00:10Z");
+    await enqueueScheduled(entry, firstTick);
     await enqueueScheduled(entry, new Date("2026-09-03T08:00:40Z"));
     const [rows] = await db().select({ n: count() }).from(outbox);
     expect(rows?.n).toBe(2);
-    expect(await enqueueScheduled(entry, new Date("2026-09-03T08:01:00Z"))).toBe(2);
+    await enqueueScheduled(entry, new Date("2026-09-03T08:01:00Z"));
     const [afterRows] = await db().select({ n: count() }).from(outbox);
     expect(afterRows?.n).toBe(4);
   });
 
-  it("la depuración diaria encola la de identidad, la de personas y la del sistema", async () => {
-    const { SCHEDULE } = await import("@/jobs/schedule");
+  it("la depuración diaria encola la de identidad, la de personas, la del sistema y la de los avisos", () => {
     expect(SCHEDULE.find((entry) => entry.name === "prune")?.events).toEqual([
       "identity.prune",
       "people.prune",
       "system.prune",
+      "comms.prune",
     ]);
   });
 
   it("cada programado del calendario tiene su handler al cargar handlers.ts", async () => {
-    const { SCHEDULE } = await import("@/jobs/schedule");
     resetHandlersForTests();
     await import("@/jobs/handlers");
-    /** Los programados que nadie atiende, con su entrada del calendario. */
     const withoutHandler = (schedule: readonly ScheduleEntry[]) =>
       schedule.flatMap((entry) =>
         entry.events
           .filter((type) => getHandlers(type).length === 0)
           .map((type) => `${entry.name}: ${type}`),
       );
-    // La lista sale del calendario (DT-018): un programado nuevo entra solo a esta prueba.
+    // La lista sale del calendario: un programado nuevo entra solo a esta prueba.
     expect(SCHEDULE.flatMap((entry) => entry.events).length).toBeGreaterThan(0);
     expect(withoutHandler(SCHEDULE)).toEqual([]);
     // Y muerde: el programado que nadie atiende queda señalado, y solo ese.

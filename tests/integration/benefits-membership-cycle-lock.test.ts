@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
@@ -11,12 +11,9 @@ import {
   changeMembershipStatus,
   changeMembershipStatusAs,
   endMembershipAs,
-  lockMembershipCycle,
-  recordSanctionAs,
   requestDeletionAs,
-  setProbationAs,
 } from "@/modules/people";
-import { membership, membershipTerm, person } from "@/modules/people/schema";
+import { membership, membershipTerm } from "@/modules/people/schema";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -26,27 +23,26 @@ import {
   seedMembership,
   seedMembershipTerm,
   seedPerson,
+  seedSanction,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
+import { putOnProbation, suspendMember } from "../helpers/gh";
 import {
   firstThenSecond,
   heldThenSettled,
   holdCommand,
+  holdPerson,
   holdTransaction,
   outcome,
-  waitingForLock,
-  waitingOn,
-  whileHeld,
 } from "../helpers/locks";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// DT-343 inciso (b), ADR-127 regla 4: el reconocimiento y el aval toman el consultivo del ciclo de
-// membresía de la persona (`wallet-member:<persona>`) antes de leer si tiene los beneficios
-// bloqueados. Esa lectura son tres sentencias: sin el candado, lo que cambia la condición de la
-// persona confirmaba entre ellas, o sin que el beneficio lo esperara, y el beneficio se concedía a
-// alguien en prueba o suspendido. Cada prueba cae al quitar el candado de `assertBenefitsAvailable`.
-
-const db = () => getDb();
+// El reconocimiento toma el consultivo del ciclo de membresía (`wallet-member:<persona>`) antes de
+// leer si la persona tiene los beneficios bloqueados (ADR-127). Esa lectura son tres sentencias:
+// sin el candado, la condición cambia entre ellas y el beneficio se concede a alguien en prueba o
+// suspendido.
 
 interface Scenario {
   termId: string;
@@ -55,18 +51,18 @@ interface Scenario {
   committeeId: string;
 }
 
-/** Alguien activo, sin prueba ni sanción, en el semestre vigente. */
 async function activeMember(): Promise<Scenario> {
   const termId = await seedTerm();
-  const admin = { personId: await seedMember("admin.gh@eafit.edu.co"), ip: null };
+  // Sanciona quien decide por la VP de Gestión Humana (ADR-196), no ADMIN.
+  const admin = actor(await seedAppointee("admin.gh@eafit.edu.co", termId, "VP_GH"));
   const personId = await seedMember("activa@eafit.edu.co", { entryTermCode: "2026-1" });
   const committeeId = await seedCommittee("sintetico");
   return { termId, admin, personId, committeeId };
 }
 
 /**
- * Alguien que salió a licencia en 2026-1 en prueba: en el semestre vigente no tiene fila y la prueba
- * vive solo en la condición guardada (ADR-120 regla 4). El reloj se le pasa al comando.
+ * Alguien que salió a licencia en 2026-1 en prueba: en el semestre vigente no tiene fila y la
+ * prueba vive solo en la condición guardada (ADR-120). El reloj se le pasa al comando.
  */
 async function onLeaveOnProbation(): Promise<Scenario> {
   const f = await activeMember();
@@ -100,67 +96,15 @@ async function stateOf(f: Scenario) {
   return { status: row?.status, onProbation: termRow?.probation ?? false };
 }
 
-const BENEFITS = [
-  {
-    benefit: "un reconocimiento",
-    request: (f: Scenario): Promise<unknown> =>
-      grantRecognitionAs(f.admin, {
-        personId: f.personId,
-        termId: f.termId,
-        kind: "OE_AWARD",
-        award: "BEST_NEW_MEMBER",
-        title: "",
-      }),
-    written: async (f: Scenario): Promise<number> =>
-      (
-        await db()
-          .select({ id: recognition.id })
-          .from(recognition)
-          .where(eq(recognition.personId, f.personId))
-      ).length,
-  },
-  {
-    benefit: "un aval",
-    request: (f: Scenario): Promise<unknown> =>
-      requestEventApprovalAs(
-        { personId: f.personId, ip: null },
-        { committeeId: f.committeeId, title: "Evento sintético", eventOn: "2099-11-20" },
-      ),
-    written: async (f: Scenario): Promise<number> =>
-      (
-        await db()
-          .select({ id: eventApproval.id })
-          .from(eventApproval)
-          .where(eq(eventApproval.requestedById, f.personId))
-      ).length,
-  },
-];
-
-const suspension = (f: Scenario, termId = f.termId): Promise<unknown> =>
-  recordSanctionAs(
-    f.admin,
-    f.personId,
-    {
-      termId,
-      kind: "SUSPENSION",
-      cause: "Uso indebido de la oficina, con descargos",
-      occurredOn: todayKey(),
-      suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
-    },
-    { by: "ADMIN" },
-  );
+const suspension = (f: Scenario): Promise<unknown> => suspendMember(f.admin, f.personId, f.termId);
 
 /** Lo que le quita los beneficios a alguien activo, por su puerta: cada una toma el consultivo. */
 const BLOCKS = [
   {
     block: "le fijan el periodo de prueba",
-    run: (f: Scenario): Promise<unknown> =>
-      setProbationAs(f.admin, f.personId, f.termId, {
-        probation: true,
-        reason: "Bajo desempeño el semestre pasado",
-      }),
+    run: (f: Scenario): Promise<unknown> => putOnProbation(f.admin, f.personId, f.termId),
   },
-  { block: "le registran una suspensión", run: (f: Scenario) => suspension(f) },
+  { block: "le registran una suspensión", run: suspension },
 ];
 
 /** Lo que llega con el beneficio a media lectura; todo toma el consultivo antes que ninguna fila. */
@@ -193,12 +137,6 @@ const BEHIND = [
   },
 ];
 
-/** Retiene la fila de la persona: quien le escribe algo que la referencia se detiene ahí. */
-const holdPersonRow = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
-
 /**
  * Detiene al beneficio a media lectura sin tocar `src`: de las tres lecturas de `blockedBenefits`, la
  * segunda es la de las sanciones, y con la tabla tomada en exclusiva se queda esperándola con la
@@ -207,17 +145,27 @@ const holdPersonRow = (personId: string) =>
 const betweenFirstAndSecondRead = () =>
   holdTransaction((tx) => tx.execute(sql`lock table sanction in access exclusive mode`));
 
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
-
 describe("un beneficio pedido mientras cambia la condición de la persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  describe.each(BENEFITS)("$benefit", ({ request, written }) => {
+  describe("un reconocimiento", () => {
+    const request = (f: Scenario): Promise<unknown> =>
+      grantRecognitionAs(f.admin, {
+        personId: f.personId,
+        termId: f.termId,
+        kind: "OE_AWARD",
+        award: "BEST_NEW_MEMBER",
+        title: "",
+      });
+    const written = async (f: Scenario): Promise<number> =>
+      (
+        await db()
+          .select({ id: recognition.id })
+          .from(recognition)
+          .where(eq(recognition.personId, f.personId))
+      ).length;
+
     it("con el regreso de una licencia en prueba escrito y sin confirmar, hace cola y responde T-2331 con la prueba ya en el semestre", async () => {
       const f = await onLeaveOnProbation();
       const comeback = await holdCommand(f.admin, (ctx) =>
@@ -238,7 +186,7 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       const f = await activeMember();
 
       const results = await firstThenSecond(
-        await holdPersonRow(f.personId),
+        await holdPerson(f.personId),
         () => run(f),
         () => request(f),
       );
@@ -248,9 +196,10 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       expect(await written(f)).toBe(0);
     });
 
-    // La carrera de la fila: la primera lectura no ve la prueba en el semestre, porque sigue guardada,
-    // y la tercera ya ve a la persona activa. Y el orden de candados (ADR-123 regla 6): el beneficio
-    // toma el consultivo sin nada en la mano, así que lo que llega detrás hace cola y nadie se cruza.
+    // La carrera de la fila: la primera lectura no ve la prueba en el semestre, porque sigue
+    // guardada, y la tercera ya ve a la persona activa. Y el orden de candados (ADR-123): el
+    // beneficio toma el consultivo sin nada en la mano, así que lo que llega detrás hace cola y
+    // nadie se cruza.
     it.each(
       BEHIND,
     )("a media lectura, $arrives hace cola detrás: el beneficio responde T-2331 y nadie se interbloquea", async ({
@@ -261,52 +210,73 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       const f = await onLeaveOnProbation();
       await prepare(f);
       const held = await betweenFirstAndSecondRead();
-      let queued = false;
-      let results: PromiseSettledResult<unknown>[];
-      try {
-        const requesting = launch(request(f));
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), {
-          timeout: 5_000,
-        });
-        const behind = launch(run(f));
-        let finished = false;
-        void behind.then(
-          () => {
-            finished = true;
-          },
-          () => {
-            finished = true;
-          },
-        );
-        // Sin el candado, lo que llega detrás confirma acá mismo y el beneficio sigue leyendo después.
-        await vi.waitFor(
-          async () => expect(finished || (await waitingForLock()) === 2).toBe(true),
-          {
-            timeout: 5_000,
-          },
-        );
-        queued = !finished;
-        held.release();
-        results = await Promise.allSettled([requesting, behind]);
-      } finally {
-        held.release();
-        await held.done;
-      }
+      // Sin el candado, lo que llega detrás confirma acá mismo y el beneficio sigue leyendo después.
+      const results = await firstThenSecond(
+        held,
+        () => request(f),
+        () => run(f),
+      );
 
-      expect({ queued, results: results.map(outcome) }).toEqual({
-        queued: true,
-        results: [t("T-2331"), "ok"],
-      });
+      expect(results.map(outcome)).toEqual([t("T-2331"), "ok"]);
       expect(await written(f)).toBe(0);
       expect(await stateOf(f)).toEqual(leaves);
     });
   });
+});
 
-  // Conducta de hoy, sin elegir (DT-343 inciso c): sin semestre vigente el aval no pregunta por los
-  // beneficios, así que tampoco toma el consultivo, y una suspensión, que va por fechas y no por
-  // término (ADR-061 regla 2), no lo impide. Que haya días así es la decisión abierta 27, y qué mide
-  // el aval sin término roza la 72.
-  it("sin semestre vigente el aval de alguien suspendido se crea, sin esperar el consultivo (decisiones abiertas 27 y 72)", async () => {
+// El aval de evento es del comité y no un beneficio de la persona (ADR-195): el periodo de prueba no
+// lo impide, y una suspensión vigente sí, porque mientras dura la mesa asume las funciones de quien
+// está suspendido (Regl. art. 59.3). Toma el mismo consultivo del ciclo de membresía.
+describe("el aval de evento pedido mientras cambia la condición de la persona", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  const requestApproval = (f: Scenario): Promise<unknown> =>
+    requestEventApprovalAs(
+      { personId: f.personId, ip: null },
+      {
+        committeeId: f.committeeId,
+        title: "Evento sintético",
+        eventOn: "2099-11-20",
+        riskLevel: "GREEN" as const,
+        riskJustification: "Actividad de rutina, sin publicaciones sensibles",
+      },
+    );
+  const approvals = async (f: Scenario): Promise<number> =>
+    (
+      await db()
+        .select({ id: eventApproval.id })
+        .from(eventApproval)
+        .where(eq(eventApproval.requestedById, f.personId))
+    ).length;
+
+  it("mientras le registran una suspensión, espera a que confirme y responde T-5089", async () => {
+    const f = await activeMember();
+
+    const results = await firstThenSecond(
+      await holdPerson(f.personId),
+      () => suspension(f),
+      () => requestApproval(f),
+    );
+
+    expect(results.map(outcome)).toEqual(["ok", t("T-5089")]);
+    expect(await approvals(f)).toBe(0);
+  });
+
+  it("mientras le fijan el periodo de prueba, el aval se crea: la prueba no lo impide", async () => {
+    const f = await activeMember();
+
+    const results = await firstThenSecond(
+      await holdPerson(f.personId),
+      () => putOnProbation(f.admin, f.personId, f.termId),
+      () => requestApproval(f),
+    );
+
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(await approvals(f)).toBe(1);
+  });
+
+  it("sin semestre vigente, la suspensión, que va por fechas, también lo impide", async () => {
     const previous = await seedTerm("2026-1");
     const withoutCurrentTerm = async (email: string) => {
       const personId = await seedPerson(email);
@@ -319,17 +289,14 @@ describe("un beneficio pedido mientras cambia la condición de la persona", () =
       personId: await withoutCurrentTerm("suspendida@eafit.edu.co"),
       committeeId: await seedCommittee("sintetico"),
     };
-    await suspension(f, previous);
-    expect((await getCurrentTerm()) ?? null).toBeNull();
-    const endorsement = BENEFITS[1];
-    if (!endorsement) throw new Error("falta el aval");
+    // Sin semestre vigente nadie decide por la VP de GH: la suspensión se siembra ya avalada.
+    await seedSanction(f.personId, previous, "SUSPENSION", {
+      occurredOn: todayKey(),
+      suspendedUntil: todayKey(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)),
+    });
+    expect(await getCurrentTerm()).toBeNull();
 
-    const during = await whileHeld(
-      await holdTransaction((tx) => lockMembershipCycle(tx, f.personId)),
-      () => endorsement.request(f),
-    );
-
-    expect(during).toBe("ok");
-    expect(await endorsement.written(f)).toBe(1);
+    await expect(requestApproval(f)).rejects.toThrow(t("T-5089"));
+    expect(await approvals(f)).toBe(0);
   });
 });

@@ -1,0 +1,50 @@
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
+import type { GroupDetail } from "@/modules/permanence";
+import { Insignia } from "@/shared/brand";
+import { t, tList } from "@/shared/copy";
+import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
+import { setEvaluatorsAction } from "../actions";
+
+/** Solo ADMIN los cambia. */
+export function EvaluatorsSection({
+  groupId,
+  evaluators,
+  editable,
+}: {
+  groupId: string;
+  evaluators: GroupDetail["evaluators"];
+  editable: boolean;
+}) {
+  return (
+    <section aria-labelledby="evaluadores" className="flex flex-col gap-3">
+      <h2 id="evaluadores" className="text-display-md">
+        {tList("T-747")[1]}
+      </h2>
+      {evaluators.length === 0 ? (
+        <p className="font-semibold text-titulo">{t("T-759")}</p>
+      ) : (
+        <ul className="flex list-none flex-wrap gap-2 p-0">
+          {evaluators.map((evaluator) => (
+            <li key={evaluator.personId}>
+              <Insignia background="amarillo">{evaluator.name}</Insignia>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable ? (
+        <RecordForm
+          action={setEvaluatorsAction}
+          className="flex flex-col gap-2"
+          hidden={{ groupId }}
+        >
+          <label htmlFor="emails" className="eyebrow text-xs">
+            {t("T-847")}
+          </label>
+          <textarea id="emails" name="emails" rows={3} className={inputClass} />
+          <SubmitButton className="boton-secundario self-start">{tList("T-748")[2]}</SubmitButton>
+        </RecordForm>
+      ) : null}
+    </section>
+  );
+}

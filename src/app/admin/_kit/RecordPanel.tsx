@@ -1,0 +1,22 @@
+import type { ReactNode } from "react";
+import { ResourcePanel } from "@/shared/admin-kit";
+import { ErrorNotice } from "@/shared/ui/Notice";
+
+export function RecordPanel({
+  title,
+  closeHref,
+  error,
+  children,
+}: {
+  title: string;
+  closeHref: string;
+  error: string;
+  children: ReactNode;
+}) {
+  return (
+    <ResourcePanel title={title} closeHref={closeHref}>
+      <ErrorNotice look="box">{error}</ErrorNotice>
+      {children}
+    </ResourcePanel>
+  );
+}

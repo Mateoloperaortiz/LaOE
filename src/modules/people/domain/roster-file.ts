@@ -1,13 +1,14 @@
 import ExcelJS from "exceljs";
 import { t } from "@/shared/copy";
+import { parseCsv } from "@/shared/lib/csv";
 import { DomainError } from "@/shared/lib/errors";
-import { parseCsv } from "./roster-pure";
 
 // Lee el archivo del roster (CSV o la primera hoja de un XLSX) como celdas de texto.
 
 export const ROSTER_MAX_BYTES = 5 * 1024 * 1024;
 
-export type RosterFormat = "csv" | "xlsx";
+export const ROSTER_FORMATS = ["csv", "xlsx"] as const;
+export type RosterFormat = (typeof ROSTER_FORMATS)[number];
 
 export function rosterFormat(filename: string, contentType: string): RosterFormat | null {
   const lower = filename.toLowerCase();
@@ -36,7 +37,7 @@ function cellText(value: ExcelJS.CellValue): string {
       return value.text;
     }
     if ("result" in value) {
-      return cellText(value.result as ExcelJS.CellValue);
+      return cellText(value.result);
     }
     return "";
   }
@@ -59,14 +60,9 @@ export async function readRosterCells(
   }
   const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: false }, (row) => {
-    const cells: string[] = [];
-    const values = row.values;
-    if (Array.isArray(values)) {
-      for (let index = 1; index < values.length; index += 1) {
-        cells[index - 1] = cellText(values[index] as ExcelJS.CellValue).trim();
-      }
-    }
-    rows.push(cells.map((cell) => cell ?? ""));
+    const cells = Array.isArray(row.values) ? row.values.slice(1) : [];
+    // ExcelJS deja huecos en las celdas vacías: Array.from los recorre y .map no.
+    rows.push(Array.from(cells, (value) => cellText(value).trim()));
   });
   return rows;
 }

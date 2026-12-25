@@ -3,16 +3,17 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import {
   assemblyAdjustmentsFor,
-  listApprovedCheckInsForPersonInTerm,
   listApprovedCheckInsForTerm,
-  listExcusedCheckInsForPersonInTerm,
+  listAttendedOccasionIdsForPersonInTerm,
   listExcusedCheckInsForTerm,
+  listExcusedOccasionIdsForPersonInTerm,
   listOccasionsForTerm,
   termAssemblyRequirement,
 } from "@/modules/participation";
-import { listExpulsionWarnings, listTermRoster, type TermRosterRow } from "@/modules/people";
+import { listExpulsionWarnings, listTermRoster } from "@/modules/people";
 import { type ConfigKey, requireConfig } from "@/modules/system";
 import { getTerm, type TermRow } from "@/modules/terms";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   leaderScore,
   manualCredit,
@@ -25,20 +26,17 @@ import {
 } from "../schema";
 import { probationMarginsForTerm } from "./normative-policy-pure";
 import { toRule } from "./params";
-import {
-  type AssemblyRequirementFact,
-  type GroupFact,
-  type OccasionFact,
-  type PermanenceConfig,
-  type PersonFacts,
-  personStanding,
-  type TermFacts,
-} from "./permanence-pure";
+import { personStanding } from "./permanence-pure";
+import type {
+  GroupFact,
+  OccasionFact,
+  PermanenceConfig,
+  PersonFacts,
+  TermFacts,
+} from "./permanence-types";
 
-// Cargadores de hechos (ADR-036 regla 5): todo lo que el cálculo necesita, leído en serie (pool de
-// diez) desde los módulos por su API pública y desde las tablas propias. Acá se lee y se arma; lo
-// que se decide con lo leído vive en `permanence-pure.ts`: con qué estado, condición de nuevo y prueba
-// llega la persona lo dice `personStanding`. Quién es nuevo ya viene decidido en el roster de `people`.
+// Cargadores de hechos (ADR-036): todo lo que el cálculo necesita, leído en serie (pool de diez).
+// Acá se lee y se arma; lo que se decide con lo leído vive en `permanence-pure.ts`.
 
 export async function loadPermanenceConfig(
   termCode?: string,
@@ -62,7 +60,7 @@ export async function loadPermanenceConfig(
   };
 }
 
-export async function loadGroups(termId: string, db: Executor = getDb()): Promise<GroupFact[]> {
+async function loadGroups(termId: string, db: Executor): Promise<GroupFact[]> {
   const groups = await db
     .select({
       id: workGroup.id,
@@ -86,11 +84,12 @@ export async function loadGroups(termId: string, db: Executor = getDb()): Promis
         groups.map((item) => item.id),
       ),
     );
-  const byGroup = new Map<string, string[]>();
-  for (const row of evaluators) {
-    byGroup.set(row.groupId, [...(byGroup.get(row.groupId) ?? []), row.personId]);
-  }
-  return groups.map((item) => ({ ...item, evaluatorIds: byGroup.get(item.id) ?? [] }));
+  const evaluatorIds = groupBy(
+    evaluators,
+    (row) => row.groupId,
+    (row) => row.personId,
+  );
+  return groups.map((item) => ({ ...item, evaluatorIds: evaluatorIds.get(item.id) ?? [] }));
 }
 
 export async function loadRules(termId: string, exec: Executor = getDb()) {
@@ -108,7 +107,7 @@ export async function loadRules(termId: string, exec: Executor = getDb()) {
 
 /**
  * Los hechos del término: reglas, ocasiones, grupos y configuración; null si el término no existe.
- * Quien ya leyó el término lo pasa entero y no se vuelve a leer (ADR-121 regla 11).
+ * Quien ya leyó el término lo pasa entero y no se vuelve a leer (ADR-121).
  */
 export function loadTermFacts(term: TermRow, exec?: Executor): Promise<TermFacts>;
 export function loadTermFacts(
@@ -162,12 +161,13 @@ export async function loadTermFacts(
   };
 }
 
-function groupRoster(rows: TermRosterRow[]): Map<string, TermRosterRow[]> {
-  const map = new Map<string, TermRosterRow[]>();
-  for (const row of rows) {
-    map.set(row.personId, [...(map.get(row.personId) ?? []), row]);
-  }
-  return map;
+function ownRows<T extends { personId: string }>(rows: T[]) {
+  const byPerson = groupBy(
+    rows,
+    (row) => row.personId,
+    ({ personId: _personId, ...rest }) => rest,
+  );
+  return (personId: string) => byPerson.get(personId) ?? [];
 }
 
 async function occasionsByPerson(
@@ -187,46 +187,13 @@ async function occasionsByPerson(
     }
     return map;
   }
-  for (const row of await forTerm(termId, exec)) {
-    const set = map.get(row.personId) ?? new Set<string>();
-    set.add(row.occasionId);
-    map.set(row.personId, set);
+  for (const [personId, rows] of groupBy(await forTerm(termId, exec), (row) => row.personId)) {
+    map.set(personId, new Set(rows.map((row) => row.occasionId)));
   }
   return map;
 }
 
-/**
- * Los hechos de las personas del término (todas, o solo `personIds`): pertenencias con condición,
- * check-ins aprobados, grupos, puntajes, créditos y requisito de asambleas.
- */
-export async function loadPeopleFacts(
-  facts: TermFacts,
-  personIds?: string[],
-  db: Executor = getDb(),
-): Promise<PersonFacts[]> {
-  const termId = facts.term.id;
-  const roster = groupRoster(await listTermRoster(termId, personIds, db));
-  const ids = [...roster.keys()];
-  if (ids.length === 0) {
-    return [];
-  }
-  const attended = await occasionsByPerson(
-    termId,
-    personIds,
-    db,
-    listApprovedCheckInsForPersonInTerm,
-    listApprovedCheckInsForTerm,
-  );
-  // Ocasiones con excusa aceptada (ADR-060 regla 5): no cuentan como falta.
-  const excused = await occasionsByPerson(
-    termId,
-    personIds,
-    db,
-    listExcusedCheckInsForPersonInTerm,
-    listExcusedCheckInsForTerm,
-  );
-  // Sanciones vivas al cerrar el término (ADR-060 regla 6).
-  const warned = await listExpulsionWarnings(facts.term.endsOn, ids, db);
+async function loadOwnRecords(termId: string, ids: string[], db: Executor) {
   const memberships = await db
     .select({
       personId: workGroupMembership.personId,
@@ -259,7 +226,7 @@ export async function loadPeopleFacts(
     })
     .from(manualCredit)
     .where(and(eq(manualCredit.termId, termId), inArray(manualCredit.personId, ids)));
-  const bonusRows = await db
+  const bonuses = await db
     .select({
       personId: permanenceBonus.personId,
       id: permanenceBonus.id,
@@ -271,20 +238,48 @@ export async function loadPeopleFacts(
     .innerJoin(permanenceBonusAllocation, eq(permanenceBonusAllocation.bonusId, permanenceBonus.id))
     .where(and(eq(permanenceBonus.termId, termId), inArray(permanenceBonus.personId, ids)))
     .orderBy(asc(permanenceBonus.createdAt), asc(permanenceBonus.id));
-  const bonuses = new Map<string, PersonFacts["bonuses"]>();
-  for (const { personId, ...bonus } of bonusRows) {
-    const list = bonuses.get(personId) ?? [];
-    list.push(bonus);
-    bonuses.set(personId, list);
+  return {
+    groupMembershipsOf: ownRows(memberships),
+    leaderScoresOf: ownRows(scores),
+    creditsOf: ownRows(credits),
+    bonusesOf: ownRows(bonuses),
+  };
+}
+
+/** Todas las personas del término, o solo `personIds`. */
+export async function loadPeopleFacts(
+  facts: TermFacts,
+  personIds?: string[],
+  db: Executor = getDb(),
+): Promise<PersonFacts[]> {
+  const termId = facts.term.id;
+  const roster = groupBy(await listTermRoster(termId, personIds, db), (row) => row.personId);
+  const ids = [...roster.keys()];
+  if (ids.length === 0) {
+    return [];
   }
-  // El requisito «del término» sale de las ocasiones que ya se leyeron, con la misma función que usa
-  // `participation` para su mesa de asambleas (ADR-123 regla 13).
-  const fallback: AssemblyRequirementFact = termAssemblyRequirement(facts.term, facts.occasions);
-  // Solo los ajustes de las personas pedidas: antes se leía el cumplimiento de todos los activos de la
-  // OE para quedarse con el requisito de cada una (ADR-121 regla 3).
-  const adjustments = await assemblyAdjustmentsFor(termId, ids, db);
-  return ids.map((personId) => {
-    const rows = roster.get(personId) ?? [];
+  const attended = await occasionsByPerson(
+    termId,
+    personIds,
+    db,
+    listAttendedOccasionIdsForPersonInTerm,
+    listApprovedCheckInsForTerm,
+  );
+  // Ocasiones con excusa aceptada (ADR-060): no cuentan como falta.
+  const excused = await occasionsByPerson(
+    termId,
+    personIds,
+    db,
+    listExcusedOccasionIdsForPersonInTerm,
+    listExcusedCheckInsForTerm,
+  );
+  // Sanciones vivas al cerrar el término.
+  const warned = await listExpulsionWarnings(facts.term.endsOn, ids, db);
+  const records = await loadOwnRecords(termId, ids, db);
+  // La misma función que usa `participation` para su mesa de asambleas (ADR-123).
+  const termRequirement = termAssemblyRequirement(facts.term, facts.occasions);
+  const adjustments = await assemblyAdjustmentsFor(termId, ids, termRequirement, db);
+  return [...roster].map(([personId, rows]) => {
     const standing = personStanding(rows);
     const adjustment = standing.status === "ACTIVE" ? adjustments.get(personId) : undefined;
     return {
@@ -302,26 +297,12 @@ export async function loadPeopleFacts(
       attended: attended.get(personId) ?? new Set(),
       excused: excused.get(personId) ?? new Set(),
       expulsionWarning: warned.has(personId),
-      groupMemberships: memberships
-        .filter((item) => item.personId === personId)
-        .map(({ personId: _p, ...rest }) => rest),
-      leaderScores: scores
-        .filter((item) => item.personId === personId)
-        .map(({ personId: _p, ...rest }) => rest),
-      credits: credits
-        .filter((item) => item.personId === personId)
-        .map(({ personId: _p, ...rest }) => rest),
-      bonuses: bonuses.get(personId) ?? [],
-      // El ajuste es del miembro activo. Quien no lo está llega con el requisito del término aunque
-      // tenga un ajuste: así lo entregaba la lectura de toda la OE, que solo traía activos.
-      assemblyRequirement: adjustment
-        ? {
-            ...adjustment,
-            requiredRunoffs: adjustment.requiresRunoff
-              ? Math.max(1, fallback.requiredRunoffs ?? 0)
-              : 0,
-          }
-        : fallback,
+      groupMemberships: records.groupMembershipsOf(personId),
+      leaderScores: records.leaderScoresOf(personId),
+      credits: records.creditsOf(personId),
+      bonuses: records.bonusesOf(personId),
+      // El ajuste es del miembro activo: quien no lo está llega con el requisito del término.
+      assemblyRequirement: adjustment ?? termRequirement,
     };
   });
 }

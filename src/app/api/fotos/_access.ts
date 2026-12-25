@@ -1,5 +1,5 @@
 import { getActor } from "@/modules/identity";
-import { hasLiveConsent } from "@/modules/people";
+import { hasLiveConsent, SIGN_IN_STATUSES } from "@/modules/people";
 
 export const GALLERY_PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -14,7 +14,7 @@ export async function galleryAccessDenied(): Promise<Response | null> {
   const actor = await getActor();
   if (!actor) return new Response(null, { status: 401, headers: GALLERY_PRIVATE_HEADERS });
   if (
-    !["ACTIVE", "HONORARY", "ON_LEAVE"].includes(actor.membershipStatus) ||
+    !SIGN_IN_STATUSES.includes(actor.membershipStatus) ||
     !(await hasLiveConsent(actor.personId, "MEMBERSHIP"))
   ) {
     return new Response(null, { status: 403, headers: GALLERY_PRIVATE_HEADERS });

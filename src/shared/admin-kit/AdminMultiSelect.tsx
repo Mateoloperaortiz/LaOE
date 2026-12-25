@@ -3,12 +3,10 @@
 import { useId, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
-import { type FieldDefinition, MULTI_SEPARATOR } from "./types";
+import { resourceInputClass } from "./AdminFields";
+import { type FieldDefinition, MULTI_SEPARATOR, selectedValues } from "./types";
 
-const inputClass =
-  "admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo aria-[invalid=true]:border-oe-orange disabled:opacity-60";
-
-type FieldProps = {
+export type FieldProps = {
   field: FieldDefinition;
   value: string;
   error: string | undefined;
@@ -16,24 +14,33 @@ type FieldProps = {
   onChange(value: string): void;
 };
 
+const normalize = (text: string) => stripAccents(text).toLocaleLowerCase("es");
+
+export function describedBy(id: string, help: string | undefined, error: string | undefined) {
+  return [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+}
+
 export function ResourceMultiSelect({ field, value, error, editing, onChange }: FieldProps) {
   const id = useId();
   const [query, setQuery] = useState("");
-  const selected = value ? value.split(MULTI_SEPARATOR) : [];
+  const selected = selectedValues(value);
   const locked = editing && (field.lockedOnEdit ?? false);
   const options = field.options ?? [];
-  const normalize = (text: string) => stripAccents(text).toLocaleLowerCase("es");
-  const matches = (label: string) => normalize(label).includes(normalize(query.trim()));
+  const wanted = normalize(query.trim());
+  const matches = (label: string) => normalize(label).includes(wanted);
+  const toggle = (item: string, checked: boolean) =>
+    onChange(
+      (checked ? [...selected, item] : selected.filter((other) => other !== item)).join(
+        MULTI_SEPARATOR,
+      ),
+    );
   return (
     <fieldset
       id={id}
       tabIndex={-1}
       aria-invalid={error ? true : undefined}
-      aria-describedby={
-        [field.help ? `${id}-help` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") ||
-        undefined
-      }
-      className="admin-field flex min-w-0 flex-col gap-2 rounded-xl border border-borde p-3"
+      aria-describedby={describedBy(id, field.help, error)}
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-borde p-3"
     >
       <legend className="px-1 text-sm font-semibold">
         {field.label}
@@ -51,7 +58,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
           onChange={(event) => setQuery(event.target.value)}
           aria-label={`${t("T-1428")} · ${field.label}`}
           placeholder={t("T-1428")}
-          className={inputClass}
+          className={resourceInputClass}
         />
       ) : null}
       <p className="text-xs text-tinta-suave" aria-live="polite">
@@ -72,14 +79,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
               value={option.value}
               checked={selected.includes(option.value)}
               disabled={locked}
-              onChange={(event) =>
-                onChange(
-                  (event.target.checked
-                    ? [...selected, option.value]
-                    : selected.filter((item) => item !== option.value)
-                  ).join(MULTI_SEPARATOR),
-                )
-              }
+              onChange={(event) => toggle(option.value, event.target.checked)}
               className="size-5 shrink-0 accent-oe-navy"
             />
             <span>{option.label}</span>

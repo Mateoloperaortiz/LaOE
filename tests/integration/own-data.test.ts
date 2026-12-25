@@ -1,12 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand } from "@/db/tx";
-import { drainOutbox } from "../helpers/outbox";
-import "@/modules/crm/jobs";
 import { listInteractions } from "@/modules/crm/domain/interactions";
 import { task } from "@/modules/crm/schema";
-import { recordConsent } from "@/modules/people/domain/consents";
+import { recordConsentAs } from "@/modules/people";
 import {
   listDirectory,
   listInternalCommittees,
@@ -31,9 +29,8 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { truncateAll } from "./db";
-
-const db = () => getDb();
+import { drainOutbox } from "../helpers/outbox";
+import { db, truncateAll } from "./db";
 
 describe("datos propios desde Ajustes", () => {
   beforeEach(truncateAll);
@@ -42,7 +39,11 @@ describe("datos propios desde Ajustes", () => {
   it("edita el celular y el correo personal, audita y deja huella en la línea de tiempo", async () => {
     const me = await seedMember("yo@eafit.edu.co", { firstName: "Yo", lastName: "Misma" });
     await runCommand({ personId: me, ip: null }, (ctx) =>
-      updateOwnContact(ctx, me, { phone: "300 123 4567", personalEmail: "Yo@Gmail.com" }),
+      updateOwnContact(ctx, me, {
+        phone: "300 123 4567",
+        personalEmail: "Yo@Gmail.com",
+        cardUid: "00 11 22 33",
+      }),
     );
     const [row] = await db().select().from(person).where(eq(person.id, me));
     expect(row).toMatchObject({ phone: "+573001234567", personalEmail: "yo@gmail.com" });
@@ -53,7 +54,7 @@ describe("datos propios desde Ajustes", () => {
     expect(timeline.length).toBeGreaterThanOrEqual(1);
     await expect(
       runCommand({ personId: me, ip: null }, (ctx) =>
-        updateOwnContact(ctx, me, { phone: "12", personalEmail: "" }),
+        updateOwnContact(ctx, me, { phone: "12", personalEmail: "", cardUid: "00 11 22 33" }),
       ),
     ).rejects.toThrow(DomainError);
   });
@@ -130,9 +131,7 @@ describe("directorio y comités internos", () => {
     await seedCommitteeMembership(bruno, pixel, termId);
     await db().update(person).set({ photoAssetId: "foto-ana" }).where(eq(person.id, ana));
     await db().update(person).set({ photoAssetId: "foto-bruno" }).where(eq(person.id, bruno));
-    await runCommand({ personId: ana, ip: null }, (ctx) =>
-      recordConsent(ctx, ana, { purpose: "DIRECTORY_PHOTO", source: "SELF" }),
-    );
+    await recordConsentAs({ personId: ana, ip: null }, ana, "DIRECTORY_PHOTO", "SELF");
 
     const all = await listDirectory({ q: "", committeeId: null, page: 1, pageSize: 10 });
     expect(all.total).toBe(2);

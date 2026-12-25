@@ -2,9 +2,9 @@ import { getEnv } from "@/env";
 import { APP_SCREEN, internalPath } from "@/shared/lib/internal-path";
 import { single, withQuery } from "./search";
 
-// Descargas que piden sesión o paso de seguridad (ADR-113, regla 10). El ingreso nunca vuelve a una
-// ruta de API (`safeNextPath`), así que una ruta de descarga no se nombra a sí misma como destino:
-// nombra la pantalla que la origina, con una marca para que esa pantalla avise que hay que repetirla.
+// Descargas que piden sesión o paso de seguridad (ADR-113). El ingreso nunca vuelve a una ruta de
+// API (`safeNextPath`), así que una ruta de descarga no se nombra a sí misma como destino: nombra
+// la pantalla que la origina, con una marca para que esa pantalla avise que hay que repetirla.
 
 /** Parámetro con el que un enlace de descarga nombra la pantalla donde está. */
 export const DOWNLOAD_SCREEN_PARAM = "pantalla";
@@ -15,9 +15,9 @@ export function downloadHref(route: string, screen: string): string {
 }
 
 /**
- * La pantalla que nombra el enlace, solo si es una pantalla de la aplicación (`internalPath`, ADR-114
- * regla 1) y la ruta la reconoce como una de las que la originan; cualquier otro valor se descarta y
- * vale `fallback`.
+ * La pantalla que nombra el enlace, solo si es una pantalla de la aplicación (`internalPath`,
+ * ADR-114) y la ruta la reconoce como una de las que la originan; cualquier otro valor se descarta
+ * y vale `fallback`.
  */
 export function namedScreen(params: URLSearchParams, recognized: RegExp, fallback: string): string {
   const named = internalPath(params.get(DOWNLOAD_SCREEN_PARAM), APP_SCREEN);

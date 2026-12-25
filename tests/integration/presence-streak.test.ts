@@ -1,11 +1,10 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { closeDb } from "@/db/client";
+import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
   cancelOccasionAs,
-  closeTermPointsAs,
   decideCheckInAs,
   decideManyAs,
   excuseCheckIn,
@@ -15,13 +14,13 @@ import {
   listPresenceHistoryFor,
   loadGamificationSettings,
 } from "@/modules/participation";
-import { lockParticipationBatch } from "@/modules/participation/domain/batch-lock";
+import { lockParticipationBatch, lockPersonRewards } from "@/modules/participation/domain/locks";
 import { reconcilePresenceBonuses } from "@/modules/participation/domain/presence-streak";
 import { checkIn, pointEntry, presenceBonus } from "@/modules/participation/schema";
 import { changeMembershipStatus, endMembership } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import { requireConfig } from "@/modules/system";
 import { closeTermPoints, lockOpenTermPoints } from "@/modules/terms";
+import { t } from "@/shared/copy";
 import {
   seedCheckIn,
   seedConfig,
@@ -35,26 +34,28 @@ import {
   backendPid,
   deferred,
   firstThenSecond,
+  holdPerson,
   holdTransaction,
+  launch,
   outcome,
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { closeTermPointsAs } from "../helpers/points-closing";
+import { db, truncateAll } from "./db";
 
-const db = () => getDb();
 const at = (day: string) => new Date(`${day}T17:00:00Z`);
 const NOW = at("2026-09-30");
 
-async function setup(launch = "2026-09-01") {
+async function setup(launchDay = "2026-09-01") {
   const personId = await seedVeteran("presencia@example.test");
   await seedMembershipEvent(personId, { from: null, to: "ACTIVE", at: at("2026-07-01") });
   const termId = await seedTerm();
-  await seedConfig("gamification.launch", { at: at(launch).toISOString() });
+  await seedConfig("gamification.launch", { at: at(launchDay).toISOString() });
   return { personId, termId, actor: { personId, ip: null } };
 }
 
-async function activity(termId: string, day: string, points = 0) {
+function activity(termId: string, day: string, points = 0) {
   return seedOccasion(termId, {
     startsAt: at(day),
     openedAt: at("2026-08-01"),
@@ -63,11 +64,84 @@ async function activity(termId: string, day: string, points = 0) {
   });
 }
 
-async function attend(personId: string, occasionId: string) {
+function attend(personId: string, occasionId: string) {
   return hostCheckInAs(
     { personId, ip: null },
     { personId, personName: "Persona Sintética", occasionId, source: "ADMIN" },
   );
+}
+
+async function approveExcuse(personId: string, occasionId: string, reason: string): Promise<void> {
+  const settings = await loadGamificationSettings();
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    excuseCheckIn(ctx, { occasionId, personId, reason }, { settings }),
+  );
+}
+
+/** Deja el reloj en `NOW`. */
+async function leaveForAWeek(personId: string): Promise<void> {
+  vi.setSystemTime(at("2026-09-14"));
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    changeMembershipStatus(ctx, personId, {
+      to: "ON_LEAVE",
+      reason: "Licencia sintética",
+      leaveUntil: "2026-10-01",
+    }),
+  );
+  vi.setSystemTime(at("2026-09-21"));
+  await runCommand(SYSTEM_ACTOR, (ctx) =>
+    changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
+  );
+  vi.setSystemTime(NOW);
+}
+
+/**
+ * Un barrido de bonos detenido entre dos personas mientras llega `cancel`: sigue con `rest` recién
+ * cuando la cancelación hace cola detrás de él.
+ */
+async function cancelDuringSweep(
+  start: (ctx: CommandContext) => Promise<unknown>,
+  cancel: () => Promise<unknown>,
+  rest: (ctx: CommandContext) => Promise<unknown>,
+) {
+  const ready = deferred<number>();
+  const resume = deferred<void>();
+  const sweep = runCommand(SYSTEM_ACTOR, async (ctx) => {
+    await start(ctx);
+    ready.resolve(await backendPid(ctx.tx));
+    await resume.promise;
+    await rest(ctx);
+  });
+  void sweep.catch(ready.reject);
+  const pid = await ready.promise;
+  const running = [sweep, launch(cancel())];
+  try {
+    await expect.poll(() => waitingOn(pid)).toBe(1);
+  } finally {
+    resume.resolve();
+    await Promise.allSettled(running);
+  }
+  return Promise.allSettled(running);
+}
+
+/**
+ * Un comando de la persona contra el cierre, con el orden fijo. El primero se detiene en algo que toma
+ * después del término: el comando, en la fila de la persona, que el cierre no necesita; el cierre, en
+ * los premios de ella.
+ */
+async function raceClosing(
+  personId: string,
+  closingFirst: boolean,
+  command: () => Promise<unknown>,
+  closing: () => Promise<unknown>,
+) {
+  return closingFirst
+    ? firstThenSecond(
+        await holdTransaction((tx) => lockPersonRewards(tx, personId)),
+        closing,
+        command,
+      )
+    : firstThenSecond(await holdPerson(personId), command, closing);
 }
 
 beforeEach(async () => {
@@ -115,9 +189,7 @@ describe("bonos por constancia presencial", () => {
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     const one = await activity(termId, "2026-09-15");
     const two = await activity(termId, "2026-09-16");
-    const held = await holdTransaction((tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`),
-    );
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, personId));
     const attended = await firstThenSecond(
       held,
       () => attend(personId, one.id),
@@ -147,29 +219,14 @@ describe("bonos por constancia presencial", () => {
     await attend(firstId, first.id);
     await attend(lastId, cancelled.id);
     if (!launched) await seedConfig("gamification.launch", { at: null });
-    const ready = deferred<number>();
-    const resume = deferred<void>();
     // El mismo barrido A → B del job, retenido después de A para fijar el cruce real.
-    const reconciliation = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await reconcilePresenceBonuses(ctx, firstId, termId);
-      ready.resolve(await backendPid(ctx.tx));
-      await resume.promise;
-      await reconcilePresenceBonuses(ctx, lastId, termId);
-    });
-    void reconciliation.catch(ready.reject);
-    const pid = await ready.promise;
-    const cancellation = cancelOccasionAs(actor, cancelled.id, "Cancelación sintética");
-    void cancellation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(pid)).toBe(1);
-      resume.resolve();
-      const results = await Promise.allSettled([reconciliation, cancellation]);
-      expect(results.map(outcome)).toEqual(["ok", "ok"]);
-      expect(await balanceFor(lastId, termId)).toBe(0);
-    } finally {
-      resume.resolve();
-      await Promise.allSettled([reconciliation, cancellation]);
-    }
+    const results = await cancelDuringSweep(
+      (ctx) => reconcilePresenceBonuses(ctx, firstId, termId),
+      () => cancelOccasionAs(actor, cancelled.id, "Cancelación sintética"),
+      (ctx) => reconcilePresenceBonuses(ctx, lastId, termId),
+    );
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(await balanceFor(lastId, termId)).toBe(0);
   });
 
   it("dos lotes de aprobaciones con personas en orden opuesto no invierten sus candados de rewards", async () => {
@@ -187,9 +244,7 @@ describe("bonos por constancia presencial", () => {
       await seedCheckIn(second.id, firstId, "PENDING", { id: "presence-batch-2-a" }),
       await seedCheckIn(second.id, lastId, "PENDING", { id: "presence-batch-2-b" }),
     ];
-    const held = await holdTransaction((tx) =>
-      tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${lastId}`}, 0))`),
-    );
+    const held = await holdTransaction((tx) => lockPersonRewards(tx, lastId));
     const results = await firstThenSecond(
       held,
       () => decideManyAs(actor, first.id, firstRows, "APPROVE"),
@@ -213,31 +268,18 @@ describe("bonos por constancia presencial", () => {
     await seedCheckIn(next.id, firstId);
     await seedCheckIn(next.id, lastId);
     vi.setSystemTime(at("2027-01-20"));
-    const ready = deferred<number>();
-    const resume = deferred<void>();
-    const reconciliation = runCommand(SYSTEM_ACTOR, async (ctx) => {
-      // El protocolo de entrada del barrido real, retenido entre A y B para fijar la intercalación.
-      await lockParticipationBatch(ctx.tx);
-      await lockOpenTermPoints(ctx.tx, nextTermId, "exclusive");
-      await reconcilePresenceBonuses(ctx, firstId, nextTermId);
-      ready.resolve(await backendPid(ctx.tx));
-      await resume.promise;
-      await reconcilePresenceBonuses(ctx, lastId, nextTermId);
-    });
-    void reconciliation.catch(ready.reject);
-    const pid = await ready.promise;
-    const cancellation = cancelOccasionAs(actor, cancelled.id, "Cancelación del semestre anterior");
-    void cancellation.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(pid)).toBe(1);
-      resume.resolve();
-      const results = await Promise.allSettled([reconciliation, cancellation]);
-      expect(results.map(outcome)).toEqual(["ok", "ok"]);
-      expect(await balanceFor(lastId, termId)).toBe(0);
-    } finally {
-      resume.resolve();
-      await Promise.allSettled([reconciliation, cancellation]);
-    }
+    const results = await cancelDuringSweep(
+      async (ctx) => {
+        // El protocolo de entrada del barrido real, retenido entre A y B para fijar la intercalación.
+        await lockParticipationBatch(ctx.tx);
+        await lockOpenTermPoints(ctx.tx, nextTermId, "exclusive");
+        await reconcilePresenceBonuses(ctx, firstId, nextTermId);
+      },
+      () => cancelOccasionAs(actor, cancelled.id, "Cancelación del semestre anterior"),
+      (ctx) => reconcilePresenceBonuses(ctx, lastId, nextTermId),
+    );
+    expect(results.map(outcome)).toEqual(["ok", "ok"]);
+    expect(await balanceFor(lastId, termId)).toBe(0);
   });
 
   it("anular una asistencia corrige las semanas posteriores con reversiones y una asistencia alternativa las repone", async () => {
@@ -300,19 +342,7 @@ describe("bonos por constancia presencial", () => {
     const { personId, termId } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     await activity(termId, "2026-09-15");
-    vi.setSystemTime(at("2026-09-14"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, {
-        to: "ON_LEAVE",
-        reason: "Licencia sintética",
-        leaveUntil: "2026-10-01",
-      }),
-    );
-    vi.setSystemTime(at("2026-09-21"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
-    );
-    vi.setSystemTime(NOW);
+    await leaveForAWeek(personId);
     await attend(personId, (await activity(termId, "2026-09-22")).id);
     expect((await getPresenceStreak(personId, termId)).currentStreak).toBe(2);
     expect(await balanceFor(personId, termId)).toBe(2);
@@ -321,19 +351,7 @@ describe("bonos por constancia presencial", () => {
   it("una asistencia aprobada después del regreso conserva sus GH base y pausa la constancia si ocurrió en licencia", async () => {
     const { personId, termId } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
-    vi.setSystemTime(at("2026-09-14"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, {
-        to: "ON_LEAVE",
-        reason: "Licencia sintética",
-        leaveUntil: "2026-10-01",
-      }),
-    );
-    vi.setSystemTime(at("2026-09-21"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      changeMembershipStatus(ctx, personId, { to: "ACTIVE", reason: "Regreso sintético" }),
-    );
-    vi.setSystemTime(NOW);
+    await leaveForAWeek(personId);
     await attend(personId, (await activity(termId, "2026-09-15", 10)).id);
     expect(await balanceFor(personId, termId)).toBe(10);
     expect(
@@ -376,14 +394,7 @@ describe("bonos por constancia presencial", () => {
     const missed = await activity(termId, "2026-09-15");
     await attend(personId, (await activity(termId, "2026-09-22")).id);
     expect(await balanceFor(personId, termId)).toBe(0);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética aprobada" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética aprobada");
     await drainOutbox();
     expect(await balanceFor(personId, termId)).toBe(2);
   });
@@ -396,14 +407,7 @@ describe("bonos por constancia presencial", () => {
     await closeTermPointsAs(actor, termId);
     const entries = await db().select().from(pointEntry);
     const standing = await getTermStanding(termId);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética tardía" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética tardía");
     await drainOutbox();
     expect(await db().select().from(pointEntry)).toEqual(entries);
     expect(await getTermStanding(termId)).toEqual(standing);
@@ -422,14 +426,7 @@ describe("bonos por constancia presencial", () => {
     const entries = await db().select().from(pointEntry);
     const standing = await getTermStanding(termId);
     vi.setSystemTime(NOW);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética posterior al cierre" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética posterior al cierre");
     await drainOutbox();
     expect(
       (await db().select().from(checkIn).where(eq(checkIn.occasionId, missed.id)))[0]?.status,
@@ -462,17 +459,7 @@ describe("bonos por constancia presencial", () => {
         ),
       );
     const closing = () => closeTermPointsAs(actor, termId);
-    const held = await holdTransaction((tx) =>
-      first === "excusa"
-        ? tx.select().from(person).where(eq(person.id, personId)).for("update")
-        : tx.execute(
-            sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-          ),
-    );
-    const results =
-      first === "excusa"
-        ? await firstThenSecond(held, excuse, closing)
-        : await firstThenSecond(held, closing, excuse);
+    const results = await raceClosing(personId, first === "cierre", excuse, closing);
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     await drainOutbox();
     expect(await balanceFor(personId, termId)).toBe(expected);
@@ -508,14 +495,7 @@ describe("bonos por constancia presencial", () => {
       weeks: [],
     });
     const standing = await getTermStanding(termId);
-    const settings = await loadGamificationSettings();
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      excuseCheckIn(
-        ctx,
-        { occasionId: missed.id, personId, reason: "Excusa sintética de cierre histórico" },
-        { settings },
-      ),
-    );
+    await approveExcuse(personId, missed.id, "Excusa sintética de cierre histórico");
     await drainOutbox();
     expect(await getPresenceStreak(personId, termId)).toEqual(recognition);
     expect(await getTermStanding(termId)).toEqual(standing);
@@ -559,23 +539,32 @@ describe("bonos por constancia presencial", () => {
     ]);
   });
 
-  it("una asistencia que compite con el cierre queda completa en el snapshot o no escribe nada", async () => {
+  it.each([
+    { first: "la asistencia", outcomes: ["ok", "ok"], expected: 2, written: 1 },
+    { first: "el cierre", outcomes: ["ok", t("T-629")], expected: 0, written: 0 },
+  ])("una asistencia que compite con el cierre queda completa en el snapshot o no escribe nada: primero $first", async ({
+    first,
+    outcomes,
+    expected,
+    written,
+  }) => {
     const { personId, termId, actor } = await setup();
     await attend(personId, (await activity(termId, "2026-09-08")).id);
     const second = await activity(termId, "2026-09-15");
-    const [attendance, closing] = await Promise.allSettled([
-      attend(personId, second.id),
-      closeTermPointsAs(actor, termId),
-    ]);
-    expect(closing.status).toBe("fulfilled");
-    const expected = attendance.status === "fulfilled" ? 2 : 0;
+    const attendance = () => attend(personId, second.id);
+    const closing = () => closeTermPointsAs(actor, termId);
+    const results = await raceClosing(personId, first === "el cierre", attendance, closing);
+    expect(results.map(outcome)).toEqual(outcomes);
+    expect(await db().select().from(checkIn).where(eq(checkIn.occasionId, second.id))).toHaveLength(
+      written,
+    );
     expect((await getTermStanding(termId))?.stats.pointsAwarded).toBe(expected);
     expect(await balanceFor(personId, termId)).toBe(expected);
     const bonuses = await db()
       .select()
       .from(presenceBonus)
       .where(eq(presenceBonus.personId, personId));
-    expect(bonuses).toHaveLength(expected > 0 ? 1 : 0);
+    expect(bonuses).toHaveLength(written);
   });
 
   it("los cortes nuevos y el lanzamiento son configuración de migración", async () => {

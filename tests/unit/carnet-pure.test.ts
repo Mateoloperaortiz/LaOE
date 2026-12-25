@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARNET_TOKEN,
   createWalletCarnetToken,
   signCarnet,
   verifyCarnet,
+  WALLET_CARNET_TOKEN,
 } from "@/modules/identity/domain/carnet-pure";
 
 const secret = "s".repeat(32);
@@ -15,7 +15,7 @@ describe("token del carnet", () => {
     const tokens = Array.from({ length: 20 }, createWalletCarnetToken);
     expect(new Set(tokens).size).toBe(tokens.length);
     for (const token of tokens) {
-      expect(CARNET_TOKEN.test(token)).toBe(true);
+      expect(WALLET_CARNET_TOKEN.test(token)).toBe(true);
       expect(token).toHaveLength(36);
       expect(Buffer.from(token.slice(4), "base64url")).toHaveLength(24);
     }
@@ -29,7 +29,7 @@ describe("token del carnet", () => {
       `oe2.${"a".repeat(32)}\n`,
       `oe2.${"a".repeat(31)}+`,
     ]) {
-      expect(CARNET_TOKEN.test(token)).toBe(false);
+      expect(WALLET_CARNET_TOKEN.test(token)).toBe(false);
     }
   });
 
@@ -45,8 +45,7 @@ describe("token del carnet", () => {
 
   it("vence a las 24 horas", () => {
     const signed = signCarnet(personId, { secret, now });
-    const expired = new Date(signed.expiresAt.getTime());
-    expect(verifyCarnet(signed.token, { secret, now: expired })).toEqual({
+    expect(verifyCarnet(signed.token, { secret, now: signed.expiresAt })).toEqual({
       ok: false,
       reason: "EXPIRED",
     });

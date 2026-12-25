@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  cleanTeamName,
-  parseScheduleSheet,
-  teamKey,
-} from "@/modules/competition/domain/schedule-import-pure";
+import { parseScheduleSheet } from "@/modules/competition/domain/schedule-import-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
+import { cleanCell, teamKey } from "@/modules/competition/domain/sheet-pure";
 
 // La hoja de rotaciones de la OE (ADR-094): una fila por equipo y rotación con Equipo, Rotación,
 // Base y Rival. Los nombres son sintéticos.
@@ -12,11 +9,8 @@ import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 const name = (seed: number) => `Equipo de prueba ${seed}`;
 
 /** Una jornada completa como la entrega la OE: agrupada por equipo, con las dos filas de cada cruce. */
-function sheetOf(
-  separator = "\t",
-  options: { header?: boolean; basePrefix?: boolean; rotations?: number } = {},
-) {
-  const rounds = dayOneRounds(15, options.rotations ?? 15);
+function sheetOf(separator = "\t", { header = true, basePrefix = false } = {}) {
+  const rounds = dayOneRounds(15);
   const rows: { team: number; rotation: number; base: number; rival: number }[] = [];
   for (const [index, round] of rounds.entries()) {
     for (const { base, a, b } of round) {
@@ -29,13 +23,11 @@ function sheetOf(
     [
       name(row.team),
       row.rotation,
-      options.basePrefix ? `Base ${row.base}` : row.base,
+      basePrefix ? `Base ${row.base}` : row.base,
       name(row.rival),
     ].join(separator),
   );
-  return [...(options.header === false ? [] : ["Equipo\tRotacion\tBase\tRival"]), ...lines].join(
-    "\r\n",
-  );
+  return [...(header ? ["Equipo\tRotacion\tBase\tRival"] : []), ...lines].join("\r\n");
 }
 
 describe("lector de la hoja de rotaciones", () => {
@@ -89,7 +81,7 @@ describe("lector de la hoja de rotaciones", () => {
 
   it("compara los nombres sin mayúsculas, tildes ni espacios de más", () => {
     expect(teamKey("  Los  Héroes de TROYA ")).toBe("los heroes de troya");
-    expect(cleanTeamName('"Guardianes  Arcadia"')).toBe("Guardianes Arcadia");
+    expect(cleanCell('"Guardianes  Arcadia"')).toBe("Guardianes Arcadia");
     const { sheet, problems } = parseScheduleSheet(
       ["Sátiros\t1\t1\tNinfas", "ninfas \t1\t1\tsatiros"].join("\n"),
     );

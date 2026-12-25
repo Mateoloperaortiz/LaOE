@@ -9,10 +9,6 @@ import {
 } from "@/modules/participation/components/scan-loop";
 import { t } from "@/shared/copy";
 
-// El lector del carnet (ADR-118 regla 19): el sondeo con temporizadores falsos y el envío de una lectura.
-// Y lo que decide con una foto y con un segundo toque a «Escanear» (ADR-120 regla 15). Abajo, la cámara:
-// la secuencia de arranque que vivía en el componente (ADR-127 regla 5).
-
 const FAILED = t("T-3251");
 const NO_CODE = t("T-617");
 const UNREADABLE = t("T-3256");
@@ -24,9 +20,8 @@ async function broken(): Promise<string | null> {
 }
 
 /**
- * La cámara del lector con el cableado del componente: `open` pide un flujo de video y lo deja en la
- * referencia, pisando el que hubiera, y `stop` detiene solo el de la referencia. `live` cuenta los flujos
- * que siguen encendidos, también los que ya nadie puede detener.
+ * Como en el componente, `open` pisa el flujo que hubiera y `stop` detiene solo el de la
+ * referencia. `live` cuenta los que siguen encendidos, también los que ya nadie puede detener.
  */
 function fakeCamera() {
   const opened: { live: boolean }[] = [];
@@ -46,7 +41,6 @@ function fakeCamera() {
   };
 }
 
-/** Un detector que tarda `ms` en responder y siempre ve el mismo carnet. */
 function slowDetector(ms: number, token: string | null = "carnet-de-ana") {
   return vi.fn(() => new Promise<string | null>((resolve) => setTimeout(() => resolve(token), ms)));
 }
@@ -333,8 +327,7 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("un permiso que se niega después de detener el lector pinta igual el error de la cámara", async () => {
-    // Conducta de hoy, conservada: qué ve quien sube una foto y después niega el permiso espera la
-    // decisión abierta 76 (DT-254, inciso f).
+    // Fija la conducta de hoy: falta decidir qué ve quien sube una foto y después niega el permiso.
     const permission = held<FakeStream>();
     const camera = createCamera<FakeStream>();
     const { steps, shown } = wiring(() => permission.promise);
@@ -348,9 +341,8 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("si el video no arranca, el arranque falla sin pintar nada y la cámara sigue encendida hasta que detienen el lector", async () => {
-    // Conducta de hoy, conservada (DT-254, inciso g): el flujo queda guardado, y lo apaga el siguiente
-    // toque a «Escanear» o salir de la pantalla. No espera una decisión: apagar el flujo y pintar el error
-    // de la cámara que ya existe es otro ticket, que invierte esta prueba.
+    // Fija la conducta de hoy, que es un defecto conocido: el flujo queda encendido hasta el siguiente
+    // toque a «Escanear» o hasta salir de la pantalla, en vez de apagarse y pintar el error de la cámara.
     const stream = fakeStream();
     const camera = createCamera<FakeStream>();
     const { steps, shown } = wiring(
@@ -370,11 +362,11 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("si el lector se detuvo mientras el navegador pedía el permiso, el flujo que llega se apaga y no arranca el sondeo: al salir de la pantalla y con una foto", async () => {
-    // Lo que detiene el lector durante la espera: la limpieza del componente y la foto, que apaga la cámara
-    // antes de responder (ADR-120 regla 15).
+    // Lo que detiene el lector durante la espera: la limpieza del componente y la foto, que apaga
+    // la cámara antes de responder.
     const interruptions = [
       async (stop: () => void) => stop(),
-      async (stop: () => void) => void (await readPhoto(broken, PHOTO, stop)),
+      (stop: () => void) => readPhoto(broken, PHOTO, stop),
     ];
     const left: { live: boolean; shown: ScanState[]; attached: number; polls: number }[] = [];
     for (const interrupt of interruptions) {
@@ -402,9 +394,8 @@ describe("cámara del lector del carnet", () => {
   });
 
   it("después de una foto que detuvo el lector, otro toque a «Escanear» con el permiso todavía pendiente no arranca nada, y cuando el permiso llega la cámara no enciende: arranca con el toque siguiente", async () => {
-    // Lo que ve el anfitrión desde el arreglo (ADR-127 regla 5): tiene que tocar «Escanear» otra vez.
-    // Antes la cámara arrancaba sola al llegar el permiso, encima de lo que la foto había dejado, que
-    // era el defecto (DT-254, inciso e).
+    // El anfitrión tiene que tocar «Escanear» otra vez: si la cámara arrancara sola al llegar el
+    // permiso, taparía lo que dejó la foto.
     const permission = held<FakeStream>();
     const first = fakeStream();
     const second = fakeStream();

@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
+import { closeDb } from "@/db/client";
 import {
   createRequestAs,
   decideExcuseForCommitteeAs,
@@ -12,10 +11,8 @@ import {
 import { interaction, request, task } from "@/modules/crm/schema";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { getSnapshot, recomputeSnapshots } from "@/modules/permanence";
-import { closeTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
-import { DomainError } from "@/shared/lib/errors";
 import {
   seedCheckIn,
   seedCommittee,
@@ -25,55 +22,53 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
+import { db, truncateAll } from "./db";
 
-// Excusa válida como solicitud (ADR-060 regla 5): plazo de tres días hábiles, una pendiente por ocasión,
-// aceptar escribe un check-in excusado que no expulsa por una obligatoria ni cuenta como falta, y la
-// dirección del comité decide solo sobre las ocasiones de su comité.
+// Excusa válida como solicitud (ADR-060): el plazo es de tres días hábiles.
 
-const db = () => getDb();
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
+function startingAt(startsAt: Date) {
+  return {
+    startsAt,
+    checkInOpensAt: new Date(startsAt.getTime() - HOUR),
+    checkInClosesAt: new Date(startsAt.getTime() + HOUR),
+  };
+}
+
 async function setup() {
+  const now = Date.now();
   const termId = await seedTerm();
   const a3 = await seedCommittee("a3", "A3");
   const pixel = await seedCommittee("pixel", "PIXEL");
   const gh = await seedMember("gh@eafit.edu.co");
   const personId = await seedMember("miembro@eafit.edu.co");
   await seedCommitteeMembership(personId, a3, termId, "MIEMBRO", {
-    joinedAt: new Date(Date.now() - 30 * DAY),
+    joinedAt: new Date(now - 30 * DAY),
   });
-  const now = new Date();
-  // Elección de junta celebrada ayer: obligatoria en un término de segundo semestre.
+  // Obligatoria en el término que la celebra.
   const election = await seedOccasion(termId, {
     title: "Elección de junta",
     kind: "ASSEMBLY",
     assemblyKind: "BOARD_ELECTION",
     points: 0,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - DAY),
-    checkInOpensAt: new Date(now.getTime() - DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - DAY + HOUR),
+    ...startingAt(new Date(now - DAY)),
   });
-  // Reunión del comité A3 hace dos días y otra dentro de una semana.
   const meeting = await seedOccasion(termId, {
     category: "COMMITTEE_MEETING",
     committeeId: a3,
     points: 0,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - 2 * DAY),
-    checkInOpensAt: new Date(now.getTime() - 2 * DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - 2 * DAY + HOUR),
+    ...startingAt(new Date(now - 2 * DAY)),
   });
-  // Una integración de hace tres semanas: fuera del plazo.
+  // Fuera del plazo de la excusa.
   const old = await seedOccasion(termId, {
     category: "INTEGRATION",
     points: 10,
     status: "CLOSED",
-    startsAt: new Date(now.getTime() - 21 * DAY),
-    checkInOpensAt: new Date(now.getTime() - 21 * DAY - HOUR),
-    checkInClosesAt: new Date(now.getTime() - 21 * DAY + HOUR),
+    ...startingAt(new Date(now - 21 * DAY)),
   });
   return { termId, a3, pixel, gh, personId, election, meeting, old, actor: { personId, ip: null } };
 }
@@ -119,19 +114,18 @@ describe("excusas válidas", () => {
   });
 
   it("la excusa de una ocasión del viernes a las 7 p. m. se recibe todavía el miércoles en la mañana", async () => {
-    // El plazo cuenta días hábiles sobre el día civil de Colombia (ADR-118 regla 12). Miércoles 14 de
-    // octubre de 2026 a las 10:00 de Colombia: contado en UTC el plazo había vencido el martes a las 19:00.
+    // El plazo cuenta días hábiles sobre el día civil de Colombia (ADR-118). Miércoles 14 de
+    // octubre de 2026 a las 10:00 de Colombia: contado en UTC el plazo había vencido el martes a
+    // las 19:00.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-14T15:00:00Z") });
     try {
       const termId = await seedTerm();
       const personId = await seedMember("viernes@eafit.edu.co");
-      const startsAt = new Date("2026-10-10T00:00:00Z"); // viernes 9 a las 19:00 de Colombia
       const friday = await seedOccasion(termId, {
         category: "INTEGRATION",
         status: "CLOSED",
-        startsAt,
-        checkInOpensAt: new Date(startsAt.getTime() - HOUR),
-        checkInClosesAt: new Date(startsAt.getTime() + HOUR),
+        // Viernes 9 a las 19:00 de Colombia.
+        ...startingAt(new Date("2026-10-10T00:00:00Z")),
       });
       const created = await createRequestAs({ personId, ip: null }, "EXCUSE", {
         occasionId: friday.id,
@@ -178,7 +172,6 @@ describe("excusas válidas", () => {
         reason: "Otra vez",
       }),
     ).rejects.toThrow(t("T-2220"));
-    // Otra ocasión sí admite su propia excusa pendiente.
     const second = await createRequestAs(f.actor, "EXCUSE", {
       occasionId: f.meeting.id,
       cause: "ACADEMIC",
@@ -197,8 +190,9 @@ describe("excusas válidas", () => {
         occasionId: f.old.id,
         cause: "WORK",
         reason: "Turno",
+        lateSubmission: true,
       }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-2223"));
   });
 
   it("aceptarla escribe un check-in excusado que no cuenta como obligatoria perdida ni como falta", async () => {
@@ -260,10 +254,10 @@ describe("excusas válidas", () => {
     const general = { personId: f.gh, ip: null };
     await expect(
       decideExcuseForCommitteeAs(general, election.id, f.a3, { decision: "APPROVED" }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-032"));
     await expect(
       decideExcuseForCommitteeAs(general, meeting.id, f.pixel, { decision: "APPROVED" }),
-    ).rejects.toBeInstanceOf(DomainError);
+    ).rejects.toThrow(t("T-032"));
     await decideExcuseForCommitteeAs(general, meeting.id, f.a3, {
       decision: "REJECTED",
       reason: "El parcial era a otra hora",
@@ -271,7 +265,5 @@ describe("excusas válidas", () => {
     const [stored] = await db().select().from(request).where(eq(request.id, meeting.id));
     expect(stored).toMatchObject({ status: "REJECTED", reason: "El parcial era a otra hora" });
     expect(await listPendingExcusesForCommittee(f.a3, f.termId)).toEqual([]);
-    // El cierre de puntos no cambia nada de lo anterior.
-    await runCommand(SYSTEM_ACTOR, (ctx) => closeTermPoints(ctx, f.termId));
   });
 });

@@ -1,17 +1,12 @@
-import { type Actor, runCommand } from "@/db/tx";
+import { requireFound } from "@/db/rows";
+import { type Actor, asCommand, type Executor, type PersonActor, runCommand } from "@/db/tx";
 import { getMembershipRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { getConfig, requireConfig } from "@/modules/system";
-import {
-  closeTermPoints,
-  findTermContaining,
-  getTerm,
-  lockOpenTermForClosing,
-} from "@/modules/terms";
+import { closeTermPoints, findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { type AdjustRequirementInput, adjustRequirement } from "./assemblies";
-import { lockParticipationBatch } from "./batch-lock";
 import { AlreadyCheckedIn, BoosterDenied } from "./check-in-transition";
 import {
   type BatchDecision,
@@ -27,20 +22,18 @@ import {
 } from "./check-ins";
 import { buildStanding, writeTermStanding } from "./closing";
 import { adjustPoints, reverseEntry } from "./ledger";
+import { lockParticipationBatch } from "./locks";
 import { loadGamificationSettings, resolveMemberContext } from "./member-context";
+import { countOpenOccasions, getOccasionByPublicId } from "./occasion-reads";
+import { createOccasionSeries, type SeriesInput } from "./occasion-series";
 import {
   cancelOccasion,
   closeOccasion,
-  countOpenOccasions,
   createOccasion,
-  createOccasionSeries,
-  getOccasionByPublicId,
   type OccasionContext,
   type OccasionInput,
-  type OccasionOpener,
   openOccasion,
   rotateSecret,
-  type SeriesInput,
   setRotatingCode,
   updateOccasion,
 } from "./occasions";
@@ -50,12 +43,8 @@ import { countPendingGamification } from "./rewards";
 // Los comandos abren su transacción aquí (ADR-012). Membresía, nombres y config se resuelven antes;
 // el guard público de terms usa ctx.tx para coordinar el cierre sin tomar otra conexión del pool.
 
-/** El término que contiene la fecha de inicio (en Bogotá) y la ventana por defecto. */
-export async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
-  const term = await findTermContaining(todayKey(startsAt));
-  if (!term) {
-    throw new DomainError(t("T-675"), "startsAt");
-  }
+async function resolveOccasionContext(startsAt: Date): Promise<OccasionContext> {
+  const term = requireFound(await findTermContaining(todayKey(startsAt)), t("T-675"), "startsAt");
   const window = await requireConfig("checkin.defaultWindow");
   return { termId: term.id, window };
 }
@@ -65,7 +54,7 @@ export async function createOccasionAs(
   input: OccasionInput,
 ): Promise<{ id: string; publicId: string }> {
   const context = await resolveOccasionContext(input.startsAt);
-  // Sin encuesta explícita, una actividad toma la encuesta por defecto de GH (ADR-038 regla 13).
+  // Sin encuesta explícita, una actividad toma la encuesta por defecto de GH (ADR-038).
   const surveyFormId =
     input.surveyFormId ??
     (input.kind === "ACTIVITY" ? await getConfig("survey.defaultFormId") : null);
@@ -83,16 +72,10 @@ export async function updateOccasionAs(
   return runCommand(actor, (ctx) => updateOccasion(ctx, id, input, context));
 }
 
-/** `opener` dice si quien abre es ADMIN: un líder abre solo la ocasión sin puntos (ADR-122 regla 2). */
-export function openOccasionAs(actor: Actor, id: string, opener: OccasionOpener): Promise<void> {
-  return runCommand(actor, (ctx) => openOccasion(ctx, id, opener));
-}
+/** `opener` dice si quien abre es ADMIN: un líder abre solo la ocasión sin puntos (ADR-122). */
+export const openOccasionAs = asCommand(openOccasion);
+export const closeOccasionAs = asCommand(closeOccasion);
 
-export function closeOccasionAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => closeOccasion(ctx, id));
-}
-
-/** Cancela la ocasión y, en la misma transacción, anula sus check-ins y revierte los créditos vivos. */
 export async function cancelOccasionAs(
   actor: Actor,
   id: string,
@@ -109,10 +92,9 @@ export async function cancelOccasionAs(
   });
 }
 
-/** Check-in propio: resuelve ocasión y membresía afuera; el cierre se valida dentro. */
 export async function checkInSelfAs(
-  actor: Actor & { personId: string },
-  input: { publicId: string; code?: string | null; boosterId?: string | null; now?: Date },
+  actor: PersonActor,
+  input: { publicId: string; code?: string | null; boosterId?: string | null },
 ): Promise<SelfCheckInResult> {
   const row = await getOccasionByPublicId(input.publicId);
   if (!row) {
@@ -132,7 +114,6 @@ export async function checkInSelfAs(
           personId: actor.personId,
           code: input.code,
           boosterId: input.boosterId,
-          now: input.now,
         },
         { membership, member, settings },
       ),
@@ -151,10 +132,13 @@ export async function checkInSelfAs(
   }
 }
 
-/** Alta por el organizador (anfitrión o admin): la autorización la decide la acción de la página. */
+/**
+ * Para el anfitrión o ADMIN; la autorización la decide quien llama (la acción o la API móvil), no
+ * este comando.
+ */
 export async function hostCheckInAs(
-  actor: Actor & { personId: string },
-  input: Omit<HostCheckInInput, "now">,
+  actor: PersonActor,
+  input: HostCheckInInput,
 ): Promise<{ checkInId: string; points: number }> {
   const membership = await getMembershipRef(input.personId);
   const settings = await loadGamificationSettings();
@@ -162,23 +146,25 @@ export async function hostCheckInAs(
     return await runCommand(actor, (ctx) => hostCheckIn(ctx, input, { membership, settings }));
   } catch (error) {
     if (error instanceof AlreadyCheckedIn) {
+      // Dos lectores pueden observar al mismo miembro antes del primer insert. Una vez
+      // resuelto el conflicto único, la nueva transacción encuentra el registro confirmado.
+      if (input.scan) {
+        return runCommand(actor, (ctx) => hostCheckIn(ctx, input, { membership, settings }));
+      }
       throw new DomainError(t("T-601", { nombre: input.personName }));
     }
     throw error;
   }
 }
 
-export async function decideCheckInAs(
-  actor: Actor & { personId: string },
-  input: Pick<DecideInput, "checkInId" | "occasionId" | "decision" | "reason" | "seenStatus">,
-): Promise<void> {
+export async function decideCheckInAs(actor: PersonActor, input: DecideInput): Promise<void> {
   const settings = await loadGamificationSettings();
   return runCommand(actor, (ctx) => decideCheckIn(ctx, input, { settings }));
 }
 
-/** `occasionId` es la ocasión desde cuya consola se decide el lote (ADR-122 regla 1). */
+/** `occasionId` es la ocasión desde cuya consola se decide el lote. */
 export async function decideManyAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   occasionId: string,
   checkInIds: string[],
   decision: BatchDecision,
@@ -190,23 +176,18 @@ export async function decideManyAs(
   );
 }
 
-export function setRotatingCodeAs(actor: Actor, id: string, enabled: boolean): Promise<void> {
-  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, enabled));
-}
+export const setRotatingCodeAs = asCommand(setRotatingCode);
+export const rotateSecretAs = asCommand(rotateSecret);
 
-export function rotateSecretAs(actor: Actor, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => rotateSecret(ctx, id));
-}
-
-export async function adjustPointsAs(
-  actor: Actor & { personId: string },
+export function adjustPointsAs(
+  actor: PersonActor,
   input: { personId: string; termId: string; points: number; reason: string },
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => adjustPoints(ctx, input));
 }
 
-export async function reverseEntryAs(
-  actor: Actor & { personId: string },
+export function reverseEntryAs(
+  actor: PersonActor,
   entryId: string,
   reason: string,
 ): Promise<{ id: string }> {
@@ -214,7 +195,7 @@ export async function reverseEntryAs(
 }
 
 export function adjustRequirementAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: AdjustRequirementInput,
 ): Promise<{ id: string }> {
   return runCommand(actor, (ctx) => adjustRequirement(ctx, input));
@@ -223,30 +204,34 @@ export function adjustRequirementAs(
 /**
  * Precarga las referencias de los tableros personales. El cierre lee los comités vigentes después
  * de esperar la barrera y conserva juntos el sello, los componentes, el standing y su evento.
+ *
+ * `assertNothingInPlay` lanza si quedan pronósticos en juego. La trae quien llama, de `predictions`:
+ * ese módulo importa a este y no al revés.
  */
 export async function closeTermPointsAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   termId: string,
+  assertNothingInPlay: (termId: string, exec: Executor) => Promise<void>,
 ): Promise<{ id: string }> {
   const [members, gamerMembers] = await Promise.all([
     listActiveMemberRefs(),
-    listActiveMemberRefs(true),
+    listActiveMemberRefs({ includeHonorary: true }),
   ]);
   return runCommand(actor, async (ctx) => {
     await lockParticipationBatch(ctx.tx);
-    await lockOpenTermForClosing(ctx.tx, termId);
+    await lockOpenTermPoints(ctx.tx, termId, "exclusive");
     const committees = await listAllCommittees(ctx.tx);
     const openOccasions = await countOpenOccasions(termId, ctx.tx);
     if (openOccasions > 0) {
       throw new DomainError(t("T-646", { n: openOccasions }));
     }
-    // ADR-067 regla 13: entregas de retos pendientes y premios reservados bloquean el cierre.
     const pending = await countPendingGamification(termId, ctx.tx);
     if (pending.pendingParticipations > 0 || pending.reservedRewards > 0) {
       throw new DomainError(
         t("T-2562", { n: pending.pendingParticipations, m: pending.reservedRewards }),
       );
     }
+    await assertNothingInPlay(termId, ctx.tx);
     const closedAt = new Date();
     await reconcileTermPresenceBonuses(ctx, termId, closedAt);
     const presenceRecognitions = await captureTermPresenceRecognitions(ctx, termId, closedAt);
@@ -259,20 +244,17 @@ export async function closeTermPointsAs(
       evaluatedAt: closedAt,
       committees,
     });
-    return writeTermStanding(ctx, termId, standing, { openOccasions });
+    return writeTermStanding(ctx, termId, standing);
   });
 }
 
 /** Serie semanal de reuniones: el término sale de la primera fecha; cada reunión nace abierta y sin puntos. */
 export async function createOccasionSeriesAs(
-  actor: Actor & { personId: string },
+  actor: PersonActor,
   input: SeriesInput,
 ): Promise<{ created: number; skipped: number; lastStartsAt: Date | null }> {
   const context = await resolveOccasionContext(input.firstStartsAt);
-  const term = await getTerm(context.termId);
-  if (!term) {
-    throw new DomainError(t("T-675"), "firstStartsAt");
-  }
+  const term = requireFound(await getTerm(context.termId), t("T-675"), "firstStartsAt");
   if (term.pointsClosedAt) {
     throw new DomainError(t("T-579"));
   }

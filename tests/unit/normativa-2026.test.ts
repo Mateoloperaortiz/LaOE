@@ -123,6 +123,7 @@ describe("continuidad y requisitos de macroeventos", () => {
       ).toBe(false);
   });
   it("reactivar exige todos los cargos y presentación en el segundo semestre del año anterior", () => {
+    const roles = macroeventRoleCodes("inventiva");
     const proposal = {
       eventId: "evento",
       year: 2028,
@@ -130,37 +131,20 @@ describe("continuidad y requisitos de macroeventos", () => {
       electionSession: "Acta de elección",
       mission: "Misión de prueba",
       workPlan: "Plan de prueba",
-      roster: macroeventRoleCodes("inventiva").map((roleCode, i) => ({
-        roleCode,
-        personId: `persona-${i}`,
-      })),
+      roster: roles.map((roleCode, i) => ({ roleCode, personId: `persona-${i}` })),
     };
-    expect(reactivationValid(macroeventRoleCodes("inventiva"), proposal, "2027-09-11")).toBe(true);
+    expect(reactivationValid(roles, proposal, "2027-09-11")).toBe(true);
     expect(
-      reactivationValid(
-        macroeventRoleCodes("inventiva"),
-        { ...proposal, roster: proposal.roster.slice(0, 2) },
-        "2027-09-11",
-      ),
+      reactivationValid(roles, { ...proposal, roster: proposal.roster.slice(0, 2) }, "2027-09-11"),
     ).toBe(false);
+    expect(reactivationValid(roles, { ...proposal, submittedOn: "2027-06-30" }, "2027-09-11")).toBe(
+      false,
+    );
+    expect(reactivationValid(roles, { ...proposal, year: 2027 }, "2027-09-11")).toBe(false);
+    expect(reactivationValid(roles, proposal, "2027-09-09")).toBe(false);
     expect(
       reactivationValid(
-        macroeventRoleCodes("inventiva"),
-        { ...proposal, submittedOn: "2027-06-30" },
-        "2027-09-11",
-      ),
-    ).toBe(false);
-    expect(
-      reactivationValid(
-        macroeventRoleCodes("inventiva"),
-        { ...proposal, year: 2027 },
-        "2027-09-11",
-      ),
-    ).toBe(false);
-    expect(reactivationValid(macroeventRoleCodes("inventiva"), proposal, "2027-09-09")).toBe(false);
-    expect(
-      reactivationValid(
-        macroeventRoleCodes("inventiva"),
+        roles,
         {
           ...proposal,
           roster: proposal.roster.map((row) => ({ ...row, personId: "misma-persona" })),

@@ -8,13 +8,12 @@ import {
 } from "@/modules/competition";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { ipFromHeaders } from "@/shared/lib/request";
 import { logUnavailable } from "../../unavailable";
-import { hubJson, hubPreflight, requestIp, sessionOf, writeAllowed } from "../shared";
+import { hubJson, hubPreflight, sessionOf, writeAllowed } from "../shared";
 
-// La apuesta del capitán desde DÍAS (ADR-096): `pick` es el número del equipo elegido. Usa el mismo
-// núcleo que el operador y devuelve el estado nuevo del hub, o el motivo en `error`. El código de
-// estado de un rechazo sale de la razón que trae el error del dominio, nunca de su texto (ADR-114
-// regla 6).
+// `pick` es el número del equipo elegido (ADR-096). El código de estado de un rechazo sale de la
+// razón que trae el error del dominio, nunca de su texto (ADR-114).
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +37,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return hubJson(request, METHODS, { error: t("T-260") }, 400);
   try {
-    await placeHubBetAs({ personId: null, ip: requestIp(request) }, session, body.data);
+    await placeHubBetAs({ personId: null, ip: ipFromHeaders(request.headers) }, session, body.data);
     const state = await getHubState(session);
     if (!state) return hubJson(request, METHODS, { error: t("T-3038") }, 401);
     return hubJson(request, METHODS, state);

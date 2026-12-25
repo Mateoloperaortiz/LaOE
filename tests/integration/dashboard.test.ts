@@ -17,8 +17,8 @@ import {
 } from "../factories";
 import { truncateAll } from "./db";
 
-// Tablero del inicio del admin (ADR-037 regla 11): lo que crm reúne para ADMIN y el conteo de
-// trabajos con error que compone la página.
+// Tablero del inicio del admin (ADR-037): lo que crm reúne para ADMIN y el conteo de trabajos con
+// error que compone la página.
 
 describe("tablero del admin", () => {
   beforeEach(truncateAll);
@@ -58,16 +58,16 @@ describe("tablero del admin", () => {
     await seedRequest(other, termId, "TRANSFER", { status: "APPROVED" });
 
     const pipe = await seedPipeline("Admisión");
-    const [recibida, entrevista, alta] = pipe.stages;
-    if (!recibida || !entrevista || !alta) throw new Error("etapas");
+    const [received, interview, admission] = pipe.stages;
+    if (!received || !interview || !admission) throw new Error("etapas");
     const a = await seedPerson("a@eafit.edu.co", { stage: "APPLICANT" });
     const b = await seedPerson("b@eafit.edu.co", { stage: "APPLICANT" });
     const c = await seedMember("c@eafit.edu.co");
-    await seedCard(pipe.id, recibida.id, { personId: a });
-    await seedCard(pipe.id, entrevista.id, { personId: b });
-    const cardC = await seedCard(pipe.id, entrevista.id, { personId: c });
+    await seedCard(pipe.id, received.id, { personId: a });
+    await seedCard(pipe.id, interview.id, { personId: b });
+    const cardC = await seedCard(pipe.id, interview.id, { personId: c });
     // La tarjeta cerrada (ganada, con membresía) no cuenta como abierta.
-    await moveCardAs(actor, cardC, alta.id);
+    await moveCardAs(actor, cardC, admission.id);
     const archived = await seedPipeline("Archivado", "CUSTOM", [{ name: "Nueva" }]);
     await getDb().update(pipeline).set({ isArchived: true }).where(eq(pipeline.id, archived.id));
 

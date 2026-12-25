@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { NOTIFICATION_MAX_RECIPIENTS, notificationRequestedSchema } from "@/domain-events/comms";
 import {
   ADDRESS_MARK,
   DEFAULT_PREFERENCES,
-  NOTIFICATION_MAX_RECIPIENTS,
   notificationExpired,
-  notificationRequestedSchema,
   shouldDeliver,
-  splitPush,
   withoutAddresses,
-} from "@/modules/comms/domain/pure";
+} from "@/modules/comms/domain/delivery-pure";
 import {
   campaignEligibility,
   markdownToMailHtml,
@@ -16,6 +14,7 @@ import {
   renderTemplate,
   sendEligibility,
 } from "@/modules/comms/domain/templates-pure";
+import { splitTitleBody } from "@/shared/copy/render";
 
 describe("withoutAddresses (ADR-114 regla 5)", () => {
   it("quita toda dirección de correo de un texto ajeno y deja lo demás", () => {
@@ -94,46 +93,31 @@ describe("notificationRequestedSchema", () => {
     });
     expect(ok.body).toBe("");
     expect(ok.recipients[1]?.url).toBe("/app/encuesta/x");
-    expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "SURVEY",
-        recipients: [],
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
-    ).toThrow();
+    const valid = {
+      kind: "SURVEY",
+      recipients: [{ personId: "a" }],
+      title: "x",
+      url: "/app",
+      dedupeKey: "k",
+    };
+    expect(() => notificationRequestedSchema.parse({ ...valid, recipients: [] })).toThrow();
     const many = Array.from({ length: NOTIFICATION_MAX_RECIPIENTS + 1 }, (_, i) => ({
       personId: `p${i}`,
     }));
     expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "REMINDER",
-        recipients: many,
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
+      notificationRequestedSchema.parse({ ...valid, kind: "REMINDER", recipients: many }),
     ).toThrow();
-    expect(() =>
-      notificationRequestedSchema.parse({
-        kind: "OTRO",
-        recipients: [{ personId: "a" }],
-        title: "x",
-        url: "/app",
-        dedupeKey: "k",
-      }),
-    ).toThrow();
+    expect(() => notificationRequestedSchema.parse({ ...valid, kind: "OTRO" })).toThrow();
   });
 });
 
-describe("splitPush", () => {
+describe("splitTitleBody", () => {
   it("separa título y cuerpo por el primer ' · ' y conserva los demás", () => {
-    expect(splitPush("Hoy: Integración · 18:00 en el Bloque 29 · abre a las 17:30")).toEqual({
+    expect(splitTitleBody("Hoy: Integración · 18:00 en el Bloque 29 · abre a las 17:30")).toEqual({
       title: "Hoy: Integración",
       body: "18:00 en el Bloque 29 · abre a las 17:30",
     });
-    expect(splitPush("Solo título")).toEqual({ title: "Solo título", body: "" });
+    expect(splitTitleBody("Solo título")).toEqual({ title: "Solo título", body: "" });
   });
 });
 
@@ -254,8 +238,16 @@ describe("elegibilidad al enviar (ADR-115 regla 7)", () => {
     });
   });
 
-  it("sin ningún correo no hay a dónde escribirle", () => {
+  it("a quien sigue en el roster sin correo institucional no se le escribe al personal", () => {
     expect(sendEligibility({ ...member, email: null })).toEqual({ ok: false, reason: "NO_EMAIL" });
+  });
+
+  it("sin ninguno de los dos correos no hay a dónde escribirle, aunque haya consentimiento", () => {
+    const left = { ...member, membershipStatus: "INACTIVE", hasCommunicationsConsent: true };
+    expect(sendEligibility({ ...left, email: null, personalEmail: null })).toEqual({
+      ok: false,
+      reason: "NO_EMAIL",
+    });
   });
 });
 

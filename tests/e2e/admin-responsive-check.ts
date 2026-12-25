@@ -1,12 +1,12 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
+import { expectNoOverflow } from "./overflow";
 
 /**
- * La administración a un ancho y tema: documentos sin desborde ni violaciones de axe, el cajón
- * de navegación en pantallas estrechas y el panel de comité con un nombre extenso. Lo comparten
- * los escenarios de anchos móviles y amplios, en archivos distintos para el reparto E2E (ADR-140).
+ * Lo comparten los escenarios de anchos móviles y amplios, en archivos distintos para el reparto
+ * E2E (ADR-140).
  */
 export async function checkAdminResponsive(
   page: Page,
@@ -18,20 +18,18 @@ export async function checkAdminResponsive(
   await page.emulateMedia({ colorScheme });
   await page.goto("/admin/documentos");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-425")[0]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await expectNoOverflow(page);
   await page.screenshot({
     path: testInfo.outputPath(`documentos-${width}-${colorScheme}.png`),
     fullPage: true,
   });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   if (width < 1024) {
     const button = page.getByRole("button", { name: t("T-1402"), exact: true });
     await button.click();
     const drawer = page.getByRole("dialog", { name: t("T-236"), exact: true });
     await expect(drawer).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await expect(button).toBeFocused();
@@ -46,10 +44,8 @@ export async function checkAdminResponsive(
   await panel
     .getByLabel(t("T-273"), { exact: true })
     .fill("Comité de prueba con un nombre extenso para revisar el ancho");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  await sinViolaciones(page);
+  await expectNoOverflow(page);
+  await expectNoViolations(page);
   await page.screenshot({
     path: testInfo.outputPath(`panel-${width}-${colorScheme}.png`),
     fullPage: true,

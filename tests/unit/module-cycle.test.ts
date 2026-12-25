@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findModuleCycle } from "../../scripts/ci/module-cycle.mjs";
 
-// El detector que `.dependency-cruiser.cjs` corre sobre `MODULE_DEPS` al cargar (ADR-110 regla 1): si
-// deja de ver un ciclo, una dependencia que lo cierra vuelve a pasar `npm run deps:check` sin aviso.
+// El detector que `.dependency-cruiser.cjs` corre sobre `MODULE_DEPS` al cargar (ADR-110): si deja
+// de ver un ciclo, una dependencia que lo cierra vuelve a pasar `npm run deps:check` sin aviso.
 describe("ciclos entre módulos de dominio", () => {
   it("encuentra un ciclo de dos módulos y lo escribe de punta a punta", () => {
     const deps = { content: [], events: ["content", "people"], people: ["events"] };

@@ -1,14 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { writtenRow } from "@/db/rows";
+import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { game2048Completed } from "@/domain-events/participation";
-import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import {
-  GAME2048_MAX_MOVES,
   GAME2048_RULES_VERSION,
   game2048Reward,
   isGame2048Moves,
@@ -19,18 +18,23 @@ import type {
   Game2048RunView,
   Game2048StartedView,
   Game2048StartResult,
-  Game2048Status,
   TodayGame2048,
 } from "../game2048-types";
 import { game2048Run } from "../schema";
 import {
+  closedAnswer,
   type DailyGameRules,
-  isEligibleToPlay,
+  gameRequestId,
+  hasCreditedRun,
   lockDailyGame,
+  lockOpenRun,
+  readToday,
   refusalToContinue,
+  runsOf,
   startDailyGame,
+  todayRunsOf,
+  visibleStatus,
 } from "./daily-game-guard";
-import { dayKeyFor, nextDayAt } from "./gamification-pure";
 import { creditGame } from "./ledger";
 
 // 2048 diario (ADR-075). El servidor nunca lee un puntaje del cliente: reparte la semilla, recibe la
@@ -38,22 +42,15 @@ import { creditGame } from "./ledger";
 // único parcial sobre `creditedAt` es lo que garantiza un solo crédito por día civil de Colombia.
 
 type RunRow = typeof game2048Run.$inferSelect;
-type MemberActor = Actor & { personId: string };
 
-const requestId = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
-const startSchema = z.object({ requestId });
+const startSchema = z.object({ requestId: gameRequestId });
 const finishSchema = z.object({
   runId: z.string().min(1).max(80),
-  moves: z
-    .string()
-    .max(GAME2048_MAX_MOVES)
-    .regex(/^[UDLR]*$/),
-  requestId,
+  moves: z.string().refine(isGame2048Moves),
+  requestId: gameRequestId,
 });
 
-/** Lo que el 2048 le declara a la guardia de la partida diaria (ADR-119 regla 7). */
 const DAILY_RULES = {
-  // Serializa por persona: el crédito del día y la partida abierta se deciden de a uno.
   lock: { key: "game2048", per: "PERSON" },
   startWhenClosed: "SAVED_FIRST",
   expiredAndClosed: "EXPIRED",
@@ -62,12 +59,10 @@ const DAILY_RULES = {
 
 /** Proyección explícita: la semilla y la lista de movimientos no salen por aquí. */
 function runView(row: RunRow, now: Date): Game2048RunView {
-  const status: Game2048Status =
-    row.status === "IN_PROGRESS" && row.day !== dayKeyFor(now) ? "EXPIRED" : row.status;
   return {
     id: row.id,
     day: row.day,
-    status,
+    status: visibleStatus(row, now),
     score: row.score,
     maxTile: row.maxTile,
     moveCount: row.moveCount,
@@ -82,46 +77,18 @@ function startedView(row: RunRow, now: Date): Game2048StartedView {
 
 /** Lectura sin crear partidas; el personId siempre lo resuelve el servidor desde la sesión. */
 export async function getTodayGame2048(personId: string): Promise<TodayGame2048> {
-  const now = new Date();
-  const day = dayKeyFor(now);
-  return getDb().transaction(
-    async (db): Promise<TodayGame2048> => {
-      const current = await findTermContaining(day, db);
-      const allowed = await isEligibleToPlay(personId, db);
-      const mine = await db
-        .select()
-        .from(game2048Run)
-        .where(eq(game2048Run.personId, personId))
-        .orderBy(desc(game2048Run.createdAt));
-      const open = mine.find((row) => row.status === "IN_PROGRESS" && row.day === day) ?? null;
-      const credited = mine.find((row) => row.day === day && row.creditedAt !== null) ?? null;
-      const best = mine
-        .filter((row) => row.termId === current?.id)
-        .reduce((top, row) => (row.score > top ? row.score : top), 0);
-      return {
-        day,
-        nextAvailableAt: nextDayAt(day),
-        termId: current?.id ?? null,
-        availability: !allowed
-          ? "NOT_ELIGIBLE"
-          : !current
-            ? "NO_TERM"
-            : current.pointsClosedAt
-              ? "TERM_CLOSED"
-              : "AVAILABLE",
-        open: open ? startedView(open, now) : null,
-        credited: credited ? runView(credited, now) : null,
-        best,
-      };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readToday(personId, async (db, { now, header }) => {
+    const { open, credited, ofTerm } = await todayRunsOf(db, game2048Run, personId, header);
+    return {
+      ...header,
+      open: open ? startedView(open, now) : null,
+      credited: credited ? runView(credited, now) : null,
+      best: ofTerm.reduce((best, row) => Math.max(best, row.score), 0),
+    };
+  });
 }
 
 async function expireRun(ctx: CommandContext, row: RunRow, now: Date): Promise<RunRow> {
-  if (row.status !== "IN_PROGRESS") {
-    return row;
-  }
   await ctx.tx
     .update(game2048Run)
     .set({ status: "EXPIRED", finishedAt: now })
@@ -137,7 +104,7 @@ async function expireRun(ctx: CommandContext, row: RunRow, now: Date): Promise<R
 
 /** Empieza una partida, o devuelve la que quedó abierta hoy. Un GET nunca reparte una semilla. */
 export async function startGame2048As(
-  actor: MemberActor,
+  actor: PersonActor,
   input: unknown,
 ): Promise<Game2048StartResult> {
   const parsed = startSchema.safeParse(input);
@@ -145,21 +112,12 @@ export async function startGame2048As(
     return { ok: false, reason: "INVALID_INPUT" };
   }
   return runCommand(actor, async (ctx) => {
-    const start = await startDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      now: () => new Date(),
-      expectedDay: null,
-    });
+    const start = await startDailyGame(ctx, DAILY_RULES, { personId: actor.personId });
     if (!start.ok) {
       return { ok: false, reason: start.reason };
     }
-    const { day, term: current, open, now } = start;
-    const [existing] = await ctx.tx
-      .select()
-      .from(game2048Run)
-      .where(and(eq(game2048Run.personId, actor.personId), eq(game2048Run.status, "IN_PROGRESS")))
-      .limit(1)
-      .for("update");
+    const { day, term, open, now } = start;
+    const existing = await lockOpenRun(ctx, game2048Run, actor.personId);
     // Repetir el requestId, o volver a pedir partida con una abierta de hoy, devuelve la misma.
     if (existing?.day === day) {
       return { ok: true, run: startedView(existing, now) };
@@ -170,119 +128,57 @@ export async function startGame2048As(
     if (!open) {
       return { ok: false, reason: "TERM_CLOSED" };
     }
-    const [created] = await ctx.tx
-      .insert(game2048Run)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        seed: randomBytes(8).toString("hex"),
-        rulesVersion: GAME2048_RULES_VERSION,
-        startRequestId: parsed.data.requestId,
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo crear la partida de 2048");
-    }
+    const created = await writtenRow(
+      ctx.tx
+        .insert(game2048Run)
+        .values({
+          personId: actor.personId,
+          termId: term.id,
+          day,
+          seed: randomBytes(8).toString("hex"),
+          rulesVersion: GAME2048_RULES_VERSION,
+          startRequestId: parsed.data.requestId,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "game2048.started",
       entityType: "game2048_run",
       entityId: created.id,
       // La semilla no entra a la auditoría: reproduce el tablero entero.
-      after: { personId: actor.personId, day, termId: current.id },
+      after: { personId: actor.personId, day, termId: term.id },
     });
     return { ok: true, run: startedView(created, now) };
   });
 }
 
-/**
- * Cierra la partida con la lista de movimientos. El servidor la rejuega desde la semilla que él mismo
- * repartió y el puntaje que sale de ahí es el único que vale. Acredita si alcanza el primer umbral y
- * la persona todavía no acreditó hoy; una partida que no acredita no consume el crédito del día.
- */
-export async function finishGame2048As(
-  actor: MemberActor,
-  input: unknown,
-): Promise<Game2048Result> {
-  const parsed = finishSchema.safeParse(input);
-  if (!parsed.success || !isGame2048Moves(parsed.data.moves)) {
-    return { ok: false, reason: "INVALID_INPUT" };
-  }
-  const { runId, moves } = parsed.data;
-  const db = getDb();
-  const [stored] = await db
-    .select()
-    .from(game2048Run)
-    .where(and(eq(game2048Run.id, runId), eq(game2048Run.personId, actor.personId)))
-    .limit(1);
-  if (!stored) {
-    return { ok: false, reason: "NOT_FOUND" };
-  }
-  // Réplica antes de gastar CPU: el mismo envío devuelve lo guardado, otro contenido se rechaza.
-  if (stored.finishRequestId === parsed.data.requestId) {
-    return stored.moves === moves
-      ? { ok: true, run: runView(stored, new Date()) }
-      : { ok: false, reason: "REQUEST_CONFLICT", run: runView(stored, new Date()) };
-  }
-  if (stored.status !== "IN_PROGRESS") {
-    return { ok: false, reason: "FINISHED", run: runView(stored, new Date()) };
-  }
-  // El replay corre fuera de la transacción: la semilla y los movimientos ya no cambian.
-  const replay = replayGame2048(stored.seed, moves);
-  if (!replay) {
-    return { ok: false, reason: "INVALID_MOVES" };
-  }
+function closedResult(
+  row: RunRow,
+  requestId: string,
+  moves: string | null,
+  now: Date,
+): Game2048Result | null {
+  const closed = closedAnswer(row, requestId, row.moves === moves);
+  return closed && { ...closed, run: runView(row, now) };
+}
 
-  return runCommand(actor, async (ctx) => {
-    // El reloj se lee al llegar, antes de los candados (decisión abierta 50).
-    const now = new Date();
-    const day = dayKeyFor(now);
-    const open = await lockDailyGame(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      termId: stored.termId,
-    });
-    const [row] = await ctx.tx
-      .select()
-      .from(game2048Run)
-      .where(and(eq(game2048Run.id, runId), eq(game2048Run.personId, actor.personId)))
-      .limit(1)
-      .for("update");
-    if (!row) {
-      return { ok: false, reason: "NOT_FOUND" };
-    }
-    if (row.finishRequestId === parsed.data.requestId) {
-      return row.moves === moves
-        ? { ok: true, run: runView(row, now) }
-        : { ok: false, reason: "REQUEST_CONFLICT", run: runView(row, now) };
-    }
-    if (row.status !== "IN_PROGRESS") {
-      return { ok: false, reason: "FINISHED", run: runView(row, now) };
-    }
-    const refusal = await refusalToContinue(ctx, DAILY_RULES, {
-      personId: actor.personId,
-      game: row,
-      open,
-      now,
-    });
-    if (refusal) {
-      const expired = await expireRun(ctx, row, now);
-      return { ok: false, reason: refusal, run: runView(expired, now) };
-    }
-    // Ya acreditada hoy: la partida se guarda igual, simplemente no acredita otra vez.
-    const [creditedToday] = await ctx.tx
-      .select({ id: game2048Run.id })
-      .from(game2048Run)
-      .where(
-        and(
-          eq(game2048Run.personId, actor.personId),
-          eq(game2048Run.day, day),
-          isNotNull(game2048Run.creditedAt),
-        ),
-      )
-      .limit(1);
-    const reward = game2048Reward(replay.score);
-    const points = creditedToday ? 0 : reward;
-    const [saved] = await ctx.tx
+/** Guarda la partida rejugada y acredita si alcanza el primer umbral y hoy no se ha acreditado. */
+async function saveFinishedRun(
+  ctx: CommandContext,
+  row: RunRow,
+  finish: {
+    replay: NonNullable<ReturnType<typeof replayGame2048>>;
+    moves: string | null;
+    requestId: string;
+    now: Date;
+  },
+): Promise<RunRow> {
+  const { replay, moves, requestId, now } = finish;
+  const { personId, termId, day } = row;
+  const credited = await hasCreditedRun(ctx, game2048Run, personId, day);
+  const points = credited ? 0 : game2048Reward(replay.score);
+  const saved = await writtenRow(
+    ctx.tx
       .update(game2048Run)
       .set({
         status: "FINISHED",
@@ -291,50 +187,85 @@ export async function finishGame2048As(
         score: replay.score,
         maxTile: replay.maxTile,
         finishedAt: now,
-        finishRequestId: parsed.data.requestId,
+        finishRequestId: requestId,
         ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
       })
       .where(eq(game2048Run.id, row.id))
-      .returning();
-    if (!saved) {
-      throw new Error("No se pudo guardar la partida de 2048");
-    }
-    if (points > 0) {
-      await creditGame(ctx, {
-        game: "GAME2048",
-        runId: row.id,
-        personId: actor.personId,
-        termId: row.termId,
-        points,
-        reason: t("T-2654", { fecha: row.day, puntaje: replay.score }),
-      });
-      await ctx.emit(
-        eventOf(game2048Completed, {
-          personId: actor.personId,
-          termId: row.termId,
-          runId: row.id,
-          day: row.day,
-          score: replay.score,
-          maxTile: replay.maxTile,
-          points,
-        }),
-      );
-    }
-    await ctx.audit({
-      action: points > 0 ? "game2048.credited" : "game2048.finished",
-      entityType: "game2048_run",
-      entityId: row.id,
-      // Ni la semilla ni la lista de movimientos entran a la auditoría.
-      after: {
-        personId: actor.personId,
-        day: row.day,
-        termId: row.termId,
-        score: replay.score,
-        maxTile: replay.maxTile,
-        moves: replay.moves,
-        points,
-      },
+      .returning(),
+  );
+  const { score, maxTile } = replay;
+  if (points > 0) {
+    await creditGame(ctx, {
+      game: "GAME2048",
+      runId: row.id,
+      personId,
+      termId,
+      points,
+      reason: t("T-2654", { fecha: day, puntaje: score }),
     });
+    await ctx.emit(
+      eventOf(game2048Completed, { personId, termId, runId: row.id, day, score, maxTile, points }),
+    );
+  }
+  await ctx.audit({
+    action: points > 0 ? "game2048.credited" : "game2048.finished",
+    entityType: "game2048_run",
+    entityId: row.id,
+    // Ni la semilla ni la lista de movimientos entran a la auditoría.
+    after: { personId, day, termId, score, maxTile, moves: replay.moves, points },
+  });
+  return saved;
+}
+
+/**
+ * Cierra la partida con la lista de movimientos: el servidor la rejuega desde su semilla y el
+ * puntaje que sale de ahí es el único que vale.
+ */
+export async function finishGame2048As(
+  actor: PersonActor,
+  input: unknown,
+): Promise<Game2048Result> {
+  const parsed = finishSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: "INVALID_INPUT" };
+  }
+  const { runId, requestId } = parsed.data;
+  // Un tablero que se cierra sin mover no tiene evidencia de movimientos.
+  const moves = parsed.data.moves || null;
+  const own = and(eq(game2048Run.id, runId), eq(game2048Run.personId, actor.personId));
+  const [stored] = await getDb().select().from(game2048Run).where(own).limit(1);
+  if (!stored) {
+    return { ok: false, reason: "NOT_FOUND" };
+  }
+  // Una partida ya cerrada se responde sin rejugarla, que cuesta CPU.
+  const settled = closedResult(stored, requestId, moves, new Date());
+  if (settled) {
+    return settled;
+  }
+  // El replay corre fuera de la transacción: la semilla y los movimientos ya no cambian.
+  const replay = replayGame2048(stored.seed, parsed.data.moves);
+  if (!replay) {
+    return { ok: false, reason: "INVALID_MOVES" };
+  }
+
+  return runCommand(actor, async (ctx) => {
+    // El reloj se lee al llegar, antes de los candados.
+    const now = new Date();
+    const open = await lockDailyGame(ctx, DAILY_RULES, stored);
+    const [row] = await ctx.tx.select().from(game2048Run).where(own).limit(1).for("update");
+    if (!row) {
+      return { ok: false, reason: "NOT_FOUND" };
+    }
+    const closed = closedResult(row, requestId, moves, now);
+    if (closed) {
+      return closed;
+    }
+    const refusal = await refusalToContinue(ctx, DAILY_RULES, { game: row, open, now });
+    if (refusal) {
+      const expired = await expireRun(ctx, row, now);
+      return { ok: false, reason: refusal, run: runView(expired, now) };
+    }
+    const saved = await saveFinishedRun(ctx, row, { replay, moves, requestId, now });
     return { ok: true, run: runView(saved, now) };
   });
 }
@@ -342,10 +273,6 @@ export async function finishGame2048As(
 /** Historial propio para Mis datos: sin semillas ni listas de movimientos. */
 export async function listGame2048RunsFor(personId: string): Promise<Game2048RunView[]> {
   const now = new Date();
-  const rows = await getDb()
-    .select()
-    .from(game2048Run)
-    .where(eq(game2048Run.personId, personId))
-    .orderBy(desc(game2048Run.day), desc(game2048Run.createdAt));
+  const rows = await runsOf(getDb(), game2048Run, personId);
   return rows.map((row) => runView(row, now));
 }

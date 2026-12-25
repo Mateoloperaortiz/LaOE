@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createGroup, getGroupDetail } from "@/modules/permanence/domain/groups";
+import { SYSTEM_ACTOR } from "@/db/tx";
+import { getGroupDetail } from "@/modules/permanence/domain/group-reads";
+import { createGroupAs } from "@/modules/permanence/domain/groups";
 import {
   configureMacroeventGroupAs,
   findMacroeventGroup,
-  prepareMacroeventGroup,
+  prepareMacroeventGroupAs,
 } from "@/modules/permanence/domain/macroevents";
 import { workGroup } from "@/modules/permanence/schema";
 import { term } from "@/modules/terms/schema";
@@ -28,9 +29,7 @@ describe("equipo del macroevento por semestre", () => {
     const { eventId, termId } = await setup();
     await warmPool();
     const groups = await Promise.all(
-      [1, 2].map(() =>
-        runCommand(SYSTEM_ACTOR, (ctx) => prepareMacroeventGroup(ctx, eventId, termId)),
-      ),
+      [1, 2].map(() => prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT")),
     );
     expect(groups[0]?.id).toBe(groups[1]?.id);
     expect(await findMacroeventGroup(eventId, termId)).toMatchObject({
@@ -40,39 +39,29 @@ describe("equipo del macroevento por semestre", () => {
     });
     expect(await getDb().select().from(workGroup)).toHaveLength(1);
     const otherTerm = await seedTerm("2025-2");
-    const other = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      prepareMacroeventGroup(ctx, eventId, otherTerm),
-    );
+    const other = await prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, otherTerm, "GT_MACROEVENT");
     expect(other.id).not.toBe(groups[0]?.id);
   });
 
   it("reutiliza el GT vinculado por edición y rechaza otro GT del mismo evento", async () => {
     const { eventId, termId } = await setup();
-    const edition = { id: await seedEdition(eventId, "prueba", "Edición de prueba") };
-    const group = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createGroup(ctx, {
-        name: "GT existente",
-        kind: "GT_MACROEVENT",
-        termId,
-        editionId: edition.id,
-      }),
-    );
-    const again = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      prepareMacroeventGroup(ctx, eventId, termId),
-    );
+    const editionId = await seedEdition(eventId, "prueba", "Edición de prueba");
+    const group = await createGroupAs(SYSTEM_ACTOR, {
+      name: "GT existente",
+      kind: "GT_MACROEVENT",
+      termId,
+      editionId,
+    });
+    const again = await prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT");
     expect(again.id).toBe(group.id);
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) =>
-        createGroup(ctx, { name: "Duplicado", kind: "GT_MACROEVENT", termId, eventId }),
-      ),
+      createGroupAs(SYSTEM_ACTOR, { name: "Duplicado", kind: "GT_MACROEVENT", termId, eventId }),
     ).rejects.toThrow(t("T-2352"));
   });
 
-  it("guarda responsables juntos y revierte si la edición pertenece a otro evento", async () => {
+  it("guarda responsables juntos, y un rechazo no los cambia a medias", async () => {
     const { eventId, termId } = await setup();
-    const group = await runCommand(SYSTEM_ACTOR, (ctx) =>
-      prepareMacroeventGroup(ctx, eventId, termId),
-    );
+    const group = await prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT");
     const leader = await seedMember("lider@example.com");
     const evaluator = await seedMember("evaluador@example.com");
     await configureMacroeventGroupAs(SYSTEM_ACTOR, group.id, {
@@ -80,21 +69,33 @@ describe("equipo del macroevento por semestre", () => {
       evaluatorIds: [evaluator],
       editionId: undefined,
     });
-    const other = { id: await seedEvent("enfemenino", "Otro") };
-    const edition = { id: await seedEdition(other.id, "prueba", "Prueba") };
+    const otherEventId = await seedEvent("enfemenino", "Otro");
+    const editionId = await seedEdition(otherEventId, "prueba", "Prueba");
     await expect(
       configureMacroeventGroupAs(SYSTEM_ACTOR, group.id, {
         leaderPersonId: undefined,
         evaluatorIds: [],
-        editionId: edition.id,
+        editionId,
       }),
     ).rejects.toThrow(t("T-2353"));
+    // La lista se revisa después de escribir el líder: su rechazo tiene que deshacerlo.
+    await expect(
+      configureMacroeventGroupAs(SYSTEM_ACTOR, group.id, {
+        leaderPersonId: undefined,
+        evaluatorIds: [""],
+        editionId: undefined,
+      }),
+    ).rejects.toThrow(t("T-260"));
     const detail = await getGroupDetail(group.id);
     expect(detail?.group.leaderPersonId).toBe(leader);
     expect(detail?.evaluators.map((row) => row.personId)).toEqual([evaluator]);
+  });
+
+  it("con la permanencia del término cerrada no prepara el equipo", async () => {
+    const { eventId, termId } = await setup();
     await getDb().update(term).set({ permanenceClosedAt: new Date() }).where(eq(term.id, termId));
     await expect(
-      runCommand(SYSTEM_ACTOR, (ctx) => prepareMacroeventGroup(ctx, eventId, termId)),
-    ).rejects.toThrow();
+      prepareMacroeventGroupAs(SYSTEM_ACTOR, eventId, termId, "GT_MACROEVENT"),
+    ).rejects.toThrow(t("T-834"));
   });
 });

@@ -1,9 +1,10 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedSentEmails } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
-import { downloadOwnData } from "./own-data";
+import { pageOverflow } from "./overflow";
+import { exportedOwnData } from "./own-data";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
@@ -21,22 +22,22 @@ async function capture(
   await testInfo.attach(name, { path, contentType: "image/png" });
 }
 
-async function expectNoOverflow(page: Page): Promise<void> {
+async function expectCarnetFits(page: Page): Promise<void> {
   const dimensions = await page.evaluate(() => {
-    const title = document.querySelector<HTMLElement>(".cartel h2");
-    const poster = document.querySelector<HTMLElement>(".cartel");
+    const title = document.querySelector<HTMLElement>(".member-ticket h2");
+    const ticket = document.querySelector<HTMLElement>(".member-ticket");
     const qr = document.querySelector<HTMLElement>("figure[data-token]");
-    if (!title || !poster || !qr) throw new Error("Falta el carnet en la captura visual");
-    const posterBounds = poster.getBoundingClientRect();
+    if (!title || !ticket || !qr) throw new Error("Falta el carnet en la captura visual");
+    const ticketBounds = ticket.getBoundingClientRect();
     const qrBounds = qr.getBoundingClientRect();
     return {
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       titleOverflow: title.scrollWidth - title.clientWidth,
-      qrClippedLeft: posterBounds.left - qrBounds.left,
-      qrClippedRight: qrBounds.right - posterBounds.right,
+      qrClippedLeft: ticketBounds.left - qrBounds.left,
+      qrClippedRight: qrBounds.right - ticketBounds.right,
     };
   });
-  for (const [element, overflow] of Object.entries(dimensions)) {
+  const overflows = { pageOverflow: await pageOverflow(page), ...dimensions };
+  for (const [element, overflow] of Object.entries(overflows)) {
     expect
       .soft(overflow, `${element}: no debe desbordar ni quedar recortado`)
       .toBeLessThanOrEqual(1);
@@ -55,7 +56,7 @@ for (const width of [375, 768, 1440]) {
       await page.goto("/app/carnet");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-131"));
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const name = page.locator(".cartel h2");
+      const name = page.locator(".member-ticket h2");
       await expect(name).toHaveText("Miembro E2E");
       const apple = page.getByRole("link", { name: t("T-1191"), exact: true });
       await expect(apple).toBeVisible();
@@ -66,7 +67,7 @@ for (const width of [375, 768, 1440]) {
       // La suite usa Apple de juguete y Google apagado: se captura el diseño real,
       // sin insertar un badge ficticio ni abrir enlaces que emitan un pase.
       await expect(page.getByRole("link", { name: t("T-1192"), exact: true })).toHaveCount(0);
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.evaluate(() => document.fonts.ready);
 
       // La vuelta con Tab comprueba el foco de teclado sin activar el enlace.
       await apple.focus();
@@ -86,16 +87,16 @@ for (const width of [375, 768, 1440]) {
       expect.soft(focus.visible).toBe(true);
       expect.soft(focus.outlineStyle).not.toBe("none");
       expect.soft(focus.outlineWidth).toBeGreaterThanOrEqual(2);
-      await expectNoOverflow(page);
-      await sinViolaciones(page);
+      await expectCarnetFits(page);
+      await expectNoViolations(page);
 
-      // Fixture visual sintético y local al DOM. No cambia la identidad persistida
-      // ni envía formularios; su nombre largo permite revisar cortes y reflujo.
+      // Un nombre largo, solo en el DOM, para revisar cortes y reflujo: no cambia la identidad
+      // persistida.
       await name.evaluate((heading, fullName) => {
         heading.textContent = fullName;
       }, syntheticLongName);
       await expect(name).toHaveText(syntheticLongName);
-      // Tras mutar fuera del viewport, dejá que Chromium vuelva a pintar la capa del cartel.
+      // Tras mutar fuera del viewport, dejá que Chromium vuelva a pintar la capa del carnet.
       await name.scrollIntoViewIfNeeded();
       await page.evaluate(
         () =>
@@ -104,9 +105,9 @@ for (const width of [375, 768, 1440]) {
           ),
       );
       await capture(page, testInfo, `carnet-${width}-${theme}-nombre-sintetico`);
-      await expectNoOverflow(page);
+      await expectCarnetFits(page);
 
-      const exported = await (await downloadOwnData(page)).json();
+      const exported = await exportedOwnData(page);
       // La región accesible se renderiza cuando hay mensajes: este caso prepara el suyo.
       await seedSentEmails(exported.person.id, 1, {
         provider: "console",
@@ -119,39 +120,28 @@ for (const width of [375, 768, 1440]) {
         colorScheme: theme,
         reducedMotion: "reduce",
       });
-      try {
-        await admin.addInitScript(
-          (savedTheme) => localStorage.setItem("oe-tema", savedTheme),
-          theme,
+      await admin.addInitScript((savedTheme) => localStorage.setItem("oe-tema", savedTheme), theme);
+      const adminPage = await admin.newPage();
+      await adminPage.goto(`/admin/personas/${exported.person.id}?pestana=comunicaciones`);
+      await expect(adminPage.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(
+        adminPage.getByRole("heading", { name: t("T-1209"), exact: true }),
+      ).toBeVisible();
+      await adminPage.evaluate(() => document.fonts.ready);
+      await adminPage
+        .getByRole("heading", { name: t("T-1209"), exact: true })
+        .scrollIntoViewIfNeeded();
+      await capture(adminPage, testInfo, `wallet-360-${width}-${theme}`, false);
+      if (width === 375) {
+        const messages = adminPage.getByRole("region", { name: t("T-1142"), exact: true });
+        await messages.focus();
+        await expect(messages).toBeFocused();
+        expect(await messages.evaluate((region) => region.scrollWidth <= region.clientWidth)).toBe(
+          true,
         );
-        const adminPage = await admin.newPage();
-        await adminPage.goto(`/admin/personas/${exported.person.id}?pestana=comunicaciones`);
-        await expect(adminPage.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(
-          adminPage.getByRole("heading", { name: t("T-1209"), exact: true }),
-        ).toBeVisible();
-        await adminPage.evaluate(() => document.fonts.ready.then(() => undefined));
-        await adminPage
-          .getByRole("heading", { name: t("T-1209"), exact: true })
-          .scrollIntoViewIfNeeded();
-        await capture(adminPage, testInfo, `wallet-360-${width}-${theme}`, false);
-        if (width === 375) {
-          const messages = adminPage.getByRole("region", { name: t("T-1142"), exact: true });
-          await messages.focus();
-          await expect(messages).toBeFocused();
-          expect(
-            await messages.evaluate((region) => region.scrollWidth <= region.clientWidth),
-          ).toBe(true);
-        }
-        expect(
-          await adminPage.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(1);
-        await sinViolaciones(adminPage);
-      } finally {
-        await admin.close();
       }
+      expect(await pageOverflow(adminPage)).toBeLessThanOrEqual(1);
+      await expectNoViolations(adminPage);
     });
   }
 }

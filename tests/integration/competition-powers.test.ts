@@ -1,14 +1,11 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   assignStaffAs,
   type CompetitionActor,
   clearRouteMemo,
   clearShowcaseMemo,
-  createCompetitionAs,
-  createTeamAs,
   declarePowerAs,
   deliverPowerGrantsAs,
   enterHubAs,
@@ -20,6 +17,7 @@ import {
   issueTeamCodesAs,
   listPowerBoard,
   listStandings,
+  type Power,
   recordResultAs,
   revertPowerUseAs,
   saveBaseAs,
@@ -33,7 +31,7 @@ import {
 import { clearHubFailures } from "@/modules/competition/domain/hub";
 import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import {
-  competitionBase,
+  competition,
   competitionMatchup,
   competitionPointEntry,
   competitionPowerGrant,
@@ -41,12 +39,17 @@ import {
   competitionResult,
   competitionRotation,
 } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
+import {
+  gamesAdmin,
+  gamesMember,
+  powerSheet,
+  seedTeams,
+  seedTheGames,
+} from "../factories/competition";
+import { firstThenSecond, heldThenSettled, holdTransaction, outcome } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -54,54 +57,13 @@ import { truncateAll } from "./db";
 // empezar la base, resultado oficial en el mismo libro sin crédito doble, reversión con recálculo,
 // guardas, concurrencia y datos públicos sin ids.
 
-const admin = (personId: string): CompetitionActor => ({ personId, isAdmin: true, ip: "10.0.0.1" });
-const member = (personId: string): CompetitionActor => ({
-  personId,
-  isAdmin: false,
-  ip: "10.0.0.2",
-});
-
-async function seedEdition(): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
-}
-
 /** Seis equipos, tres bases el jueves (la tercera inflable) y la jornada 1 generada. En la rotación 1:
  *  1 contra 6 en la base 1, 3 contra 4 en la base 2 y 2 contra 5 en la inflable. */
 async function seedPowers() {
   const adminId = await seedMember("admin-poderes@example.com");
-  const actor = admin(adminId);
-  const { id } = await createCompetitionAs(actor, {
-    editionId: await seedEdition(),
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
-  const teams: string[] = [];
-  for (let n = 1; n <= 6; n++) {
-    teams.push((await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` })).id);
-  }
+  const actor = gamesAdmin(adminId);
+  const { id } = await seedTheGames(actor);
+  const teams = await seedTeams(actor, id, 6);
   const bases: string[] = [];
   for (let i = 0; i < 3; i++) {
     const { id: baseId } = await saveBaseAs(actor, id, null, {
@@ -113,12 +75,11 @@ async function seedPowers() {
     bases.push(baseId);
   }
   await generateDayScheduleAs(actor, id, { day: 1, rotations: 3, plannedMinutes: 20 });
-  const rotations = await getDb()
+  const [first, second] = await getDb()
     .select()
     .from(competitionRotation)
     .where(eq(competitionRotation.competitionId, id))
     .orderBy(asc(competitionRotation.number));
-  const [first, second] = rotations;
   if (!first || !second) throw new Error("sin rotaciones");
   const matchupAt = async (rotationId: string, baseId: string) => {
     const [row] = await getDb()
@@ -131,20 +92,18 @@ async function seedPowers() {
     return row;
   };
   const team = (n: number) => teams[n - 1] ?? "";
-  // Impares: 3 el jueves y 2 el viernes; pares: 2 y 3. Los tipos se repiten entre equipos.
-  const sheet = [1, 2, 3, 4, 5, 6]
-    .flatMap((n) => [
-      `${n}\tMultiplicador x2\tjueves`,
-      `${n}\tCambio de resultados\tjueves`,
-      n % 2 === 1 ? `${n}\tCancelar poder\tjueves` : `${n}\tx2\tviernes`,
-      `${n}\t1 min tarde\tviernes`,
-      `${n}\tUn jugador menos\tviernes`,
-    ])
-    .join("\n");
-  return { id, actor, adminId, team, bases, first, second, matchupAt, sheet };
+  const base = (n: number) => bases[n - 1] ?? "";
+  return { id, actor, adminId, team, base, first, second, matchupAt, sheet: powerSheet(6) };
 }
 
-async function activeUses(rotationId: string) {
+async function seedDealt() {
+  const world = await seedPowers();
+  await importPowerGrantsAs(world.actor, world.id, { text: world.sheet });
+  await deliverPowerGrantsAs(world.actor, world.id, { day: 1 });
+  return world;
+}
+
+function activeUses(rotationId: string) {
   return getDb()
     .select()
     .from(competitionPowerUse)
@@ -153,7 +112,15 @@ async function activeUses(rotationId: string) {
     );
 }
 
-async function pointsOf(competitionId: string, teamId: string) {
+async function startedAtOf(matchupId: string) {
+  const [row] = await getDb()
+    .select({ startedAt: competitionMatchup.startedAt })
+    .from(competitionMatchup)
+    .where(eq(competitionMatchup.id, matchupId));
+  return row?.startedAt;
+}
+
+async function standingOf(competitionId: string, teamId: string) {
   const standings = await listStandings(competitionId);
   return standings.overall.find((row) => row.teamId === teamId);
 }
@@ -168,11 +135,11 @@ describe("poderes de The Games (ADR-098)", () => {
   afterAll(() => closeDb());
 
   it("el reparto se pega todo o nada, lo hace la operación, y entregar dos veces no cambia nada", async () => {
-    const { id, actor, sheet, bases } = await seedPowers();
+    const { id, actor, sheet, base } = await seedPowers();
     const judgeId = await seedMember("juez-poderes@example.com");
-    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
+    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: base(1) });
     await expect(
-      importPowerGrantsAs(member(judgeId), id, { text: "1\tx2\tjueves" }),
+      importPowerGrantsAs(gamesMember(judgeId), id, { text: "1\tx2\tjueves" }),
     ).rejects.toThrow(t("T-2764"));
 
     const bad = await importPowerGrantsAs(actor, id, { text: "1\tx2\tjueves\n7\tx2\tjueves" });
@@ -218,46 +185,42 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("el líder registra la tarjeta antes de empezar y el servidor rechaza lo que no vale", async () => {
-    const { id, actor, team, bases, first, second, matchupAt, sheet } = await seedPowers();
+    const { id, actor, team, base, first, second, matchupAt, sheet } = await seedPowers();
     await importPowerGrantsAs(actor, id, { text: sheet });
     // El equipo 6 todavía no recibió sus tarjetas del jueves.
     for (const n of [1, 2, 3, 4, 5]) {
       await deliverPowerGrantsAs(actor, id, { day: 1, teamId: team(n) });
     }
     const judgeId = await seedMember("juez-base-1@example.com");
-    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
-    const m = await matchupAt(first.id, bases[0] ?? "");
-    const inflatable = await matchupAt(first.id, bases[2] ?? "");
-    const declare = (who: CompetitionActor, matchupId: string, teamId: string, power: string) =>
-      declarePowerAs(who, id, {
-        matchupId,
-        teamId,
-        power: power as "DOUBLE_POINTS",
-      });
+    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: base(1) });
+    const judge = gamesMember(judgeId);
+    const matchup = await matchupAt(first.id, base(1));
+    const inflatable = await matchupAt(first.id, base(3));
+    const declare = (who: CompetitionActor, matchupId: string, teamId: string, power: Power) =>
+      declarePowerAs(who, id, { matchupId, teamId, power });
 
     // Con la rotación pendiente nadie registra.
-    await expect(declare(actor, m.id, team(1), "DOUBLE_POINTS")).rejects.toThrow(t("T-3051"));
+    await expect(declare(actor, matchup.id, team(1), "DOUBLE_POINTS")).rejects.toThrow(t("T-3051"));
     await startRotationAs(actor, id, first.id);
 
-    const declared = await declare(judge, m.id, team(1), "DOUBLE_POINTS");
+    const declared = await declare(judge, matchup.id, team(1), "DOUBLE_POINTS");
     expect(declared.changed).toBe(true);
-    expect(await declare(judge, m.id, team(1), "DOUBLE_POINTS")).toEqual({
+    expect(await declare(judge, matchup.id, team(1), "DOUBLE_POINTS")).toEqual({
       changed: false,
       useId: declared.useId,
     });
-    await expect(declare(judge, m.id, team(1), "RESULT_SWAP")).rejects.toThrow(
+    await expect(declare(judge, matchup.id, team(1), "RESULT_SWAP")).rejects.toThrow(
       t("T-3052", { equipo: "Equipo 1", poder: "Multiplicador x2" }),
     );
     // El equipo 6 tiene su x2 del jueves asignado pero sin entregar; un equipo de otra base no es de
     // este enfrentamiento.
-    await expect(declare(judge, m.id, team(6), "DOUBLE_POINTS")).rejects.toThrow(
+    await expect(declare(judge, matchup.id, team(6), "DOUBLE_POINTS")).rejects.toThrow(
       t("T-3053", { equipo: "Equipo 6" }),
     );
-    await expect(declare(judge, m.id, team(3), "DOUBLE_POINTS")).rejects.toThrow(t("T-2764"));
+    await expect(declare(judge, matchup.id, team(3), "DOUBLE_POINTS")).rejects.toThrow(t("T-2764"));
     // Las tarjetas del viernes no sirven el jueves, aunque estén entregadas.
     await deliverPowerGrantsAs(actor, id, { day: 2, teamId: team(6) });
-    await expect(declare(actor, m.id, team(6), "LATE_START")).rejects.toThrow(
+    await expect(declare(actor, matchup.id, team(6), "LATE_START")).rejects.toThrow(
       t("T-3053", { equipo: "Equipo 6" }),
     );
     // El líder de la base 1 no registra en otra base, y en la inflable no hay poderes.
@@ -268,54 +231,49 @@ describe("poderes de The Games (ADR-098)", () => {
       t("T-3049"),
     );
     // La rotación 2 sigue pendiente.
-    const next = await matchupAt(second.id, bases[0] ?? "");
+    const next = await matchupAt(second.id, base(1));
     await expect(declare(actor, next.id, next.teamAId, "RESULT_SWAP")).rejects.toThrow(t("T-3051"));
 
-    expect(await startMatchupAs(judge, id, m.id)).toEqual({ changed: true });
-    const [started] = await getDb()
-      .select({ startedAt: competitionMatchup.startedAt })
-      .from(competitionMatchup)
-      .where(eq(competitionMatchup.id, m.id));
-    expect(await startMatchupAs(judge, id, m.id)).toEqual({ changed: false });
-    const [again] = await getDb()
-      .select({ startedAt: competitionMatchup.startedAt })
-      .from(competitionMatchup)
-      .where(eq(competitionMatchup.id, m.id));
-    expect(again?.startedAt).toEqual(started?.startedAt);
-    await expect(declare(actor, m.id, team(6), "CANCEL_POWER")).rejects.toThrow(t("T-3050"));
+    expect(await startMatchupAs(judge, id, matchup.id)).toEqual({ changed: true });
+    const startedAt = await startedAtOf(matchup.id);
+    expect(await startMatchupAs(judge, id, matchup.id)).toEqual({ changed: false });
+    expect(await startedAtOf(matchup.id)).toEqual(startedAt);
+    await expect(declare(actor, matchup.id, team(6), "CANCEL_POWER")).rejects.toThrow(t("T-3050"));
     // Un reintento del mismo pedido después de empezar no falla ni registra otro.
-    expect((await declare(judge, m.id, team(1), "DOUBLE_POINTS")).changed).toBe(false);
+    expect((await declare(judge, matchup.id, team(1), "DOUBLE_POINTS")).changed).toBe(false);
     expect(await activeUses(first.id)).toHaveLength(1);
   });
 
   it("x2 ganado suma 2000 una sola vez; repetir y corregir el resultado no acreditan doble", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
-    await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" });
+    const matchup = await matchupAt(first.id, base(1));
+    await declarePowerAs(actor, id, {
+      matchupId: matchup.id,
+      teamId: team(1),
+      power: "DOUBLE_POINTS",
+    });
 
-    await recordResultAs(actor, id, { matchupId: m.id, outcome: "A_WIN" });
-    expect((await pointsOf(id, team(1)))?.points).toBe(2000);
-    expect((await pointsOf(id, team(6)))?.points).toBe(0);
+    await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "A_WIN" });
+    expect((await standingOf(id, team(1)))?.points).toBe(2000);
+    expect((await standingOf(id, team(6)))?.points).toBe(0);
     const [current] = await getDb()
       .select()
       .from(competitionResult)
-      .where(eq(competitionResult.matchupId, m.id));
+      .where(eq(competitionResult.matchupId, matchup.id));
     expect(current?.outcome).toBe("A_WIN");
     expect(current?.officialOutcome).toBe("A_WIN");
     expect(current?.powerDetail?.teams.A).toEqual({ base: 1000, bonus: 1000, total: 2000 });
 
-    expect((await recordResultAs(actor, id, { matchupId: m.id, outcome: "A_WIN" })).changed).toBe(
-      false,
-    );
-    expect((await pointsOf(id, team(1)))?.points).toBe(2000);
-    await recordResultAs(actor, id, { matchupId: m.id, outcome: "B_WIN" });
-    expect((await pointsOf(id, team(1)))?.points).toBe(0);
-    expect((await pointsOf(id, team(6)))?.points).toBe(1000);
-    await recordResultAs(actor, id, { matchupId: m.id, outcome: "A_WIN" });
-    expect((await pointsOf(id, team(1)))?.points).toBe(2000);
+    expect(
+      (await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "A_WIN" })).changed,
+    ).toBe(false);
+    expect((await standingOf(id, team(1)))?.points).toBe(2000);
+    await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "B_WIN" });
+    expect((await standingOf(id, team(1)))?.points).toBe(0);
+    expect((await standingOf(id, team(6)))?.points).toBe(1000);
+    await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "A_WIN" });
+    expect((await standingOf(id, team(1)))?.points).toBe(2000);
     const entries = await getDb()
       .select()
       .from(competitionPointEntry)
@@ -332,23 +290,25 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("Cambio de resultados invierte la tabla y la vitrina, y conserva el resultado de la cancha", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     await setCompetitionStatusAs(actor, id, "LIVE");
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
-    await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "RESULT_SWAP" });
-    await recordResultAs(actor, id, { matchupId: m.id, outcome: "B_WIN" });
+    const matchup = await matchupAt(first.id, base(1));
+    await declarePowerAs(actor, id, {
+      matchupId: matchup.id,
+      teamId: team(1),
+      power: "RESULT_SWAP",
+    });
+    await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "B_WIN" });
 
     const [result] = await getDb()
       .select()
       .from(competitionResult)
-      .where(eq(competitionResult.matchupId, m.id));
+      .where(eq(competitionResult.matchupId, matchup.id));
     expect(result?.outcome).toBe("B_WIN");
     expect(result?.officialOutcome).toBe("A_WIN");
-    expect(await pointsOf(id, team(1))).toMatchObject({ points: 1000, wins: 1, losses: 0 });
-    expect(await pointsOf(id, team(6))).toMatchObject({ points: 0, wins: 0, losses: 1 });
+    expect(await standingOf(id, team(1))).toMatchObject({ points: 1000, wins: 1, losses: 0 });
+    expect(await standingOf(id, team(6))).toMatchObject({ points: 0, wins: 0, losses: 1 });
 
     const showcase = await getShowcase("the-games-2026");
     const shown = showcase?.currentRotation?.matchups.find((item) => item.base.name === "Base 1");
@@ -359,17 +319,15 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("revertir después del resultado lo vuelve a calcular con motivo; antes de empezar lo quita el líder", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     const judgeId = await seedMember("juez-revertir@example.com");
-    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
+    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: base(1) });
+    const judge = gamesMember(judgeId);
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
+    const matchup = await matchupAt(first.id, base(1));
 
     const wrong = await declarePowerAs(judge, id, {
-      matchupId: m.id,
+      matchupId: matchup.id,
       teamId: team(1),
       power: "RESULT_SWAP",
     });
@@ -384,12 +342,12 @@ describe("poderes de The Games (ADR-098)", () => {
     expect(removed).toMatchObject({ status: "REVERTED", revertReason: t("T-3063") });
 
     const right = await declarePowerAs(judge, id, {
-      matchupId: m.id,
+      matchupId: matchup.id,
       teamId: team(1),
       power: "DOUBLE_POINTS",
     });
-    await recordResultAs(judge, id, { matchupId: m.id, outcome: "A_WIN" });
-    expect((await pointsOf(id, team(1)))?.points).toBe(2000);
+    await recordResultAs(judge, id, { matchupId: matchup.id, outcome: "A_WIN" });
+    expect((await standingOf(id, team(1)))?.points).toBe(2000);
 
     await expect(revertPowerUseAs(judge, id, { useId: right.useId })).rejects.toThrow(t("T-3056"));
     await expect(revertPowerUseAs(actor, id, { useId: right.useId })).rejects.toThrow(t("T-3057"));
@@ -399,7 +357,7 @@ describe("poderes de The Games (ADR-098)", () => {
     expect(
       await revertPowerUseAs(actor, id, { useId: right.useId, reason: "Tarjeta equivocada" }),
     ).toEqual({ changed: false, rescored: false });
-    expect((await pointsOf(id, team(1)))?.points).toBe(1000);
+    expect((await standingOf(id, team(1)))?.points).toBe(1000);
     const reversal = await getDb()
       .select()
       .from(competitionPointEntry)
@@ -436,12 +394,14 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("no se editan los cruces de una rotación con poderes, ni una base con poderes pasa a inflable", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
-    await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" });
+    const matchup = await matchupAt(first.id, base(1));
+    await declarePowerAs(actor, id, {
+      matchupId: matchup.id,
+      teamId: team(1),
+      power: "DOUBLE_POINTS",
+    });
     const matchups = await getDb()
       .select()
       .from(competitionMatchup)
@@ -451,66 +411,57 @@ describe("poderes de The Games (ADR-098)", () => {
         matchups: matchups.map(({ baseId, teamAId, teamBId }) => ({ baseId, teamAId, teamBId })),
       }),
     ).rejects.toThrow(t("T-3058"));
-    const [base] = await getDb()
-      .select()
-      .from(competitionBase)
-      .where(eq(competitionBase.id, bases[0] ?? ""));
     await expect(
-      saveBaseAs(actor, id, bases[0] ?? "", {
+      saveBaseAs(actor, id, base(1), {
         day: 1,
-        orderIndex: base?.orderIndex ?? 0,
-        name: base?.name ?? "",
+        orderIndex: 0,
+        name: "Base 1",
         kind: "MACRO",
       }),
     ).rejects.toThrow(t("T-3059"));
   });
 
   it("dos pedidos a la vez dejan un solo uso por equipo, y nada se registra después de empezar", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     const judgeId = await seedMember("juez-concurrencia@example.com");
-    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: bases[0] });
-    const judge = member(judgeId);
+    await assignStaffAs(actor, id, { personId: judgeId, role: "JUDGE", baseId: base(1) });
+    const judge = gamesMember(judgeId);
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
+    const matchup = await matchupAt(first.id, base(1));
 
     await warmPool();
     const same = await Promise.allSettled([
-      declarePowerAs(judge, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" }),
-      declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" }),
+      declarePowerAs(judge, id, { matchupId: matchup.id, teamId: team(1), power: "DOUBLE_POINTS" }),
+      declarePowerAs(actor, id, { matchupId: matchup.id, teamId: team(1), power: "DOUBLE_POINTS" }),
     ]);
     expect(same.every((item) => item.status === "fulfilled")).toBe(true);
     const different = await Promise.allSettled([
-      declarePowerAs(judge, id, { matchupId: m.id, teamId: team(6), power: "DOUBLE_POINTS" }),
-      declarePowerAs(actor, id, { matchupId: m.id, teamId: team(6), power: "RESULT_SWAP" }),
+      declarePowerAs(judge, id, { matchupId: matchup.id, teamId: team(6), power: "DOUBLE_POINTS" }),
+      declarePowerAs(actor, id, { matchupId: matchup.id, teamId: team(6), power: "RESULT_SWAP" }),
     ]);
     expect(different.filter((item) => item.status === "rejected")).toHaveLength(1);
     const uses = await activeUses(first.id);
     expect(uses.filter((use) => use.teamId === team(1))).toHaveLength(1);
     expect(uses.filter((use) => use.teamId === team(6))).toHaveLength(1);
 
-    const other = await matchupAt(first.id, bases[1] ?? "");
-    await Promise.allSettled([
-      startMatchupAs(actor, id, other.id),
-      declarePowerAs(actor, id, { matchupId: other.id, teamId: team(3), power: "DOUBLE_POINTS" }),
-    ]);
-    const [row] = await getDb()
-      .select({ startedAt: competitionMatchup.startedAt })
-      .from(competitionMatchup)
-      .where(eq(competitionMatchup.id, other.id));
-    const startedAt = row?.startedAt?.getTime() ?? 0;
-    for (const use of (await activeUses(first.id)).filter((item) => item.teamId === team(3))) {
-      expect(use.createdAt.getTime()).toBeLessThanOrEqual(startedAt);
-    }
+    const other = await matchupAt(first.id, base(2));
+    const row = await holdTransaction((tx) =>
+      tx.select().from(competition).where(eq(competition.id, id)).for("update"),
+    );
+    const [started, declared] = await firstThenSecond(
+      row,
+      () => startMatchupAs(actor, id, other.id),
+      () =>
+        declarePowerAs(actor, id, { matchupId: other.id, teamId: team(3), power: "DOUBLE_POINTS" }),
+    );
+    expect([outcome(started), outcome(declared)]).toEqual(["ok", t("T-3050")]);
+    expect((await activeUses(first.id)).filter((use) => use.teamId === team(3))).toEqual([]);
   });
 
   it("un pedido que encuentra la tarjeta tomada por otro escritor la espera y la vuelve a leer: anulada, no registra el uso", async () => {
-    const { id, actor, adminId, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, adminId, team, base, first, matchupAt } = await seedDealt();
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
+    const matchup = await matchupAt(first.id, base(1));
     const [grant] = await getDb()
       .select({ id: competitionPowerGrant.id })
       .from(competitionPowerGrant)
@@ -524,9 +475,9 @@ describe("poderes de The Games (ADR-098)", () => {
     if (!grant) throw new Error("sin tarjeta");
 
     // El otro escritor es sintético: anula la tarjeta sin tomar la fila de la competencia ni la del
-    // enfrentamiento, que hoy toman todos los comandos que tocan un poder y por eso cubren a la prueba
-    // de arriba. Así lo único que hace esperar al pedido es el `for update` de la tarjeta en
-    // `declarePower` (DT-335).
+    // enfrentamiento, que hoy toman todos los comandos que tocan un poder y por eso cubren a la
+    // prueba de arriba. Así lo único que hace esperar al pedido es el `for update` de la tarjeta en
+    // `declarePower`.
     const held = await holdTransaction((tx) =>
       tx
         .update(competitionPowerGrant)
@@ -534,7 +485,7 @@ describe("poderes de The Games (ADR-098)", () => {
         .where(eq(competitionPowerGrant.id, grant.id)),
     );
     const { during, after } = await heldThenSettled(held, () =>
-      declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" }),
+      declarePowerAs(actor, id, { matchupId: matchup.id, teamId: team(1), power: "DOUBLE_POINTS" }),
     );
 
     // Sin la tarjeta bajo candado el pedido la lee entregada, no espera a nadie y registra un uso
@@ -545,9 +496,7 @@ describe("poderes de The Games (ADR-098)", () => {
   });
 
   it("el hub muestra las tarjetas del equipo, con su estado y su efecto, sin ids", async () => {
-    const { id, actor, team, bases, first, matchupAt, sheet } = await seedPowers();
-    await importPowerGrantsAs(actor, id, { text: sheet });
-    await deliverPowerGrantsAs(actor, id, { day: 1 });
+    const { id, actor, team, base, first, matchupAt } = await seedDealt();
     await updateCompetitionSettingsAs(actor, id, {
       name: "The Games 2026",
       bettingEnabled: true,
@@ -560,8 +509,12 @@ describe("poderes de The Games (ADR-098)", () => {
     if (!entered.ok) throw new Error(entered.message);
 
     await startRotationAs(actor, id, first.id);
-    const m = await matchupAt(first.id, bases[0] ?? "");
-    await declarePowerAs(actor, id, { matchupId: m.id, teamId: team(1), power: "DOUBLE_POINTS" });
+    const matchup = await matchupAt(first.id, base(1));
+    await declarePowerAs(actor, id, {
+      matchupId: matchup.id,
+      teamId: team(1),
+      power: "DOUBLE_POINTS",
+    });
     const before = await getHubState(entered.session);
     expect(before?.powers).toHaveLength(5);
     expect(before?.powers[0]).toMatchObject({
@@ -575,7 +528,7 @@ describe("poderes de The Games (ADR-098)", () => {
       "ASSIGNED",
     ]);
 
-    await recordResultAs(actor, id, { matchupId: m.id, outcome: "A_WIN" });
+    await recordResultAs(actor, id, { matchupId: matchup.id, outcome: "A_WIN" });
     const after = await getHubState(entered.session);
     expect(after?.powers[0]?.use?.effect).toBe("APPLIED");
     expect(after?.route[0]).toMatchObject({ result: "WIN", points: 2000 });

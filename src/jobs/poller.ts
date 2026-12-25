@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import type { Tx } from "@/db/tx";
+import { inQueue, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "@/modules/system/schema";
 import { withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { withTimeout } from "@/shared/lib/timeout";
@@ -9,38 +9,23 @@ import { logger } from "@/shared/log";
 import { backoffFor, isDeadAfter } from "./backoff";
 import { getHandlers } from "./registry";
 
-// Poller del outbox (ADR-012, ADR-021, ADR-118). Un evento se entrega en dos pasos:
-//
-// 1. La toma: una transacción corta elige la fila vencida con FOR UPDATE SKIP LOCKED, le cuenta el
-//    intento, corre su `nextAttemptAt` lo que esperaría un fallo de ese intento, le quita la clave de
-//    deduplicación y CONFIRMA. Si el proceso muere después, el intento ya está contado y la fila no
-//    vuelve de primera. Sin la clave, un emit que llegue mientras corre entra como evento nuevo. La
-//    clave queda guardada en `takenDedupeKey`: si el proceso muere con la fila tomada, el arranque
-//    siguiente se la devuelve (`restoreTakenKeys`) y el emit que venga se descarta contra ella. Si el
-//    emit llegó antes y ya ocupa la clave, ese pendiente hereda los intentos y la espera de la fila que
-//    murió, que queda atendida: de una clave nunca quedan dos cuentas de intentos.
-// 2. La entrega: otra transacción vuelve a bloquear la fila y la sostiene mientras corren los handlers,
-//    que trabajan con sus propias conexiones (getDb, runCommand), no dentro de ella. Al final anota el
-//    resultado.
-//
-// Dos pollers nunca procesan la misma fila: mientras corre la protege el bloqueo, como antes, y entre la
-// toma y el bloqueo ya no está vencida.
-//
-// El reloj entra como función (ADR-118 regla 2): cada instante que se escribe (la toma, el fallo, el
-// cierre) se lee cuando pasa, no al arrancar el lote.
+// Cada evento se entrega en dos transacciones (ADR-012, ADR-021, ADR-118): `take` cuenta el intento
+// y confirma, para que quede contado aunque el proceso muera; `processOne` vuelve a bloquear la
+// fila mientras corren los handlers, que usan otras conexiones. El reloj entra como función: cada
+// instante se lee cuando pasa, no al arrancar el lote.
 
 type Clock = () => Date;
 
 const systemClock: Clock = () => new Date();
 
-export type ProcessOutcome = "idle" | "processed" | "failed";
+type ProcessOutcome = "idle" | "processed" | "failed";
 
 type OutboxRow = typeof outbox.$inferSelect;
+type Failure = Pick<OutboxRow, "lastError" | "nextAttemptAt"> & { deadLetterAt?: Date };
 
 /**
- * Lo que queda escrito en una fila que llega a la toma con sus intentos gastados. Pueden no ser suyos:
- * un pendiente hereda los de otra fila de su clave que murió tomada (`restoreTakenKeys`), y puede ir a
- * dead letter sin haber corrido nunca.
+ * Los intentos pueden no ser suyos: un pendiente hereda los de la fila de su clave que murió tomada
+ * (`supersede`) y puede ir a dead letter sin haber corrido.
  */
 const UNFINISHED =
   "Gastó sus intentos, propios o heredados de otro evento de su clave, sin terminar el último: el proceso se detuvo con ese intento en curso";
@@ -58,22 +43,16 @@ interface Taken {
 }
 
 /**
- * Toma la fila vencida más vieja y confirma: el intento queda contado antes de correr nada (ADR-118
- * regla 1). Una fila que llega acá con todos sus intentos gastados no terminó ninguno, porque un fallo
- * anotado la habría dejado en dead letter: va a dead letter sin volver a correr.
+ * Toma la fila vencida más vieja y confirma. La que llega con todos sus intentos gastados no
+ * terminó el último, porque un fallo anotado la habría dejado en dead letter: va allá sin volver a
+ * correr.
  */
 async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
   return getDb().transaction(async (tx) => {
     const [row] = await tx
       .select()
       .from(outbox)
-      .where(
-        and(
-          isNull(outbox.processedAt),
-          isNull(outbox.deadLetterAt),
-          lte(outbox.nextAttemptAt, dueBy),
-        ),
-      )
+      .where(and(...inQueue, lte(outbox.nextAttemptAt, dueBy)))
       .orderBy(asc(outbox.nextAttemptAt), asc(outbox.createdAt))
       .limit(1)
       .for("update", { skipLocked: true });
@@ -105,9 +84,8 @@ async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
       .set({
         attempts: attempt,
         nextAttemptAt: new Date(takenAt.getTime() + backoffFor(attempt)),
-        // La clave deduplica lo que está en cola, y esta fila ya no lo está: el handler puede haber leído
-        // antes del cambio que trae el emit siguiente (ADR-118 regla 3). Queda guardada en la fila para
-        // devolverla al terminar, al fallar o, si el proceso muere antes, al arrancar.
+        // La clave deduplica lo que está en cola y esta fila ya no lo está: el handler puede haber
+        // leído antes del cambio que trae el emit siguiente.
         dedupeKey: null,
         takenDedupeKey: key,
       })
@@ -117,13 +95,9 @@ async function take(dueBy: Date, clock: Clock): Promise<Taken | null> {
 }
 
 /**
- * `handlerTimeoutMs` es el último recurso de ADR-079 y cubre todos los handlers del evento: pasado ese
- * tiempo el intento se registra como fallido y la cola sigue. El handler abandonado termina solo,
- * acotado por los límites de red y de base.
- *
- * `dueBy` es hasta qué instante una fila cuenta como vencida: un lote pasa el de su arranque, para que
- * lo que encolen sus handlers espere al lote siguiente. La espera de un fallo no sale de ahí: se cuenta
- * desde el reloj del fallo (ADR-118 regla 2).
+ * `handlerTimeoutMs` cubre todos los handlers del evento (ADR-079): pasado ese tiempo el intento
+ * queda fallido y la cola sigue. `dueBy` es hasta qué instante una fila cuenta como vencida: un
+ * lote pasa el de su arranque, para que lo que encolen sus handlers espere al lote siguiente.
  */
 export async function processOne(
   clock: Clock = systemClock,
@@ -141,8 +115,7 @@ export async function processOne(
     return "failed";
   }
   return getDb().transaction(async (tx) => {
-    // El bloqueo de la fila cubre los handlers, como antes de la toma confirmada: otro poller la salta
-    // aunque su espera venza mientras corre.
+    // Con la fila bloqueada, otro poller la salta aunque su espera venza mientras corre.
     const [held] = await tx
       .select({ id: outbox.id })
       .from(outbox)
@@ -150,36 +123,20 @@ export async function processOne(
         and(
           eq(outbox.id, row.id),
           eq(outbox.attempts, attempt),
-          isNull(outbox.processedAt),
-          isNull(outbox.deadLetterAt),
+          ...inQueue,
           // Tomada va sin clave. Si la tiene, un proceso que arrancaba se la devolvió en este instante.
           isNull(outbox.dedupeKey),
         ),
       )
       .for("update");
     if (!held) {
-      // Alguien la cerró, la volvió a tomar o le devolvió su clave entre la toma y el bloqueo: este
-      // intento ya no es de nadie, y la fila espera su reintento.
+      // Cambió entre la toma y el bloqueo: este intento ya no es de nadie y la fila espera su
+      // reintento.
       log.warn("la fila tomada cambió antes de correr: se deja");
       return "idle";
     }
-    const handlers = getHandlers(row.eventType);
-    // Tras un límite vencido, la cadena abandonada no arranca los handlers que le faltaban.
-    let abandoned = false;
     try {
-      if (handlers.length === 0) {
-        // Un evento de dominio sin suscriptores todavía (ADR-034) se da por procesado: no es un error.
-        log.warn("sin handler: evento descartado");
-      }
-      const runHandlers = async () => {
-        for (const handler of handlers) {
-          if (abandoned) {
-            return;
-          }
-          await handler(row.payload, { id: row.id, attempt, log, now: clock() });
-        }
-      };
-      await withTimeout(runHandlers(), handlerTimeoutMs, `El evento ${row.eventType}`);
+      await runHandlers(taken, log, clock, handlerTimeoutMs);
       await tx
         .update(outbox)
         .set({ processedAt: clock(), lastError: null, dedupeKey: key, takenDedupeKey: null })
@@ -187,9 +144,8 @@ export async function processOne(
       log.debug("procesado");
       return "processed";
     } catch (error) {
-      abandoned = true;
-      // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que falló,
-      // que quedarían en la base y a la vista en /admin/sistema/jobs (ADR-119 regla 16).
+      // Sin los valores de la consulta que falló: quedarían a la vista en /admin/sistema/jobs
+      // (ADR-119).
       const message =
         error instanceof Error ? withoutQueryValues(error, error.message) : String(error);
       const dead = isDeadAfter(attempt);
@@ -206,18 +162,63 @@ export async function processOne(
   });
 }
 
+async function runHandlers(
+  { row, attempt }: Taken,
+  log: typeof logger,
+  clock: Clock,
+  timeoutMs: number,
+): Promise<void> {
+  const handlers = getHandlers(row.eventType);
+  if (handlers.length === 0) {
+    // Un evento de dominio sin suscriptores (ADR-034) se da por procesado: no es un error.
+    log.warn("sin handler: evento descartado");
+  }
+  let abandoned = false;
+  const chain = async () => {
+    for (const handler of handlers) {
+      if (abandoned) {
+        return;
+      }
+      await handler(row.payload, { id: row.id, attempt, log, now: clock() });
+    }
+  };
+  try {
+    await withTimeout(chain(), timeoutMs, `El evento ${row.eventType}`);
+  } catch (error) {
+    // Tras un límite vencido, la cadena sigue sola: que no arranque los handlers que le faltaban.
+    abandoned = true;
+    throw error;
+  }
+}
+
 /**
- * Anota el fallo y le devuelve a la fila su clave de deduplicación: mientras espera el reintento vuelve
- * a ser el único pendiente de su clave. Si otro pendiente la ocupó mientras corría, la fila queda sin
- * clave y reintenta por su cuenta; devuelve si la recuperó. Lo decide el índice único y no una lectura
- * previa, porque el emit puede estar confirmándose en este instante, y va en un savepoint para que su
- * rechazo no aborte la transacción de la entrega. Una fila que va a dead letter nunca choca.
+ * Anota el fallo y le devuelve a la fila su clave, para que siga siendo el único pendiente de ella.
+ * Si otro ya la ocupa, reintenta sin clave; devuelve si la recuperó.
  */
 async function recordFailure(
   tx: Tx,
   id: string,
   key: string | null,
-  failure: Pick<OutboxRow, "lastError" | "nextAttemptAt"> & { deadLetterAt?: Date },
+  failure: Failure,
+): Promise<boolean> {
+  if (await setWithKey(tx, id, key, failure)) {
+    return true;
+  }
+  // La clave sigue guardada en `takenDedupeKey`: la recupera en otro intento o en un arranque.
+  await tx.update(outbox).set(failure).where(eq(outbox.id, id));
+  return false;
+}
+
+/**
+ * Escribe en la fila junto con su clave, o responde `false` si otro pendiente ya la ocupa. Lo decide
+ * el índice único y no una lectura previa, porque el emit puede estar confirmándose en este
+ * instante; va en un savepoint para que su rechazo no aborte la transacción.
+ */
+async function setWithKey(
+  tx: Tx,
+  id: string,
+  key: string | null,
+  failure?: Failure,
 ): Promise<boolean> {
   try {
     await tx.transaction((savepoint) =>
@@ -231,38 +232,50 @@ async function recordFailure(
     if (!isUniqueViolation(error, OUTBOX_PENDING_KEY_INDEX)) {
       throw error;
     }
-    // Sigue sin clave y la conserva guardada: la recupera en otro intento. En un arranque la recupera
-    // o, si sigue ocupada, queda atendida por el pendiente que la ocupa (`restoreTakenKeys`).
-    await tx.update(outbox).set(failure).where(eq(outbox.id, id));
     return false;
   }
 }
 
+const orphaned = and(isNotNull(outbox.takenDedupeKey), isNull(outbox.dedupeKey), ...inQueue);
+
+/** Le devuelve su clave a una fila sin dueño o la da por atendida; `null` si no quedó resuelta. */
+async function restoreTakenKey(id: string, clock: Clock) {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(outbox)
+      .where(and(eq(outbox.id, id), orphaned))
+      .for("update", { skipLocked: true });
+    const key = row?.takenDedupeKey;
+    if (!row || !key) {
+      return null;
+    }
+    // El ocupante puede cambiar entre el rechazo del índice y su bloqueo: si otro poller lo tomó,
+    // la clave quedó libre y se vuelve a intentar. Lo que no se resuelva espera al arranque
+    // siguiente.
+    for (let round = 0; round < RESTORE_ROUNDS; round += 1) {
+      if (await setWithKey(tx, id, key)) {
+        return { restored: true as const };
+      }
+      const heirId = await supersede(tx, row, key, clock());
+      if (heirId) {
+        return { restored: false as const, heirId, job: row.eventType, attempts: row.attempts };
+      }
+    }
+    return null;
+  });
+}
+
 /**
- * Atiende las filas que quedaron tomadas sin nadie que las corra (ADR-118 regla 3): el proceso murió con
- * el evento tomado, o el evento falló con su clave ocupada, y la fila espera su reintento sin clave.
- * Corre al arrancar el poller.
- *
- * - Si la clave está libre, se la devuelve. Sin esto el emit siguiente de esa clave entra como evento
- *   nuevo, vencido de inmediato y con sus cinco intentos, y un evento que tumba el proceso lo vuelve a
- *   tumbar con cada emit.
- * - Si otro pendiente ya la ocupa, ese pendiente hereda sus intentos y su espera y la fila se da por
- *   atendida (`supersede`). Es el emit que llegó con el evento en curso: sin esto es justo ese evento
- *   nuevo y vencido, y el proceso cae otra vez en cada arranque mientras haya actividad.
- *
- * La fila que otro poller está corriendo tiene su bloqueo y se salta. Van en orden fijo, de la más
- * vieja a la más nueva: de dos con la misma clave y ningún pendiente, la más vieja la recupera y
- * hereda de la otra. Devuelve cuántas recuperaron su clave y cuántas quedaron atendidas por otra.
+ * Al arrancar, atiende las filas que quedaron tomadas porque el proceso murió o porque fallaron con
+ * su clave ocupada: recuperan la clave o, si otro pendiente la tiene, ese hereda sus intentos y su
+ * espera (`supersede`). Sin esto, el emit siguiente entraría con cinco intentos nuevos y un evento
+ * que tumba el proceso lo volvería a tumbar siempre.
+ * Van de la más vieja a la más nueva: de dos con la misma clave, la más vieja la recupera.
  */
 export async function restoreTakenKeys(
   clock: Clock = systemClock,
 ): Promise<{ restored: number; superseded: number }> {
-  const orphaned = and(
-    isNotNull(outbox.takenDedupeKey),
-    isNull(outbox.dedupeKey),
-    isNull(outbox.processedAt),
-    isNull(outbox.deadLetterAt),
-  );
   const candidates = await getDb()
     .select({ id: outbox.id })
     .from(outbox)
@@ -270,30 +283,7 @@ export async function restoreTakenKeys(
     .orderBy(asc(outbox.createdAt), asc(outbox.id));
   const result = { restored: 0, superseded: 0 };
   for (const { id } of candidates) {
-    const outcome = await getDb().transaction(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(outbox)
-        .where(and(eq(outbox.id, id), orphaned))
-        .for("update", { skipLocked: true });
-      const key = row?.takenDedupeKey;
-      if (!row || !key) {
-        return null;
-      }
-      // Que la clave está ocupada lo decide el índice, y quién la ocupa puede cambiar entre su rechazo
-      // y el bloqueo del ocupante: si otro poller lo tomó en ese instante, la clave quedó libre y se
-      // vuelve a intentar devolverla. Acotado: lo que no se resuelva espera al arranque siguiente.
-      for (let round = 0; round < RESTORE_ROUNDS; round += 1) {
-        if (await giveKeyBack(tx, id, key)) {
-          return { restored: true as const };
-        }
-        const heirId = await supersede(tx, row, key, clock());
-        if (heirId) {
-          return { restored: false as const, heirId, job: row.eventType, attempts: row.attempts };
-        }
-      }
-      return null;
-    });
+    const outcome = await restoreTakenKey(id, clock);
     if (outcome?.restored) {
       result.restored += 1;
     } else if (outcome) {
@@ -314,39 +304,10 @@ export async function restoreTakenKeys(
 }
 
 /**
- * Le devuelve su clave a una fila tomada, o responde `false` si otro pendiente ya la ocupa. Lo decide
- * el índice único y no una lectura previa, dentro de un savepoint para que su rechazo no aborte la
- * transacción.
- */
-async function giveKeyBack(tx: Tx, id: string, key: string): Promise<boolean> {
-  try {
-    await tx.transaction((savepoint) =>
-      savepoint
-        .update(outbox)
-        .set({ dedupeKey: key, takenDedupeKey: null })
-        .where(eq(outbox.id, id)),
-    );
-    return true;
-  } catch (error) {
-    if (!isUniqueViolation(error, OUTBOX_PENDING_KEY_INDEX)) {
-      throw error;
-    }
-    return false;
-  }
-}
-
-/**
- * La clave de una fila sin dueño ya la ocupa otro pendiente. Dos eventos de un mismo tipo y una misma
- * clave valen el uno por el otro (el outbox descarta el segundo cuando el primero está en cola, y acá
- * el más nuevo cubre al más viejo), así que el pendiente hace también el trabajo de la fila: hereda
- * sus intentos y su espera, el mayor de los dos intentos y la más tardía de las dos esperas, y la fila
- * se da por atendida con su clave, como el dead letter que se reintenta con la clave ocupada (ADR-113
- * regla 8). Con la cuenta heredada, un evento con clave que tumba el proceso gasta sus cinco intentos
- * aunque en cada corrida llegue un emit (ADR-118 regla 1).
- *
- * Bloquea al pendiente antes de escribirle y devuelve su id. Responde `null` si ya no está en cola
- * (otro poller lo tomó, y con eso la clave quedó libre) o si es de otro tipo de evento: ahí la fila
- * sigue sin clave y reintenta por su cuenta, como la que falla con su clave ocupada.
+ * Otro pendiente ya tiene la clave de la fila sin dueño y hace también su trabajo: hereda el mayor
+ * de los dos intentos y la espera más tardía, y la fila se da por atendida (ADR-113 regla 8).
+ * Bloquea al pendiente antes de escribirle y devuelve su id, o `null` si ya no está en cola o es de
+ * otro tipo de evento.
  */
 async function supersede(
   tx: Tx,
@@ -362,8 +323,7 @@ async function supersede(
         eq(outbox.dedupeKey, key),
         // Solo vale por la fila un evento de su mismo tipo: los handlers de otro no hacen su trabajo.
         eq(outbox.eventType, orphan.eventType),
-        isNull(outbox.processedAt),
-        isNull(outbox.deadLetterAt),
+        ...inQueue,
       ),
     )
     .for("update");
@@ -408,7 +368,7 @@ export async function drain(
   return result;
 }
 
-export interface PollerOptions {
+interface PollerOptions {
   intervalMs: number;
   batchSize: number;
   handlerTimeoutMs: number;

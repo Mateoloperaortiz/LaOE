@@ -1,15 +1,10 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   advanceRotationAs,
-  type CompetitionActor,
-  clearRouteMemo,
   clearShowcaseMemo,
   closeRotationAs,
-  createCompetitionAs,
-  createTeamAs,
   declarePowerAs,
   deleteDayScheduleAs,
   deliverPowerGrantsAs,
@@ -18,7 +13,6 @@ import {
   getShowcase,
   importPowerGrantsAs,
   listPowerBoard,
-  saveBaseAs,
   setCompetitionStatusAs,
   startRotationAs,
 } from "@/modules/competition";
@@ -27,53 +21,20 @@ import {
   competitionMatchup,
   competitionRotation,
 } from "@/modules/competition/schema";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { gamesAdmin, powerSheet, seedField, seedTheGames } from "../factories/competition";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// El error del operador de DT-264, de punta a punta y por los comandos: con la jornada 1 a medias y
-// sin rotación en curso, inicia a mano una rotación de la jornada 2. Estas pruebas no corrigen nada:
-// fijan lo que pasa HOY, para que quien elija el arreglo (que «Avanzar» nombre la rotación, pedir
-// confirmación al iniciar una de otra jornada, o un comando que devuelva a pendiente una rotación
-// iniciada sin resultados) lo cambie a sabiendas. Esa elección es diseño del operador y sigue en la
-// fila del ledger. La regla de «la que sigue» es ADR-118 regla 28; la de las tarjetas, ADR-098.
+// El error del operador: con la jornada 1 a medias y sin rotación en curso, inicia a mano una
+// rotación de la jornada 2. Fija lo que pasa mientras no haya una decisión de diseño. La regla de
+// «la que sigue» es ADR-118; la de las tarjetas, ADR-098.
 
 const SLUG = "the-games-2026";
 
-async function seedEdition(): Promise<string> {
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-eafit",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edicion = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  return edicion.id;
-}
-
 type Place = "J1-R1" | "J1-R2" | "J1-R3" | "J2-R1" | "J2-R2";
 
-const TEAMS = 30;
-const BASES_PER_DAY = 15;
 /** Las tarjetas del jueves: tres a cada equipo impar y dos a cada par. */
 const DAY_ONE_CARDS = 75;
 
@@ -84,37 +45,12 @@ const DAY_ONE_CARDS = 75;
  */
 async function seedMidDayOne() {
   const adminId = await seedMember("operador-jornadas@example.com");
-  const actor: CompetitionActor = { personId: adminId, isAdmin: true, ip: "10.0.0.1" };
-  const { id } = await createCompetitionAs(actor, {
-    editionId: await seedEdition(),
-    slug: SLUG,
-    name: "The Games 2026",
-  });
-  for (let n = 1; n <= TEAMS; n++) {
-    await createTeamAs(actor, id, { number: n, name: `Equipo ${n}` });
-  }
-  for (const day of [1, 2] as const) {
-    for (let i = 0; i < BASES_PER_DAY; i++) {
-      await saveBaseAs(actor, id, null, {
-        day,
-        orderIndex: i,
-        name: `Base ${day}-${i + 1}`,
-        kind: i === 4 || i === 9 ? "MACRO" : "NORMAL",
-      });
-    }
-  }
+  const actor = gamesAdmin(adminId);
+  const { id } = await seedTheGames(actor);
+  const { teams } = await seedField(actor, id);
   await generateDayScheduleAs(actor, id, { day: 1, rotations: 3, plannedMinutes: 20 });
   await generateDayScheduleAs(actor, id, { day: 2, rotations: 2, plannedMinutes: 20 });
-  const sheet = Array.from({ length: TEAMS }, (_, index) => index + 1)
-    .flatMap((n) => [
-      `${n}\tMultiplicador x2\tjueves`,
-      `${n}\tCambio de resultados\tjueves`,
-      n % 2 === 1 ? `${n}\tCancelar poder\tjueves` : `${n}\tx2\tviernes`,
-      `${n}\t1 min tarde\tviernes`,
-      `${n}\tUn jugador menos\tviernes`,
-    ])
-    .join("\n");
-  await importPowerGrantsAs(actor, id, { text: sheet });
+  await importPowerGrantsAs(actor, id, { text: powerSheet(teams.length) });
   await deliverPowerGrantsAs(actor, id, { day: 1 });
   await setCompetitionStatusAs(actor, id, "LIVE");
 
@@ -146,7 +82,7 @@ async function seedMidDayOne() {
       .where(eq(competitionRotation.competitionId, id));
     const live = await getLiveRotations(id);
     clearShowcaseMemo();
-    const showcase = await getShowcase(SLUG, new Date());
+    const showcase = await getShowcase(SLUG);
     const dayOneCards: Record<string, number> = {};
     for (const team of (await listPowerBoard(id)).teams) {
       for (const grant of team.grants.filter((item) => item.day === 1)) {
@@ -166,7 +102,6 @@ async function seedMidDayOne() {
     };
   };
 
-  // El jueves arranca con «Avanzar» y su primera rotación se juega y se cierra.
   expect(await advanceRotationAs(actor, id)).toEqual({ rotationId: idOf("J1-R1") });
   await closeRotationAs(actor, id, idOf("J1-R1"));
 
@@ -177,7 +112,6 @@ describe("The Games: el operador inicia a mano una rotación de otra jornada (DT
   beforeEach(async () => {
     await truncateAll();
     clearShowcaseMemo();
-    clearRouteMemo();
   });
   afterAll(() => closeDb());
 
@@ -212,10 +146,7 @@ describe("The Games: el operador inicia a mano una rotación de otra jornada (DT
       dayOneCards: { EXPIRED: DAY_ONE_CARDS },
     });
     // Lo único que queda del clic es un inicio como cualquier otro en la auditoría.
-    const starts = await getDb()
-      .select({ entityId: auditLog.entityId })
-      .from(auditLog)
-      .where(eq(auditLog.action, "competition.rotation.start"));
+    const starts = await auditRows("competition.rotation.start");
     expect(starts.map((row) => row.entityId).sort()).toEqual([idOf("J1-R1"), idOf("J2-R1")].sort());
   });
 

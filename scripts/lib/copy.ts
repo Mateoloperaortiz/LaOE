@@ -11,15 +11,11 @@ export const COPY_TARGET = "src/shared/copy/textos.generated.ts";
 export const CLIENT_COPY_TARGET = "src/shared/copy/textos.client.generated.ts";
 const CLIENT_COPY_MODULE = '"@/shared/copy/client"';
 
-export interface CopyEntry {
+interface CopyEntry {
   where: string;
   text: string;
   owner: string;
   status: string;
-}
-
-function cleanCell(cell: string): string {
-  return cell.trim().replace(/\\\|/g, "|");
 }
 
 export function parseCopy(markdown: string): Record<string, CopyEntry> {
@@ -28,11 +24,10 @@ export function parseCopy(markdown: string): Record<string, CopyEntry> {
     if (!line.startsWith("| T-")) {
       continue;
     }
-    const cells = line
+    const [code, where, text, owner, status] = line
       .slice(1, line.endsWith("|") ? -1 : undefined)
       .split(/(?<!\\)\|/)
-      .map(cleanCell);
-    const [code, where, text, owner, status] = cells;
+      .map((cell) => cell.trim().replace(/\\\|/g, "|"));
     if (!code || !where || text === undefined || !owner || !status) {
       throw new Error(`Fila de copy incompleta: ${line}`);
     }
@@ -45,18 +40,18 @@ export function parseCopy(markdown: string): Record<string, CopyEntry> {
 }
 
 export function renderCopy(entries: Record<string, CopyEntry>): string {
-  const body = Object.keys(entries)
-    .sort()
-    .map((code) => {
-      const entry = entries[code] as CopyEntry;
-      return `  ${JSON.stringify(code)}: {\n    where: ${JSON.stringify(entry.where)},\n    text: ${JSON.stringify(entry.text)},\n    owner: ${JSON.stringify(entry.owner)},\n    status: ${JSON.stringify(entry.status)},\n  },`;
-    })
+  const body = Object.entries(entries)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(
+      ([code, entry]) =>
+        `  ${JSON.stringify(code)}: {\n    where: ${JSON.stringify(entry.where)},\n    text: ${JSON.stringify(entry.text)},\n    owner: ${JSON.stringify(entry.owner)},\n    status: ${JSON.stringify(entry.status)},\n  },`,
+    )
     .join("\n");
   return `// Generado por scripts/copy-sync.ts desde ${COPY_SOURCE}. No editar a mano: corré npm run copy:sync.
 // Catálogo completo, con sus metadatos editoriales: solo servidor (ADR-081).
 import "server-only";
 
-export const textos = {
+export const copyCatalog = {
 ${body}
 } as const;
 `;
@@ -85,8 +80,8 @@ export function collectClientCodes(root = "src"): string[] {
     if (!text.includes(CLIENT_COPY_MODULE)) {
       continue;
     }
-    for (const match of text.matchAll(/["'`](T-\d+)["'`]/g)) {
-      codes.add(match[1] as string);
+    for (const [, code = ""] of text.matchAll(/["'`](T-\d+)["'`]/g)) {
+      codes.add(code);
     }
   }
   return [...codes].sort();
@@ -108,17 +103,56 @@ export function clientCopyOf(
   return subset;
 }
 
-export function renderClientCopy(subset: Record<string, string>): string {
+function renderClientCopy(subset: Record<string, string>): string {
   const body = Object.keys(subset)
     .sort()
     .map((code) => `  ${JSON.stringify(code)}: ${JSON.stringify(subset[code])},`)
     .join("\n");
   return `// Generado por scripts/copy-sync.ts: los textos que usan los archivos que importan @/shared/copy/client.
 // No editar a mano: corré npm run copy:sync.
-export const textosCliente = {
+export const clientCopyCatalog = {
 ${body}
 } as const;
 `;
+}
+
+/** El objeto literal que declara `const copyCatalog = {…}`, sin el `as const` de encima. */
+function catalogIn(statement: ts.Statement): ts.ObjectLiteralExpression | null {
+  const [declaration] = ts.isVariableStatement(statement)
+    ? statement.declarationList.declarations
+    : [];
+  if (
+    !declaration ||
+    !ts.isIdentifier(declaration.name) ||
+    declaration.name.text !== "copyCatalog"
+  ) {
+    return null;
+  }
+  let catalog = declaration.initializer;
+  while (catalog && (ts.isAsExpression(catalog) || ts.isSatisfiesExpression(catalog))) {
+    catalog = catalog.expression;
+  }
+  return catalog && ts.isObjectLiteralExpression(catalog) ? catalog : null;
+}
+
+function readEntry(entry: ts.ObjectLiteralElementLike): [code: string, text: string] {
+  if (
+    !ts.isPropertyAssignment(entry) ||
+    !ts.isStringLiteralLike(entry.name) ||
+    !ts.isObjectLiteralExpression(entry.initializer)
+  ) {
+    throw new Error(`${COPY_TARGET} trae una entrada que no se pudo leer`);
+  }
+  const text = entry.initializer.properties.find(
+    (property): property is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(property) &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === "text",
+  );
+  if (!text || !ts.isStringLiteralLike(text.initializer)) {
+    throw new Error(`${COPY_TARGET} trae ${entry.name.text} sin su texto`);
+  }
+  return [entry.name.text, text.initializer.text];
 }
 
 /**
@@ -128,52 +162,18 @@ ${body}
 export function generatedTexts(source: string): Record<string, string> {
   const file = ts.createSourceFile(COPY_TARGET, source, ts.ScriptTarget.ES2022, false);
   for (const statement of file.statements) {
-    const [declaration] = ts.isVariableStatement(statement)
-      ? statement.declarationList.declarations
-      : [];
-    let catalog = declaration?.initializer;
-    while (catalog && (ts.isAsExpression(catalog) || ts.isSatisfiesExpression(catalog))) {
-      catalog = catalog.expression;
+    const catalog = catalogIn(statement);
+    if (catalog) {
+      return Object.fromEntries(catalog.properties.map(readEntry));
     }
-    if (
-      !declaration ||
-      !ts.isIdentifier(declaration.name) ||
-      declaration.name.text !== "textos" ||
-      !catalog ||
-      !ts.isObjectLiteralExpression(catalog)
-    ) {
-      continue;
-    }
-    const texts: Record<string, string> = {};
-    for (const entry of catalog.properties) {
-      if (
-        !ts.isPropertyAssignment(entry) ||
-        !ts.isStringLiteralLike(entry.name) ||
-        !ts.isObjectLiteralExpression(entry.initializer)
-      ) {
-        throw new Error(`${COPY_TARGET} trae una entrada que no se pudo leer`);
-      }
-      const text = entry.initializer.properties.find(
-        (property): property is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(property) &&
-          ts.isIdentifier(property.name) &&
-          property.name.text === "text",
-      );
-      if (!text || !ts.isStringLiteralLike(text.initializer)) {
-        throw new Error(`${COPY_TARGET} trae ${entry.name.text} sin su texto`);
-      }
-      texts[entry.name.text] = text.initializer.text;
-    }
-    return texts;
   }
-  throw new Error(`${COPY_TARGET} no trae el catálogo \`textos\``);
+  throw new Error(`${COPY_TARGET} no trae el catálogo \`copyCatalog\``);
 }
 
 /**
- * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (DT-365, ADR-128 regla 9).
- * El código lee cada pieza de una lista por su posición: `tLabels` y la tabla de pares comparan
- * largos y posiciones, no redacciones, así que una lista reordenada le cambia la etiqueta a cada
- * valor sin que nada falle. No ve el reorden que además cambia una redacción o suma una pieza.
+ * Los códigos cuyo texto trae las mismas piezas que antes en otro orden (ADR-128): cada pieza se
+ * lee por su posición, así que reordenar cambia etiquetas sin que nada falle. No ve el reorden que
+ * además cambia una redacción o suma una pieza.
  */
 export function reorderedLists(
   before: Readonly<Record<string, string>>,
@@ -198,7 +198,7 @@ export function reorderedLists(
 /** La variable de entorno con la que se confirma un reorden: los códigos, separados por comas. */
 export const REORDER_CONFIRMATION = "COPY_SYNC_REORDERED";
 
-export interface CopySync {
+interface CopySync {
   /** Las listas reordenadas que nadie confirmó. Con una sola no se escribe ningún generado. */
   reordered: string[];
   /** Por qué no se pudo leer el generado anterior; ahí el orden no se comparó. Nulo si se leyó. */
@@ -210,9 +210,9 @@ export interface CopySync {
 }
 
 /**
- * Lo que hace `npm run copy:sync`: lee el inventario y escribe los dos generados, salvo que una lista
- * traiga las mismas piezas que en el generado anterior en otro orden y nadie lo haya confirmado.
- * `confirmed` es el valor de `COPY_SYNC_REORDERED`: los códigos confirmados, separados por comas.
+ * Escribe los dos generados, salvo que una lista traiga las mismas piezas que en el generado
+ * anterior en otro orden y nadie lo haya confirmado. `confirmed` es el valor de
+ * `COPY_SYNC_REORDERED`: los códigos confirmados, separados por comas.
  */
 export function syncCopy(
   options: { root?: string; confirmed?: string | undefined } = {},

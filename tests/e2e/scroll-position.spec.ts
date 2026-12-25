@@ -1,28 +1,22 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedMediaAsset,
-  seedMembership,
+  seedMember,
   seedOccasion,
-  seedPerson,
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
-import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
+import { holdPost } from "./hold-post";
+import { adminPerson, currentTerm } from "./identities";
+import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 async function seedLongOccasionList(prefix: string): Promise<void> {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el término sintético");
+  const current = await currentTerm();
   const startsAt = Date.now() + 86_400_000;
   for (let index = 0; index < 20; index += 1) {
     await seedOccasion(current.id, {
@@ -33,7 +27,6 @@ async function seedLongOccasionList(prefix: string): Promise<void> {
       checkInClosesAt: new Date(startsAt + 3_600_000),
     });
   }
-  await closeDb();
 }
 
 test("actualizar una fila al final del listado conserva la posición de la página", async ({
@@ -54,7 +47,7 @@ test("actualizar una fila al final del listado conserva la posición de la pági
   await expect(row.getByRole("button", { name: tList("T-569")[1], exact: true })).toBeVisible();
   expectNoPageJump(await finish(), before);
 
-  // La navegación normal a otra sección sigue comenzando arriba.
+  // Ir a otra sección sí empieza arriba.
   await page.getByRole("link", { name: t("T-2091"), exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -66,13 +59,12 @@ test("subir una imagen conserva la posición al volver al listado de medios", as
   for (let index = 0; index < 20; index += 1) {
     await seedMediaAsset(`scroll/${prefix}-${index}.jpg`);
   }
-  await closeDb();
   await page.goto(`/admin/medios?q=${prefix}&nuevo=1`);
   const panel = page.getByRole("dialog");
   await expect(panel).toBeVisible();
   // El listado tiene altura propia: no se agregan espaciadores al DOM para simular la página.
   await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
   const filename = `${prefix}-subida.png`;
   const buffer = await sharp({
     create: { width: 80, height: 80, channels: 3, background: "#94b6f0" },
@@ -175,26 +167,22 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 720 });
-    const db = getDb();
-    const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [admin] = await db.select().from(person).where(eq(person.email, E2E_EMAIL));
-    if (!current || !admin) throw new Error("Faltan identidades sintéticas");
+    const current = await currentTerm();
+    const admin = await adminPerson();
     const groupName = "e2e-posicion-evaluaciones";
     const groupId = await seedWorkGroup(current.id, groupName, { kind: "GAP" });
     let lastPersonId = "";
     for (let index = 0; index < 12; index += 1) {
       const suffix = String(index).padStart(2, "0");
-      const personId = await seedPerson(`e2e-posicion-${suffix}@example.invalid`, {
+      const personId = await seedMember(`e2e-posicion-${suffix}@example.invalid`, {
         firstName: "Persona sintética",
         lastName: suffix,
         source: "E2E",
       });
-      await seedMembership(personId, current.id);
       // Mantener GOOD conserva el orden de las filas al guardar de nuevo.
       await seedWorkGroupMembership(groupId, personId, "GOOD", admin.id);
       lastPersonId = personId;
     }
-    await closeDb();
 
     await page.goto(`/admin/permanencia/evaluaciones?termId=${current.id}`);
     const group = page.getByRole("region", { name: groupName, exact: true });

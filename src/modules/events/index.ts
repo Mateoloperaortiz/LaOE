@@ -1,20 +1,23 @@
-// API pública del módulo events: lo que otros módulos y src/app pueden usar.
 export {
   createEdition,
+  editionLabel,
   findNextPublicEdition,
   findNextPublicEditions,
   findUpcomingEditionsForMembers,
   getEdition,
+  getEditionRef,
   getPublishedEdition,
   listEditionOptions,
   listEditionRefs,
   listEditions,
+  listEditionsBetween,
   listEditionsByCommittee,
   listMemberEditionsForIcs,
   listPublicEditionsForIcs,
   listPublishedEditionsOf,
   type MemberEdition,
   type PublicEdition,
+  previousEditionOf,
 } from "./domain/editions";
 export {
   getEvent,
@@ -23,5 +26,5 @@ export {
   type PublicEvent,
 } from "./domain/events";
 export { buildIcs } from "./domain/ics-pure";
-export { getEventRef, getMacroeventEdition, listMacroevents } from "./domain/macroevents";
-export { isMacroeventSlug, macroeventRoleCodes } from "./domain/macroevents-pure";
+export { getEventRef, getMacroevent, listMacroevents } from "./domain/macroevents";
+export { isMacroeventSlug, MACROEVENT_SLUGS, macroeventRoleCodes } from "./domain/macroevents-pure";

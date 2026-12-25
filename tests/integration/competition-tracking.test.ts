@@ -1,12 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { judgeCommands, judgeScreen } from "@/app/api/mobile/_lib/field-judge";
 import { closeDb } from "@/db/client";
-import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   advanceRotationAs,
   assignStaffAs,
-  type CompetitionActor,
-  createCompetitionAs,
-  createTeamAs,
   generateDayScheduleAs,
   getLiveRotations,
   getRecordingTracker,
@@ -15,56 +12,29 @@ import {
   saveBaseAs,
   startMatchupAs,
 } from "@/modules/competition";
-import { createEdition } from "@/modules/events/domain/editions";
-import { createEvent } from "@/modules/events/domain/events";
+import { t } from "@/shared/copy";
 import { seedCompetitionSupport, seedMember, seedTerm } from "../factories";
+import { memberActor } from "../factories/actor";
+import { gamesAdmin, gamesMember, seedTeams, seedTheGames } from "../factories/competition";
 import { truncateAll } from "./db";
 
 // El seguimiento del registro (ADR-105): la lista de la rotación en curso con el líder y el
 // calificador, las deudas de las rotaciones cerradas, quién se demora más y el aviso al líder.
 
-const admin = (personId: string): CompetitionActor => ({ personId, isAdmin: true, ip: null });
-const member = (personId: string): CompetitionActor => ({ personId, isAdmin: false, ip: null });
-
 /** Seis equipos y tres bases el jueves: la base A con líder y calificador, la B con líder y la C sin
  *  nadie. */
 async function seedField() {
   await seedTerm();
-  const evento = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEvent(ctx, {
-      slug: "dias-seguimiento",
-      name: "Días EAFIT",
-      summary: "",
-      description: "",
-      audience: "PUBLIC",
-      publicationStatus: "PUBLISHED",
-      sortOrder: 1,
-    }),
-  );
-  const edition = await runCommand(SYSTEM_ACTOR, (ctx) =>
-    createEdition(ctx, {
-      eventId: evento.id,
-      slug: "2026",
-      name: "2026",
-      description: "",
-      startsAt: new Date("2026-09-28T13:00:00Z"),
-      location: "",
-      publicationStatus: "DRAFT",
-      committeeIds: [],
-    }),
-  );
-  const adminId = await seedMember("admin-seguimiento@example.com");
-  const { id } = await createCompetitionAs(admin(adminId), {
-    editionId: edition.id,
-    slug: "the-games-2026",
-    name: "The Games 2026",
-  });
-  for (let n = 1; n <= 6; n++) {
-    await createTeamAs(admin(adminId), id, { number: n, name: `Equipo ${n}` });
-  }
+  const admin = gamesAdmin(await seedMember("admin-seguimiento@example.com"));
+  const { id } = await seedTheGames(admin);
+  await seedTeams(admin, id, 6);
   const bases: string[] = [];
   for (const [index, name] of ["A", "B", "C"].entries()) {
-    const base = await saveBaseAs(admin(adminId), id, null, { day: 1, orderIndex: index, name });
+    const base = await saveBaseAs(admin, id, null, {
+      day: 1,
+      orderIndex: index,
+      name,
+    });
     bases.push(base.id);
   }
   const [baseA = "", baseB = "", baseC = ""] = bases;
@@ -74,11 +44,15 @@ async function seedField() {
     firstName: "Calificador",
     lastName: "Uno",
   });
-  await assignStaffAs(admin(adminId), id, { personId: judgeA, role: "JUDGE", baseId: baseA });
-  await assignStaffAs(admin(adminId), id, { personId: judgeB, role: "JUDGE", baseId: baseB });
+  await assignStaffAs(admin, id, { personId: judgeA, role: "JUDGE", baseId: baseA });
+  await assignStaffAs(admin, id, { personId: judgeB, role: "JUDGE", baseId: baseB });
   await seedCompetitionSupport(id, baseA, grader, "GRADER");
-  await generateDayScheduleAs(admin(adminId), id, { day: 1, rotations: 3, plannedMinutes: 20 });
-  return { id, adminId, judgeA, judgeB, baseA, baseB, baseC };
+  await generateDayScheduleAs(admin, id, {
+    day: 1,
+    rotations: 3,
+    plannedMinutes: 20,
+  });
+  return { id, admin, judgeA, judgeB, baseA, baseB, baseC };
 }
 
 async function currentMatchup(id: string, baseId: string) {
@@ -89,24 +63,47 @@ async function currentMatchup(id: string, baseId: string) {
 }
 
 describe("seguimiento del registro", () => {
-  beforeEach(async () => {
-    await truncateAll();
-  });
-  afterAll(async () => {
-    await closeDb();
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  it("la consola móvil del juez muestra su base, exige confirmar y vuelve a consultar su asignación", async () => {
+    const { id, admin, judgeA, baseA, baseB } = await seedField();
+    await advanceRotationAs(admin, id);
+    const judge = memberActor(judgeA);
+    const outsider = memberActor(await seedMember("sin-base@example.org"));
+    expect(await judgeScreen(outsider, id)).toBeNull();
+    expect(await judgeScreen({ ...judge, membershipStatus: "ON_LEAVE" }, id)).toBeNull();
+    const screen = await judgeScreen(judge, id);
+    const matchup = await currentMatchup(id, baseA);
+    const other = await currentMatchup(id, baseB);
+    expect(screen?.sections.find((s) => s.id === other.id)).toBeUndefined();
+    const resultAction = screen?.sections
+      .find((s) => s.id === matchup.id)
+      ?.rows.find((r) => r.action?.id === "judge.result")?.action;
+    expect(resultAction?.fields).toEqual([
+      expect.objectContaining({ type: "checkbox", required: true }),
+    ]);
+    const command = judgeCommands["judge.result"];
+    if (!command || !resultAction) throw new Error("Falta el resultado de la base asignada");
+    const confirmed = { ...resultAction.values, confirm: "on" };
+    await expect(command.run(judge, resultAction.values ?? {})).rejects.toThrow(t("T-412"));
+    await expect(command.run(outsider, confirmed)).rejects.toThrow(t("T-412"));
+    expect((await currentMatchup(id, baseA)).outcome).toBeNull();
+    await command.run(judge, confirmed);
+    expect((await currentMatchup(id, baseA)).outcome).toBe(resultAction.values?.outcome);
   });
 
   it("la lista, el aviso, las deudas y quién se demora más", async () => {
-    const { id, adminId, judgeA, judgeB, baseA, baseB, baseC } = await seedField();
+    const { id, admin, judgeA, judgeB, baseA, baseB, baseC } = await seedField();
     expect((await getRecordingTracker(id)).current).toBeNull();
 
-    await advanceRotationAs(admin(adminId), id);
+    await advanceRotationAs(admin, id);
     const a1 = await currentMatchup(id, baseA);
     const b1 = await currentMatchup(id, baseB);
-    await recordResultAs(member(judgeA), id, { matchupId: a1.id, outcome: "A_WIN" });
-    await startMatchupAs(member(judgeB), id, b1.id);
+    await recordResultAs(gamesMember(judgeA), id, { matchupId: a1.id, outcome: "A_WIN" });
+    await startMatchupAs(gamesMember(judgeB), id, b1.id);
     // Corregir después no cambia el primer registro ni quién lo hizo.
-    await recordResultAs(admin(adminId), id, { matchupId: a1.id, outcome: "B_WIN" });
+    await recordResultAs(admin, id, { matchupId: a1.id, outcome: "B_WIN" });
 
     const live = await getRecordingTracker(id);
     expect(live.day).toBe(1);
@@ -126,7 +123,7 @@ describe("seguimiento del registro", () => {
     expect((await judgeView(id, judgeA)).nudges).toEqual([]);
 
     // Cerrar la rotación 1 deja debiendo a B y a C; B se lo pasa a la operación.
-    await advanceRotationAs(admin(adminId), id);
+    await advanceRotationAs(admin, id);
     const owed = await getRecordingTracker(id);
     expect(owed.debts.map((debt) => [debt.rotation.number, debt.base.name])).toEqual([
       [1, "B"],
@@ -134,7 +131,7 @@ describe("seguimiento del registro", () => {
     ]);
     expect(owed.current?.rotation.number).toBe(2);
     expect((await judgeView(id, judgeB)).debts).toMatchObject([{ number: 1, baseName: "B" }]);
-    await recordResultAs(admin(adminId), id, { matchupId: b1.id, outcome: "DRAW" });
+    await recordResultAs(admin, id, { matchupId: b1.id, outcome: "DRAW" });
 
     const after = await getRecordingTracker(id);
     expect(after.debts.map((debt) => debt.base.id)).toEqual([baseC]);

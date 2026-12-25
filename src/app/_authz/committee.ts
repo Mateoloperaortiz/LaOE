@@ -1,6 +1,6 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
-import { type Actor, getActor, hasPermission } from "@/modules/identity";
+import { type Actor, hasPermission, requireSignedIn } from "@/modules/identity";
 import {
   COMMITTEE_CAPABILITIES,
   type CommitteeCapability,
@@ -13,9 +13,9 @@ import { getCurrentTerm } from "@/modules/terms";
 
 // Capacidades del actor sobre un comité (ADR-058): ADMIN y el líder técnico (`COMMITTEE_LEADER`) las
 // tienen todas; el resto sale de los cargos vivos de dirección en el término. Vive en src/app porque
-// compone `identity` (permisos) con `people` (cargos), que no se conocen entre sí.
+// compone los permisos de `identity` con los cargos de `people`.
 
-export interface CommitteeCapabilities {
+interface CommitteeCapabilities {
   capabilities: Set<CommitteeCapability>;
   /** Líder técnico del comité: todas las capacidades sin depender del roster. */
   isLeader: boolean;
@@ -42,7 +42,7 @@ export interface CommitteeAccess extends CommitteeCapabilities {
   actor: Actor;
   roster: InternalRoster;
   isAdmin: boolean;
-  /** Cómo llega el actor a los comandos de `people`, que no conocen `Permission`. */
+  /** Cómo llega el actor a los comandos de `people`, que no conocen `ActorPermission`. */
   context: RosterActorContext;
 }
 
@@ -73,10 +73,7 @@ export async function requireCommitteeAccess(
   slug: string,
   returnTo: string,
 ): Promise<CommitteeAccess> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   const access = await committeeAccess(actor, slug);
   if (!access) {
     notFound();
@@ -93,10 +90,7 @@ export async function requireCommitteeCapability(
   capability: CommitteeCapability,
   returnTo: string,
 ): Promise<CommitteeAccess> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   const access = await committeeAccess(actor, slug);
   if (!access) {
     redirect("/admin");

@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import { single } from "@/app/_lib/search";
+import { requireActor } from "@/modules/identity";
+import { myPredictions, type OpenMatch, ticketStatusLabel } from "@/modules/predictions";
+import { tList } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { PageHeader } from "../_ui/PageHeader";
+import { Section } from "../_ui/Section";
+import { placeParlayAction, placeSingleAction } from "./actions";
+
+// Pronostica quien registró su asistencia al partido, hasta que empieza y dentro del tope por
+// partido. Se paga por bolsa (ADR-197).
+
+const [
+  pageTitle,
+  intro,
+  balanceText,
+  remainingText,
+  singleLabel,
+  parlayLabel,
+  stakeLabel,
+  submitLabel,
+  ticketsTitle,
+  noTicketsText,
+  noMatchesText,
+  noPickLabel,
+  placedText,
+] = tList("T-5150");
+export const metadata: Metadata = { title: pageTitle };
+
+function StakeField({ id, max }: { id: string; max: number }) {
+  return (
+    <label className="flex flex-col gap-1" htmlFor={id}>
+      <span>{stakeLabel}</span>
+      <input
+        id={id}
+        name="stake"
+        type="number"
+        min={1}
+        max={max || undefined}
+        required
+        className="px-3"
+      />
+    </label>
+  );
+}
+
+function SingleForm({ match }: { match: OpenMatch }) {
+  return (
+    <form action={placeSingleAction} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{singleLabel}</h3>
+      <input type="hidden" name="occasionId" value={match.id} />
+      <label className="sr-only" htmlFor={`sencillo-${match.id}`}>
+        {singleLabel}
+      </label>
+      <select id={`sencillo-${match.id}`} name="pick" required className="px-3">
+        {match.markets.map((market) => (
+          <optgroup key={market.id} label={market.title}>
+            {market.options.map((option) => (
+              <option key={option.id} value={`${market.id}:${option.id}`}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <StakeField id={`sencillo-${match.id}-stake`} max={match.remaining} />
+      <button type="submit" className="boton-primario self-start">
+        {submitLabel}
+      </button>
+    </form>
+  );
+}
+
+function ParlayForm({ match }: { match: OpenMatch }) {
+  return (
+    <form action={placeParlayAction} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{parlayLabel}</h3>
+      <input type="hidden" name="occasionId" value={match.id} />
+      {match.markets.map((market) => (
+        <div key={market.id} className="flex flex-col gap-1">
+          <label htmlFor={`parley-${match.id}-${market.id}`}>{market.title}</label>
+          <select
+            id={`parley-${match.id}-${market.id}`}
+            name="picks"
+            defaultValue=""
+            className="px-3"
+          >
+            <option value="">{noPickLabel}</option>
+            {market.options.map((option) => (
+              <option key={option.id} value={`${market.id}:${option.id}`}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      <StakeField id={`parley-${match.id}-stake`} max={match.remaining} />
+      <button type="submit" className="boton-secundario self-start">
+        {submitLabel}
+      </button>
+    </form>
+  );
+}
+
+function MatchCard({ match }: { match: OpenMatch }) {
+  return (
+    <section
+      aria-labelledby={`partido-${match.id}`}
+      className="flex flex-col gap-4 rounded-tarjeta bg-superficie p-4"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id={`partido-${match.id}`} className="titulo-seccion">
+          {match.title}
+        </h2>
+        <p className="m-0 text-sm text-tinta-secundaria">
+          {formatDateTime(match.startsAt)} · {remainingText.replace("{n}", String(match.remaining))}
+        </p>
+      </div>
+      <SingleForm match={match} />
+      {match.markets.length > 1 ? <ParlayForm match={match} /> : null}
+    </section>
+  );
+}
+
+export default async function PredictionsPage({ searchParams }: PageProps<"/app/pronosticos">) {
+  const actor = await requireActor("/app/pronosticos");
+  const query = await searchParams;
+  const mine = await myPredictions(actor.personId);
+  const error = single(query.error);
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-6">
+      <PageHeader title={pageTitle} intro={intro}>
+        <p className="font-semibold">{balanceText.replace("{n}", String(mine.balance))}</p>
+      </PageHeader>
+      <ErrorNotice>{error}</ErrorNotice>
+      <DoneNotice>{!error && single(query.listo) === "1" ? placedText : null}</DoneNotice>
+      {mine.matches.length === 0 ? <p className="text-tinta-secundaria">{noMatchesText}</p> : null}
+      {mine.matches.map((match) => (
+        <MatchCard key={match.id} match={match} />
+      ))}
+      <Section id="tus-pronosticos" title={ticketsTitle} gap={3}>
+        {mine.tickets.length === 0 ? (
+          <p className="text-tinta-secundaria">{noTicketsText}</p>
+        ) : null}
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+          {mine.tickets.map((ticket) => (
+            <li key={ticket.id} className="flex flex-col gap-1 rounded-xl border border-borde p-3">
+              <p className="m-0 font-semibold">
+                {ticketStatusLabel(ticket.status)} · {ticket.stake}
+                {ticket.payout ? ` → ${ticket.payout}` : ""}
+              </p>
+              <p className="m-0 text-tinta-secundaria">
+                {ticket.picks.map((pick) => `${pick.marketTitle}: ${pick.optionLabel}`).join(" · ")}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  );
+}

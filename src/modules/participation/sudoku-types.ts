@@ -1,7 +1,9 @@
 // Contrato serializable del Sudoku (ADR-078); los componentes no importan dominio ni base de datos.
 
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
 export type SudokuDifficulty = "EASY" | "MEDIUM" | "HARD";
-export type SudokuStatus = "IN_PROGRESS" | "SOLVED" | "ABANDONED" | "EXPIRED";
+type SudokuStatus = "IN_PROGRESS" | "SOLVED" | "ABANDONED" | "EXPIRED";
 
 export interface SudokuRunView {
   id: string;
@@ -25,14 +27,8 @@ export interface SudokuStartedView extends SudokuRunView {
   rulesVersion: string;
 }
 
-export interface TodaySudoku {
-  day: string;
-  nextAvailableAt: string;
-  termId: string | null;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE";
-  /** La partida abierta de hoy, si quedó una a medias. */
+export interface TodaySudoku extends DailyGameToday {
   open: SudokuStartedView | null;
-  /** La partida de hoy que acreditó, si ya hay una. */
   credited: SudokuRunView | null;
   /** Tableros resueltos en el semestre, por dificultad. */
   solved: Record<SudokuDifficulty, number>;
@@ -55,7 +51,7 @@ export interface AbandonSudokuInput {
   runId: string;
 }
 
-/** Lo que la persona lleva escrito. Vive en el navegador; el servidor solo ve la cuadrícula final. */
+/** Vive en el navegador; el servidor solo ve la cuadrícula final. */
 export interface SudokuPlay {
   /** 81 dígitos por filas, dadas incluidas; 0 es una casilla vacía. */
   readonly values: string;
@@ -66,12 +62,7 @@ export interface SudokuPlay {
 }
 
 export type SudokuDenial =
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "NOT_ELIGIBLE"
-  | "NO_TERM"
-  | "TERM_CLOSED"
-  | "EXPIRED"
+  | DailyGameDenial
   | "FINISHED"
   | "OPEN_RUN"
   | "NOT_SOLVED"

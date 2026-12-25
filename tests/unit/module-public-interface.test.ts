@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import knipConfig from "../../knip";
@@ -7,36 +7,16 @@ import {
   type ModuleInterfaces,
   moduleInterfaces,
 } from "../../scripts/lib/module-interface-metrics";
+import { sourceFiles } from "../helpers/ratchet";
 
-// El `index.ts` de un módulo es su interfaz pública (ADR-080 regla 1) y exporta lo que se usa afuera:
-// lo que importa por nombre un archivo de `src`, `scripts` o `.railway` de fuera del módulo, o un
-// componente del propio módulo, que no puede importar `domain/` (regla `componentes-sin-servidor`).
-// Los tipos siguen el mismo criterio. Esta prueba lee el código y lo vigila: por cada módulo de
-// `src/modules` saca los nombres que su `index.ts` exporta y que nadie de producción importa así, y
-// los compara con `EXCEPTIONS`. Un nombre nuevo sin consumidor la pone en rojo, y una excepción que
-// sobra también (ADR-125 reglas 1 y 5). Lo que importa una prueba no cuenta como uso: decide la clase.
-//
-// La poda del ciclo 13 cerró (spec #238, DT-012): lo que no importaba nadie de afuera, ni las
-// pruebas, salió de los `index.ts`, y la lista dejó de admitirlo. Un nombre así no se exporta: se
-// importa de `domain/` dentro del módulo. Lo vigila también knip, que analiza los exports de trece
-// `index.ts` desde que salieron de `entry` en `knip.ts`, y esta prueba no deja que vuelvan.
-//
-// En la lista queda solo lo que espera una decisión del dueño. Cada excepción tiene su clase, y la
-// clase es su motivo: dice qué decisión espera, y `WAITS` la nombra con su fila del ledger.
-//
-// - `solo-pruebas`: lo importa algún archivo de `tests/` y nadie más de afuera. Se queda en el
-//   `index.ts` hasta la decisión abierta 73, que dice por dónde entran las pruebas a esos nombres.
-// - `competition`: es de `competition` y no lo importa nadie de afuera. El módulo está quieto hasta
-//   la decisión abierta 8 y no se poda; por eso su `index.ts` es el único que knip toma de entrada.
-//
-// La clase no se elige: sale del código. Si la prueba que importaba un nombre de `solo-pruebas` deja
-// de hacerlo, el nombre pasa a no importarlo nadie y sale del `index.ts`. La lista va por módulo, con
-// un nombre por renglón y en el orden de `sort()` (mayúsculas primero), para que podar sea borrar
-// renglones.
+// El `index.ts` de un módulo exporta solo lo que importa por nombre producción de afuera o un
+// componente del propio módulo, que no puede importar `domain/` (ADR-080, ADR-125). Que lo importe
+// una prueba no cuenta como uso. Lo que no importa nadie de afuera sale del `index.ts`;
+// `EXCEPTIONS` guarda solo lo que espera una decisión.
 
 /** La clase de un nombre que producción no importa de afuera. Sale del código. */
 type FoundClass = "nadie" | "solo-pruebas" | "competition";
-/** Las clases que la lista admite: las que esperan una decisión. `nadie` cerró con la poda. */
+/** Las clases que la lista admite: las que esperan una decisión. */
 type ExceptionClass = Exclude<FoundClass, "nadie">;
 
 /** El motivo de cada clase: la decisión abierta que espera y su fila del ledger. */
@@ -56,24 +36,20 @@ type WrittenExceptions = Record<string, Partial<Record<string, string>>>;
 const EXCEPTIONS: Exceptions = {
   comms: {
     "solo-pruebas": `
-      DEFAULT_PREFERENCES
       createCampaignAs
       deliverNotification
       processCampaignBatch
       runCampaignTick
       setMailTransportsForTests
       setPushSenderForTests
-      splitPush
       startDueCampaigns
       updateCampaignAs
     `,
   },
   competition: {
     competition: `
-      BASE_KINDS
       BaseKind
       CompetitionStatus
-      Day
       DelayRow
       EnterHubResult
       ExtraRubricTeam
@@ -82,37 +58,27 @@ const EXCEPTIONS: Exceptions = {
       ImportDayResult
       ImportPowersResult
       JudgeNudge
-      JudgeStage
       JuryTeamResult
       MarketStatus
-      OUTCOMES
       POINTS
       PlaceBetResult
-      PowerBoardTeam
-      PowerBoardUse
       PowerDetail
       RecordedBy
       RotationMatchupsResult
       RouteStop
       RubricLevel
-      SCHEDULE_ERROR_KINDS
       SHOWCASE_VERSION
       Showcase
       StaffPreviewBase
-      StandingRow
       TEAM_CODE_LENGTH
       TEAM_NAME_FIELD
       TeamRoute
       listTeamBetReturns
       normalizeTeamCode
-      pairCountKey
-      pairCounts
       showcaseSchema
       teamRouteSchema
-      updateTeamAs
     `,
     "solo-pruebas": `
-      ImportStaffResult
       clearRouteMemo
       clearShowcaseMemo
       getHubTeam
@@ -145,14 +111,10 @@ const EXCEPTIONS: Exceptions = {
   identity: {
     "solo-pruebas": `
       CarnetMetadata
-      getOrCreateCarnetToken
       grantPermission
-      requestOtp
       resolveActor
       revokePermission
-      signInWithPassword
       signOut
-      verifyOtp
     `,
   },
   participation: {
@@ -182,7 +144,6 @@ const EXCEPTIONS: Exceptions = {
     "solo-pruebas": `
       applyDecisions
       computePerson
-      countPendingFor
       createGroupAs
       freezeSnapshots
       getSnapshot
@@ -208,17 +169,10 @@ const EXCEPTIONS: Exceptions = {
 
 const PRODUCTION_DIRS = ["src", "scripts", ".railway"];
 
-function sources(dir: string) {
-  return readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((name) => /\.(ts|tsx|mts|mjs)$/.test(name))
-    .map((name) => ({ path: `${dir}/${name}`, text: readFileSync(`${dir}/${name}`, "utf8") }));
-}
-
 function namesOf(list: string | undefined): string[] {
   return (list ?? "").split(/\s+/).filter(Boolean);
 }
 
-/** La clase sale del código: quién importa el nombre y de qué módulo es. */
 function classOf(found: ModuleInterface, name: string): FoundClass {
   if (found.testOnly.includes(name)) {
     return "solo-pruebas";
@@ -227,9 +181,8 @@ function classOf(found: ModuleInterface, name: string): FoundClass {
 }
 
 /**
- * Lo que separa a la lista del código, una frase por caso; vacío cuando coinciden. Falla cerrado:
- * una clase que no espera una decisión se rechaza, aunque sus nombres coincidan con el código, y un
- * nombre que no importa nadie de afuera no tiene clase donde entrar (ADR-125 regla 5).
+ * Una frase por diferencia; vacío cuando coinciden. Falla cerrado: rechaza una clase que no espera
+ * una decisión, aunque sus nombres coincidan con el código.
  */
 function mismatches(modules: ModuleInterface[], exceptions: WrittenExceptions): string[] {
   const problems: string[] = [];
@@ -284,9 +237,8 @@ function mismatches(modules: ModuleInterface[], exceptions: WrittenExceptions): 
 }
 
 /**
- * La configuración de knip ya evaluada: la prueba importa `knip.ts`, no lee su texto, así que ve
- * también lo que se arme con código. Falla cerrado: si no es un objeto, o su `entry` no es una lista
- * de textos, no la da por leída.
+ * La prueba importa `knip.ts` y no lee su texto, así que ve también lo que se arme con código.
+ * Falla cerrado si `entry` no es una lista de textos.
  */
 function knipOptions(config: unknown): { entry: string[]; rest: Record<string, unknown> } {
   const { entry, ...rest } = knipObject(config);
@@ -304,12 +256,9 @@ function knipObject(config: unknown): Record<string, unknown> {
 }
 
 /**
- * Las opciones que `knip.ts` puede traer, cada una con su razón: por qué está y por qué no le quita a
- * knip el `index.ts` de un módulo. Van las claves a cualquier profundidad, con la ruta de las que las
- * contienen. Una opción nueva pone la prueba en rojo hasta que entre acá con la suya, y una que
- * `knip.ts` ya no trae, también: así no pasa callada la que apaga el análisis sin nombrar un archivo
- * (`exclude`, `rules`) ni la que trae sus propios patrones (un plugin, `ignore`, `workspaces`). La
- * prueba no juzga la razón: la lee quien revisa el diff (ADR-125 regla 3).
+ * Las opciones que `knip.ts` puede traer, a cualquier profundidad, con la razón por la que no le
+ * quitan a knip el `index.ts` de un módulo. Así no pasa callada una como `exclude` o `rules`, que
+ * apaga el análisis sin nombrar un archivo.
  */
 const KNIP_OPTIONS: Record<string, string> = {
   entry:
@@ -326,12 +275,9 @@ const KNIP_OPTIONS: Record<string, string> = {
 };
 
 /**
- * Los archivos que knip analiza, tal como los trae `knip.ts`. A un `index.ts` se lo puede sacar de
- * ahí sin que expandir el patrón lo muestre: negando su carpeta (`!src/modules/terms`), con una
- * sintaxis que el glob de knip expande y el de Node no (`!src/modules/(terms|zz)/**`), o dejando de
- * incluirlo (`src/modules/!(terms)/**`). Por eso `project` no se interpreta: se compara entero con
- * esta lista. Quien lo cambie cambia la lista en el mismo diff, y ahí lo lee quien revisa (ADR-125
- * regla 3).
+ * `project` se compara entero con esta lista, sin interpretarlo: hay formas de sacarle un
+ * `index.ts` que expandir el patrón no muestra, como `!src/modules/(terms|zz)/**`, que knip expande
+ * y Node no.
  */
 const KNIP_PROJECT = [
   "src/**/*.{ts,tsx,css}",
@@ -369,8 +315,8 @@ function knipKeys(value: unknown, where: string[] = []): string[] {
 }
 
 /**
- * Lo que separa a las opciones de `knip.ts` de la lista, una frase por caso; vacío cuando coinciden.
- * Falla cerrado: la opción que la lista no trae no se admite, sea la que sea.
+ * Una frase por diferencia; vacío cuando coinciden. Falla cerrado: la opción que la lista no trae
+ * no se admite, sea la que sea.
  */
 function optionMismatches(config: unknown, admitted: Record<string, string>): string[] {
   const found = knipKeys(knipObject(config));
@@ -392,13 +338,12 @@ function optionMismatches(config: unknown, admitted: Record<string, string>): st
   return problems;
 }
 
-/** Un texto de la configuración de knip, con la opción donde está escrito. */
 type KnipText = { where: string; pattern: string; includes: boolean };
 
 /**
- * Todo texto de la configuración de knip, sea valor o clave y a cualquier profundidad: `ignore`, la
- * entrada de un plugin o de un workspace, la clave de `ignoreIssues`. `includes` marca el patrón de
- * un `project` que suma archivos al análisis: el único que alcanza un `index.ts` sin taparlo.
+ * Todo texto de la configuración, sea valor o clave y a cualquier profundidad. `includes` marca el
+ * patrón de un `project` que suma archivos al análisis: el único que alcanza un `index.ts` sin
+ * taparlo.
  */
 function knipTexts(value: unknown, where: string[] = [], inProject = false): KnipText[] {
   if (typeof value === "string") {
@@ -420,9 +365,8 @@ function knipTexts(value: unknown, where: string[] = [], inProject = false): Kni
 const MODULE_ENTRY = /^src\/modules\/([a-z0-9-]+)\/index\.ts$/;
 
 /**
- * Si un patrón de knip alcanza un archivo. Se expande contra la ruta y no se mira su forma, que es lo
- * que hace knip: un comodín en medio de `src` o un corchete (`sr[c]/modules/terms/index.ts`) nombran
- * un `index.ts` sin empezar por `src`. Antes de expandirlo se lee como lo lee knip.
+ * Expande el patrón contra la ruta, como hace knip, y no mira su forma:
+ * `sr[c]/modules/terms/index.ts` nombra un `index.ts` sin empezar por `src`.
  */
 function reaches(pattern: string, path: string): boolean {
   const bare = asKnipReadsIt(pattern);
@@ -430,10 +374,9 @@ function reaches(pattern: string, path: string): boolean {
 }
 
 /**
- * Un patrón como lo deja knip antes de expandirlo (`prependDirToPatterns`, knip 6.34): sin el `!` del
- * final, que es su sufijo de producción y fuera de ese modo no cuenta; relativo a la raíz si llega
- * como ruta absoluta; y con los `./` y los `..` resueltos. La negación del principio tampoco cambia a
- * qué archivo apunta. La raíz es la carpeta desde donde corren knip y esta prueba.
+ * Como `prependDirToPatterns` de knip 6.34: sin el `!` del final, que es su sufijo de producción,
+ * relativo a la raíz si llega como ruta absoluta y con los `./` y los `..` resueltos. La negación
+ * del principio no cambia a qué archivo apunta.
  */
 function asKnipReadsIt(pattern: string): string {
   const bare = pattern.replace(/^!/, "").replace(/!$/, "");
@@ -441,10 +384,9 @@ function asKnipReadsIt(pattern: string): string {
 }
 
 /**
- * Si una entrada de knip no puede alcanzar `src`, por cómo está escrita: su primera carpeta es un
- * nombre literal que no es `src` y en ninguna parte sube con `..`. Así, la expanda el glob que la
- * expanda, se queda bajo esa carpeta. Todo lo demás se trata como si alcanzara `src`: falla cerrado
- * ante una sintaxis que el glob de knip expande y el de Node no, como `(src)/modules/terms/index.ts`.
+ * Si una entrada no puede alcanzar `src` por cómo está escrita: su primera carpeta es un nombre
+ * literal que no es `src` y no sube con `..`. Falla cerrado ante una sintaxis que knip expande y
+ * Node no, como `(src)/modules/terms/index.ts`.
  */
 function staysOutOfSrc(pattern: string): boolean {
   const bare = asKnipReadsIt(pattern);
@@ -452,14 +394,32 @@ function staysOutOfSrc(pattern: string): boolean {
   return /^[\w.-]+$/.test(first) && first !== "src" && first !== "." && !bare.includes("..");
 }
 
+/** Los módulos cuyo `index.ts` nombra `entry`, y lo que en `entry` está repetido o alcanza `src` sin nombrar uno. */
+function namedModules(
+  entry: string[],
+  reachesModule: (pattern: string) => boolean,
+): { named: Set<string>; problems: string[] } {
+  const named = new Set<string>();
+  const problems: string[] = [];
+  for (const pattern of entry) {
+    const module = MODULE_ENTRY.exec(pattern)?.[1];
+    if (module && named.has(module)) {
+      problems.push(`${module}: su \`index.ts\` está dos veces en \`entry\` de knip`);
+    } else if (module) {
+      named.add(module);
+    } else if (!staysOutOfSrc(pattern) || reachesModule(pattern)) {
+      problems.push(
+        `\`${pattern}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`,
+      );
+    }
+  }
+  return { named, problems };
+}
+
 /**
- * Lo que separa a `knip.ts` de la lista, una frase por caso; vacío cuando coinciden. knip no analiza
- * los exports de una entrada, así que el `index.ts` de un módulo es entrada solo si tiene nombres en
- * la clase `competition`: los marcaría en cuanto saliera. Ninguna otra clase deja a un módulo de
- * entrada, tampoco una que la lista no admite. Y fuera de `entry` ningún texto de la configuración
- * alcanza el `index.ts` de un módulo, salvo el `project` que lo incluye: la entrada de un plugin o
- * de un workspace, `ignore`, `ignoreIssues` y un `project` que lo niega también lo sacan del
- * análisis (ADR-125 reglas 3 y 5).
+ * knip no analiza los exports de una entrada: el `index.ts` de un módulo va en `entry` solo si
+ * tiene nombres en la clase `competition`. Fuera de `entry`, ningún texto de la configuración
+ * alcanza un `index.ts`, salvo el `project` que lo incluye.
  */
 function entryMismatches(
   config: unknown,
@@ -467,22 +427,9 @@ function entryMismatches(
   exceptions: WrittenExceptions,
 ): string[] {
   const { entry, rest } = knipOptions(config);
-  const problems: string[] = [];
-  const named: string[] = [];
   const reached = (pattern: string) =>
     modules.filter((module) => reaches(pattern, `src/modules/${module}/index.ts`));
-  for (const pattern of entry) {
-    const module = MODULE_ENTRY.exec(pattern)?.[1];
-    if (module && named.includes(module)) {
-      problems.push(`${module}: su \`index.ts\` está dos veces en \`entry\` de knip`);
-    } else if (module) {
-      named.push(module);
-    } else if (!staysOutOfSrc(pattern) || reached(pattern).length > 0) {
-      problems.push(
-        `\`${pattern}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`,
-      );
-    }
-  }
+  const { named, problems } = namedModules(entry, (pattern) => reached(pattern).length > 0);
   for (const { where, pattern, includes } of knipTexts(rest)) {
     const hit = includes ? [] : reached(pattern);
     if (hit.length > 0) {
@@ -493,15 +440,12 @@ function entryMismatches(
   }
   for (const module of modules) {
     const quiet = namesOf(exceptions[module]?.competition).length > 0;
-    if (quiet && !named.includes(module)) {
-      problems.push(
-        `${module}: tiene nombres en «competition» y su \`index.ts\` no está en \`entry\` de knip, que así los marcaría`,
-      );
-    } else if (!quiet && named.includes(module)) {
-      problems.push(
-        `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`,
-      );
-    }
+    if (quiet === named.has(module)) continue;
+    problems.push(
+      quiet
+        ? `${module}: tiene nombres en «competition» y su \`index.ts\` no está en \`entry\` de knip, que así los marcaría`
+        : `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`,
+    );
   }
   for (const module of named) {
     if (!modules.includes(module)) {
@@ -595,16 +539,18 @@ const PRUNED_HOUSE = [
 const HOUSE_EXCEPTIONS: Exceptions = {
   alpha: { "solo-pruebas": "onlyTests starTwo" },
 };
-/** El aviso de un nombre que no importa nadie de afuera, ni las pruebas: no cabe en la lista. */
 const nobodyImports = (module: string, name: string) =>
   `${module}: \`${name}\` se exporta y no lo importa nadie de afuera, ni las pruebas: sale del \`index.ts\` (la lista no admite «nadie»: la poda cerró)`;
-/** El aviso de una clase que la lista no admite. */
 const classRefused = (module: string, kind: string) =>
   `${module}: la lista no admite la clase «${kind}»: solo guarda lo que espera una decisión («solo-pruebas» y «competition»)`;
 
-const production = PRODUCTION_DIRS.flatMap(sources);
-const tests = sources("tests");
+const production = PRODUCTION_DIRS.flatMap((dir) => sourceFiles(dir));
+const tests = sourceFiles("tests");
 const today = moduleInterfaces(production, tests);
+
+const indexOf = (module: string) => `src/modules/${module}/index.ts`;
+const unlisted = (key: string) =>
+  `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
 
 describe("la interfaz pública de los módulos, sobre el código de hoy", () => {
   it("un index.ts exporta lo que producción importa de afuera, más la lista de excepciones: ni un nombre más ni uno menos", () => {
@@ -620,7 +566,7 @@ describe("la interfaz pública de los módulos, sobre el código de hoy", () => 
     expect(today.modules.filter((found) => found.exported.length === 0)).toEqual([]);
   });
 
-  it("de los index.ts, knip solo toma de entrada el de competition, que está quieto: los otros trece salieron con la poda y knip analiza sus exports", () => {
+  it("de los index.ts, knip solo toma de entrada el de competition, que está quieto: los demás no entran y knip analiza sus exports", () => {
     expect(
       entryMismatches(
         knipConfig,
@@ -636,8 +582,6 @@ describe("la interfaz pública de los módulos, sobre el código de hoy", () => 
 
   it("knip.ts trae solo las opciones de la lista, cada una con su razón: una nueva, como exclude, rules, ignore o un plugin, no entra sin decir por qué no le quita a knip el index.ts de un módulo", () => {
     expect(optionMismatches(knipConfig, KNIP_OPTIONS)).toEqual([]);
-    const unlisted = (key: string) =>
-      `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
     for (const [key, value] of Object.entries({
       exclude: ["exports"],
       ignore: ["tests/fixtures/**"],
@@ -868,22 +812,21 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       alpha: { "solo-pruebas": "onlyTests" },
       competition: { competition: "quiet" },
     };
-    const index = (module: string) => `src/modules/${module}/index.ts`;
     const elsewhere = ["scripts/bench.ts", "tests/e2e/auth.setup.ts", ".railway/**/*.ts"];
     const stays = (module: string) =>
       `${module}: no tiene nada en «competition» y su \`index.ts\` sigue en \`entry\` de knip, que así no analiza sus exports`;
     const missing =
       "competition: tiene nombres en «competition» y su `index.ts` no está en `entry` de knip, que así los marcaría";
-    const pattern = (entry: string) =>
+    const patternRefused = (entry: string) =>
       `\`${entry}\`: una entrada de knip que alcanza \`src\` nombra el \`index.ts\` de un módulo, no un patrón ni otro archivo`;
     const knip = (...entry: string[]) => ({ entry });
-    expect(entryMismatches(knip(...elsewhere, index("competition")), modules, exceptions)).toEqual(
-      [],
-    );
+    expect(
+      entryMismatches(knip(...elsewhere, indexOf("competition")), modules, exceptions),
+    ).toEqual([]);
     expect(entryMismatches(knip(), ["alpha", "beta", "gamma"], exceptions)).toEqual([]);
 
     expect(entryMismatches(knip("src/modules/*/index.ts"), modules, exceptions)).toEqual([
-      pattern("src/modules/*/index.ts"),
+      patternRefused("src/modules/*/index.ts"),
       missing,
     ]);
     // El patrón se expande, no se mira su forma: un comodín en medio de `src` o un corchete nombran
@@ -907,19 +850,25 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       "tests/{..,e2e}/src/modules/alpha/index.ts",
       ".",
     ]) {
-      expect(entryMismatches(knip(entry, index("competition")), modules, exceptions)).toEqual([
-        pattern(entry),
+      expect(entryMismatches(knip(entry, indexOf("competition")), modules, exceptions)).toEqual([
+        patternRefused(entry),
       ]);
     }
     // Lo que solo importan las pruebas no deja a un módulo de entrada, y escribirle «nadie» tampoco.
-    const both = knip(index("alpha"), index("competition"));
+    const both = knip(indexOf("alpha"), indexOf("competition"));
     expect(entryMismatches(both, modules, exceptions)).toEqual([stays("alpha")]);
     expect(entryMismatches(both, modules, { ...exceptions, alpha: { nadie: "nobody" } })).toEqual([
       stays("alpha"),
     ]);
     expect(
       entryMismatches(
-        knip(index("alpha"), index("beta"), index("gamma"), index("alpha"), index("delta")),
+        knip(
+          indexOf("alpha"),
+          indexOf("beta"),
+          indexOf("gamma"),
+          indexOf("alpha"),
+          indexOf("delta"),
+        ),
         modules,
         exceptions,
       ),
@@ -936,8 +885,7 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
   it("fuera de entry, ninguna opción de knip.ts alcanza el index.ts de un módulo: la entrada de un plugin o de un workspace, también con el sufijo «!» de knip o como ruta absoluta, ignore, la clave de ignoreIssues y un project que lo niega la ponen en rojo; el project que lo incluye y lo que no alcanza ninguno, no", () => {
     const modules = ["alpha", "beta", "competition", "gamma"];
     const exceptions: Exceptions = { competition: { competition: "quiet" } };
-    const index = (module: string) => `src/modules/${module}/index.ts`;
-    const knip = (rest: Record<string, unknown>) => ({ entry: [index("competition")], ...rest });
+    const knip = (rest: Record<string, unknown>) => ({ entry: [indexOf("competition")], ...rest });
     const outside = (pattern: string, where: string, reached: string) =>
       `\`${pattern}\`, en \`${where}\`: fuera de \`entry\`, nada en knip.ts alcanza el \`index.ts\` de un módulo (${reached}), o knip deja de analizar sus exports`;
     const check = (rest: Record<string, unknown>) =>
@@ -949,11 +897,11 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
     expect(check({ workspaces: { ".": { entry: "./src/modules/gamma/index.ts" } } })).toEqual([
       outside("./src/modules/gamma/index.ts", "workspaces › . › entry", "gamma"),
     ]);
-    // El patrón se lee como lo lee knip antes de expandirlo: el `!` del final es su sufijo de
-    // producción, que fuera de ese modo no cuenta, y una ruta absoluta nombra el mismo archivo.
-    const absolute = `${process.cwd()}/${index("alpha")}`;
+    // El `!` del final es el sufijo de producción de knip, que fuera de ese modo no cuenta, y una
+    // ruta absoluta nombra el mismo archivo.
+    const absolute = `${process.cwd()}/${indexOf("alpha")}`;
     for (const [pattern, reached] of [
-      [`${index("alpha")}!`, "alpha"],
+      [`${indexOf("alpha")}!`, "alpha"],
       ["src/modules/*/index.ts!", "alpha, beta, competition, gamma"],
       [absolute, "alpha"],
       [`${absolute}!`, "alpha"],
@@ -966,9 +914,9 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       ]);
     }
     // Una ruta absoluta de otra raíz no es de esta casa.
-    expect(check({ next: { entry: [`/otra-casa/${index("alpha")}`] } })).toEqual([]);
-    expect(check({ ignore: [index("alpha")] })).toEqual([
-      outside(index("alpha"), "ignore", "alpha"),
+    expect(check({ next: { entry: [`/otra-casa/${indexOf("alpha")}`] } })).toEqual([]);
+    expect(check({ ignore: [indexOf("alpha")] })).toEqual([
+      outside(indexOf("alpha"), "ignore", "alpha"),
     ]);
     // Tampoco el del módulo quieto: fuera de `entry` no hay excepción.
     expect(check({ ignore: "src/modules/c*/**" })).toEqual([
@@ -1009,8 +957,6 @@ describe("la cuenta de la interfaz pública, sobre una casa de mentira", () => {
       "compilers › css": "Solo recibe archivos `.css`.",
     };
     const config = { entry: ["scripts/bench.ts"], compilers: { css: (text: string) => text } };
-    const unlisted = (key: string) =>
-      `\`${key}\`: knip.ts trae una opción que no está en la lista; entra con su razón, que dice por qué no le quita a knip el \`index.ts\` de un módulo`;
     const stale = (key: string) => `\`${key}\`: sobra en la lista: knip.ts ya no trae esa opción`;
     expect(optionMismatches(config, admitted)).toEqual([]);
 

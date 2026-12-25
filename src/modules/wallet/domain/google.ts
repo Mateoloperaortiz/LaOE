@@ -1,15 +1,17 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { shortAdvisoryLock } from "@/db/locks";
 import { enqueueEvent, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { walletSync } from "@/domain-events/wallet";
 import { getEnv } from "@/env";
 import { getCarnetCredential, getOrCreateCarnetCredential } from "@/modules/identity";
-import { getWalletMemberState } from "@/modules/people";
+import { belongsToday, getWalletMemberState, participatesToday } from "@/modules/people";
+import type { GoogleTransport } from "@/shared/adapters/google-auth";
 import {
   googleWalletRequest,
   isGoogleWalletConfigured,
-  setGoogleWalletTransportForTests as setTransport,
+  setGoogleWalletTransportForTests,
   signSaveJwt,
 } from "@/shared/adapters/google-wallet";
 import { WalletError } from "@/shared/adapters/wallet-error";
@@ -41,36 +43,42 @@ function googleConfig() {
   };
 }
 
-function accepted(status: number): void {
+function assertAccepted(status: number): void {
   if (status < 200 || status >= 300) {
     // Nunca incluir el cuerpo remoto: puede repetir nombre, QR o claves.
     throw new WalletError("PROVIDER_HTTP", `Google Wallet respondió HTTP ${status}`, status);
   }
 }
 
-/** Solo se memoiza una clase asegurada con éxito; las carreras POST admiten 409. */
-export async function ensureGoogleClass(classId: string): Promise<void> {
+type RemoteCollection = "genericClass" | "genericObject";
+
+const remotePath = (collection: RemoteCollection, id: string) =>
+  `/${collection}/${encodeURIComponent(id)}`;
+
+/** Crea el recurso remoto o lo actualiza; una carrera al crearlo responde 409 y termina actualizando. */
+async function upsertRemote(
+  collection: RemoteCollection,
+  id: string,
+  body: unknown,
+  update: "PATCH" | "PUT",
+): Promise<void> {
+  const path = remotePath(collection, id);
+  const existing = await googleWalletRequest("GET", path);
+  if (existing.status === 404) {
+    const inserted = await googleWalletRequest("POST", `/${collection}`, body);
+    if (inserted.status !== 409) return assertAccepted(inserted.status);
+  } else {
+    assertAccepted(existing.status);
+  }
+  assertAccepted((await googleWalletRequest(update, path, body)).status);
+}
+
+/** Solo se memoiza una clase asegurada con éxito. */
+async function ensureGoogleClass(classId: string): Promise<void> {
   if (classMemo?.id === classId) {
     return classMemo.ready;
   }
-  const ready = (async () => {
-    const path = `/genericClass/${encodeURIComponent(classId)}`;
-    const found = await googleWalletRequest("GET", path);
-    if (found.status === 404) {
-      const inserted = await googleWalletRequest(
-        "POST",
-        "/genericClass",
-        buildGoogleClass(classId),
-      );
-      if (inserted.status !== 409) {
-        accepted(inserted.status);
-        return;
-      }
-    } else {
-      accepted(found.status);
-    }
-    accepted((await googleWalletRequest("PATCH", path, buildGoogleClass(classId))).status);
-  })();
+  const ready = upsertRemote("genericClass", classId, buildGoogleClass(classId), "PATCH");
   classMemo = { id: classId, ready };
   try {
     await ready;
@@ -81,24 +89,66 @@ export async function ensureGoogleClass(classId: string): Promise<void> {
 }
 
 async function lockGoogle(tx: Tx, personId: string): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`wallet-google:${personId}`}))`);
+  await shortAdvisoryLock(tx, `wallet-google:${personId}`);
 }
 
-async function currentSnapshot(tx: Tx, data: CarnetData): Promise<boolean> {
+type GooglePass = typeof walletPass.$inferSelect;
+
+async function findGooglePass(tx: Tx, personId: string): Promise<GooglePass | undefined> {
+  const [pass] = await tx
+    .select()
+    .from(walletPass)
+    .where(and(eq(walletPass.personId, personId), eq(walletPass.platform, "GOOGLE")));
+  return pass;
+}
+
+const objectPath = (id: string) => remotePath("genericObject", id);
+
+async function markRevoked(tx: Tx, pass: GooglePass): Promise<void> {
+  await tx.update(walletPass).set({ revokedAt: new Date() }).where(eq(walletPass.id, pass.id));
+}
+
+/** Un pase que Google ya no tiene (404) también queda vencido de este lado. */
+async function expirePass(tx: Tx, pass: GooglePass): Promise<void> {
+  const { status } = await googleWalletRequest("PATCH", objectPath(pass.externalId), {
+    state: "EXPIRED",
+  });
+  if (status !== 404) assertAccepted(status);
+  await markRevoked(tx, pass);
+}
+
+async function erasePass(tx: Tx, pass: GooglePass, classId: string): Promise<void> {
+  const { status } = await googleWalletRequest(
+    "PUT",
+    objectPath(pass.externalId),
+    buildGoogleTombstone(pass.externalId, classId),
+  );
+  if (status !== 404) assertAccepted(status);
+  await tx.delete(walletPass).where(eq(walletPass.id, pass.id));
+}
+
+/** Si lo que se mandó a Google sigue siendo lo que dice la base. */
+async function isCurrentSnapshot(
+  tx: Tx,
+  data: CarnetData,
+  memberQualifies: typeof belongsToday,
+): Promise<boolean> {
   const member = await getWalletMemberState(tx, data.personId);
   const credential = await getCarnetCredential(data.personId, tx);
-  return Boolean(
-    member &&
-      !member.anonymizedAt &&
-      (member.status === "ACTIVE" || member.status === "HONORARY") &&
-      member.walletEpoch === data.walletEpoch &&
-      credential?.walletEpoch === data.walletEpoch &&
-      credential.revision === data.revision,
+  return (
+    memberQualifies(member) &&
+    member.walletEpoch === data.walletEpoch &&
+    credential?.walletEpoch === data.walletEpoch &&
+    credential.revision === data.revision
   );
 }
 
-async function resyncIfChanged(tx: Tx, data: CarnetData): Promise<boolean> {
-  const current = await currentSnapshot(tx, data);
+async function resyncIfChanged(
+  tx: Tx,
+  data: CarnetData,
+  memberQualifies: typeof belongsToday,
+): Promise<boolean> {
+  const current = await isCurrentSnapshot(tx, data, memberQualifies);
   if (!current) {
     await enqueueEvent(tx, eventOf(walletSync, { personId: data.personId }));
   }
@@ -125,11 +175,8 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
   const url = await getDb().transaction(async (tx) => {
     await lockGoogle(tx, personId);
     const data = await loadCarnetData(personId, tx);
-    if (!(await currentSnapshot(tx, data))) return null;
-    const [pass] = await tx
-      .select()
-      .from(walletPass)
-      .where(and(eq(walletPass.personId, personId), eq(walletPass.platform, "GOOGLE")));
+    if (!(await isCurrentSnapshot(tx, data, participatesToday))) return null;
+    const pass = await findGooglePass(tx, personId);
     if (!pass || pass.externalId !== ids.id) {
       // Cambiar emisor/sufijo con pases existentes requiere conservar y migrar los IDs anteriores.
       throw issueError(
@@ -138,20 +185,10 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
       );
     }
     await ensureGoogleClass(ids.classId);
-    const path = `/genericObject/${encodeURIComponent(ids.id)}`;
     const object = buildGoogleObject(data, { ...ids, appUrl: config.appUrl });
-    const existing = await googleWalletRequest("GET", path);
-    if (existing.status === 404) {
-      const inserted = await googleWalletRequest("POST", "/genericObject", object);
-      if (inserted.status === 409) {
-        accepted((await googleWalletRequest("PUT", path, object)).status);
-      } else accepted(inserted.status);
-    } else {
-      accepted(existing.status);
-      accepted((await googleWalletRequest("PUT", path, object)).status);
-    }
+    await upsertRemote("genericObject", ids.id, object, "PUT");
     await recordPassIssued(tx, "GOOGLE", ids.id, data);
-    if (!(await resyncIfChanged(tx, data))) return null;
+    if (!(await resyncIfChanged(tx, data, participatesToday))) return null;
     const jwt = signSaveJwt(buildSaveClaims({ ...ids, ...config }));
     const saveUrl = `https://pay.google.com/gp/v/save/${jwt}`;
     if (saveUrl.length > 1800)
@@ -171,61 +208,36 @@ export async function issueGoogleSaveUrl(personId: string): Promise<string> {
 export async function refreshGooglePass(personId: string): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lockGoogle(tx, personId);
-    const [pass] = await tx
-      .select()
-      .from(walletPass)
-      .where(and(eq(walletPass.personId, personId), eq(walletPass.platform, "GOOGLE")));
+    const pass = await findGooglePass(tx, personId);
     if (!pass) return;
     const member = await getWalletMemberState(tx, personId);
     const anonymous = !member || member.anonymizedAt !== null;
-    const expired =
-      !member || member.status === "INACTIVE" || pass.walletEpoch !== member.walletEpoch;
     if (!anonymous && pass.revokedAt) return;
-    if (!isGoogleWalletConfigured())
+    if (!isGoogleWalletConfigured()) {
       throw new WalletError(
         "NOT_CONFIGURED",
         "Sin credenciales para sincronizar un pase Google existente",
       );
-    const path = `/genericObject/${encodeURIComponent(pass.externalId)}`;
-    const classId = pass.externalId.slice(0, pass.externalId.lastIndexOf("."));
-    if (anonymous) {
-      const result = await googleWalletRequest(
-        "PUT",
-        path,
-        buildGoogleTombstone(pass.externalId, classId),
-      );
-      if (result.status !== 404) accepted(result.status);
-      await tx.delete(walletPass).where(eq(walletPass.id, pass.id));
-      return;
     }
-    if (expired) {
-      const result = await googleWalletRequest("PATCH", path, { state: "EXPIRED" });
-      if (result.status !== 404) accepted(result.status);
-      await tx.update(walletPass).set({ revokedAt: new Date() }).where(eq(walletPass.id, pass.id));
-      return;
+    const classId = pass.externalId.slice(0, pass.externalId.lastIndexOf("."));
+    if (anonymous) return erasePass(tx, pass, classId);
+    if (member.status === "INACTIVE" || pass.walletEpoch !== member.walletEpoch) {
+      return expirePass(tx, pass);
     }
     const credential = await getCarnetCredential(personId, tx);
-    if (!credential || credential.walletEpoch !== member.walletEpoch) {
-      const result = await googleWalletRequest("PATCH", path, { state: "EXPIRED" });
-      if (result.status !== 404) accepted(result.status);
-      await tx.update(walletPass).set({ revokedAt: new Date() }).where(eq(walletPass.id, pass.id));
-      return;
-    }
+    if (credential?.walletEpoch !== member.walletEpoch) return expirePass(tx, pass);
     const data = await loadCarnetData(personId, tx);
     const result = await googleWalletRequest(
       "PUT",
-      path,
+      objectPath(pass.externalId),
       buildGoogleObject(data, {
         id: pass.externalId,
         classId,
         appUrl: getEnv().APP_URL,
       }),
     );
-    if (result.status === 404) {
-      await tx.update(walletPass).set({ revokedAt: new Date() }).where(eq(walletPass.id, pass.id));
-      return;
-    }
-    accepted(result.status);
+    if (result.status === 404) return markRevoked(tx, pass);
+    assertAccepted(result.status);
     const now = new Date();
     await tx
       .update(walletPass)
@@ -238,26 +250,13 @@ export async function refreshGooglePass(personId: string): Promise<void> {
         ...(pass.issuedAt ? {} : { issuedAt: now, lastIssuedAt: now }),
       })
       .where(eq(walletPass.id, pass.id));
-    // ON_LEAVE conserva el pase, pero el anfitrión sigue rechazando su check-in.
-    const latest = await getWalletMemberState(tx, personId);
-    const token = await getCarnetCredential(personId, tx);
-    if (
-      !latest ||
-      latest.anonymizedAt ||
-      latest.status === "INACTIVE" ||
-      latest.walletEpoch !== data.walletEpoch ||
-      token?.revision !== data.revision ||
-      token.walletEpoch !== data.walletEpoch
-    ) {
-      await enqueueEvent(tx, eventOf(walletSync, { personId }));
-    }
+    // Refrescar conserva el pase en ON_LEAVE, aunque emitir no lo admita ni el anfitrión su check-in.
+    await resyncIfChanged(tx, data, belongsToday);
   });
 }
 
-/** Intercepta OAuth y REST; restablece también el memo de clase. */
-export function setGoogleWalletTransportForTests(
-  transport?: Parameters<typeof setTransport>[0],
-): void {
+/** Sin `transport`, vuelve al de verdad. */
+export function resetGoogleWalletForTests(transport?: GoogleTransport): void {
   classMemo = undefined;
-  setTransport(transport);
+  setGoogleWalletTransportForTests(transport);
 }

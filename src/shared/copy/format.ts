@@ -1,5 +1,5 @@
-// Las dos reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor) y el
-// subconjunto de cliente (ADR-081), así que aquí no entra ninguno de los dos.
+// Las reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor), el
+// subconjunto de cliente (ADR-081) y el de la app móvil, así que aquí no entra ninguno de los tres.
 
 export type CopyValues = Record<string, string | number>;
 
@@ -9,6 +9,11 @@ export function fillCopy(text: string, values: CopyValues): string {
     const value = values[key.trim()];
     return value === undefined ? match : String(value);
   });
+}
+
+/** El texto de una cuenta, con `{n}` en la forma que toque: «1 seleccionada», «3 seleccionadas». */
+export function formatCount(count: number, label: { one: string; other: string }): string {
+  return fillCopy(count === 1 ? label.one : label.other, { n: count });
 }
 
 /** Parte un texto que el inventario marca como lista separada por " · ". */
@@ -22,17 +27,15 @@ export type SplitCopyList<Text extends string> = Text extends `${string}·${infe
   : [string];
 
 /**
- * Las etiquetas de un enum, por valor (ADR-126 regla 3). El objeto no hereda de `Object.prototype`:
- * un valor que el enum no trae, `constructor` o `__proto__` incluidos, da `undefined` y entra el
- * respaldo del sitio que lo lee.
+ * Las etiquetas de un enum, por valor (ADR-126). No hereda de `Object.prototype`: un valor ajeno,
+ * `constructor` incluido, da `undefined` y entra el respaldo de quien lo lee.
  */
 export type CopyLabels<Value extends string> = { readonly [Key in Value]: string };
 
 /**
- * Lo que `tLabels` le pide a su enum: ser una tupla con tantos valores como piezas trae la lista. Si
- * lo es no agrega nada; si no, el argumento no compila y el error trae el motivo. Los largos se
- * comparan en las dos direcciones y sin repartir una unión: con un código en unión el largo de la
- * lista es `3 | 4`, y un enum de tres valores no es el par de las dos listas.
+ * Lo que `tLabels` le pide a su enum: ser una tupla con tantos valores como piezas trae la lista.
+ * Los largos se comparan en las dos direcciones y sin repartir la unión: con un código en unión el
+ * largo es `3 | 4`, y un enum de tres valores no es el par de las dos listas.
  */
 export type PairedWithList<
   List extends readonly string[],
@@ -48,8 +51,8 @@ export type PairedWithList<
       : "la lista y el enum no tienen el mismo largo";
 
 /**
- * Empareja cada valor con la pieza de su posición: el único sitio que lo hace (ADR-081 regla 5). Un
- * valor sin pieza queda sin etiqueta; los tipos de `tLabels` no dejan que pase.
+ * Empareja cada valor con la pieza de su posición: el único sitio que lo hace. Un valor sin pieza
+ * queda sin etiqueta; los tipos de `tLabels` no dejan que pase.
  */
 export function pairCopyLabels(
   list: readonly string[],
@@ -66,9 +69,8 @@ export function pairCopyLabels(
 }
 
 /**
- * Las etiquetas que un componente de cliente recibió por props. React solo deja pasar objetos llanos
- * del servidor al navegador, así que llegan heredando de `Object.prototype`: esta copia vuelve a no
- * heredar, y un valor ajeno (`constructor`) da `undefined` como en el `Record` de `tLabels`.
+ * Las etiquetas que un componente de cliente recibió por props. React las entrega heredando de
+ * `Object.prototype`; esta copia vuelve a no heredar.
  */
 export function labelsFromProps(
   labels: Readonly<Record<string, string>>,

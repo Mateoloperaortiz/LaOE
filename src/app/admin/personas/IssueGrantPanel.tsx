@@ -1,36 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { t } from "@/shared/copy/client";
 import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
-import { issueGrantAction } from "./acceso-actions";
-import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./acceso-state";
+import { issueGrantAction } from "./access-actions";
+import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./access-state";
 
-export interface IssueGrantLabels {
-  submit: string;
-  activation: string;
-  recovery: string;
-  once: string;
-  handover: string;
-  copy: string;
-  copied: string;
-}
-
-type Props = {
-  personId: string;
-  returnTo: string;
-  labels: IssueGrantLabels;
-  /** Al emitir para otra persona en la jornada, el panel se remonta con `key` y vuelve a cero. */
-  onIssued?: () => void;
-};
-
-function Emitido({ state, labels }: { state: IssueGrantState; labels: IssueGrantLabels }) {
+function IssuedGrant({ state }: { state: IssueGrantState }) {
   const [copied, setCopied] = useState(false);
-  if (!state.url) {
+  const { url } = state;
+  if (!url) {
     return null;
   }
-  const vence = state.expiresAt
+  const expiresAt = state.expiresAt
     ? new Intl.DateTimeFormat("es-CO", {
         hour: "2-digit",
         minute: "2-digit",
@@ -39,7 +25,7 @@ function Emitido({ state, labels }: { state: IssueGrantState; labels: IssueGrant
     : "";
   return (
     <div className="flex flex-col gap-4 rounded-xl border-2 border-titulo p-4">
-      <p className="font-semibold">{labels.once.replace("{hora}", vence)}</p>
+      <p className="font-semibold">{t("T-2122", { hora: expiresAt })}</p>
       {state.qrSvg ? (
         <div
           className="mx-auto w-full max-w-[15rem] [&>svg]:h-auto [&>svg]:w-full"
@@ -47,26 +33,26 @@ function Emitido({ state, labels }: { state: IssueGrantState; labels: IssueGrant
           dangerouslySetInnerHTML={{ __html: state.qrSvg }}
         />
       ) : null}
-      <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{state.url}</code>
+      <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{url}</code>
       <button
         type="button"
-        className="boton-secundario self-start text-sm"
+        className="boton-secundario self-start"
         onClick={() => {
-          navigator.clipboard?.writeText(state.url ?? "").then(
+          navigator.clipboard?.writeText(url).then(
             () => setCopied(true),
             () => setCopied(false),
           );
         }}
       >
-        {copied ? labels.copied : labels.copy}
+        {t(copied ? "T-2125" : "T-2124")}
       </button>
-      <p className="text-sm text-tinta-suave">{labels.handover}</p>
+      <p className="text-sm text-tinta-suave">{t("T-2123")}</p>
     </div>
   );
 }
 
-// Emisión del enlace de acceso (ADR-051): el enlace vive solo en el estado de este formulario.
-export function IssueGrantPanel({ personId, returnTo, labels, onIssued }: Props) {
+// El enlace vive solo en el estado de este formulario (ADR-051).
+export function IssueGrantPanel({ personId, returnTo }: { personId: string; returnTo: string }) {
   const [state, action, pending] = useGuardedActionState(
     issueGrantAction,
     initialIssueGrantState,
@@ -76,34 +62,27 @@ export function IssueGrantPanel({ personId, returnTo, labels, onIssued }: Props)
 
   return (
     <div className="flex flex-col gap-4">
-      <ActionForm
-        action={(formData) => {
-          action(formData);
-          onIssued?.();
-        }}
-        className="flex flex-wrap items-end gap-3"
-      >
-        <input type="hidden" name="personId" value={personId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
+      <ActionForm action={action} className="flex flex-wrap items-end gap-3">
+        <HiddenFields values={{ personId, returnTo }} />
         <div className="flex flex-col gap-2">
           <label htmlFor={`kind-${personId}`} className="eyebrow">
-            {labels.submit}
+            {t("T-2119")}
           </label>
-          {/* Un `<select>` no sigue a su `defaultValue` cuando React reinicia el formulario: la `key` lo
-              remonta con el tipo que quedó elegido (ADR-118 regla 20). */}
+          {/* Un `<select>` no sigue a su `defaultValue` cuando React reinicia el formulario: la
+              `key` lo remonta con el tipo que quedó elegido (ADR-118). */}
           <select
             key={kind}
             id={`kind-${personId}`}
             name="kind"
             defaultValue={kind}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta"
+            className={controlClass}
           >
-            <option value="ACTIVATION">{labels.activation}</option>
-            <option value="RECOVERY">{labels.recovery}</option>
+            <option value="ACTIVATION">{t("T-2120")}</option>
+            <option value="RECOVERY">{t("T-2121")}</option>
           </select>
         </div>
-        <button type="submit" disabled={pending} className="boton-secundario disabled:opacity-60">
-          {labels.submit}
+        <button type="submit" disabled={pending} className="boton-secundario">
+          {t("T-2119")}
         </button>
       </ActionForm>
       {state.error ? (
@@ -114,7 +93,7 @@ export function IssueGrantPanel({ personId, returnTo, labels, onIssued }: Props)
           {state.error}
         </p>
       ) : null}
-      <Emitido state={state} labels={labels} />
+      <IssuedGrant state={state} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { GAME2048_REWARDS } from "@/modules/participation/game2048-engine";
 import {
-  isSudokuDifficulty,
   isSudokuGivens,
   isSudokuGrid,
   looksSolved,
@@ -12,8 +12,7 @@ import {
   sudokuConflicts,
   sudokuReward,
 } from "@/modules/participation/sudoku-engine";
-
-// Motor compartido del Sudoku (ADR-078): geometría, formatos, duplicados y premios. Sin solver.
+import { wordleReward } from "@/modules/participation/wordle-rules";
 
 const GIVENS = "053000610800901030001700409092008300307000906006300840208009700060403008049000520";
 const SOLUTION =
@@ -67,12 +66,6 @@ describe("formatos del Sudoku", () => {
     expect(isSudokuGivens(SOLUTION)).toBe(true);
     expect(isSudokuGivens(GIVENS.slice(1))).toBe(false);
     expect(isSudokuGivens(put(GIVENS, 0, "-"))).toBe(false);
-  });
-
-  it("reconoce las tres dificultades y nada más", () => {
-    expect(SUDOKU_DIFFICULTIES.every(isSudokuDifficulty)).toBe(true);
-    expect(isSudokuDifficulty("EXPERT")).toBe(false);
-    expect(isSudokuDifficulty("easy")).toBe(false);
   });
 });
 
@@ -136,5 +129,7 @@ describe("premios del Sudoku", () => {
 
   it("el techo es 6, el mismo del Wordle y del 2048", () => {
     expect(Math.max(...SUDOKU_DIFFICULTIES.map((d) => sudokuReward(d, false)))).toBe(6);
+    expect(wordleReward(1)).toBe(6);
+    expect(Math.max(...GAME2048_REWARDS.map(([, points]) => points))).toBe(6);
   });
 });

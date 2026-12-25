@@ -1,8 +1,7 @@
 /**
- * Contra qué servidor corre la E2E (ADR-123 regla 1, DT-338). `build` es `next start` sobre lo
- * compilado, que es lo que prueba el CI. `dev` compila cada ruta la primera vez que se visita:
- * sirve para iterar sobre unas pocas, pero una corrida completa sin nada compilado lo atasca
- * hacia su minuto 8 y lo que cae ahí se queda sin tiempo.
+ * Contra qué servidor corre la E2E (ADR-123): `build` es `next start` sobre lo compilado, como en
+ * el CI. `dev` compila cada ruta al visitarla y sirve para unas pocas: una corrida completa lo
+ * atasca y deja pruebas sin tiempo.
  */
 type E2eServer = "build" | "dev";
 
@@ -46,43 +45,35 @@ const VALUE_OPTIONS = new Set([
 /** Se lleva todos los argumentos que sigan hasta la próxima opción. */
 const VARIADIC_OPTIONS = new Set(["--project"]);
 
+function argumentsTakenBy(option: string): "none" | "next" | "rest" {
+  if (option.includes("=")) return "none";
+  if (VARIADIC_OPTIONS.has(option)) return "rest";
+  return VALUE_OPTIONS.has(option) ? "next" : "none";
+}
+
 /**
- * Un filtro de archivos o de nombre: `E2E_FILES`, un archivo posicional, `--grep` o `-g`. Lo demás
- * que recorta una corrida (`--grep-invert`, `--last-failed`, `--shard`) no cuenta: puede dejarla
- * casi entera, y equivocarse hacia el build solo cuesta compilar.
- *
- * Un archivo o un nombre vacío tampoco cuenta: Playwright no recorta nada con él y corre la suite
- * entera, que es lo que llega con `-g "$PATRON"` y la variable sin definir. `E2E_FILES` vacía sí
- * cuenta, porque la configuración de Playwright la rechaza y no corre nada.
+ * Cuentan `E2E_FILES`, un archivo posicional, `--grep` y `-g`. Lo demás que recorta una corrida
+ * (`--grep-invert`, `--last-failed`, `--shard`) no: puede dejarla casi entera, y equivocarse hacia
+ * el build solo cuesta compilar. Un archivo o un nombre vacío tampoco, porque Playwright corre la
+ * suite entera. `E2E_FILES` vacía sí, porque la configuración de Playwright la rechaza.
  */
 function hasFilter(env: Env, args: readonly string[]): boolean {
   if (env.E2E_FILES !== undefined) return true;
   let taken: "none" | "next" | "rest" = "none";
   for (const [index, arg] of args.entries()) {
     if (arg === "--") return args.slice(index + 1).some((file) => file !== "");
-    if (arg === "-g" || arg === "--grep") {
-      if (args[index + 1] !== "") return true;
-      taken = "next";
-      continue;
-    }
-    if (arg.startsWith("--grep=")) {
-      if (arg !== "--grep=") return true;
-      taken = "none";
-      continue;
-    }
+    if ((arg === "-g" || arg === "--grep") && args[index + 1] !== "") return true;
+    if (arg.startsWith("--grep=") && arg !== "--grep=") return true;
     if (arg.startsWith("-")) {
-      if (arg.includes("=")) taken = "none";
-      else if (VARIADIC_OPTIONS.has(arg)) taken = "rest";
-      else taken = VALUE_OPTIONS.has(arg) ? "next" : "none";
-      continue;
+      taken = argumentsTakenBy(arg);
+    } else {
+      if (taken === "none" && arg !== "") return true;
+      if (taken === "next") taken = "none";
     }
-    if (taken === "none" && arg !== "") return true;
-    if (taken === "next") taken = "none";
   }
   return false;
 }
 
-/** `E2E_SERVER` fuerza un modo; vacía equivale a no escrita y un valor que no se reconoce se rechaza. */
 function forcedServer(env: Env): E2eServer | null {
   const value = env.E2E_SERVER;
   if (value === undefined || value === "") return null;
@@ -93,9 +84,8 @@ function forcedServer(env: Env): E2eServer | null {
 }
 
 /**
- * Decide el servidor de una corrida y si el lanzador compila antes. En el CI va contra el build y
- * no compila, porque lo hizo su propio paso; en local, sin filtro va contra el build y con filtro
- * contra dev.
+ * En el CI no compila, porque ya lo hizo su propio paso; en local, sin filtro va contra el build y
+ * con filtro contra `dev`.
  */
 export function planE2eServer(
   env: Env,
@@ -117,10 +107,8 @@ export function decidedE2eServer(env: Env): E2eServer {
 }
 
 /**
- * El entorno con que el lanzador compila: el de la corrida, con su mismo origen (`APP_URL`), y lo
- * que fija el paso «Build de producción para e2e» del CI. El OTP fijo va vacío y no ausente: Next
- * lee el `.env` al compilar y no pisa una variable que ya viene escrita. Solo lo admite después
- * el proceso de pruebas, que corre con `NODE_ENV=test`.
+ * El OTP fijo va vacío y no ausente: Next lee el `.env` al compilar y no pisa una variable que ya
+ * viene escrita. Solo lo admite el proceso de pruebas, que corre con `NODE_ENV=test`.
  */
 export function e2eBuildEnvironment(
   env: Env,

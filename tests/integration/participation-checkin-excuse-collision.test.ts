@@ -10,11 +10,11 @@ import {
 import { hostCheckIn } from "@/modules/participation/domain/check-ins";
 import { t } from "@/shared/copy";
 import { seedMember, seedOccasion, seedTerm } from "../factories";
-import { holdCommand, outcome, waitingOn } from "../helpers/locks";
+import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
-// ADR-119 regla 2 (DT-162): la excusa que crea la asistencia y choca con un registro que confirma en
-// ese instante responde lo de siempre (T-2223), no el error del índice único.
+// ADR-119: la excusa que crea la asistencia y choca con un registro que confirma en ese instante
+// responde lo de siempre (T-2223), no el error del índice único.
 
 const POINTS = 10;
 
@@ -43,17 +43,12 @@ describe("la excusa que crea la asistencia a la vez que un registro", () => {
         { membership: { status: "ACTIVE", firstTermId: termId }, settings },
       ),
     );
-    const deciding = decideRequestAs(other, request.id, { decision: "APPROVED" });
-    void deciding.catch(() => undefined);
-    try {
-      await expect.poll(() => waitingOn(held.pid)).toBe(1);
-    } finally {
-      held.release();
-      await held.done;
-    }
+    const { during, after } = await heldThenSettled(held, () =>
+      decideRequestAs(other, request.id, { decision: "APPROVED" }),
+    );
 
-    const [result] = await Promise.allSettled([deciding]);
-    expect(result && outcome(result)).toBe(t("T-2223"));
+    expect(during).toBe("hizo cola");
+    expect(outcome(after)).toBe(t("T-2223"));
     expect(await listCheckIns(occasion.id)).toEqual([
       expect.objectContaining({ personId, status: "APPROVED", source: "HOST" }),
     ]);

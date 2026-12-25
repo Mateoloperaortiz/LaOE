@@ -1,37 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { referenceGeneralRules } from "@/modules/permanence/domain/templates";
 import {
+  type GhActivity,
   type GhSnapshot,
   ghManifestSchema,
   legacyKey,
   planGhImport,
 } from "../../scripts/lib/ghpoints-plan";
+import { first } from "../helpers/first";
+import { ghManifest } from "../helpers/ghpoints";
 
-const manifest = () =>
-  ghManifestSchema.parse({
-    format: "oe-ghpoints/2",
-    batchId: "synthetic-batch",
-    termCode: "2025-2",
-    targetTermId: "term-test",
-    allowOnLeavePoints: true,
-    sources: [{ key: "SOURCE", path: "source.txt", sha256: "0".repeat(64) }],
-    activities: [
-      {
-        key: "ACTIVITY",
-        title: "Actividad sintética",
-        type: "DECORACION",
-        date: "2025-09-08",
-        endDate: "2025-09-10",
-        datePrecision: "DAY",
-        newMembersOnly: true,
-        existingOccasionId: null,
-        sourceKey: "SOURCE",
-        evidenceEvaluation: "GOOD",
-        participants: [{ recordId: "RECORD", email: "person@example.test", sourceRow: 1 }],
-      },
-    ],
-  });
-const snapshot = (): GhSnapshot => ({
+const ghSnapshot = (): GhSnapshot => ({
   queriedAt: "2025-09-14T18:00:00Z",
   environment: "test",
   terms: [
@@ -63,24 +42,51 @@ const snapshot = (): GhSnapshot => ({
   rules: [],
   generalTableLocked: false,
 });
-const row = (s: GhSnapshot, m = manifest()) => planGhImport(m, s).activities[0]?.rows[0];
+
+const keysReversed = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value), (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).reverse())
+      : item,
+  );
+
+/** Lo que vuelve asamblea a una actividad del lote. */
+const assemblyFields = (
+  { date }: GhActivity,
+  assemblyKind: GhActivity["assemblyKind"] = "ORDINARY",
+) => ({ type: "ASAMBLEA" as const, assemblyKind, newMembersOnly: false, endDate: date });
+
+type GhOccasion = GhSnapshot["occasions"][number];
+/** Una asamblea cerrada que la base ya tiene. */
+const assemblyOccasion = (
+  fields: Pick<GhOccasion, "id" | "title" | "starts_at"> & Partial<GhOccasion>,
+): GhOccasion => ({
+  legacy_id: null,
+  kind: "ASSEMBLY",
+  assembly_kind: "ORDINARY",
+  category: "OTHER",
+  new_members_only: false,
+  status: "CLOSED",
+  points: 0,
+  ends_at: null,
+  ...fields,
+});
+const row = (snapshot: GhSnapshot, manifest = ghManifest()) =>
+  planGhImport(manifest, snapshot).activities[0]?.rows[0];
 
 describe("preparación de GH Points", () => {
   it("admite la asistencia parcial de una asamblea con su lista y la fila de origen", () => {
-    const m = manifest();
-    const a = first(m.activities);
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
     const parsed = ghManifestSchema.parse({
-      ...m,
+      ...manifest,
       activities: [
         {
-          ...a,
-          type: "ASAMBLEA",
-          assemblyKind: "ORDINARY",
-          newMembersOnly: false,
-          endDate: a.date,
+          ...activity,
+          ...assemblyFields(activity),
           participants: [
             {
-              ...first(a.participants),
+              ...first(activity.participants),
               attendanceExtent: "PARTIAL",
               attendanceEvidence: [
                 { list: "FIRST", sourceKey: "SOURCE", sourceSheet: "Primera", sourceRow: 7 },
@@ -98,104 +104,77 @@ describe("preparación de GH Points", () => {
     });
   });
   it("retiene una clasificación que no coincide con las listas o sus fuentes", () => {
-    const m = manifest();
-    const a = first(m.activities);
-    const p = first(a.participants);
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    const participant = first(activity.participants);
     const firstEvidence = { list: "FIRST", sourceKey: "SOURCE", sourceRow: 7 };
     const secondEvidence = { list: "SECOND", sourceKey: "SOURCE", sourceRow: 9 };
-    const assembly = {
-      ...a,
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
-    };
+    const assembly = { ...activity, ...assemblyFields(activity) };
+    const accepts = (base: object, attendee: object) =>
+      ghManifestSchema.safeParse({
+        ...manifest,
+        activities: [{ ...base, participants: [attendee] }],
+      }).success;
     for (const invalid of [
-      { ...p, attendanceExtent: "PARTIAL" },
-      { ...p, attendanceExtent: "FULL", attendanceEvidence: [firstEvidence] },
+      { ...participant, attendanceExtent: "PARTIAL" },
+      { ...participant, attendanceExtent: "FULL", attendanceEvidence: [firstEvidence] },
       {
-        ...p,
+        ...participant,
         attendanceExtent: "PARTIAL",
         attendanceEvidence: [firstEvidence, secondEvidence],
       },
       {
-        ...p,
+        ...participant,
         attendanceExtent: "FULL",
         attendanceEvidence: [firstEvidence, firstEvidence],
       },
       {
-        ...p,
+        ...participant,
         attendanceExtent: "PARTIAL",
         attendanceEvidence: [{ ...firstEvidence, sourceKey: "UNKNOWN" }],
       },
     ])
-      expect(
-        ghManifestSchema.safeParse({ ...m, activities: [{ ...assembly, participants: [invalid] }] })
-          .success,
-      ).toBe(false);
+      expect(accepts(assembly, invalid)).toBe(false);
     expect(
-      ghManifestSchema.safeParse({
-        ...m,
-        activities: [
-          {
-            ...a,
-            participants: [
-              { ...p, attendanceExtent: "PARTIAL", attendanceEvidence: [firstEvidence] },
-            ],
-          },
-        ],
-      }).success,
+      accepts(activity, {
+        ...participant,
+        attendanceExtent: "PARTIAL",
+        attendanceEvidence: [firstEvidence],
+      }),
     ).toBe(false);
     expect(
-      ghManifestSchema.safeParse({
-        ...m,
-        activities: [
-          {
-            ...a,
-            participants: [{ ...p, attendanceEvidence: [firstEvidence, secondEvidence] }],
-          },
-        ],
-      }).success,
+      accepts(activity, { ...participant, attendanceEvidence: [firstEvidence, secondEvidence] }),
     ).toBe(false);
     expect(
-      ghManifestSchema.safeParse({
-        ...m,
-        activities: [
-          {
-            ...assembly,
-            participants: [
-              {
-                ...p,
-                attendanceExtent: "FULL",
-                attendanceEvidence: [firstEvidence, secondEvidence],
-              },
-            ],
-          },
-        ],
-      }).success,
+      accepts(assembly, {
+        ...participant,
+        attendanceExtent: "FULL",
+        attendanceEvidence: [firstEvidence, secondEvidence],
+      }),
     ).toBe(true);
   });
   it("la vista previa separa completas y parciales y conserva la lista acreditada", () => {
-    const m = manifest();
-    const a = first(m.activities);
-    const p = first(a.participants);
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    const participant = first(activity.participants);
+    Object.assign(activity, {
+      ...assemblyFields(activity),
       participants: [
         {
-          ...p,
+          ...participant,
           attendanceExtent: "PARTIAL",
           attendanceEvidence: [{ list: "FIRST", sourceKey: "SOURCE", sourceRow: 7 }],
         },
         { recordId: "FULL-RECORD", email: "other@example.test", sourceRow: 8 },
       ],
     });
-    const s = snapshot();
-    s.people.push({ ...first(s.people), id: "other-person", email: "other@example.test" });
-    const plan = planGhImport(m, s);
+    const snapshot = ghSnapshot();
+    snapshot.people.push({
+      ...first(snapshot.people),
+      id: "other-person",
+      email: "other@example.test",
+    });
+    const plan = planGhImport(manifest, snapshot);
     expect(plan.summary).toMatchObject({
       rowsToAdd: 2,
       fullToAdd: 1,
@@ -215,35 +194,24 @@ describe("preparación de GH Points", () => {
     });
   });
   it("reconoce una parcial ya excusada sin perder su lista ni cambiar la decisión", () => {
-    const m = manifest();
-    const a = first(m.activities);
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    Object.assign(first(a.participants), {
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    Object.assign(activity, assemblyFields(activity));
+    Object.assign(first(activity.participants), {
       attendanceExtent: "PARTIAL",
       attendanceEvidence: [{ list: "FIRST", sourceKey: "SOURCE", sourceRow: 7 }],
     });
-    const s = snapshot();
-    s.occasions = [
-      {
+    const snapshot = ghSnapshot();
+    snapshot.occasions = [
+      assemblyOccasion({
         id: "assembly-test",
-        legacy_id: legacyKey(m, a),
-        title: a.title,
-        kind: "ASSEMBLY",
-        assembly_kind: "ORDINARY",
-        category: "OTHER",
-        new_members_only: false,
-        status: "CLOSED",
-        points: 0,
+        legacy_id: legacyKey(manifest, activity),
+        title: activity.title,
         starts_at: "2025-09-08T05:00:00Z",
         ends_at: "2025-09-09T05:00:00Z",
-      },
+      }),
     ];
-    s.checkIns = [
+    snapshot.checkIns = [
       {
         id: "check-test",
         occasion_id: "assembly-test",
@@ -251,42 +219,43 @@ describe("preparación de GH Points", () => {
         status: "EXCUSED",
       },
     ];
-    Object.assign(first(s.checkIns), { attendance_extent: "PARTIAL", attendance_list: "FIRST" });
-    expect(row(s, m)).toMatchObject({ action: "EXISTS", attendanceExtent: "PARTIAL", points: 0 });
-    Object.assign(first(s.checkIns), { attendance_list: "SECOND" });
-    expect(row(s, m)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
-    Object.assign(first(s.checkIns), {
+    Object.assign(first(snapshot.checkIns), {
+      attendance_extent: "PARTIAL",
+      attendance_list: "FIRST",
+    });
+    expect(row(snapshot, manifest)).toMatchObject({
+      action: "EXISTS",
+      attendanceExtent: "PARTIAL",
+      points: 0,
+    });
+    Object.assign(first(snapshot.checkIns), { attendance_list: "SECOND" });
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
+    Object.assign(first(snapshot.checkIns), {
       attendance_extent: "FULL",
       attendance_list: null,
       status: "APPROVED",
     });
-    expect(row(s, m)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
-    Object.assign(first(s.checkIns), { attendance_extent: null, status: "EXCUSED" });
-    Object.assign(first(a.participants), {
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
+    Object.assign(first(snapshot.checkIns), { attendance_extent: null, status: "EXCUSED" });
+    Object.assign(first(activity.participants), {
       attendanceExtent: "FULL",
       attendanceEvidence: undefined,
     });
-    expect(row(s, m)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_ATTENDANCE_CONFLICT");
   });
   it("exige clasificar las asambleas y no admite tipo de asamblea en actividades", () => {
-    const m = manifest(),
-      a = first(m.activities);
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
     for (const invalid of [
-      { ...a, type: "ASAMBLEA", newMembersOnly: false },
-      { ...a, assemblyKind: "ORDINARY" },
-      { ...a, type: "ASAMBLEA", assemblyKind: "ORDINARY" },
+      { ...activity, type: "ASAMBLEA", newMembersOnly: false },
+      { ...activity, assemblyKind: "ORDINARY" },
+      { ...activity, type: "ASAMBLEA", assemblyKind: "ORDINARY" },
     ])
-      expect(() => ghManifestSchema.parse({ ...m, activities: [invalid] })).toThrow();
-    const assembly = {
-      ...a,
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
-    };
+      expect(() => ghManifestSchema.parse({ ...manifest, activities: [invalid] })).toThrow();
+    const assembly = { ...activity, ...assemblyFields(activity) };
     expect(() =>
       ghManifestSchema.parse({
-        ...m,
+        ...manifest,
         activities: [
           assembly,
           {
@@ -301,31 +270,20 @@ describe("preparación de GH Points", () => {
     ).toThrow("mismo día");
   });
   it("reconoce la asamblea aprobada sin crédito y retiene ledger o tipo incompatibles", () => {
-    const m = manifest(),
-      a = first(m.activities),
-      s = snapshot();
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    s.occasions = [
-      {
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    const snapshot = ghSnapshot();
+    Object.assign(activity, assemblyFields(activity));
+    snapshot.occasions = [
+      assemblyOccasion({
         id: "assembly-test",
-        legacy_id: legacyKey(m, a),
-        title: a.title,
-        kind: "ASSEMBLY",
-        assembly_kind: "ORDINARY",
-        category: "OTHER",
-        new_members_only: false,
-        status: "CLOSED",
-        points: 0,
+        legacy_id: legacyKey(manifest, activity),
+        title: activity.title,
         starts_at: "2025-09-08T05:00:00Z",
         ends_at: "2025-09-09T05:00:00Z",
-      },
+      }),
     ];
-    s.entries = [
+    snapshot.entries = [
       {
         id: "manual",
         person_id: "person-test",
@@ -336,8 +294,12 @@ describe("preparación de GH Points", () => {
         reversal_of_id: null,
       },
     ];
-    expect(row(s, m)).toMatchObject({ action: "ADD", points: 0, evidenceAction: "NONE" });
-    s.checkIns = [
+    expect(row(snapshot, manifest)).toMatchObject({
+      action: "ADD",
+      points: 0,
+      evidenceAction: "NONE",
+    });
+    snapshot.checkIns = [
       {
         id: "check-test",
         occasion_id: "assembly-test",
@@ -345,113 +307,79 @@ describe("preparación de GH Points", () => {
         status: "APPROVED",
       },
     ];
-    expect(row(s, m)).toMatchObject({ action: "EXISTS", points: 0 });
-    first(s.entries).check_in_id = "check-test";
-    expect(row(s, m)?.reason).toBe("EXISTING_CHECKIN_CONFLICT");
-    s.entries = [];
-    first(s.occasions).assembly_kind = "BOARD_ELECTION";
-    expect(row(s, m)?.reason).toBe("OCCASION_METADATA_CONFLICT");
+    expect(row(snapshot, manifest)).toMatchObject({ action: "EXISTS", points: 0 });
+    first(snapshot.entries).check_in_id = "check-test";
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_CHECKIN_CONFLICT");
+    snapshot.entries = [];
+    first(snapshot.occasions).assembly_kind = "BOARD_ELECTION";
+    expect(row(snapshot, manifest)?.reason).toBe("OCCASION_METADATA_CONFLICT");
   });
   it("retiene asambleas del mismo día sin conciliar y la permanencia cerrada", () => {
-    const m = manifest(),
-      a = first(m.activities),
-      s = snapshot();
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "ORDINARY",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    s.occasions = [
-      {
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    const snapshot = ghSnapshot();
+    Object.assign(activity, assemblyFields(activity));
+    snapshot.occasions = [
+      assemblyOccasion({
         id: "another",
-        legacy_id: null,
         title: "Otro título",
-        kind: "ASSEMBLY",
-        assembly_kind: "ORDINARY",
-        category: "OTHER",
-        new_members_only: false,
-        status: "CLOSED",
-        points: 0,
         starts_at: "2025-09-08T20:00:00Z",
-        ends_at: null,
-      },
+      }),
     ];
-    expect(row(s, m)?.reason).toBe("EXISTING_ASSEMBLY_NEEDS_MAPPING");
-    s.occasions = [];
-    first(s.terms).permanence_closed_at = "2025-12-31";
-    expect(row(s, m)?.reason).toBe("PERMANENCE_CLOSED");
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_ASSEMBLY_NEEDS_MAPPING");
+    snapshot.occasions = [];
+    first(snapshot.terms).permanence_closed_at = "2025-12-31";
+    expect(row(snapshot, manifest)?.reason).toBe("PERMANENCE_CLOSED");
   });
   it("admite varias vueltas adicionales en el lote aunque ya exista otra en el término", () => {
-    const m = manifest(),
-      a = first(m.activities),
-      s = snapshot();
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "RUNOFF",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    s.occasions = [
-      {
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    const snapshot = ghSnapshot();
+    Object.assign(activity, assemblyFields(activity, "RUNOFF"));
+    snapshot.occasions = [
+      assemblyOccasion({
         id: "another",
-        legacy_id: null,
         title: "Segunda vuelta",
-        kind: "ASSEMBLY",
         assembly_kind: "RUNOFF",
-        category: "OTHER",
-        new_members_only: false,
-        status: "CLOSED",
-        points: 0,
         starts_at: "2025-09-01T20:00:00Z",
-        ends_at: null,
-      },
+      }),
     ];
-    expect(row(s, m)).toMatchObject({ action: "ADD", points: 0 });
-    m.activities.push({
-      ...a,
+    expect(row(snapshot, manifest)).toMatchObject({ action: "ADD", points: 0 });
+    manifest.activities.push({
+      ...activity,
       key: "SECOND",
       date: "2025-09-09",
       endDate: "2025-09-09",
       participants: [{ recordId: "SECOND-RECORD", email: "person@example.test", sourceRow: 2 }],
     });
-    const parsed = ghManifestSchema.parse(m);
-    const plan = planGhImport(parsed, s);
-    expect(plan.activities.map((activity) => activity.action)).toEqual(["CREATE", "CREATE"]);
+    const parsed = ghManifestSchema.parse(manifest);
+    const plan = planGhImport(parsed, snapshot);
+    expect(plan.activities.map((planned) => planned.action)).toEqual(["CREATE", "CREATE"]);
     expect(plan.summary).toMatchObject({ activitiesToCreate: 2, rowsToAdd: 2, pointsToAdd: 0 });
   });
   it("concilia cada vuelta adicional por su referencia y reintenta sin mezclar sus asistencias", () => {
-    const m = manifest();
-    const a = first(m.activities);
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "RUNOFF",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    m.activities.push({
-      ...a,
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    Object.assign(activity, assemblyFields(activity, "RUNOFF"));
+    manifest.activities.push({
+      ...activity,
       key: "NEXT-RUNOFF",
       date: "2025-09-09",
       endDate: "2025-09-09",
       participants: [{ recordId: "NEXT-RECORD", email: "person@example.test", sourceRow: 2 }],
     });
-    const parsed = ghManifestSchema.parse(m);
-    const s = snapshot();
-    s.occasions = parsed.activities.map((activity, index) => ({
-      id: `runoff-${index}`,
-      legacy_id: legacyKey(parsed, activity),
-      title: activity.title,
-      kind: "ASSEMBLY",
-      assembly_kind: "RUNOFF",
-      category: "OTHER",
-      new_members_only: false,
-      status: "CLOSED",
-      points: 0,
-      starts_at: `${activity.date}T05:00:00Z`,
-      ends_at: null,
-    }));
-    s.checkIns = [
+    const parsed = ghManifestSchema.parse(manifest);
+    const snapshot = ghSnapshot();
+    snapshot.occasions = parsed.activities.map((item, index) =>
+      assemblyOccasion({
+        id: `runoff-${index}`,
+        legacy_id: legacyKey(parsed, item),
+        title: item.title,
+        assembly_kind: "RUNOFF",
+        starts_at: `${item.date}T05:00:00Z`,
+      }),
+    );
+    snapshot.checkIns = [
       {
         id: "first-check",
         occasion_id: "runoff-0",
@@ -459,100 +387,88 @@ describe("preparación de GH Points", () => {
         status: "APPROVED",
       },
     ];
-    const plan = planGhImport(parsed, s);
-    expect(plan.activities.map((activity) => activity.occasionId)).toEqual([
-      "runoff-0",
-      "runoff-1",
-    ]);
-    expect(plan.activities.map((activity) => first(activity.rows).action)).toEqual([
-      "EXISTS",
-      "ADD",
-    ]);
+    const plan = planGhImport(parsed, snapshot);
+    expect(plan.activities.map((planned) => planned.occasionId)).toEqual(["runoff-0", "runoff-1"]);
+    expect(plan.activities.map((planned) => first(planned.rows).action)).toEqual(["EXISTS", "ADD"]);
 
     // La referencia explícita identifica la misma ocasión que la clave estable del lote.
-    parsed.activities.forEach((activity, index) => {
-      activity.existingOccasionId = `runoff-${index}`;
+    parsed.activities.forEach((item, index) => {
+      item.existingOccasionId = `runoff-${index}`;
     });
-    s.checkIns.push({ ...first(s.checkIns), id: "next-check", occasion_id: "runoff-1" });
-    expect(planGhImport(parsed, s).summary).toMatchObject({
+    snapshot.checkIns.push({
+      ...first(snapshot.checkIns),
+      id: "next-check",
+      occasion_id: "runoff-1",
+    });
+    expect(planGhImport(parsed, snapshot).summary).toMatchObject({
       activitiesToReuse: 2,
       rowsExisting: 2,
       rowsToAdd: 0,
       rowsBlocked: 0,
     });
     first(parsed.activities).existingOccasionId = "runoff-1";
-    expect(first(planGhImport(parsed, s).activities).reason).toBe("OCCASION_CONFLICT");
+    expect(first(planGhImport(parsed, snapshot).activities).reason).toBe("OCCASION_CONFLICT");
   });
   it("mantiene una sola elección de junta y exige conciliar la ya existente", () => {
-    const m = manifest();
-    const a = first(m.activities);
-    Object.assign(a, {
-      type: "ASAMBLEA",
-      assemblyKind: "BOARD_ELECTION",
-      newMembersOnly: false,
-      endDate: a.date,
-    });
-    const s = snapshot();
-    s.occasions = [
-      {
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    Object.assign(activity, assemblyFields(activity, "BOARD_ELECTION"));
+    const snapshot = ghSnapshot();
+    snapshot.occasions = [
+      assemblyOccasion({
         id: "existing-election",
-        legacy_id: null,
         title: "Elección de junta",
-        kind: "ASSEMBLY",
         assembly_kind: "BOARD_ELECTION",
-        category: "OTHER",
-        new_members_only: false,
-        status: "CLOSED",
-        points: 0,
         starts_at: "2025-09-01T20:00:00Z",
-        ends_at: null,
-      },
+      }),
     ];
-    expect(row(s, m)?.reason).toBe("EXISTING_ASSEMBLY_NEEDS_MAPPING");
-    first(s.occasions).status = "CANCELLED";
-    expect(row(s, m)).toMatchObject({ action: "ADD" });
-    m.activities.push({
-      ...a,
+    expect(row(snapshot, manifest)?.reason).toBe("EXISTING_ASSEMBLY_NEEDS_MAPPING");
+    first(snapshot.occasions).status = "CANCELLED";
+    expect(row(snapshot, manifest)).toMatchObject({ action: "ADD" });
+    manifest.activities.push({
+      ...activity,
       key: "SECOND-ELECTION",
       date: "2025-09-09",
       endDate: "2025-09-09",
       participants: [{ recordId: "SECOND-RECORD", email: "person@example.test", sourceRow: 2 }],
     });
-    expect(() => ghManifestSchema.parse(m)).toThrow("elección de junta");
+    expect(() => ghManifestSchema.parse(manifest)).toThrow("elección de junta");
   });
   it("acepta licencia para los puntos solo con la política explícita y exige nuevos en decoración", () => {
-    const s = snapshot();
-    first(s.people).status = "ON_LEAVE";
-    expect(row(s)).toMatchObject({ action: "ADD", points: 30, decoration: "ADD_GOOD" });
-    expect(row(s, { ...manifest(), allowOnLeavePoints: false })?.reason).toBe(
+    const snapshot = ghSnapshot();
+    first(snapshot.people).status = "ON_LEAVE";
+    expect(row(snapshot)).toMatchObject({ action: "ADD", points: 30, decoration: "ADD_GOOD" });
+    expect(row(snapshot, { ...ghManifest(), allowOnLeavePoints: false })?.reason).toBe(
       "MEMBER_NOT_ELIGIBLE",
     );
-    first(s.people).first_term_id = "older";
-    expect(row(s)?.reason).toBe("NEW_MEMBERS_ONLY");
+    first(snapshot.people).first_term_id = "older";
+    expect(row(snapshot)?.reason).toBe("NEW_MEMBERS_ONLY");
   });
   it("rechaza filas repetidas, fechas invertidas y decoración abierta a veteranos", () => {
-    const m = manifest();
-    const a = first(m.activities);
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
     for (const invalid of [
-      { ...a, newMembersOnly: false },
-      { ...a, endDate: "2025-09-07" },
-      { ...a, participants: [...a.participants, ...a.participants] },
+      { ...activity, newMembersOnly: false },
+      { ...activity, endDate: "2025-09-07" },
+      { ...activity, participants: [...activity.participants, ...activity.participants] },
     ])
-      expect(() => ghManifestSchema.parse({ ...m, activities: [invalid] })).toThrow();
+      expect(() => ghManifestSchema.parse({ ...manifest, activities: [invalid] })).toThrow();
   });
   it("retiene desconocidos y rechaza otra base de destino", () => {
-    expect(row({ ...snapshot(), people: [] })?.reason).toBe("PERSON_MISSING");
-    expect(() => planGhImport({ ...manifest(), targetTermId: "different" }, snapshot())).toThrow();
+    expect(row({ ...ghSnapshot(), people: [] })?.reason).toBe("PERSON_MISSING");
+    expect(() =>
+      planGhImport({ ...ghManifest(), targetTermId: "different" }, ghSnapshot()),
+    ).toThrow("El término no corresponde a la base de destino revisada");
   });
   it("reconoce el crédito existente y no reactiva uno revertido", () => {
-    const s = snapshot(),
-      m = manifest(),
-      a = first(m.activities);
-    s.occasions = [
+    const snapshot = ghSnapshot();
+    const manifest = ghManifest();
+    const activity = first(manifest.activities);
+    snapshot.occasions = [
       {
         id: "occasion-test",
-        legacy_id: legacyKey(m, a),
-        title: a.title,
+        legacy_id: legacyKey(manifest, activity),
+        title: activity.title,
         kind: "ACTIVITY",
         category: "OTHER",
         new_members_only: true,
@@ -562,7 +478,7 @@ describe("preparación de GH Points", () => {
         ends_at: "2025-09-11T05:00:00Z",
       },
     ];
-    s.checkIns = [
+    snapshot.checkIns = [
       {
         id: "check-test",
         person_id: "person-test",
@@ -570,7 +486,7 @@ describe("preparación de GH Points", () => {
         status: "APPROVED",
       },
     ];
-    s.entries = [
+    snapshot.entries = [
       {
         id: "credit-test",
         person_id: "person-test",
@@ -581,19 +497,19 @@ describe("preparación de GH Points", () => {
         reversal_of_id: null,
       },
     ];
-    expect(row(s)).toMatchObject({ action: "EXISTS", points: 0 });
-    s.entries.push({
-      ...first(s.entries),
+    expect(row(snapshot)).toMatchObject({ action: "EXISTS", points: 0 });
+    snapshot.entries.push({
+      ...first(snapshot.entries),
       id: "reversal-test",
       kind: "REVERSAL",
       points: -30,
       reversal_of_id: "credit-test",
     });
-    expect(row(s)?.reason).toBe("EXISTING_CHECKIN_CONFLICT");
+    expect(row(snapshot)?.reason).toBe("EXISTING_CHECKIN_CONFLICT");
   });
   it("distingue Wordle de créditos manuales que requieren revisión", () => {
-    const s = snapshot();
-    s.entries = [
+    const snapshot = ghSnapshot();
+    snapshot.entries = [
       {
         id: "entry-test",
         person_id: "person-test",
@@ -604,19 +520,19 @@ describe("preparación de GH Points", () => {
         reversal_of_id: null,
       },
     ];
-    expect(row(s)?.action).toBe("ADD");
-    first(s.entries).kind = "ADJUSTMENT";
-    expect(row(s)?.reason).toBe("MANUAL_CREDIT_REVIEW");
+    expect(row(snapshot)?.action).toBe("ADD");
+    first(snapshot.entries).kind = "ADJUSTMENT";
+    expect(row(snapshot)?.reason).toBe("MANUAL_CREDIT_REVIEW");
   });
   it("bloquea cierres, evaluaciones insuficientes y conflictos de reglas", () => {
-    const s = snapshot();
-    first(s.terms).points_closed_at = "2025-09-12";
-    expect(row(s)?.reason).toBe("TERM_CLOSED");
-    first(s.terms).points_closed_at = null;
-    s.groups = [
+    const snapshot = ghSnapshot();
+    first(snapshot.terms).points_closed_at = "2025-09-12";
+    expect(row(snapshot)?.reason).toBe("TERM_CLOSED");
+    first(snapshot.terms).points_closed_at = null;
+    snapshot.groups = [
       { id: "group-test", code: "DECORACION", name: "Decoración", kind: "NEW_MEMBER_TASK" },
     ];
-    s.groupMemberships = [
+    snapshot.groupMemberships = [
       {
         id: "gm-test",
         group_id: "group-test",
@@ -625,31 +541,28 @@ describe("preparación de GH Points", () => {
         left_at: null,
       },
     ];
-    expect(row(s)?.reason).toBe("EVIDENCE_MEMBERSHIP_CONFLICT");
-    const m = { ...manifest(), permanenceRules: referenceGeneralRules(3) };
-    s.rules = [
+    expect(row(snapshot)?.reason).toBe("EVIDENCE_MEMBERSHIP_CONFLICT");
+    const manifest = { ...ghManifest(), permanenceRules: referenceGeneralRules(3) };
+    snapshot.rules = [
       {
         id: "rule-test",
-        key: first(m.permanenceRules).key,
+        key: first(manifest.permanenceRules).key,
         weight: 9,
         computation: "CHECKIN_COUNT",
-        params: first(m.permanenceRules).params,
+        params: first(manifest.permanenceRules).params,
         applies_to: "ALL",
       },
     ];
-    expect(row(s, m)?.reason).toBe("PERMANENCE_RULE_CONFLICT");
+    expect(row(snapshot, manifest)?.reason).toBe("PERMANENCE_RULE_CONFLICT");
   });
   it("el hash ignora la hora de consulta y el orden de claves JSON", () => {
-    const s = snapshot(),
-      m = manifest();
-    expect(planGhImport(m, s).planHash).toBe(
-      planGhImport(m, { ...s, queriedAt: "2025-09-14T19:00:00Z" }).planHash,
-    );
+    const snapshot = ghSnapshot();
+    const manifest = ghManifest();
+    const { planHash } = planGhImport(manifest, snapshot);
+    const later = { ...snapshot, queriedAt: "2025-09-14T19:00:00Z" };
+    expect(planGhImport(manifest, later).planHash).toBe(planHash);
+    const reordered = keysReversed(manifest);
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(manifest));
+    expect(planGhImport(reordered, keysReversed(snapshot)).planHash).toBe(planHash);
   });
 });
-
-function first<T>(items: T[]): T {
-  const item = items[0];
-  if (item === undefined) throw new Error("Falta dato sintético");
-  return item;
-}

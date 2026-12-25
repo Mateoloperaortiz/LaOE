@@ -1,3 +1,5 @@
+import type { DailyGameDenial, DailyGameToday } from "./daily-game-types";
+
 export type PanalCheckpointId = 1 | 2 | 3;
 
 export interface PanalPuzzleView {
@@ -18,20 +20,16 @@ export interface PanalGameView {
   complete: boolean;
 }
 
-export interface TodayPanal {
+export interface TodayPanal extends Pick<DailyGameToday, "day" | "nextAvailableAt"> {
   checkpointsEnabled: boolean;
-  day: string;
-  nextAvailableAt: string;
-  availability: "AVAILABLE" | "NO_TERM" | "TERM_CLOSED" | "NOT_ELIGIBLE" | "DICTIONARY_UNAVAILABLE";
+  availability: DailyGameToday["availability"] | "DICTIONARY_UNAVAILABLE";
   puzzle: PanalPuzzleView | null;
   game: PanalGameView | null;
 }
 
 export type PanalDenial =
-  | Exclude<TodayPanal["availability"], "AVAILABLE">
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "EXPIRED"
+  | DailyGameDenial
+  | "DICTIONARY_UNAVAILABLE"
   | "TOO_SHORT"
   | "MISSING_CENTER"
   | "OUTSIDE_LETTERS"

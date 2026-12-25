@@ -1,35 +1,24 @@
 import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
-import { QUERY, queryError, VALUE } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { QUERY, queryError, untyped, VALUE, withCode } from "../helpers/log-fixtures";
+import { errOf, written } from "../helpers/logs";
 
 // Cada forma en que una de las cuatro claves ocultas llega al registro, y qué se perdona en cada
-// lugar (ADR-118 regla 23, ADR-119 regla 14, ADR-120 regla 9). Es la caracterización de la redacción:
-// quedó fijada en el ciclo 11 antes de quitarle a pino las rutas con comodín (DT-305) y de dejar un
-// solo recorrido de claves (DT-312). Las líneas se leen ya serializadas, como salen del proceso.
+// lugar (ADR-118, ADR-119, ADR-120). Las líneas se leen ya serializadas, como salen del proceso.
 
 const KEYS = ["password", "token", "code", "secret"] as const;
 const SECRET = "valor-sintetico-481516";
 const HIDDEN = '"[oculto]"';
 const ESCAPED_HIDDEN = '\\"[oculto]\\"';
 
-/** `logger.info` con el formato en una variable: los tipos de pino lo leen solo de un literal. */
-const info = logger.info.bind(logger) as (...args: unknown[]) => void;
+const { error, info } = untyped;
 
 /** Las cuatro claves con el valor que no puede salir, y una vecina que sí. */
 const secrets = () => ({
-  ...(Object.fromEntries(KEYS.map((key) => [key, SECRET])) as Record<
-    (typeof KEYS)[number],
-    string
-  >),
+  ...Object.fromEntries(KEYS.map((key) => [key, SECRET])),
   otro: "se-queda",
 });
-
-async function written(run: () => void): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => run());
-  return lines;
-}
 
 describe("cada forma en que una clave oculta llega al registro", () => {
   it("en la línea: sueltas, con una clave encima, en una lista y más abajo", async () => {
@@ -95,11 +84,8 @@ describe("cada forma en que una clave oculta llega al registro", () => {
 
   it("bajo `code`, un valor que no es un texto ni un número no es un código, tampoco en un error agrupado", async () => {
     const lines = await written(() => {
-      logger.error({ err: Object.assign(new Error("falló"), { code: true }) }, "falló");
-      logger.error(
-        { err: new AggregateError([Object.assign(new Error("intento"), { code: true })], "falló") },
-        "falló",
-      );
+      logger.error({ err: withCode("falló", true) }, "falló");
+      logger.error({ err: new AggregateError([withCode("intento", true)], "falló") }, "falló");
     });
 
     expect(errOf(lines[0]).code).toBe("[oculto]");
@@ -184,8 +170,8 @@ describe("cada forma en que una clave oculta llega al registro", () => {
   });
 });
 
-// DT-305, ADR-123 regla 15: pino ya no lleva rutas con comodín. Con ellas copiaba el valor de cada
-// clave de primer nivel, y la copia de un `Buffer` no se deja serializar.
+// Con una ruta con comodín pino copia el valor de cada clave de primer nivel, y la copia de un
+// `Buffer` no se deja serializar: por eso no lleva ninguna (ADR-123).
 describe("un valor de primer nivel que no es una clave oculta sale como es", () => {
   const AB = { type: "Buffer", data: [97, 98] };
 
@@ -218,8 +204,7 @@ describe("un valor de primer nivel que no es una clave oculta sale como es", () 
   });
 });
 
-// Sin las rutas con comodín, lo que se interpola en el mensaje lo revisa el registro antes de que pino
-// lo escriba (ADR-123 regla 15): a cualquier profundidad, y ya no solo en los dos primeros niveles.
+// Lo que se interpola en el mensaje lo revisa el registro antes de que pino lo escriba (ADR-123).
 describe("lo que se interpola en el mensaje, a cualquier profundidad", () => {
   it.each([
     "%o",
@@ -266,12 +251,11 @@ describe("lo que se interpola en el mensaje, a cualquier profundidad", () => {
   });
 });
 
-// DT-347: las dos cabeceras de sesión llegan al registro por tres caminos, y solo el de la línea
-// tenía prueba (arriba, «las cabeceras de sesión de un request»). Los otros dos quedaron fijados en el
-// ciclo 15 sobre las rutas `req.headers.cookie` y `req.headers.authorization` de pino, antes de
-// pasarle esa parte al paso propio (ADR-127 regla 9).
+const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
+
+// Las dos cabeceras de sesión llegan al registro por tres caminos (ADR-127). El de la línea está
+// arriba, en «las cabeceras de sesión de un request».
 describe("las dos cabeceras de sesión, por cada camino por donde llegan al registro", () => {
-  const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
   const HIDDEN_HEADERS = { cookie: "[oculto]", authorization: "[oculto]", accept: "text/html" };
 
   it("en el `req` que fija un logger hijo, y en el que fija el hijo de un hijo", async () => {
@@ -332,9 +316,8 @@ describe("las dos cabeceras de sesión, por cada camino por donde llegan al regi
     }
   });
 
-  // El límite de hoy, no un deseo: las dos cabeceras se ocultan donde las ocultaban las rutas de pino,
-  // con `req` suelto en la línea, en lo que fija un logger hijo o en la raíz de lo que se interpola.
-  // Ampliarlo es cambiar una regla y va con su ADR.
+  // El límite de hoy, no un deseo: se ocultan con `req` suelto en la línea, en lo que fija un logger
+  // hijo o en la raíz de lo que se interpola. Ampliarlo es cambiar una regla y va con su ADR.
   it("solo bajo `req.headers` y con `req` suelto: en cualquier otro lugar `cookie` y `authorization` no son claves ocultas", async () => {
     const ELSEWHERE = "fuera-de-req-headers";
     const headers = () => ({ cookie: ELSEWHERE, authorization: ELSEWHERE });
@@ -360,9 +343,8 @@ describe("las dos cabeceras de sesión, por cada camino por donde llegan al regi
   });
 });
 
-// DT-347: lo que sale de un `Error` que se interpola en el mensaje, con cada marcador. Quedó fijado en
-// el ciclo 15 antes de cambiar el error por lo que dice de sí mismo (ADR-127 regla 8): como texto, su
-// nombre y su mensaje; como objeto, nada, porque un error no trae campos propios que se enumeren.
+// Como texto sale su nombre y su mensaje; como objeto, nada, porque un error no trae campos propios
+// que se enumeren.
 describe("un `Error` que se interpola en el mensaje", () => {
   it.each([
     ["%s", "Error: mensaje", "TypeError: mensaje", "Error: fuera"],
@@ -388,13 +370,10 @@ describe("un `Error` que se interpola en el mensaje", () => {
   });
 });
 
-// DT-347, inciso (b), ADR-127 regla 8: lo interpolado que es un `Error` se cambia por lo que el error
-// dice de sí mismo, su nombre y su mensaje ya recortado. Antes, si su JSON nombraba una clave oculta,
-// se cambiaba por una copia plana, que con `%s` sale «[object Object]»; y si no, pasaba como llegó,
-// con los valores de su consulta en el mensaje y en `params`.
-const conversionError = () =>
-  Object.assign(new Error(`invalid input syntax for type date: "${VALUE}"`), { code: "22007" });
+const conversionError = () => withCode(`invalid input syntax for type date: "${VALUE}"`, "22007");
 
+// Lo interpolado que es un `Error` se cambia por lo que el error dice de sí mismo: su nombre y su
+// mensaje ya recortado (ADR-127).
 describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => {
   it.each([
     ["%s", "Error: mensaje"],
@@ -403,17 +382,13 @@ describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => 
     ["%j", "{}"],
   ])("con %s, un `Error` con `code` propio, con otro campo o con una clave oculta sale igual que sin ellos", async (placeholder, plain) => {
     const lines = await written(() => {
-      info(`falló ${placeholder}`, Object.assign(new Error("mensaje"), { code: "57P01" }));
+      info(`falló ${placeholder}`, withCode("mensaje", "57P01"));
       info(`falló ${placeholder}`, Object.assign(new Error("mensaje"), { status: 503 }));
       info(
         `falló ${placeholder}`,
         Object.assign(new Error("mensaje"), { token: SECRET, response: { code: SECRET } }),
       );
-      info(
-        { evento: "ev-1" },
-        `falló ${placeholder}`,
-        Object.assign(new Error("mensaje"), { code: 7 }),
-      );
+      info({ evento: "ev-1" }, `falló ${placeholder}`, withCode("mensaje", 7));
     });
 
     expect(lines.map(({ record }) => record.msg)).toEqual(
@@ -460,14 +435,10 @@ describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => 
   });
 });
 
-// DT-381, de la revisión del ciclo 15 (ADR-127 regla 8): los valores de un error llegaban todavía al
-// mensaje por dos caminos que la revisión de lo interpolado no miraba. El error que cuelga de un objeto
-// interpolado se escribía por sus campos propios, `params` incluido. Y a la línea que llega sin mensaje
-// pino le copia en `msg` el del error tal cual, con el tramo `params: …` y con el valor que cita.
+// Dos caminos más por los que pueden llegar: el error que cuelga de un objeto interpolado, que se
+// escribiría por sus campos propios, `params` incluido, y la línea sin mensaje, a la que pino le copia
+// en `msg` el del error tal cual.
 describe("los valores de un error no llegan al mensaje por ningún otro camino", () => {
-  /** `logger.error` sin los tipos de pino, que no admiten un mensaje indefinido. */
-  const error = logger.error.bind(logger) as (...args: unknown[]) => void;
-
   it.each([
     "%o",
     "%O",
@@ -547,12 +518,11 @@ describe("los valores de un error no llegan al mensaje por ningún otro camino",
   });
 });
 
-// DT-347, inciso (a), ADR-127 regla 9: pino copia entero el valor de una clave de primer nivel que
-// tenga una ruta anidada, y la copia de un `Buffer` no se deja serializar. Le quedaban tres, bajo
-// `err` y `req`. Salieron: el código de `err` y las dos cabeceras de sesión los decide el paso propio.
+// Pino copia entero el valor de una clave de primer nivel que tenga una ruta anidada, y la copia de un
+// `Buffer` no se deja serializar: el código de `err` y las dos cabeceras de sesión los decide el paso
+// propio (ADR-127).
 describe("pino se queda con las cuatro claves sueltas, y `err` y `req` salen como cualquier otra clave", () => {
   const AB = { type: "Buffer", data: [97, 98] };
-  const sessionHeaders = () => ({ cookie: SECRET, authorization: SECRET, accept: "text/html" });
 
   it("un Buffer como `err` de una línea sale con su contenido", async () => {
     const lines = await written(() => {

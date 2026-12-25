@@ -82,3 +82,7 @@ Regla 9: el cambio de comité aprobado conservaba «los cargos de los comités q
 La enmienda a la regla 10 dice que crear o abrir una convocatoria emite `call.opened`, y el guardado del formulario de edición, que también puede abrirla, no lo emitía. ADR-118 regla 15 lo completa: pasar una convocatoria a abierta desde su formulario emite el mismo evento que el botón «Abrir»; guardarla cuando ya estaba abierta no lo repite.
 
 La regla 7 deja marcar una etapa como ganada o perdida desde el kanban y no decía qué pasa con las tarjetas que ya están en ella: seguían como estaban. ADR-118 regla 16 lo fija: guardar la etapa cierra o reabre esas tarjetas según su marca. Los efectos de mover una tarjeta a una etapa ganada (la tarea de patrocinio y la membresía exigida en admisión, regla 8) no se aplican al marcar la etapa: es la decisión abierta 46.
+
+## Enmienda (2026-12-25)
+
+Regla 10: `crm` le pregunta directo a `permanence` si el grupo admite a la persona y si ya está en él; la capa de la app ya no compone `joinBlocker` ni `inGroup`. Ver la enmienda de la misma fecha en [ADR-116](ADR-116-reglas-de-correccion-privacidad-y-permisos.md).

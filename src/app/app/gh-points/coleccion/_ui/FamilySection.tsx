@@ -1,0 +1,130 @@
+import { badgeCondition, familyDescription, familyProgress } from "@/app/_lib/point-labels";
+import {
+  type AchievementRow,
+  BADGE_FAMILIES,
+  type CollectionFamily,
+} from "@/modules/participation";
+import { BadgeArt } from "@/modules/participation/components/BadgeArt";
+import { Insignia, ProgressBar } from "@/shared/brand";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatDate, formatDay } from "@/shared/lib/dates";
+import { ActionForm } from "@/shared/ui/ActionForm";
+import { setFeaturedAction } from "../actions";
+
+type FactFamily = CollectionFamily["family"];
+
+function originText(achievement: AchievementRow, origin: string): string {
+  const origins = tList("T-2576");
+  switch (achievement.sourceKind) {
+    case "CHECKIN":
+      return origins[0].replace("{actividad}", origin);
+    case "CHALLENGE":
+      return origins[1].replace("{reto}", origin);
+    case "WORDLE":
+      // El hecho guarda el día civil ("2026-01-15"); mediodía UTC cae en el día correcto en Bogotá.
+      return origins[2].replace("{fecha}", formatDay(origin));
+    case "HISTORICAL":
+      return origins[3];
+    default:
+      return origins[4];
+  }
+}
+
+function LevelStatus({
+  family,
+  level: { achievement, badge, origin },
+  back,
+}: {
+  family: FactFamily;
+  level: CollectionFamily["levels"][number];
+  back: string;
+}) {
+  if (!achievement) {
+    return (
+      <p className="text-sm text-tinta-suave">
+        {t("T-2484", { condición: badgeCondition(family, badge.level) })}
+      </p>
+    );
+  }
+  if (achievement.revokedAt) {
+    return (
+      <p className="text-sm text-tinta-suave">
+        {t("T-2488", { motivo: familyDescription(family) })}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-tinta-suave">
+        {t("T-2485", {
+          fecha: formatDate(achievement.unlockedAt),
+          origen: originText(achievement, origin),
+        })}
+      </p>
+      {achievement.historical ? <p className="text-sm text-tinta-suave">{t("T-2487")}</p> : null}
+      <ActionForm action={setFeaturedAction}>
+        <input type="hidden" name="achievementId" value={achievement.id} />
+        <input type="hidden" name="back" value={back} />
+        <input type="hidden" name="featured" value={achievement.featuredPosition ? "0" : "1"} />
+        <button type="submit" className="boton-secundario text-sm">
+          {achievement.featuredPosition ? t("T-2492") : t("T-2491")}
+        </button>
+      </ActionForm>
+    </>
+  );
+}
+
+function LevelPiece({
+  family,
+  level,
+  back,
+}: {
+  family: FactFamily;
+  level: CollectionFamily["levels"][number];
+  back: string;
+}) {
+  const { achievement, badge } = level;
+  return (
+    <li className="flex items-start gap-4 rounded-cartel border border-borde bg-fondo p-4">
+      <BadgeArt
+        family={family}
+        level={badge.level}
+        unlocked={achievement?.revokedAt === null}
+        className="mt-1"
+      />
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{t("T-2482", { nivel: badge.level })}</span>
+          {achievement?.featuredPosition ? (
+            <Insignia background="amarillo">{t("T-2502")}</Insignia>
+          ) : null}
+        </p>
+        <LevelStatus family={family} level={level} back={back} />
+      </div>
+    </li>
+  );
+}
+
+/** El progreso es sobre toda la historia. */
+export function FamilySection({ family, back }: { family: CollectionFamily; back: string }) {
+  const name = tLabels("T-2473", BADGE_FAMILIES)[family.family] ?? family.family;
+  const { current } = family.progress;
+  const { total, text: progress } = familyProgress(family);
+  return (
+    <section className="flex flex-col gap-3">
+      <header className="flex flex-col gap-1">
+        <h2 className="text-display-md">{name}</h2>
+        <p className="text-sm text-tinta-suave">{familyDescription(family.family)}</p>
+      </header>
+      <div className="flex flex-col gap-1">
+        <ProgressBar value={current} maximum={total} name={name} valueText={progress} />
+        <output className="text-sm text-tinta-suave">{progress}</output>
+      </div>
+      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {family.levels.map((level) => (
+          <LevelPiece key={level.badge.id} family={family.family} level={level} back={back} />
+        ))}
+      </ul>
+    </section>
+  );
+}

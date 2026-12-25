@@ -1,12 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { listTermRoster, probationInputSchema, setProbationAs } from "@/modules/people";
 import { membershipTerm } from "@/modules/people/schema";
 import { getSnapshot, recomputeSnapshots } from "@/modules/permanence";
 import { permanenceSnapshot } from "@/modules/permanence/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import {
@@ -17,19 +16,23 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
-import { truncateAll } from "./db";
-
-// Condición del semestre desde la Persona 360 (ADR-056): el comando exige motivo, es idempotente,
-// audita, y su evento recalcula la permanencia de la persona y escribe la línea de tiempo.
-
-const db = () => getDb();
+import { auditRows, outboxRows } from "../helpers/records";
+import { db, truncateAll } from "./db";
 
 async function condition(personId: string, termId: string) {
   const [row] = await db()
     .select()
     .from(membershipTerm)
     .where(and(eq(membershipTerm.personId, personId), eq(membershipTerm.termId, termId)));
-  return row ?? null;
+  return row;
+}
+
+async function permanenceSummaries(personId: string): Promise<string[]> {
+  const rows = await db()
+    .select({ summary: interaction.summary })
+    .from(interaction)
+    .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")));
+  return rows.map((row) => row.summary);
 }
 
 describe("condición del semestre (ADR-056)", () => {
@@ -71,20 +74,14 @@ describe("condición del semestre (ADR-056)", () => {
       probation: true,
       reason: "Roster mal cargado",
     });
-    const audits = await db()
-      .select({ before: auditLog.before, after: auditLog.after, actorId: auditLog.actorId })
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "membership-term.set"), eq(auditLog.entityId, personId)));
+    const audits = await auditRows("membership-term.set", personId);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({
       actorId: gh,
       before: null,
       after: { termId, probation: true, reason: "Roster mal cargado", decidedById: gh },
     });
-    const events = await db()
-      .select({ payload: outbox.payload })
-      .from(outbox)
-      .where(eq(outbox.eventType, "membership-term.changed"));
+    const events = await outboxRows("membership-term.changed");
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).toMatchObject({
       personId,
@@ -100,14 +97,7 @@ describe("condición del semestre (ADR-056)", () => {
       .from(permanenceSnapshot)
       .where(and(eq(permanenceSnapshot.personId, personId), eq(permanenceSnapshot.termId, termId)));
     expect(snapshot).toEqual({ probation: true });
-    const summaries = async () =>
-      (
-        await db()
-          .select({ summary: interaction.summary })
-          .from(interaction)
-          .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")))
-      ).map((row) => row.summary);
-    expect(await summaries()).toEqual([
+    expect(await permanenceSummaries(personId)).toEqual([
       fillCopy(tList("T-832")[7], { término: currentTermCode(), motivo: "Roster mal cargado" }),
     ]);
 
@@ -126,7 +116,7 @@ describe("condición del semestre (ADR-056)", () => {
       .from(permanenceSnapshot)
       .where(and(eq(permanenceSnapshot.personId, personId), eq(permanenceSnapshot.termId, termId)));
     expect(cleared).toEqual({ probation: false });
-    expect(await summaries()).toEqual([
+    expect(await permanenceSummaries(personId)).toEqual([
       fillCopy(tList("T-832")[7], { término: currentTermCode(), motivo: "Roster mal cargado" }),
       fillCopy(tList("T-832")[8], { término: currentTermCode(), motivo: "GH la levantó" }),
     ]);
@@ -164,12 +154,7 @@ describe("condición del semestre (ADR-056)", () => {
     expect(all.every((row) => row.probation)).toBe(true);
 
     await drainOutbox();
-    const summaries = (
-      await db()
-        .select({ summary: interaction.summary })
-        .from(interaction)
-        .where(and(eq(interaction.personId, personId), eq(interaction.kind, "PERMANENCE")))
-    ).map((row) => row.summary);
+    const summaries = await permanenceSummaries(personId);
     expect(summaries).toContain(
       fillCopy(tList("T-832")[9], {
         comité: "A3",

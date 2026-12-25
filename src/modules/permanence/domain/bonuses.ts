@@ -1,24 +1,26 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
-import { type Actor, type CommandContext, runCommand } from "@/db/tx";
+import { requireRow } from "@/db/rows";
+import { type CommandContext, type PersonActor, readSnapshot, runCommand } from "@/db/tx";
 import { lockMembershipCycle, lockPersonAnonymization } from "@/modules/people";
 import { lockTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { sumToHundredths } from "@/shared/lib/round";
 import { permanenceBonus, permanenceBonusAllocation, permanenceRule } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
-import { type CriterionResult, computePerson, round2 } from "./permanence-pure";
+import { computePerson } from "./permanence-pure";
+import type { CriterionResult } from "./permanence-types";
 import { lockTermSnapshots, saveSnapshot } from "./snapshots";
 
-const id = z.string().regex(/^[a-z0-9-]+$/);
+const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 export const permanenceBonusInputSchema = z.object({
-  termId: id,
-  personId: id,
+  termId: idSchema,
+  personId: idSchema,
   ruleIds: z
-    .array(id)
+    .array(idSchema)
     .min(1)
     .max(MAX_INPUT_COLLECTION_ITEMS)
     .refine((ids) => new Set(ids).size === ids.length),
@@ -47,17 +49,14 @@ function eligibleGroups(result: ReturnType<typeof computePerson>) {
 }
 
 export function previewPermanenceBonus(termId: string, personId: string) {
-  return getDb().transaction(
-    async (tx) => {
-      const facts = await loadTermFacts(termId, tx);
-      if (!facts || facts.term.permanenceClosedAt) return null;
-      const [person] = await loadPeopleFacts(facts, [personId], tx);
-      if (!person) return null;
-      const result = computePerson(facts, person, new Date());
-      return result.evaluated ? eligibleGroups(result) : null;
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return readSnapshot(async (tx) => {
+    const facts = await loadTermFacts(termId, tx);
+    if (!facts || facts.term.permanenceClosedAt) return null;
+    const [person] = await loadPeopleFacts(facts, [personId], tx);
+    if (!person) return null;
+    const result = computePerson(facts, person, new Date());
+    return result.evaluated ? eligibleGroups(result) : null;
+  });
 }
 
 export type PermanenceBonusGroup = ReturnType<typeof eligibleGroups>[number];
@@ -84,7 +83,7 @@ async function wasGranted({ tx, actor }: CommandContext, input: BonusInput): Pro
   if (
     first.actorId !== actor.personId ||
     first.reason !== input.reason ||
-    round2(rows.reduce((total, row) => total + row.value, 0)) !== input.total ||
+    sumToHundredths(rows.map((row) => row.value)) !== input.total ||
     rows.length !== input.ruleIds.length ||
     rows.some((row) => !input.ruleIds.includes(row.ruleId))
   ) {
@@ -93,10 +92,7 @@ async function wasGranted({ tx, actor }: CommandContext, input: BonusInput): Pro
   return true;
 }
 
-export async function grantPermanenceBonusAs(
-  actor: Actor & { personId: string },
-  input: BonusInput,
-): Promise<void> {
+export async function grantPermanenceBonusAs(actor: PersonActor, input: BonusInput): Promise<void> {
   const parsed = permanenceBonusInputSchema.safeParse(input);
   if (!parsed.success) throw new DomainError(t("T-4867"));
   // La foto de Repeatable Read puede empezar antes de que termine una espera. Si el cierre u otro
@@ -134,8 +130,7 @@ async function grantBonus(ctx: CommandContext, input: BonusInput): Promise<void>
     .orderBy(asc(permanenceRule.id))
     .for("share");
   const facts = await loadTermFacts(term, tx);
-  const [person] = await loadPeopleFacts(facts, [personId], tx);
-  if (!person) throw new DomainError(t("T-4863"));
+  const person = await requireRow(loadPeopleFacts(facts, [personId], tx), t("T-4863"));
 
   const now = new Date();
   const selected = new Set(ruleIds);
@@ -143,10 +138,10 @@ async function grantBonus(ctx: CommandContext, input: BonusInput): Promise<void>
     .flatMap((group) => group.criteria)
     .filter((criterion) => selected.has(criterion.ruleId));
   if (allocations.length !== selected.size) throw new DomainError(t("T-4866"));
-  const required = allocations.reduce((sum, criterion) => sum + criterion.missing, 0);
-  if (Math.round(total * 100) !== required) {
+  const requiredHundredths = allocations.reduce((sum, criterion) => sum + criterion.missing, 0);
+  if (Math.round(total * 100) !== requiredHundredths) {
     throw new DomainError(
-      t("T-4865", { n: new Intl.NumberFormat("es-CO").format(required / 100) }),
+      t("T-4865", { n: new Intl.NumberFormat("es-CO").format(requiredHundredths / 100) }),
       "total",
     );
   }

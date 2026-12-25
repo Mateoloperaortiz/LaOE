@@ -5,14 +5,11 @@ import { ForbiddenError } from "@/modules/identity/domain/errors";
 import { issueError } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { DomainError } from "@/shared/lib/errors";
-import { captureLogs, type LoggedLine } from "../helpers/logs";
+import { withCode } from "../helpers/log-fixtures";
+import { written } from "../helpers/logs";
 
-// Lo que deja en el registro una ruta de billetera que no entregó el carnet (ADR-120 regla 13), por
-// la función que las dos comparten. Esta matriz estaba copiada en las pruebas de las dos rutas
-// (DT-312, inciso 5); cada ruta conserva un caso, que dice que la llama con su plataforma.
-//
-// El registro es el de verdad: lo que se afirma es la línea que sale, ya serializada. Y lo que es
-// seguro escribir lo decide el módulo, no la prueba (DT-228).
+// La función que comparten las dos rutas de billetera cuando no entregan el carnet (ADR-120). El
+// registro es el de verdad, y lo que es seguro escribir lo decide el módulo, no la prueba.
 vi.mock("@/modules/identity", async () => {
   const { ForbiddenError } = await import("@/modules/identity/domain/errors");
   return { ForbiddenError };
@@ -24,14 +21,8 @@ vi.mock("@/modules/wallet", async () => {
 
 const PLATFORMS = ["APPLE", "GOOGLE"] as const;
 
-/** Las líneas que deja la emisión que falla con `error`. */
-async function linesOf(
-  platform: (typeof PLATFORMS)[number],
-  error: unknown,
-): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => logCarnetNotIssued(platform, error));
-  return lines;
-}
+const linesOf = (platform: (typeof PLATFORMS)[number], error: unknown) =>
+  written(() => logCarnetNotIssued(platform, error));
 
 describe.each(
   PLATFORMS,
@@ -68,16 +59,14 @@ describe.each(
     expect(config[0]?.record).toMatchObject({ level: 50, reason: "NOT_CONFIGURED" });
     expect(config[0]?.record).not.toHaveProperty("status");
     for (const { line } of [...http, ...config]) {
-      for (const written of ["secreto", "respondió", "no está configurado"]) {
-        expect(line).not.toContain(written);
+      for (const text of ["secreto", "respondió", "no está configurado"]) {
+        expect(line).not.toContain(text);
       }
     }
   });
 
   it("si lo que se cae es la base, la línea trae la clase del error y su código, sin la consulta ni sus valores", async () => {
-    const down = Object.assign(new Error("terminating connection due to administrator command"), {
-      code: "57P01",
-    });
+    const down = withCode("terminating connection due to administrator command", "57P01");
     const lines = await linesOf(
       platform,
       new DrizzleQueryError("select 1 where $1", ["valor.privado@eafit.edu.co"], down),

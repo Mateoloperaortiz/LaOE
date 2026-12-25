@@ -2,19 +2,13 @@
 
 import "server-only";
 import { redirect } from "next/navigation";
-import { consumeAccessGrant, writeSessionCookie } from "@/modules/identity";
+import { consumeAccessGrant, passwordProblemText, writeSessionCookie } from "@/modules/identity";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import type { ActivateState } from "./state";
 
 // Activación y recuperación (ADR-051): la única ruta pública que fija una contraseña. El token
 // viaja en la URL, nunca se guarda en claro y sirve una sola vez.
-
-const problemas = {
-  SHORT: "T-2108",
-  COMMON: "T-2110",
-  PERSONAL: "T-2110",
-} as const;
 
 export async function activateAction(
   _previous: ActivateState,
@@ -39,7 +33,9 @@ export async function activateAction(
     userAgent: await userAgent(),
   });
   if (!result.ok) {
-    return { error: result.reason === "INVALID" ? t("T-2107") : t(problemas[result.problem]) };
+    return {
+      error: result.reason === "INVALID" ? t("T-2107") : passwordProblemText(result.problem),
+    };
   }
   // El enlace abre una sesión recordada (`consumeAccessGrant`) y el formulario no pregunta: la
   // cookie lleva siempre su vencimiento.

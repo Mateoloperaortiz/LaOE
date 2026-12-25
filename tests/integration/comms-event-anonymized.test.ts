@@ -1,70 +1,55 @@
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
 import { personAdmitted } from "@/domain-events/people";
-import { registerHandler } from "@/jobs/registry";
-import {
-  listMessagesFor,
-  saveSubscriptionAs,
-  setMailTransportsForTests,
-  setPushSenderForTests,
-} from "@/modules/comms";
+import { listMessagesFor, setMailTransportsForTests, setPushSenderForTests } from "@/modules/comms";
 import { createRequestAs, decideRequestAs } from "@/modules/crm";
 import { admitPersonAs, anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import type { MailMessage } from "@/shared/adapters/mail";
 import {
+  leaveUntilSoon,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
   seedPerson,
   seedTerm,
 } from "../factories";
-import { drainOutbox } from "../helpers/outbox";
+import {
+  fcmEndpoint,
+  flakyNeighbour,
+  mailGate,
+  mailInto,
+  pushInto,
+  subscribeDevice,
+  whileMailHeld,
+} from "../helpers/comms";
+import { anonymize } from "../helpers/gh";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // La bienvenida (T-200) y la respuesta a una solicitud (T-205 y el push T-189) cuando la persona se
-// anonimiza antes de que el evento termine de procesarse (ADR-116 regla 9). El evento lleva su correo
-// real en el payload, y la anonimización borra el registro que evitaba el reenvío (ADR-115 regla 8).
-// El poller es el real; el reintento se alcanza adelantándole el reloj.
+// anonimiza antes de que el poller termine de procesar el evento (ADR-116): el payload lleva su
+// correo real y la anonimización borra el registro que evitaba el reenvío (ADR-115).
 
-const MINUTE = 60_000;
-const admin = { personId: null, ip: null };
-const DEVICE = "https://fcm.googleapis.com/fcm/send/anonimizada";
-const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+const DEVICE = fcmEndpoint("anonimizada");
+const until = leaveUntilSoon(60);
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
-/** Cuántas veces más falla el vecino de comms. */
-let neighbourFailures = 0;
-/** Si la prueba la pone, el proveedor de correo no responde hasta que se resuelva. */
-let providerHold: Promise<void> | null = null;
-let providerBusy = false;
+const neighbour = flakyNeighbour();
+/** Si la prueba la pone, el proveedor retiene ahí cada correo hasta que se suelte. */
+let gate: ReturnType<typeof mailGate> | null = null;
 
 const mailsTo = (email: string) => mails.filter((mail) => mail.to === email);
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * MINUTE);
-
-/** Cuántas conexiones de esta base esperan un candado, de quien sea. */
-async function waitingForLock(): Promise<number> {
-  const result = await getDb().execute<{ n: number }>(sql`
-    select count(*)::int as n from pg_stat_activity
-    where datname = current_database() and wait_event_type = 'Lock'
-  `);
-  return result.rows[0]?.n ?? 0;
-}
 
 async function memberWithDevice(email: string) {
   const termId = await seedTerm();
   const personId = await seedMember(email, { firstName: "Nora" });
   const committeeId = await seedCommittee("a3", "A3");
   await seedCommitteeMembership(personId, committeeId, termId);
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: DEVICE, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
+  await subscribeDevice(personId, DEVICE);
   return { personId, actor: { personId, ip: null } };
 }
 
@@ -78,49 +63,26 @@ async function decideLeave(actor: { personId: string; ip: null }) {
   });
 }
 
-async function anonymize(personId: string): Promise<void> {
-  await requestDeletionAs({ personId, ip: null });
-  await anonymizePersonAs(admin, personId);
-}
-
 describe("correos de un evento cuando la persona ya fue anonimizada", () => {
   beforeAll(() => {
     // Un vecino al final de la cadena de los dos eventos: falla después de que comms envió, y con eso
     // el poller deja el evento entero en espera.
-    const neighbour = async () => {
-      if (neighbourFailures > 0) {
-        neighbourFailures -= 1;
-        throw new Error("vecino caído");
-      }
-    };
-    registerHandler(personAdmitted.type, neighbour);
-    registerHandler(requestDecided.type, neighbour);
+    neighbour.listen(personAdmitted, requestDecided);
   });
   beforeEach(async () => {
     await truncateAll();
     mails.length = 0;
     pushes.length = 0;
-    neighbourFailures = 0;
-    providerHold = null;
-    providerBusy = false;
+    neighbour.reset();
+    gate = null;
     setMailTransportsForTests({
-      primary: {
-        name: "resend",
-        send: async (mail) => {
-          providerBusy = true;
-          if (providerHold) {
-            await providerHold;
-          }
-          mails.push(mail);
-          return { id: `re_${mails.length}` };
-        },
-      },
+      primary: mailInto(mails, async (_mail, call) => {
+        await gate?.hold();
+        return `re_${call}`;
+      }),
       overflow: null,
     });
-    setPushSenderForTests(async (subscription) => {
-      pushes.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(pushes));
   });
   afterAll(async () => {
     setMailTransportsForTests(undefined);
@@ -131,7 +93,7 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
   it("la respuesta a una solicitud que se reintenta después de anonimizar no sale, ni por correo ni por push, ni deja registro", async () => {
     const { personId, actor } = await memberWithDevice("respuesta.sale@eafit.edu.co");
     await decideLeave(actor);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [requestDecided] });
     // El primer intento sí avisó: la persona todavía estaba.
     expect(mailsTo("respuesta.sale@eafit.edu.co")).toHaveLength(1);
@@ -155,8 +117,8 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
       stage: "APPLICANT",
       firstName: "Nora",
     });
-    await admitPersonAs(admin, personId, { termId, committeeIds: [committeeId] });
-    neighbourFailures = 1;
+    await admitPersonAs(SYSTEM_ACTOR, personId, { termId, committeeIds: [committeeId] });
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [personAdmitted] });
     expect(mailsTo("bienvenida.sale@eafit.edu.co")).toHaveLength(1);
 
@@ -190,26 +152,11 @@ describe("correos de un evento cuando la persona ya fue anonimizada", () => {
     await requestDeletionAs({ personId, ip: null });
     await decideLeave(actor);
     await warmPool(6);
-    let release: () => void = () => undefined;
-    providerHold = new Promise<void>((resolve) => {
-      release = resolve;
+    gate = mailGate();
+    await whileMailHeld(gate, drainOutbox(), async () => {
+      await anonymizePersonAs(SYSTEM_ACTOR, personId);
+      await drainOutbox();
     });
-    let cleaned = false;
-    const sending = drainOutbox();
-    let cleaning: Promise<unknown> = Promise.resolve();
-    try {
-      await expect.poll(() => providerBusy).toBe(true);
-      cleaning = anonymizePersonAs(admin, personId)
-        .then(() => drainOutbox())
-        .then(() => {
-          cleaned = true;
-        });
-      // El segundo worker ya hizo lo que podía: terminó, o espera la fila de la persona.
-      await expect.poll(async () => cleaned || (await waitingForLock()) > 0).toBe(true);
-    } finally {
-      release();
-    }
-    await Promise.all([sending, cleaning]);
     await drainOutbox();
 
     // El correo que ya estaba saliendo salió: la persona todavía no estaba anonimizada.

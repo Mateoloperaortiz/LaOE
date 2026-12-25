@@ -5,7 +5,6 @@ import { listCommitteeAnnouncements } from "@/modules/content";
 import { grantRecognitionAs } from "@/modules/crm";
 import { recognition } from "@/modules/crm/schema";
 import { setProbation } from "@/modules/people/domain/term-outcomes";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -14,13 +13,12 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { writtenRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-// DT-146 inciso (c), ADR-122 regla 2: un reconocimiento que llega con comité es de alguien que está
-// vivo en ese comité en ese término. Antes lo comprobaba solo la pantalla del líder; un llamador nuevo
-// con el comité A y una persona del comité B publicaba un anuncio con su nombre en la cartelera de A.
-
-const leader = { personId: null, ip: null };
+// Un reconocimiento que llega con comité es de alguien que está vivo en ese comité en ese término
+// (ADR-122). Lo comprueba el comando y no solo la pantalla del líder: si no, quien lo llame con el
+// comité A y una persona del B publica un anuncio con su nombre en la cartelera de A.
 
 async function setup() {
   const termId = await seedTerm();
@@ -36,13 +34,31 @@ async function memberWithConsent(email: string): Promise<string> {
   return personId;
 }
 
-async function written(): Promise<{ recognitions: number; audits: number; events: number }> {
-  const db = getDb();
-  return {
-    recognitions: (await db.select({ id: recognition.id }).from(recognition)).length,
-    audits: (await db.select({ id: auditLog.id }).from(auditLog)).length,
-    events: (await db.select({ id: outbox.id }).from(outbox)).length,
-  };
+function memberOfMonth(f: Awaited<ReturnType<typeof setup>>, personId: string) {
+  return grantRecognitionAs(SYSTEM_ACTOR, {
+    personId,
+    kind: "MEMBER_OF_MONTH",
+    committeeId: f.a3,
+    termId: f.termId,
+    month: 8,
+    title: "",
+  });
+}
+
+function onProbationIn(personId: string, committeeId: string, termId: string) {
+  return runCommand(SYSTEM_ACTOR, (ctx) =>
+    setProbation(ctx, personId, termId, {
+      committeeId,
+      probation: true,
+      reason: "Prueba sintética",
+    }),
+  );
+}
+
+/** Lo que hay escrito: lo que no cambia si algo se rechaza. */
+async function written() {
+  const rows = await getDb().select({ id: recognition.id }).from(recognition);
+  return { recognitions: rows.length, ...(await writtenRows()) };
 }
 
 describe("el reconocimiento de un comité es de alguien de ese comité", () => {
@@ -55,16 +71,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     await seedCommitteeMembership(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: outsider,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await listCommitteeAnnouncements(f.a3)).toEqual([]);
     expect(await written()).toEqual(before);
@@ -76,25 +83,10 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const outsider = await memberWithConsent("otro.en.prueba@eafit.edu.co");
     await seedCommitteeMembership(outsider, f.pixel, f.termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setProbation(ctx, outsider, f.termId, {
-        committeeId: f.pixel,
-        probation: true,
-        reason: "Prueba sintética",
-      }),
-    );
+    await onProbationIn(outsider, f.pixel, f.termId);
     const before = await written();
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: outsider,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-032"));
+    await expect(memberOfMonth(f, outsider)).rejects.toThrow(t("T-032"));
 
     expect(await written()).toEqual(before);
   });
@@ -103,24 +95,9 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const member = await memberWithConsent("propio.en.prueba@eafit.edu.co");
     await seedCommitteeMembership(member, f.a3, f.termId);
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setProbation(ctx, member, f.termId, {
-        committeeId: f.a3,
-        probation: true,
-        reason: "Prueba sintética",
-      }),
-    );
+    await onProbationIn(member, f.a3, f.termId);
 
-    await expect(
-      grantRecognitionAs(leader, {
-        personId: member,
-        kind: "MEMBER_OF_MONTH",
-        committeeId: f.a3,
-        termId: f.termId,
-        month: 8,
-        title: "",
-      }),
-    ).rejects.toThrow(t("T-2331"));
+    await expect(memberOfMonth(f, member)).rejects.toThrow(t("T-2331"));
   });
 
   it("con alguien que está vivo en el comité, el destacado se publica en su cartelera", async () => {
@@ -128,21 +105,14 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const member = await memberWithConsent("miembro.comite@eafit.edu.co");
     await seedCommitteeMembership(member, f.a3, f.termId);
 
-    const granted = await grantRecognitionAs(leader, {
-      personId: member,
-      kind: "MEMBER_OF_MONTH",
-      committeeId: f.a3,
-      termId: f.termId,
-      month: 8,
-      title: "",
-    });
+    const granted = await memberOfMonth(f, member);
 
     expect(granted.published).toBe(true);
     expect(await listCommitteeAnnouncements(f.a3)).toHaveLength(1);
   });
 
-  // Falla cerrado: el destacado del mes es de un comité (ADR-036 regla 7). Sin él no hay roster contra
-  // el que comprobar a la persona, así que no se registra.
+  // Falla cerrado: el destacado del mes es de un comité (ADR-036). Sin él no hay roster contra el
+  // que comprobar a la persona, así que no se registra.
   it("un destacado del mes que llega sin comité no se registra: su alcance no es opcional", async () => {
     const f = await setup();
     const member = await memberWithConsent("sin.comite@eafit.edu.co");
@@ -150,7 +120,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const before = await written();
 
     await expect(
-      grantRecognitionAs(leader, {
+      grantRecognitionAs(SYSTEM_ACTOR, {
         personId: member,
         kind: "MEMBER_OF_MONTH",
         termId: f.termId,
@@ -166,7 +136,7 @@ describe("el reconocimiento de un comité es de alguien de ese comité", () => {
     const f = await setup();
     const personId = await seedMember("premio.oe@eafit.edu.co");
 
-    const granted = await grantRecognitionAs(leader, {
+    const granted = await grantRecognitionAs(SYSTEM_ACTOR, {
       personId,
       kind: "OE_AWARD",
       termId: f.termId,
