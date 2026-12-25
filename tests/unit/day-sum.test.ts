@@ -59,15 +59,6 @@ const commsNextDay = (timeZone: string, at: Date): Date => {
   return startOfTodayIn(timeZone, noonTomorrow);
 };
 
-// Las de hoy, que cuentan en la hora de Colombia; en otra zona, la suma única de la que salen.
-
-const weekToday = (at: Date, timeZone: string): string =>
-  timeZone === APP_TIME_ZONE ? weekKeyFor(at) : mondayOf(dateKeyIn(timeZone, at));
-const nextDayToday = (day: string, timeZone: string): string =>
-  timeZone === APP_TIME_ZONE
-    ? nextDayAt(day)
-    : atHourIn(timeZone, addDays(day, 1), 0).toISOString();
-
 // El calendario contado a mano, sin `Date`: de a un día, con los meses y los bisiestos escritos.
 
 const isLeap = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -202,7 +193,7 @@ describe("la semana y el día siguiente", () => {
       DAYS.forEach((day, index) => {
         const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
         for (const at of instantsOf(day, timeZone)) {
-          const got = [weekToday(at, timeZone), gameWeek(at, timeZone)];
+          const got = [mondayOf(dateKeyIn(timeZone, at)), gameWeek(at, timeZone)];
           if (got.some((value) => value !== monday)) {
             different.push(`${timeZone} ${at.toISOString()}: ${got.join(" ")} y a mano ${monday}`);
           }
@@ -218,7 +209,6 @@ describe("la semana y el día siguiente", () => {
       for (const day of DAYS) {
         const expected = atHourIn(timeZone, walk(day, 1), 0).toISOString();
         const got = [
-          nextDayToday(day, timeZone),
           gameNextDay(day, timeZone),
           atHourIn(timeZone, addDays(day, 1), 0).toISOString(),
         ];
@@ -230,7 +220,20 @@ describe("la semana y el día siguiente", () => {
     expect(different).toEqual([]);
   });
 
-  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones, por el día de los juegos y por la función única", () => {
+  it("los juegos cuentan la semana y el día siguiente en la hora de Colombia, a cualquier hora del día", () => {
+    const different: string[] = [];
+    DAYS.forEach((day, index) => {
+      const monday = walk(day, -((FIRST_DAY_FROM_MONDAY + index) % 7));
+      const nextDay = atHourIn(APP_TIME_ZONE, walk(day, 1), 0).toISOString();
+      if (nextDayAt(day) !== nextDay) different.push(`${day}: ${nextDayAt(day)}`);
+      for (const at of instantsOf(day, APP_TIME_ZONE)) {
+        if (weekKeyFor(at) !== monday) different.push(`${at.toISOString()}: ${weekKeyFor(at)}`);
+      }
+    });
+    expect(different).toEqual([]);
+  });
+
+  it("la medianoche siguiente a un instante es la misma por las horas sumadas de comunicaciones y por la función única", () => {
     const different: string[] = [];
     for (const timeZone of ZONES) {
       for (const day of DAYS) {
@@ -239,7 +242,6 @@ describe("la semana y el día siguiente", () => {
           const got = [
             startOfNextDayIn(timeZone, at).toISOString(),
             commsNextDay(timeZone, at).toISOString(),
-            nextDayToday(dateKeyIn(timeZone, at), timeZone),
           ];
           if (got.some((value) => value !== expected)) {
             different.push(
