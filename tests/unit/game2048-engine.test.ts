@@ -51,10 +51,10 @@ describe("tablero del 2048", () => {
   });
 
   it("mueve en las cuatro direcciones contra el borde que corresponde", () => {
-    const row = [0, 0, 0, 2, ...new Array(12).fill(0)];
-    expect(applyGame2048Move(boardOf(row), "L")?.board[0]).toBe(2);
-    const column = [2, ...new Array(15).fill(0)];
-    expect(applyGame2048Move(boardOf(column), "D")?.board[12]).toBe(2);
+    // Un 8 en la segunda fila y segunda columna: la ficha que aparece es 2 o 4 y no se confunde con él.
+    const start = boardOf([0, 0, 0, 0, 0, 8, ...new Array(10).fill(0)]);
+    const landings = ORDER.map((move) => applyGame2048Move(start, move)?.board.indexOf(8));
+    expect(landings).toEqual([4, 1, 7, 13]);
   });
 
   it("devuelve null cuando el movimiento no mueve nada", () => {
@@ -65,7 +65,11 @@ describe("tablero del 2048", () => {
   });
 
   it("termina cuando no queda ninguna jugada", () => {
-    const full = boardOf([2, 4, 8, 16, 4, 8, 16, 2, 8, 16, 2, 4, 16, 2, 4, 8]);
+    // La única casilla libre queda en la esquina, y ni un 2 ni un 4 se juntan ahí con nadie.
+    const before = [0, 8, 16, 32, 16, 32, 64, 128, 8, 16, 32, 64, 16, 32, 64, 128];
+    const last = applyGame2048Move(boardOf(before), "L");
+    expect(last?.over).toBe(true);
+    const full = boardOf([...(last?.board ?? [])]);
     expect(ORDER.every((move) => applyGame2048Move(full, move) === null)).toBe(true);
   });
 
