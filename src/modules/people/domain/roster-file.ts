@@ -59,14 +59,8 @@ export async function readRosterCells(
   }
   const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: false }, (row) => {
-    const cells: string[] = [];
-    const values = row.values;
-    if (Array.isArray(values)) {
-      for (let index = 1; index < values.length; index += 1) {
-        cells[index - 1] = cellText(values[index] as ExcelJS.CellValue).trim();
-      }
-    }
-    rows.push(cells.map((cell) => cell ?? ""));
+    const cells = Array.isArray(row.values) ? row.values.slice(1) : [];
+    rows.push(Array.from(cells, (value) => cellText(value).trim()));
   });
   return rows;
 }

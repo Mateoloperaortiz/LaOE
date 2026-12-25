@@ -52,7 +52,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     return null;
   }
   const [
-    membershipRows,
+    [first],
     events,
     committeesByTerm,
     appointments,
@@ -87,7 +87,7 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
     listSanctionsForPerson(id),
   ]);
   const termById = new Map(terms.map((term) => [term.id, term]));
-  const first = membershipRows[0];
+  const startsOn = (termId: string) => termById.get(termId)?.startsOn ?? "";
   const probation = probationRows
     .filter(
       (row) =>
@@ -98,20 +98,11 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
         row.academicVerifiedOn !== null,
     )
     .map((row) => ({
-      termId: row.termId,
+      ...row,
       termCode: termById.get(row.termId)?.code ?? "",
-      committeeId: row.committeeId,
       committeeName: row.committeeId ? (row.committeeName ?? "") : null,
-      probation: row.probation,
-      reportAsVeteran: row.reportAsVeteran,
-      resumedNew: row.resumedNew,
-      resumedTransfer: row.resumedTransfer,
-      reason: row.reason,
-      academicVerifiedOn: row.academicVerifiedOn,
-      startsOn: termById.get(row.termId)?.startsOn ?? "",
     }))
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-    .map(({ startsOn: _startsOn, ...row }) => row);
+    .sort((a, b) => startsOn(a.termId).localeCompare(startsOn(b.termId)));
   return {
     person: who,
     membership: first
@@ -131,8 +122,5 @@ async function loadPerson360(id: string): Promise<Person360 | null> {
   };
 }
 
-/**
- * La Persona 360 de un request: el título de la pantalla y la pantalla la piden cada uno por su
- * lado y dentro de un render comparten la lectura (ADR-121). Fuera de un render, cada llamada lee.
- */
+/** El título de la pantalla y la pantalla la piden por separado y comparten la lectura (ADR-121). */
 export const getPerson360 = cache(loadPerson360);

@@ -39,19 +39,19 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
   const [state, setState] = useState<State>({ kind: "idle" });
   const [file, setFile] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const uploading = useRef(false);
+  const inFlight = useRef(false);
+  const uploading = state.kind === "uploading";
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (uploading.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    if (inFlight.current) return;
+    const data = new FormData(event.currentTarget);
     const file = data.get("file");
     if (!(file instanceof File) || file.size === 0) {
       setState({ kind: "error", message: labels.error });
       return;
     }
-    uploading.current = true;
+    inFlight.current = true;
     setState({ kind: "uploading", name: file.name });
     try {
       const response = await fetch(endpoint, { method: "POST", body: data });
@@ -66,7 +66,7 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
     } catch (error) {
       setState({ kind: "error", message: uploadErrorMessage(error, labels.error) });
     } finally {
-      uploading.current = false;
+      inFlight.current = false;
     }
   }
 
@@ -74,10 +74,10 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
     <ActionForm
       onSubmit={submit}
       className="admin-upload flex min-w-0 flex-col gap-4 rounded-xl border border-borde bg-fondo p-5"
-      aria-busy={state.kind === "uploading"}
+      aria-busy={uploading}
     >
       <fieldset
-        disabled={state.kind === "uploading"}
+        disabled={uploading}
         className="flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
         <div className="flex flex-col gap-1">
@@ -106,10 +106,10 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
             name="file"
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
-            disabled={state.kind === "uploading"}
+            disabled={uploading}
           />
         </div>
-        <button type="submit" disabled={state.kind === "uploading"} className="boton-calido">
+        <button type="submit" disabled={uploading} className="boton-calido">
           {labels.button}
         </button>
       </fieldset>

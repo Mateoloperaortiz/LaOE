@@ -1,10 +1,9 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
-import { personDeletionRequested, personUpdated } from "@/domain-events/people";
+import { personDeletionRequested } from "@/domain-events/people";
 import { getMedia } from "@/modules/content";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -24,6 +23,7 @@ import {
 } from "../schema";
 import { listConsents } from "./consents";
 import { cardUidSchema, normalizePhone } from "./person-pure";
+import { personConflict, recordPersonUpdate } from "./persons";
 
 // Lo que una persona hace sobre sus propios datos desde Ajustes (ADR-034): contacto, foto,
 // solicitud de eliminación y el paquete de "mis datos". Nunca toca el correo institucional.
@@ -90,20 +90,9 @@ export async function updateOwnContact(
   try {
     await ctx.tx.update(person).set(after).where(eq(person.id, personId));
   } catch (error) {
-    if (isUniqueViolation(error, "person_card_uid_unique"))
-      throw new DomainError(t("T-4103"), "cardUid");
-    throw error;
+    throw personConflict(error);
   }
-  await ctx.audit({
-    action: "person.updated",
-    entityType: "person",
-    entityId: personId,
-    before: Object.fromEntries(changed.map((field) => [field, before[field]])),
-    after: Object.fromEntries(changed.map((field) => [field, after[field]])),
-  });
-  await ctx.emit(
-    eventOf(personUpdated, { actorId: ctx.actor.personId, personId, fields: changed }),
-  );
+  await recordPersonUpdate(ctx, personId, changed, before, after);
 }
 
 /** La foto propia: solo un medio privado que la misma persona subió a `photos/<personId>/`. */
@@ -165,39 +154,10 @@ export async function requestDeletion(
   return { created: true, requestedAt: now };
 }
 
-/** Proyección propia cerrada: nunca hereda columnas ni notas de la Persona 360 administrativa. */
-export async function collectPersonalData(personId: string) {
+/** Las colecciones propias; una fila más que el límite, para saber si se cortaron. */
+async function readOwnCollections(personId: string) {
   const db = getDb();
-  const [who] = await db
-    .select({
-      id: person.id,
-      email: person.email,
-      kind: person.kind,
-      stage: person.stage,
-      firstName: person.firstName,
-      lastName: person.lastName,
-      fullName: person.fullName,
-      preferredName: person.preferredName,
-      phone: person.phone,
-      personalEmail: person.personalEmail,
-      program: person.program,
-      documentType: person.documentType,
-      documentNumber: person.documentNumber,
-      epikId: person.epikId,
-      cardUid: person.cardUid,
-      birthDate: person.birthDate,
-      photoAssetId: person.photoAssetId,
-      source: person.source,
-      deletionRequestedAt: person.deletionRequestedAt,
-      createdAt: person.createdAt,
-      updatedAt: person.updatedAt,
-    })
-    .from(person)
-    .where(eq(person.id, personId))
-    .limit(1);
-  if (!who) return null;
   const [
-    memberships,
     events,
     committeesByTerm,
     appointments,
@@ -206,25 +166,7 @@ export async function collectPersonalData(personId: string) {
     sanctions,
     committeeRoles,
     committeeRepresentations,
-    consents,
   ] = await Promise.all([
-    db
-      .select({
-        id: membership.id,
-        status: membership.status,
-        walletEpoch: membership.walletEpoch,
-        firstTermId: membership.firstTermId,
-        lastTermId: membership.lastTermId,
-        leaveUntil: membership.leaveUntil,
-        leaveCondition: membership.leaveCondition,
-        endedAt: membership.endedAt,
-        endReason: membership.endReason,
-        createdAt: membership.createdAt,
-        updatedAt: membership.updatedAt,
-      })
-      .from(membership)
-      .where(eq(membership.personId, personId))
-      .limit(1),
     db
       .select({
         id: membershipEvent.id,
@@ -344,9 +286,8 @@ export async function collectPersonalData(personId: string) {
       .where(eq(committeeRepresentative.personId, personId))
       .orderBy(desc(committeeRepresentative.createdAt), desc(committeeRepresentative.id))
       .limit(OWN_DATA_QUERY_LIMIT),
-    listConsents(personId),
   ]);
-  const collections = ownDataCollections({
+  return ownDataCollections({
     events,
     committeesByTerm,
     appointments,
@@ -356,7 +297,11 @@ export async function collectPersonalData(personId: string) {
     committeeRoles,
     committeeRepresentations,
   });
-  const ownConsents = consents.map((state) => {
+}
+
+async function readOwnConsents(personId: string) {
+  const consents = await listConsents(personId);
+  return consents.map((state) => {
     const history = state.history.map((row) => ({
       id: row.id,
       purpose: row.purpose,
@@ -373,7 +318,60 @@ export async function collectPersonalData(personId: string) {
       history,
     };
   });
-  const currentMembership = memberships[0];
+}
+
+/** Proyección propia cerrada: nunca hereda columnas ni notas de la Persona 360 administrativa. */
+export async function collectPersonalData(personId: string) {
+  const db = getDb();
+  const [who] = await db
+    .select({
+      id: person.id,
+      email: person.email,
+      kind: person.kind,
+      stage: person.stage,
+      firstName: person.firstName,
+      lastName: person.lastName,
+      fullName: person.fullName,
+      preferredName: person.preferredName,
+      phone: person.phone,
+      personalEmail: person.personalEmail,
+      program: person.program,
+      documentType: person.documentType,
+      documentNumber: person.documentNumber,
+      epikId: person.epikId,
+      cardUid: person.cardUid,
+      birthDate: person.birthDate,
+      photoAssetId: person.photoAssetId,
+      source: person.source,
+      deletionRequestedAt: person.deletionRequestedAt,
+      createdAt: person.createdAt,
+      updatedAt: person.updatedAt,
+    })
+    .from(person)
+    .where(eq(person.id, personId))
+    .limit(1);
+  if (!who) return null;
+  const [[currentMembership], collections, consents] = await Promise.all([
+    db
+      .select({
+        id: membership.id,
+        status: membership.status,
+        walletEpoch: membership.walletEpoch,
+        firstTermId: membership.firstTermId,
+        lastTermId: membership.lastTermId,
+        leaveUntil: membership.leaveUntil,
+        leaveCondition: membership.leaveCondition,
+        endedAt: membership.endedAt,
+        endReason: membership.endReason,
+        createdAt: membership.createdAt,
+        updatedAt: membership.updatedAt,
+      })
+      .from(membership)
+      .where(eq(membership.personId, personId))
+      .limit(1),
+    readOwnCollections(personId),
+    readOwnConsents(personId),
+  ]);
   const leaveCondition = leaveConditionSchema.safeParse(currentMembership?.leaveCondition ?? null);
   return {
     person: who,
@@ -385,10 +383,10 @@ export async function collectPersonalData(personId: string) {
         }
       : null,
     ...collections.data,
-    consents: ownConsents,
+    consents,
     exportLimits: {
       ...collections.limits,
-      consents: { limit: null, returned: ownConsents.length, truncated: false },
+      consents: { limit: null, returned: consents.length, truncated: false },
     },
   };
 }
