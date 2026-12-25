@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -26,15 +26,9 @@ import { approvedCompleteAttendanceCondition } from "./attendance-query";
 import { grantBoosterForAchievement } from "./boosters";
 import { isVoluntaryOccasion } from "./gamification-pure";
 
-// Colección de insignias (ADR-067): cada familia se sostiene sobre hechos concretos del historial —
-// asistencias aprobadas, retos completados y Wordles ganados —, así la conciliación histórica y el
-// desbloqueo en vivo cuentan exactamente la misma historia. El nivel N se desbloquea con el hecho
-// número `threshold` y guarda su fecha y su término.
-//
-// `recomputeBadgesFor` es el único escritor de logros de las cuatro familias: corre dentro de un
-// advisory lock por persona, es idempotente (no duplica ni vuelve a otorgar el booster) y revoca
-// lo que dejó de sostenerse. Las ediciones especiales no se recalculan: las otorga el admin y los
-// handlers de ocasión cerrada y reto completado.
+// Colección de insignias (ADR-067): cada familia se sostiene sobre hechos del historial, y el nivel N
+// se desbloquea con el hecho número `threshold` y guarda su fecha y su término. `recomputeBadgesFor`
+// es el único escritor de las familias con hechos; las ediciones especiales no se recalculan.
 
 export type AchievementRow = typeof achievement.$inferSelect;
 export type BadgeRow = typeof badgeDefinition.$inferSelect;
@@ -56,15 +50,11 @@ const FACT_FAMILIES: readonly FactFamily[] = [
   "PALABRA_A_PALABRA",
 ];
 
-/**
- * Los hechos que sostienen cada familia, de todos los términos (las asistencias importadas de
- * GHPOINTS cuentan; las entradas LEGACY del ledger nunca fueron un hecho).
- */
-export async function badgeFactsFor(
+async function attendanceFacts(
   personId: string,
-  exec: Executor = getDb(),
-): Promise<Record<FactFamily, BadgeFact[]>> {
-  const voluntary = await exec
+  exec: Executor,
+): Promise<Pick<Record<FactFamily, BadgeFact[]>, "EN_PARCHE" | "EXPLORADOR">> {
+  const attended = await exec
     .select({
       checkInId: checkIn.id,
       at: checkIn.at,
@@ -81,10 +71,7 @@ export async function badgeFactsFor(
   const enParche: BadgeFact[] = [];
   const explorador: BadgeFact[] = [];
   const committeesSeen = new Set<string>();
-  for (const row of voluntary) {
-    if (!isVoluntaryOccasion(row)) {
-      continue;
-    }
+  for (const row of attended.filter(isVoluntaryOccasion)) {
     const fact: BadgeFact = {
       at: row.at,
       termId: row.termId,
@@ -98,8 +85,11 @@ export async function badgeFactsFor(
       explorador.push(fact);
     }
   }
+  return { EN_PARCHE: enParche, EXPLORADOR: explorador };
+}
 
-  const challengesDone = await exec
+async function challengeFacts(personId: string, exec: Executor): Promise<BadgeFact[]> {
+  const rows = await exec
     .select({
       participationId: challengeParticipation.id,
       at: challengeParticipation.decidedAt,
@@ -116,15 +106,17 @@ export async function badgeFactsFor(
       ),
     )
     .orderBy(asc(challengeParticipation.decidedAt), asc(challengeParticipation.submittedAt));
-  const relampago: BadgeFact[] = challengesDone.map((row) => ({
+  return rows.map((row) => ({
     at: row.at ?? row.submittedAt,
     termId: row.termId,
     sourceKind: "CHALLENGE",
     sourceRef: row.participationId,
     label: row.label,
   }));
+}
 
-  const wordles = await exec
+async function wordleFacts(personId: string, exec: Executor): Promise<BadgeFact[]> {
+  const rows = await exec
     .select({
       gameId: wordleGame.id,
       at: wordleGame.completedAt,
@@ -140,21 +132,23 @@ export async function badgeFactsFor(
       ),
     )
     .orderBy(asc(wordleGame.completedAt));
-  const palabraAPalabra: BadgeFact[] = wordles
-    .filter((row): row is typeof row & { at: Date } => row.at !== null)
-    .map((row) => ({
-      at: row.at,
-      termId: row.termId,
-      sourceKind: "WORDLE",
-      sourceRef: row.gameId,
-      label: row.day,
-    }));
+  return rows.flatMap(({ gameId, at, termId, day }) =>
+    at ? [{ at, termId, sourceKind: "WORDLE", sourceRef: gameId, label: day }] : [],
+  );
+}
 
+/**
+ * Los hechos que sostienen cada familia, de todos los términos (las asistencias importadas de
+ * GHPOINTS cuentan; las entradas LEGACY del ledger nunca fueron un hecho).
+ */
+export async function badgeFactsFor(
+  personId: string,
+  exec: Executor = getDb(),
+): Promise<Record<FactFamily, BadgeFact[]>> {
   return {
-    EN_PARCHE: enParche,
-    EXPLORADOR: explorador,
-    RELAMPAGO: relampago,
-    PALABRA_A_PALABRA: palabraAPalabra,
+    ...(await attendanceFacts(personId, exec)),
+    RELAMPAGO: await challengeFacts(personId, exec),
+    PALABRA_A_PALABRA: await wordleFacts(personId, exec),
   };
 }
 
@@ -171,46 +165,37 @@ export interface BadgeDelta {
   revoked: Array<{ achievementId: string; code: string; level: number; boosterUsed: boolean }>;
 }
 
+type HeldBadge = AchievementRow & { badge: BadgeRow };
+
 interface PlannedUnlock {
   definition: BadgeRow;
   fact: BadgeFact;
 }
 
-interface PlannedRevoke {
-  achievement: AchievementRow;
-  badge: BadgeRow;
-}
-
 /** Calcula qué logros faltan y cuáles sobran comparando hechos con logros vivos. */
 function planDelta(
   definitions: BadgeRow[],
-  live: Array<AchievementRow & { badge: BadgeRow }>,
+  live: HeldBadge[],
   facts: Record<FactFamily, BadgeFact[]>,
-): { unlocks: PlannedUnlock[]; revokes: PlannedRevoke[] } {
+): { unlocks: PlannedUnlock[]; revokes: HeldBadge[] } {
   const liveByBadge = new Map(live.map((row) => [row.badgeId, row]));
   const unlocks: PlannedUnlock[] = [];
-  const revokes: PlannedRevoke[] = [];
+  const revokes: HeldBadge[] = [];
   for (const definition of definitions) {
-    const family = definition.family as FactFamily;
+    const familyFacts = facts[definition.family as FactFamily];
     const threshold = definition.threshold ?? 0;
-    const count = facts[family]?.length ?? 0;
+    const fact = familyFacts[threshold - 1];
     const current = liveByBadge.get(definition.id);
-    if (count >= threshold && !current) {
-      const fact = facts[family]?.[threshold - 1];
-      if (fact) {
-        unlocks.push({ definition, fact });
-      }
-    } else if (count < threshold && current) {
-      revokes.push({ achievement: current, badge: current.badge });
+    if (fact && !current) {
+      unlocks.push({ definition, fact });
+    } else if (current && familyFacts.length < threshold) {
+      revokes.push(current);
     }
   }
   return { unlocks, revokes };
 }
 
-async function liveAchievementsFor(
-  personId: string,
-  exec: Executor,
-): Promise<Array<AchievementRow & { badge: BadgeRow }>> {
+async function liveAchievementsFor(personId: string, exec: Executor): Promise<HeldBadge[]> {
   const rows = await exec
     .select({ achievement, badge: badgeDefinition })
     .from(achievement)
@@ -219,24 +204,161 @@ async function liveAchievementsFor(
   return rows.map((row) => ({ ...row.achievement, badge: row.badge }));
 }
 
+async function lockBadges(ctx: CommandContext, personId: string): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`badges:${personId}`}, 0))`,
+  );
+}
+
+function badgeFields(badge: BadgeRow) {
+  return {
+    badgeId: badge.id,
+    code: badge.code,
+    family: badge.family,
+    level: badge.level,
+    name: badge.name,
+  };
+}
+
+/** El logro nuevo, o null si la persona ya lo tiene vivo (único parcial). */
+async function insertAchievement(
+  ctx: CommandContext,
+  values: typeof achievement.$inferInsert,
+): Promise<AchievementRow | null> {
+  const [inserted] = await ctx.tx
+    .insert(achievement)
+    .values(values)
+    .onConflictDoNothing({
+      target: [achievement.personId, achievement.badgeId],
+      where: sql`${achievement.revokedAt} is null`,
+    })
+    .returning();
+  return inserted ?? null;
+}
+
+async function emitUnlocked(
+  ctx: CommandContext,
+  row: AchievementRow,
+  badge: BadgeRow,
+  boosterKind: BoosterKind | null,
+): Promise<void> {
+  await ctx.emit(
+    eventOf(badgeUnlocked, {
+      ...badgeFields(badge),
+      achievementId: row.id,
+      personId: row.personId,
+      termId: row.termId,
+      historical: false,
+      boosterKind,
+    }),
+  );
+}
+
+/** El booster que daría el nivel, sin otorgarlo; el Wordle no da. */
+function expectedBoosterKind(badge: BadgeRow, historical: boolean): BoosterKind | null {
+  if (historical || badge.family === "PALABRA_A_PALABRA") {
+    return null;
+  }
+  return badge.level >= 3 ? "PLUS_100" : "PLUS_50";
+}
+
+async function unlockBadge(
+  ctx: CommandContext,
+  personId: string,
+  { definition, fact }: PlannedUnlock,
+  options: { historical: boolean; boosterTermId: string },
+): Promise<BadgeDelta["unlocked"][number] | null> {
+  const { historical } = options;
+  const inserted = await insertAchievement(ctx, {
+    personId,
+    badgeId: definition.id,
+    unlockedAt: fact.at,
+    termId: fact.termId,
+    sourceKind: fact.sourceKind,
+    sourceRef: fact.sourceRef,
+    historical,
+  });
+  if (!inserted) {
+    return null;
+  }
+  let boosterKind: BoosterKind | null = null;
+  if (!historical) {
+    if (definition.family !== "PALABRA_A_PALABRA") {
+      const booster = await grantBoosterForAchievement(ctx, {
+        personId,
+        termId: options.boosterTermId,
+        achievementId: inserted.id,
+        level: definition.level,
+      });
+      boosterKind = booster?.kind ?? null;
+    }
+    await emitUnlocked(ctx, inserted, definition, boosterKind);
+  }
+  await ctx.audit({
+    action: "achievement.unlocked",
+    entityType: "achievement",
+    entityId: inserted.id,
+    before: null,
+    after: {
+      badgeId: definition.id,
+      code: definition.code,
+      level: definition.level,
+      unlockedAt: fact.at.toISOString(),
+      termId: fact.termId,
+      historical,
+      boosterKind,
+    },
+  });
+  return { achievementId: inserted.id, ...badgeFields(definition), boosterKind };
+}
+
+/** Revoca el logro y retira su booster si sigue disponible. */
+async function revokeBadge(
+  ctx: CommandContext,
+  { badge, ...row }: HeldBadge,
+  now: Date,
+): Promise<BadgeDelta["revoked"][number]> {
+  const [booster] = await ctx.tx
+    .select()
+    .from(boosterItem)
+    .where(eq(boosterItem.sourceAchievementId, row.id))
+    .limit(1)
+    .for("update");
+  const boosterUsed = booster?.status === "CONSUMED";
+  await ctx.tx
+    .update(achievement)
+    .set({ revokedAt: now, revokeReason: "SOURCE_REMOVED", featuredPosition: null })
+    .where(eq(achievement.id, row.id));
+  if (booster?.status === "AVAILABLE") {
+    await ctx.tx
+      .update(boosterItem)
+      .set({ status: "REVOKED", revokedAt: now, revokeReason: "ACHIEVEMENT_REVOKED" })
+      .where(eq(boosterItem.id, booster.id));
+  }
+  await ctx.audit({
+    action: "achievement.revoked",
+    entityType: "achievement",
+    entityId: row.id,
+    before: { badgeId: badge.id, code: badge.code, level: badge.level },
+    after: { revokedAt: now.toISOString(), reason: "SOURCE_REMOVED", boosterUsed },
+  });
+  return { achievementId: row.id, code: badge.code, level: badge.level, boosterUsed };
+}
+
 /**
- * Recalcula las cuatro familias con hechos: desbloquea lo que el historial sostiene, otorga el
- * booster del nivel y emite `badge.unlocked`, y revoca lo que dejó de sostenerse retirando su
- * booster si sigue disponible (si ya se usó queda registrado en el delta y en la auditoría para que
- * GH decida el ajuste). Con `historical` no hay booster ni evento: la insignia queda marcada como
- * reconocimiento de la historia (T-2487). Con `dryRun` solo informa.
+ * Recalcula las familias con hechos y es idempotente. Un booster ya usado no se retira: queda en el
+ * delta y en la auditoría para que GH decida el ajuste. Con `historical` no hay booster ni evento
+ * (T-2487); con `dryRun` solo informa.
  */
 export async function recomputeBadgesFor(
   personId: string,
   options: { historical: boolean; dryRun?: boolean; now?: Date },
 ): Promise<BadgeDelta> {
   const now = options.now ?? new Date();
-  const dryRun = options.dryRun === true;
-  const allowUnlocks = options.historical || (await requireConfig("gamification.enabled"));
+  const { historical } = options;
+  const allowUnlocks = historical || (await requireConfig("gamification.enabled"));
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`badges:${personId}`}, 0))`,
-    );
+    await lockBadges(ctx, personId);
     const definitions = await ctx.tx
       .select()
       .from(badgeDefinition)
@@ -248,27 +370,16 @@ export async function recomputeBadgesFor(
     const facts = await badgeFactsFor(personId, ctx.tx);
     const planned = planDelta(definitions, live, facts);
     const unlocks = allowUnlocks ? planned.unlocks : [];
-    const revokes = planned.revokes;
 
-    const delta: BadgeDelta = { unlocked: [], revoked: [] };
-    if (dryRun) {
+    if (options.dryRun) {
       return {
         unlocked: unlocks.map(({ definition }) => ({
           achievementId: "",
-          badgeId: definition.id,
-          code: definition.code,
-          family: definition.family,
-          level: definition.level,
-          name: definition.name,
-          boosterKind:
-            options.historical || definition.family === "PALABRA_A_PALABRA"
-              ? null
-              : definition.level >= 3
-                ? "PLUS_100"
-                : "PLUS_50",
+          ...badgeFields(definition),
+          boosterKind: expectedBoosterKind(definition, historical),
         })),
-        revoked: revokes.map(({ achievement: row, badge }) => ({
-          achievementId: row.id,
+        revoked: planned.revokes.map(({ id, badge }) => ({
+          achievementId: id,
           code: badge.code,
           level: badge.level,
           boosterUsed: false,
@@ -276,114 +387,18 @@ export async function recomputeBadgesFor(
       };
     }
 
-    const currentTerm = options.historical ? null : await findTermContaining(todayKey(now), ctx.tx);
-
-    for (const { definition, fact } of unlocks) {
-      const [inserted] = await ctx.tx
-        .insert(achievement)
-        .values({
-          personId,
-          badgeId: definition.id,
-          unlockedAt: fact.at,
-          termId: fact.termId,
-          sourceKind: fact.sourceKind,
-          sourceRef: fact.sourceRef,
-          historical: options.historical,
-        })
-        .onConflictDoNothing({
-          target: [achievement.personId, achievement.badgeId],
-          where: sql`${achievement.revokedAt} is null`,
-        })
-        .returning();
-      if (!inserted) {
-        continue;
+    const currentTerm = historical ? null : await findTermContaining(todayKey(now), ctx.tx);
+    const delta: BadgeDelta = { unlocked: [], revoked: [] };
+    for (const planned of unlocks) {
+      const boosterTermId = currentTerm?.id ?? planned.fact.termId;
+      const unlocked = await unlockBadge(ctx, personId, planned, { historical, boosterTermId });
+      if (unlocked) {
+        delta.unlocked.push(unlocked);
       }
-      let boosterKind: BoosterKind | null = null;
-      if (!options.historical) {
-        const booster =
-          definition.family === "PALABRA_A_PALABRA"
-            ? null
-            : await grantBoosterForAchievement(ctx, {
-                personId,
-                termId: currentTerm?.id ?? fact.termId,
-                achievementId: inserted.id,
-                level: definition.level,
-              });
-        boosterKind = booster?.kind ?? null;
-        await ctx.emit(
-          eventOf(badgeUnlocked, {
-            achievementId: inserted.id,
-            personId,
-            badgeId: definition.id,
-            code: definition.code,
-            family: definition.family,
-            level: definition.level,
-            name: definition.name,
-            termId: inserted.termId,
-            historical: false,
-            boosterKind,
-          }),
-        );
-      }
-      await ctx.audit({
-        action: "achievement.unlocked",
-        entityType: "achievement",
-        entityId: inserted.id,
-        before: null,
-        after: {
-          badgeId: definition.id,
-          code: definition.code,
-          level: definition.level,
-          unlockedAt: fact.at.toISOString(),
-          termId: fact.termId,
-          historical: options.historical,
-          boosterKind,
-        },
-      });
-      delta.unlocked.push({
-        achievementId: inserted.id,
-        badgeId: definition.id,
-        code: definition.code,
-        family: definition.family,
-        level: definition.level,
-        name: definition.name,
-        boosterKind,
-      });
     }
-
-    for (const { achievement: row, badge } of revokes) {
-      const [booster] = await ctx.tx
-        .select()
-        .from(boosterItem)
-        .where(eq(boosterItem.sourceAchievementId, row.id))
-        .limit(1)
-        .for("update");
-      const boosterUsed = booster?.status === "CONSUMED";
-      await ctx.tx
-        .update(achievement)
-        .set({ revokedAt: now, revokeReason: "SOURCE_REMOVED", featuredPosition: null })
-        .where(eq(achievement.id, row.id));
-      if (booster?.status === "AVAILABLE") {
-        await ctx.tx
-          .update(boosterItem)
-          .set({ status: "REVOKED", revokedAt: now, revokeReason: "ACHIEVEMENT_REVOKED" })
-          .where(eq(boosterItem.id, booster.id));
-      }
-      await ctx.audit({
-        action: "achievement.revoked",
-        entityType: "achievement",
-        entityId: row.id,
-        before: { badgeId: badge.id, code: badge.code, level: badge.level },
-        after: { revokedAt: now.toISOString(), reason: "SOURCE_REMOVED", boosterUsed },
-      });
-      delta.revoked.push({
-        achievementId: row.id,
-        code: badge.code,
-        level: badge.level,
-        boosterUsed,
-      });
+    for (const held of planned.revokes) {
+      delta.revoked.push(await revokeBadge(ctx, held, now));
     }
-
     return delta;
   });
 }
@@ -395,6 +410,14 @@ const specialInput = z.object({
   specialOccasionId: z.string().trim().min(1).nullable().default(null),
 });
 export type SpecialBadgeInput = z.infer<typeof specialInput>;
+
+async function approvedAttendees(ctx: CommandContext, occasionId: string): Promise<string[]> {
+  const rows = await ctx.tx
+    .select({ personId: checkIn.personId })
+    .from(checkIn)
+    .where(and(eq(checkIn.occasionId, occasionId), approvedCompleteAttendanceCondition()));
+  return rows.map((row) => row.personId);
+}
 
 /**
  * Una edición especial: se vincula a una ocasión o a un reto, no se recalcula y se otorga a los
@@ -448,16 +471,11 @@ export async function createSpecialBadge(
       .where(eq(occasion.id, parsed.specialOccasionId))
       .limit(1);
     if (linked?.status === "CLOSED") {
-      const attendees = await ctx.tx
-        .select({ personId: checkIn.personId })
-        .from(checkIn)
-        .where(and(eq(checkIn.occasionId, linked.id), approvedCompleteAttendanceCondition()));
-      await awardSpecialBadge(
-        ctx,
-        row.id,
-        attendees.map((item) => item.personId),
-        { sourceKind: "OCCASION", sourceRef: linked.id, at: linked.startsAt },
-      );
+      await awardSpecialBadge(ctx, row.id, await approvedAttendees(ctx, linked.id), {
+        sourceKind: "OCCASION",
+        sourceRef: linked.id,
+        at: linked.startsAt,
+      });
     }
   } else if (parsed.specialChallengeId) {
     const completed = await ctx.tx
@@ -481,16 +499,31 @@ export async function createSpecialBadge(
   return { id: row.id };
 }
 
+interface SpecialSource {
+  sourceKind: "OCCASION" | "CHALLENGE";
+  sourceRef: string;
+  at: Date;
+}
+
+async function termOfSource(ctx: CommandContext, source: SpecialSource): Promise<string | null> {
+  const table = source.sourceKind === "OCCASION" ? occasion : challenge;
+  const [linked] = await ctx.tx
+    .select({ termId: table.termId })
+    .from(table)
+    .where(eq(table.id, source.sourceRef))
+    .limit(1);
+  return linked?.termId ?? null;
+}
+
 /**
- * Otorga una edición especial a cada persona (idempotente por el único parcial): el logro nace
- * visto nulo para el diálogo, trae su booster PLUS_50 y emite `badge.unlocked` por cada nuevo.
- * Devuelve cuántos logros nuevos escribió.
+ * Otorga una edición especial a cada persona, idempotente por el único parcial. Devuelve cuántos
+ * logros nuevos escribió.
  */
 export async function awardSpecialBadge(
   ctx: CommandContext,
   badgeId: string,
   personIds: string[],
-  source: { sourceKind: "OCCASION" | "CHALLENGE"; sourceRef: string; at: Date },
+  source: SpecialSource,
 ): Promise<number> {
   if (!(await requireConfig("gamification.enabled"))) {
     return 0;
@@ -500,45 +533,21 @@ export async function awardSpecialBadge(
     .from(badgeDefinition)
     .where(eq(badgeDefinition.id, badgeId))
     .limit(1);
-  if (!badge || !badge.active) {
+  if (!badge?.active) {
     return 0;
   }
-  let termId: string | null = badge.termId;
-  if (!termId) {
-    if (source.sourceKind === "OCCASION") {
-      const [linked] = await ctx.tx
-        .select({ termId: occasion.termId })
-        .from(occasion)
-        .where(eq(occasion.id, source.sourceRef))
-        .limit(1);
-      termId = linked?.termId ?? null;
-    } else {
-      const [linked] = await ctx.tx
-        .select({ termId: challenge.termId })
-        .from(challenge)
-        .where(eq(challenge.id, source.sourceRef))
-        .limit(1);
-      termId = linked?.termId ?? null;
-    }
-  }
+  const termId = badge.termId ?? (await termOfSource(ctx, source));
   let awarded = 0;
   for (const personId of personIds) {
-    const [inserted] = await ctx.tx
-      .insert(achievement)
-      .values({
-        personId,
-        badgeId: badge.id,
-        unlockedAt: source.at,
-        termId,
-        sourceKind: source.sourceKind,
-        sourceRef: source.sourceRef,
-        historical: false,
-      })
-      .onConflictDoNothing({
-        target: [achievement.personId, achievement.badgeId],
-        where: sql`${achievement.revokedAt} is null`,
-      })
-      .returning();
+    const inserted = await insertAchievement(ctx, {
+      personId,
+      badgeId: badge.id,
+      unlockedAt: source.at,
+      termId,
+      sourceKind: source.sourceKind,
+      sourceRef: source.sourceRef,
+      historical: false,
+    });
     if (!inserted) {
       continue;
     }
@@ -551,20 +560,8 @@ export async function awardSpecialBadge(
           level: badge.level,
         })
       : null;
-    await ctx.emit(
-      eventOf(badgeUnlocked, {
-        achievementId: inserted.id,
-        personId,
-        badgeId: badge.id,
-        code: badge.code,
-        family: badge.family,
-        level: badge.level,
-        name: badge.name,
-        termId,
-        historical: false,
-        boosterKind: booster?.kind ?? null,
-      }),
-    );
+    const boosterKind = booster?.kind ?? null;
+    await emitUnlocked(ctx, inserted, badge, boosterKind);
     await ctx.audit({
       action: "achievement.unlocked",
       entityType: "achievement",
@@ -576,26 +573,24 @@ export async function awardSpecialBadge(
         level: badge.level,
         sourceKind: source.sourceKind,
         sourceRef: source.sourceRef,
-        boosterKind: booster?.kind ?? null,
+        boosterKind,
       },
     });
   }
   return awarded;
 }
 
+function activeSpecials(ctx: CommandContext, target: SQL): Promise<BadgeRow[]> {
+  return ctx.tx
+    .select()
+    .from(badgeDefinition)
+    .where(and(eq(badgeDefinition.family, "SPECIAL"), target, eq(badgeDefinition.active, true)));
+}
+
 /** Ediciones especiales de una ocasión que acaba de cerrar: una por asistente aprobado. */
 export async function awardSpecialBadgesForOccasion(occasionId: string): Promise<number> {
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    const specials = await ctx.tx
-      .select()
-      .from(badgeDefinition)
-      .where(
-        and(
-          eq(badgeDefinition.family, "SPECIAL"),
-          eq(badgeDefinition.specialOccasionId, occasionId),
-          eq(badgeDefinition.active, true),
-        ),
-      );
+    const specials = await activeSpecials(ctx, eq(badgeDefinition.specialOccasionId, occasionId));
     if (specials.length === 0) {
       return 0;
     }
@@ -607,18 +602,15 @@ export async function awardSpecialBadgesForOccasion(occasionId: string): Promise
     if (!linked) {
       return 0;
     }
-    const attendees = await ctx.tx
-      .select({ personId: checkIn.personId })
-      .from(checkIn)
-      .where(and(eq(checkIn.occasionId, occasionId), approvedCompleteAttendanceCondition()));
+    const attendees = await approvedAttendees(ctx, occasionId);
+    const source: SpecialSource = {
+      sourceKind: "OCCASION",
+      sourceRef: occasionId,
+      at: linked.startsAt,
+    };
     let awarded = 0;
     for (const badge of specials) {
-      awarded += await awardSpecialBadge(
-        ctx,
-        badge.id,
-        attendees.map((item) => item.personId),
-        { sourceKind: "OCCASION", sourceRef: occasionId, at: linked.startsAt },
-      );
+      awarded += await awardSpecialBadge(ctx, badge.id, attendees, source);
     }
     return awarded;
   });
@@ -630,16 +622,7 @@ export async function awardSpecialBadgesForChallenge(
   personId: string,
 ): Promise<number> {
   return runCommand(SYSTEM_ACTOR, async (ctx) => {
-    const specials = await ctx.tx
-      .select()
-      .from(badgeDefinition)
-      .where(
-        and(
-          eq(badgeDefinition.family, "SPECIAL"),
-          eq(badgeDefinition.specialChallengeId, challengeId),
-          eq(badgeDefinition.active, true),
-        ),
-      );
+    const specials = await activeSpecials(ctx, eq(badgeDefinition.specialChallengeId, challengeId));
     let awarded = 0;
     for (const badge of specials) {
       awarded += await awardSpecialBadge(ctx, badge.id, [personId], {
@@ -652,7 +635,7 @@ export async function awardSpecialBadgesForChallenge(
   });
 }
 
-const FEATURED_LIMIT = 3;
+const FEATURED_POSITIONS = [1, 2, 3];
 
 /**
  * Destacar un logro propio en el directorio: ocupa la menor posición libre de 1 a 3; con las tres
@@ -662,9 +645,7 @@ export async function setFeatured(
   ctx: CommandContext,
   input: { personId: string; achievementId: string; featured: boolean },
 ): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`badges:${input.personId}`}, 0))`,
-  );
+  await lockBadges(ctx, input.personId);
   const [row] = await ctx.tx
     .select()
     .from(achievement)
@@ -675,7 +656,6 @@ export async function setFeatured(
     throw new DomainError(t("T-032"));
   }
   if (input.featured === (row.featuredPosition !== null)) return;
-  const before = row.featuredPosition;
   let position: number | null = null;
   if (input.featured) {
     const taken = await ctx.tx
@@ -690,12 +670,7 @@ export async function setFeatured(
       )
       .for("update");
     const used = new Set(taken.map((item) => item.featuredPosition));
-    for (let candidate = 1; candidate <= FEATURED_LIMIT; candidate += 1) {
-      if (!used.has(candidate)) {
-        position = candidate;
-        break;
-      }
-    }
+    position = FEATURED_POSITIONS.find((candidate) => !used.has(candidate)) ?? null;
     if (position === null) {
       throw new DomainError(t("T-2493"));
     }
@@ -708,7 +683,7 @@ export async function setFeatured(
     action: "achievement.featured",
     entityType: "achievement",
     entityId: row.id,
-    before: { featuredPosition: before },
+    before: { featuredPosition: row.featuredPosition },
     after: { featuredPosition: position },
   });
 }
@@ -771,17 +746,78 @@ export interface BadgeCollection {
   terms: string[];
 }
 
+/** El logro que representa a cada insignia: el vivo o, si no hay, el primero que se revocó. */
+function achievementByBadge(rows: AchievementRow[]): Map<string, AchievementRow> {
+  const byBadge = new Map<string, AchievementRow>();
+  for (const row of rows) {
+    const previous = byBadge.get(row.badgeId);
+    if (!previous || (previous.revokedAt !== null && row.revokedAt === null)) {
+      byBadge.set(row.badgeId, row);
+    }
+  }
+  return byBadge;
+}
+
+/** `definitions` llega ordenada por nivel. */
+function familyCollection(
+  family: FactFamily,
+  definitions: BadgeRow[],
+  facts: BadgeFact[],
+  achievementOf: (badge: BadgeRow) => { shown: AchievementRow | null; origin: string },
+): CollectionFamily {
+  const levels = definitions.filter((row) => row.family === family);
+  const unlocked = levels.filter((row) => facts.length >= (row.threshold ?? 0)).length;
+  return {
+    family,
+    levels: levels.map((badge) => {
+      const { shown, origin } = achievementOf(badge);
+      return { badge, achievement: shown, origin };
+    }),
+    progress: { current: facts.length, next: levels[unlocked]?.threshold ?? null, level: unlocked },
+  };
+}
+
 /**
- * La colección del miembro: cada familia con sus tres niveles, el progreso sobre el historial
- * completo (el filtro por semestre solo limita los logros mostrados, no la cuenta), las ediciones
- * especiales con su origen, las destacadas y las no vistas para el diálogo.
+ * Agrega el título de la ocasión o el reto, en un viaje por tabla y no en uno por insignia. La
+ * ocasión manda si la especial nombra los dos.
+ */
+async function withOrigin(
+  exec: Executor,
+  held: Array<{ badge: BadgeRow; achievement: AchievementRow }>,
+): Promise<BadgeCollection["specials"]> {
+  const occasionIds = held.flatMap(({ badge }) => badge.specialOccasionId ?? []);
+  const challengeIds = held.flatMap(({ badge }) =>
+    badge.specialOccasionId ? [] : (badge.specialChallengeId ?? []),
+  );
+  const [occasionRows, challengeRows] = await Promise.all([
+    occasionIds.length
+      ? exec
+          .select({ id: occasion.id, title: occasion.title })
+          .from(occasion)
+          .where(inArray(occasion.id, occasionIds))
+      : [],
+    challengeIds.length
+      ? exec
+          .select({ id: challenge.id, title: challenge.title })
+          .from(challenge)
+          .where(inArray(challenge.id, challengeIds))
+      : [],
+  ]);
+  const titles = new Map([...occasionRows, ...challengeRows].map((row) => [row.id, row.title]));
+  return held.map((item) => ({
+    ...item,
+    origin: titles.get(item.badge.specialOccasionId ?? item.badge.specialChallengeId ?? "") ?? "",
+  }));
+}
+
+/**
+ * La colección del miembro. El filtro por semestre solo limita los logros mostrados: el progreso
+ * cuenta el historial completo.
  */
 export async function collectionFor(
   personId: string,
   options: { termId?: string | null } = {},
-  now = new Date(),
 ): Promise<BadgeCollection> {
-  void now;
   const db = getDb();
   const [definitions, allAchievements, facts] = await Promise.all([
     db
@@ -797,118 +833,52 @@ export async function collectionFor(
     badgeFactsFor(personId, db),
   ]);
 
-  const byBadge = new Map<string, AchievementRow>();
-  for (const row of allAchievements) {
-    const previous = byBadge.get(row.badgeId);
-    if (!previous || (previous.revokedAt !== null && row.revokedAt === null)) {
-      byBadge.set(row.badgeId, row);
-    }
-  }
-  const inTerm = (row: AchievementRow | null | undefined): row is AchievementRow =>
-    !!row && (!options.termId || row.termId === options.termId);
-  const factByRef = new Map<string, BadgeFact>();
-  for (const family of FACT_FAMILIES) {
-    for (const fact of facts[family]) {
-      factByRef.set(fact.sourceRef, fact);
-    }
-  }
-
-  const families: CollectionFamily[] = FACT_FAMILIES.map((family) => {
-    const defs = definitions
-      .filter((row) => row.family === family)
-      .sort((a, b) => a.level - b.level);
-    const count = facts[family].length;
-    const unlocked = defs.filter((row) => count >= (row.threshold ?? 0)).length;
-    const nextDef = defs[unlocked];
-    return {
-      family,
-      levels: defs.map((badge) => {
-        const row = byBadge.get(badge.id);
-        return {
-          badge,
-          achievement: inTerm(row) ? row : null,
-          origin: (row?.sourceRef && factByRef.get(row.sourceRef)?.label) ?? "",
-        };
-      }),
-      progress: {
-        current: count,
-        next: nextDef?.threshold ?? null,
-        level: unlocked,
-      },
-    };
-  });
-
-  const heldSpecials = definitions
-    .filter((row) => row.family === "SPECIAL")
-    .flatMap((badge) => {
-      const row = byBadge.get(badge.id);
-      return row && row.revokedAt === null && inTerm(row) ? [{ badge, achievement: row }] : [];
-    });
-  // Los títulos se piden en un viaje por tabla, no en uno por insignia. La ocasión manda sobre el
-  // reto: una especial que nombrara los dos saldría con el título de la ocasión.
-  const occasionIds = heldSpecials.flatMap(({ badge }) => badge.specialOccasionId ?? []);
-  const challengeIds = heldSpecials.flatMap(({ badge }) =>
-    badge.specialOccasionId ? [] : (badge.specialChallengeId ?? []),
+  const byBadge = achievementByBadge(allAchievements);
+  const inTerm = (row: AchievementRow) => !options.termId || row.termId === options.termId;
+  const labels = new Map(
+    FACT_FAMILIES.flatMap((family) => facts[family].map((fact) => [fact.sourceRef, fact.label])),
   );
-  const [occasionRows, challengeRows] = await Promise.all([
-    occasionIds.length
-      ? db
-          .select({ id: occasion.id, title: occasion.title })
-          .from(occasion)
-          .where(inArray(occasion.id, occasionIds))
-      : [],
-    challengeIds.length
-      ? db
-          .select({ id: challenge.id, title: challenge.title })
-          .from(challenge)
-          .where(inArray(challenge.id, challengeIds))
-      : [],
-  ]);
-  const occasionTitles = new Map(occasionRows.map((row) => [row.id, row.title]));
-  const challengeTitles = new Map(challengeRows.map((row) => [row.id, row.title]));
-  const specials: BadgeCollection["specials"] = heldSpecials.map(({ badge, achievement: row }) => ({
-    badge,
-    achievement: row,
-    origin:
-      (badge.specialOccasionId
-        ? occasionTitles.get(badge.specialOccasionId)
-        : badge.specialChallengeId
-          ? challengeTitles.get(badge.specialChallengeId)
-          : undefined) ?? "",
-  }));
+  const families = FACT_FAMILIES.map((family) =>
+    familyCollection(family, definitions, facts[family], (badge) => {
+      const row = byBadge.get(badge.id);
+      return {
+        shown: row && inTerm(row) ? row : null,
+        origin: labels.get(row?.sourceRef ?? "") ?? "",
+      };
+    }),
+  );
 
-  const liveRows = allAchievements.filter((row) => row.revokedAt === null);
+  const specials = await withOrigin(
+    db,
+    definitions.flatMap((badge) => {
+      const row = byBadge.get(badge.id);
+      return badge.family === "SPECIAL" && row?.revokedAt === null && inTerm(row)
+        ? [{ badge, achievement: row }]
+        : [];
+    }),
+  );
+
   const badgeById = new Map(definitions.map((row) => [row.id, row]));
+  const held = allAchievements.flatMap((row) => {
+    const badge = badgeById.get(row.badgeId);
+    return badge && row.revokedAt === null ? [{ achievement: row, badge }] : [];
+  });
   const boosterByAchievement = await boosterKindsOf(
     db,
-    liveRows.map((row) => row.id),
+    held.map((row) => row.achievement.id),
   );
-
-  const featured = liveRows
-    .filter((row) => row.featuredPosition !== null)
-    .sort((a, b) => (a.featuredPosition ?? 0) - (b.featuredPosition ?? 0))
-    .map((row) => ({ achievement: row, badge: badgeById.get(row.badgeId) }))
-    .filter((row): row is { achievement: AchievementRow; badge: BadgeRow } => !!row.badge);
-
-  // La misma regla está escrita como consulta en `unseenBadgesFor`, que no arma la colección: si
-  // cambia acá, cambia allá. Que las dos respondan lo mismo lo fija `gh-points-view-reads.test.ts`.
-  const unseen = liveRows
-    .filter((row) => !row.historical && row.seenAt === null)
+  const featured = held
+    .filter((row) => row.achievement.featuredPosition !== null)
+    .sort((a, b) => (a.achievement.featuredPosition ?? 0) - (b.achievement.featuredPosition ?? 0));
+  // La misma regla está escrita como consulta en `unseenBadgesFor`: si cambia acá, cambia allá. Que
+  // las dos respondan lo mismo lo fija `gh-points-view-reads.test.ts`.
+  const unseen = held
+    .filter((row) => !row.achievement.historical && row.achievement.seenAt === null)
     .map((row) => ({
-      achievement: row,
-      badge: badgeById.get(row.badgeId),
-      boosterKind: boosterByAchievement.get(row.id) ?? null,
-    }))
-    .filter(
-      (
-        row,
-      ): row is { achievement: AchievementRow; badge: BadgeRow; boosterKind: BoosterKind | null } =>
-        !!row.badge,
-    );
-
-  const terms = [
-    ...new Set(allAchievements.map((row) => row.termId).filter((id): id is string => !!id)),
-  ];
+      ...row,
+      boosterKind: boosterByAchievement.get(row.achievement.id) ?? null,
+    }));
+  const terms = [...new Set(allAchievements.flatMap((row) => row.termId ?? []))];
 
   return { families, specials, featured, unseen, terms };
 }
@@ -926,20 +896,11 @@ async function boosterKindsOf(
     .from(boosterItem)
     .where(inArray(boosterItem.sourceAchievementId, achievementIds));
   return new Map(
-    rows
-      .filter(
-        (row): row is typeof row & { sourceAchievementId: string } => !!row.sourceAchievementId,
-      )
-      .map((row) => [row.sourceAchievementId, row.kind]),
+    rows.flatMap((row) => (row.sourceAchievementId ? [[row.sourceAchievementId, row.kind]] : [])),
   );
 }
 
-/**
- * Los logros que la persona todavía no ha visto, para el diálogo de desbloqueo: lo mismo que
- * `collectionFor(personId).unseen`, sin armar la colección ni leer la historia que la sostiene. Como
- * allá, cuenta el logro vivo, no histórico, sin ver y de una insignia activa, del más viejo al más
- * nuevo y con el tipo de booster que dejó.
- */
+/** Lo mismo que `collectionFor(personId).unseen`, sin armar la colección ni leer la historia. */
 export async function unseenBadgesFor(personId: string): Promise<BadgeCollection["unseen"]> {
   const db = getDb();
   const rows = await db
@@ -961,8 +922,7 @@ export async function unseenBadgesFor(personId: string): Promise<BadgeCollection
     rows.map((row) => row.achievement.id),
   );
   return rows.map((row) => ({
-    achievement: row.achievement,
-    badge: row.badge,
+    ...row,
     boosterKind: boosterByAchievement.get(row.achievement.id) ?? null,
   }));
 }
