@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
+import { usePreviewUrl } from "@/shared/ui/use-preview-url";
 import {
   type SubmissionProps,
   SubmissionStatus,
@@ -18,14 +19,18 @@ import {
 
 interface UploadedFile {
   key: string;
-  preview: string;
-  name: string;
+  file: File;
 }
 
-function Preview({ src, name }: { src: string; name: string }) {
+function Preview({ file }: { file: File }) {
+  const url = usePreviewUrl(file);
   return (
     // biome-ignore lint/performance/noImgElement: la miniatura es un blob local, no un recurso servido
-    <img src={src} alt={name} className="size-24 rounded-lg border border-borde object-cover" />
+    <img
+      src={url ?? undefined}
+      alt={file.name}
+      className="size-24 rounded-lg border border-borde object-cover"
+    />
   );
 }
 
@@ -72,13 +77,13 @@ function EvidenceFiles({
       </label>
       {files.length > 0 ? (
         <ul className="flex list-none flex-wrap gap-3 p-0">
-          {files.map((file) => (
-            <li key={file.key} className="flex flex-col items-start gap-1">
-              <Preview src={file.preview} name={file.name} />
+          {files.map((item) => (
+            <li key={item.key} className="flex flex-col items-start gap-1">
+              <Preview file={item.file} />
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-xs font-semibold underline"
-                onClick={() => onRemove(file.key)}
+                onClick={() => onRemove(item.key)}
               >
                 <XIcon />
                 {t("T-1489")}
@@ -118,13 +123,6 @@ function useEvidenceFiles(
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [uploading, setUploading] = useState(false);
 
-  useEffect(
-    () => () => {
-      for (const file of files) URL.revokeObjectURL(file.preview);
-    },
-    [files],
-  );
-
   async function addFile(file: File) {
     tell("");
     const rejection = rejectionOf(file, files.length, limits);
@@ -140,10 +138,7 @@ function useEvidenceFiles(
           body: { contentType: file.type, byteSize: file.size },
         },
       });
-      setFiles((current) => [
-        ...current,
-        { key, preview: URL.createObjectURL(file), name: file.name },
-      ]);
+      setFiles((current) => [...current, { key, file }]);
     } catch {
       // Cualquier fallo lleva el texto de la evidencia: lo que diga la casa no se repite acá.
       tell(tList("T-2430")[3]);
@@ -155,7 +150,7 @@ function useEvidenceFiles(
   // La imagen sale de la lista sin esperar a la casa, que borra el objeto. Si la acción se rechaza,
   // la pantalla sigue y el objeto queda en el bucket.
   function removeFile(key: string) {
-    setFiles((current) => current.filter((file) => file.key !== key));
+    setFiles((current) => current.filter((item) => item.key !== key));
     void onDiscard({ key }).catch(() => undefined);
   }
 
@@ -188,7 +183,7 @@ export function EvidenceUploader({
       setMessage(t("T-3261", { min: textMin, max: textMax }));
       return;
     }
-    send({ text: cleanText, keys: files.map((file) => file.key) });
+    send({ text: cleanText, keys: files.map((item) => item.key) });
   }
 
   if (reply?.ok) {

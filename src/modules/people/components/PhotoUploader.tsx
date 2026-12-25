@@ -1,11 +1,12 @@
 "use client";
 
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { mediaUrl } from "@/shared/lib/media";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
+import { usePreviewUrl } from "@/shared/ui/use-preview-url";
 
 // Foto propia (ADR-034): selección local → confirmación explícita → subida directa al bucket
 // (`uploadToBucket`, ADR-121). El servidor vuelve a comprobar su propiedad.
@@ -65,20 +66,6 @@ async function uploadPhoto(file: File): Promise<string> {
   });
   const { id } = (await confirmation.json()) as { id: string };
   return id;
-}
-
-function usePreviewUrl(file: File | null, allowedTypes: string[]): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file || !allowedTypes.includes(file.type)) {
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file, allowedTypes]);
-  return url;
 }
 
 /** Guarda o quita la foto, una operación a la vez, y dice en qué va. */
@@ -162,7 +149,7 @@ export function PhotoUploader({ currentAssetId, labels, onChange, ...limits }: P
   const [file, setFile] = useState<File | null>(null);
   const busy = state.kind === "uploading" || state.kind === "removing";
   const valid = file !== null && isAccepted(file, limits);
-  const preview = usePreviewUrl(file, limits.allowedTypes);
+  const preview = usePreviewUrl(file && limits.allowedTypes.includes(file.type) ? file : null);
 
   function resetFile() {
     setFile(null);
