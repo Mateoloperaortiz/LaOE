@@ -19,8 +19,10 @@ import { openAs } from "./sessions";
 // de la entrega. El término se alarga un día para que también el último tenga un mañana.
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/e2e-recordatorio";
-const LONGER_TERM = { ...E2E_TERM, endsOn: addDays(E2E_TERM.endsOn, 1) };
-const TOMORROW = { ...E2E_CALENDAR, current: LONGER_TERM };
+const LONGER_CALENDAR = {
+  ...E2E_CALENDAR,
+  current: { ...E2E_TERM, endsOn: addDays(E2E_TERM.endsOn, 1) },
+};
 const TITLE = `e2e-recordatorio-${Date.now().toString(36)}`;
 
 test("registrar dispositivo y recibir el recordatorio de la actividad", async ({ browser }) => {
@@ -35,11 +37,11 @@ test("registrar dispositivo y recibir el recordatorio de la actividad", async ({
 
     await getDb()
       .update(term)
-      .set({ endsOn: LONGER_TERM.endsOn })
-      .where(eq(term.code, LONGER_TERM.code));
-    await openActivity(page, TITLE, withinTermInput(23, TOMORROW));
+      .set({ endsOn: LONGER_CALENDAR.current.endsOn })
+      .where(eq(term.code, E2E_TERM.code));
+    await openActivity(page, TITLE, withinTermInput(23, LONGER_CALENDAR));
 
-    const at = new Date(`${withinTermInput(7, TOMORROW)}:00-05:00`).toISOString();
+    const at = new Date(`${withinTermInput(7, LONGER_CALENDAR)}:00-05:00`).toISOString();
     await enqueueEvent(getDb(), { type: "participation.reminders", payload: { at } });
     await drainEvents();
 

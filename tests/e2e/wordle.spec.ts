@@ -43,9 +43,11 @@ test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una 
   const saved = await savedGame();
   // La partida llega al navegador por la acción que la empieza y, al recargar, con la página.
   const reloaded = (await (await page.reload())?.text()) ?? "";
+  // Como palabra suelta: «TURBO» es una respuesta posible y el HTML de Next trae «TURBOPACK».
+  const answer = new RegExp(`(?<!\\p{L})${saved.answer}(?!\\p{L})`, "u");
   for (const received of [started, reloaded]) {
     expect(received).toContain(saved.id);
-    expect(received).not.toContain(saved.answer);
+    expect(received).not.toMatch(answer);
   }
   const exported = await exportedOwnData(page);
   expect(
