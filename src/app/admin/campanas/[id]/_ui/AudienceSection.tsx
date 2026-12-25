@@ -1,6 +1,6 @@
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
-import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { kitInputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
@@ -26,7 +26,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
           type="datetime-local"
           required
           defaultValue={utcToBogotaInput(campaign.scheduledAt ?? inOneHour)}
-          className={inputClass}
+          className={kitInputClass}
         />
       </LabeledControl>
       <AdminSubmitButton type="submit" className="boton-secundario">

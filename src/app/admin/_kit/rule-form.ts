@@ -188,7 +188,10 @@ function paramsFromForm(
 }
 
 /** Arma la entrada de la regla desde el formulario; la validación final es de `ruleInputSchema`. */
-export function ruleInputFromForm(formData: FormData, committeeScoped: boolean): RuleInputValues {
+export function ruleInputFromForm(
+  formData: FormData,
+  { committeeScoped }: { committeeScoped: boolean },
+): RuleInputValues {
   const computation = formText(formData, "computation") as Computation;
   const params = paramsFromForm(formData, computation, committeeScoped);
   return {

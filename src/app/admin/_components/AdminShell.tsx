@@ -92,9 +92,9 @@ function AccountMenu({ children }: { children: ReactNode }) {
 /** G y una letra: la Mesa, el Inicio y el primer destino de cada espacio que el actor ve. */
 function shortcutSpaces(groups: AdminNavGroup[], showHome: boolean): ShortcutSpace[] {
   return [
-    { key: SPACE_KEYS.mesa, href: "/admin/mesa", label: t("T-5044") },
-    ...(showHome ? [{ key: SPACE_KEYS.inicio, href: "/admin", label: t("T-4929") }] : []),
-    { key: SPACE_KEYS.calendario, href: "/admin/calendario", label: tList("T-4918")[0] },
+    { key: SPACE_KEYS.desk, href: "/admin/mesa", label: t("T-5044") },
+    ...(showHome ? [{ key: SPACE_KEYS.home, href: "/admin", label: t("T-4929") }] : []),
+    { key: SPACE_KEYS.calendar, href: "/admin/calendario", label: tList("T-4918")[0] },
     ...groups.flatMap((group) => {
       const first = group.items[0];
       return group.icon && first

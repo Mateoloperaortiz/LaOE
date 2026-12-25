@@ -28,16 +28,16 @@ import { WalletIcon } from "@/shared/ui/icons/WalletIcon";
 import { PinnedLists } from "./PinnedPages";
 
 const SPACE_ICONS: Record<AdminSpaceIcon, ComponentType<IconProps>> = {
-  personas: UsersIcon,
-  comites: UsersGroupIcon,
-  admision: UserPlusIcon,
-  comunicacion: MessageIcon,
-  participacion: StarIcon,
-  permanencia: ClipboardCheckIcon,
-  finanzas: WalletIcon,
-  macroeventos: FlagIcon,
-  junta: BriefcaseIcon,
-  sistema: AdjustmentsIcon,
+  people: UsersIcon,
+  committees: UsersGroupIcon,
+  admission: UserPlusIcon,
+  communication: MessageIcon,
+  participation: StarIcon,
+  permanence: ClipboardCheckIcon,
+  finance: WalletIcon,
+  macroevents: FlagIcon,
+  board: BriefcaseIcon,
+  system: AdjustmentsIcon,
 };
 
 function NavLink({

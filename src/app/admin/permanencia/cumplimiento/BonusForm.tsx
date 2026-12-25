@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PermanenceBonusGroup } from "@/modules/permanence";
-import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, kitInputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy/client";
@@ -89,7 +89,7 @@ export function BonusForm({
             inputMode="decimal"
             required
             aria-invalid={wrongTotal || undefined}
-            className={inputClass}
+            className={kitInputClass}
             value={total}
             onChange={(event) => setTotal(event.target.value)}
           />
@@ -101,7 +101,7 @@ export function BonusForm({
             rows={3}
             required
             maxLength={1000}
-            className={inputClass}
+            className={kitInputClass}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />

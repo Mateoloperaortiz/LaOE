@@ -1,15 +1,15 @@
 /** El icono de cada espacio de la Operación (ADR-159); el cliente lo traduce a su glifo. */
 export type AdminSpaceIcon =
-  | "personas"
-  | "comites"
-  | "admision"
-  | "comunicacion"
-  | "participacion"
-  | "permanencia"
-  | "finanzas"
-  | "macroeventos"
-  | "junta"
-  | "sistema";
+  | "people"
+  | "committees"
+  | "admission"
+  | "communication"
+  | "participation"
+  | "permanence"
+  | "finance"
+  | "macroevents"
+  | "board"
+  | "system";
 
 export interface AdminNavGroup {
   id: string;

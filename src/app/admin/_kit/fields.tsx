@@ -1,11 +1,11 @@
 import type { ComponentProps } from "react";
-import { AdminField, inputClass as kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField, kitInputClass } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
 
-// Los campos de los formularios planos del admin: `Campo` con su control adentro, y los de rótulo
+// Los campos de los formularios planos del admin: `AdminField` con su control adentro, y los de rótulo
 // pequeño que usan los paneles.
 
 type FieldProps = { id: string; label: string; help?: string };
