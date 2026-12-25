@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -22,24 +22,6 @@ export function useSheetAction<State extends { attempt: number; errors: string[]
     errors: [message],
     text: submittedText(payload, "text"),
   }));
-}
-
-/** El desplegable que guarda el formulario. */
-export function SheetPanel({
-  title,
-  open,
-  children,
-}: {
-  title: string;
-  open: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <details className="rounded-xl border border-borde p-4" open={open}>
-      <summary className="cursor-pointer font-semibold">{title}</summary>
-      {children}
-    </details>
-  );
 }
 
 /** La ayuda del campo `id`, que `SheetField` nombra en su `aria-describedby`. */

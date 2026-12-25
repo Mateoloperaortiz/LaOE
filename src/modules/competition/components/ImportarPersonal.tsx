@@ -4,7 +4,7 @@ import { useState } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { submittedText } from "@/shared/ui/use-guarded-action-state";
-import { SheetErrors, SheetField, SheetHelp, SheetPanel, useSheetAction } from "./SheetFields";
+import { SheetErrors, SheetField, SheetHelp, useSheetAction } from "./SheetFields";
 
 // Cargar el personal de una jornada desde la hoja del GAP (ADR-101): se pega, se revisa y se guarda.
 // «Guardar» manda la huella de esa revisión.
@@ -208,7 +208,8 @@ export function ImportarPersonal({ competitionId, action, labels }: Props) {
     }),
   );
   return (
-    <SheetPanel title={labels.title} open={state.attempt > 0}>
+    <details className="rounded-xl border border-borde p-4" open={state.attempt > 0}>
+      <summary className="cursor-pointer font-semibold">{labels.title}</summary>
       <StaffForm
         key={state.attempt}
         competitionId={competitionId}
@@ -217,6 +218,6 @@ export function ImportarPersonal({ competitionId, action, labels }: Props) {
         pending={pending}
         labels={labels}
       />
-    </SheetPanel>
+    </details>
   );
 }

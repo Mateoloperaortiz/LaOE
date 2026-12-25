@@ -8,7 +8,6 @@ import {
   SheetErrors,
   SheetField,
   SheetHelp,
-  SheetPanel,
   SheetSubmit,
   useSheetAction,
 } from "./SheetFields";
@@ -58,7 +57,8 @@ export function ImportarJornada({ competitionId, day, action, labels }: Props) {
   }));
   const id = `importar-${day}`;
   return (
-    <SheetPanel title={labels.title} open={state.attempt > 0}>
+    <details className="rounded-xl border border-borde p-4" open={state.attempt > 0}>
+      <summary className="cursor-pointer font-semibold">{labels.title}</summary>
       <ActionForm key={state.attempt} action={submit} className="mt-3 flex flex-col gap-3">
         <input type="hidden" name="competitionId" value={competitionId} />
         <input type="hidden" name="day" value={String(day)} />
@@ -90,6 +90,6 @@ export function ImportarJornada({ competitionId, day, action, labels }: Props) {
         ) : null}
         <SheetSubmit pending={pending} labels={labels} />
       </ActionForm>
-    </SheetPanel>
+    </details>
   );
 }
