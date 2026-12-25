@@ -18,7 +18,7 @@ export function useWordle(onSessionExpired: () => void) {
   const turn = `${today?.day}:${game?.id}:${game?.attempts.length}`;
   const [entry, setEntry] = useState({ turn: "", word: "" });
   const draft = entry.turn === turn ? entry.word : "";
-  const setDraft = (update: (word: string) => string) =>
+  const edit = (update: (word: string) => string) =>
     setEntry((previous) => ({
       turn,
       word: update(previous.turn === turn ? previous.word : "").slice(0, 5),
@@ -29,7 +29,6 @@ export function useWordle(onSessionExpired: () => void) {
       c.setDay((previous) => previous && { ...previous, game: next });
     }
     if (!result.ok) c.setMessage(t(wordleError[result.reason]));
-    else setDraft(() => "");
   }
   return {
     controller: c,
@@ -37,9 +36,9 @@ export function useWordle(onSessionExpired: () => void) {
     attempts,
     active,
     draft,
-    write: (value: string) => setDraft(() => normalizePanalWord(value).replace(/[^A-ZÑ]/g, "")),
-    add: (letter: string) => setDraft((word) => word + letter),
-    erase: () => setDraft((word) => word.slice(0, -1)),
+    write: (value: string) => edit(() => normalizePanalWord(value).replace(/[^A-ZÑ]/g, "")),
+    add: (letter: string) => edit((word) => word + letter),
+    erase: () => edit((word) => word.slice(0, -1)),
     start: () => c.send("start", {}, apply),
     guess() {
       if (!active || !game || c.locked) return;
