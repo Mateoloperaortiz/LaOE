@@ -104,16 +104,16 @@ function EntryBreakdown({ entry, id }: { entry: CommitteePodiumEntry; id: string
   );
 }
 
-type Opens = (entry: CommitteePodiumEntry) => ButtonHTMLAttributes<HTMLButtonElement>;
+type TriggerProps = (entry: CommitteePodiumEntry) => ButtonHTMLAttributes<HTMLButtonElement>;
 
 function PodiumStep({
   rank,
   entries,
-  opens,
+  triggerProps,
 }: {
   rank: number;
   entries: CommitteePodiumEntry[];
-  opens: Opens;
+  triggerProps: TriggerProps;
 }) {
   return (
     <fieldset className={styles.podiumGroup} data-rank={rank} aria-label={t("T-2604", { n: rank })}>
@@ -123,7 +123,7 @@ function PodiumStep({
             key={entry.id}
             type="button"
             className={styles.winner}
-            {...opens(entry)}
+            {...triggerProps(entry)}
             aria-label={buttonLabel(entry)}
           >
             <span className={styles.winnerName}>{entry.name}</span>
@@ -144,11 +144,11 @@ function PodiumStep({
 function RankingList({
   entries,
   combined,
-  opens,
+  triggerProps,
 }: {
   entries: CommitteePodiumEntry[];
   combined: boolean;
-  opens: Opens;
+  triggerProps: TriggerProps;
 }) {
   return (
     <>
@@ -163,7 +163,7 @@ function RankingList({
               type="button"
               className={styles.listButton}
               aria-label={buttonLabel(entry)}
-              {...opens(entry)}
+              {...triggerProps(entry)}
             >
               <span className={styles.listRank}>{entry.rank}</span>
               <span className={styles.listName}>{entry.name}</span>
@@ -202,7 +202,7 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
   }, [selectedId]);
 
   /** Lo que lleva cada botón que abre el detalle de un comité. */
-  const opens = (entry: CommitteePodiumEntry) => ({
+  const triggerProps = (entry: CommitteePodiumEntry) => ({
     "aria-expanded": selectedId === entry.id,
     "aria-controls": `${id}-detail`,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
@@ -221,7 +221,7 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
         {combined && <p className={styles.weights}>{t("T-3558")}</p>}
         <div className={styles.podium} data-single={groups.length === 1}>
           {groups.map((group) => (
-            <PodiumStep key={group.rank} {...group} opens={opens} />
+            <PodiumStep key={group.rank} {...group} triggerProps={triggerProps} />
           ))}
         </div>
       </div>
@@ -251,7 +251,7 @@ export function CommitteePodium({ entries }: { entries: CommitteePodiumEntry[] }
           <p className={styles.note}>{t("T-2610")}</p>
         </section>
         {remaining.length > 0 && (
-          <RankingList entries={remaining} combined={combined} opens={opens} />
+          <RankingList entries={remaining} combined={combined} triggerProps={triggerProps} />
         )}
         <details className={styles.help}>
           <summary>{t("T-2612")}</summary>

@@ -37,9 +37,7 @@ const PERSONAS = (
   nombre,
   comites,
   membresia,
-  activacion: activada
-    ? ({ texto: "Activada", tono: "exito" } as const)
-    : ({ texto: "Sin activar", tono: "aviso" } as const),
+  activada,
   permanencia,
 }));
 
@@ -88,6 +86,12 @@ function DensityNav({ params, density }: { params: WorkParams; density: WorkTabl
   );
 }
 
+function ActivationBadge({ activated }: { activated: boolean }) {
+  return (
+    <Badge tone={activated ? "exito" : "aviso"}>{activated ? "Activada" : "Sin activar"}</Badge>
+  );
+}
+
 function PersonDetail({ persona, closeHref }: { persona: Persona; closeHref: string }) {
   return (
     <DetailPanel
@@ -97,7 +101,7 @@ function PersonDetail({ persona, closeHref }: { persona: Persona; closeHref: str
       closeLabel="Cerrar la vista rápida"
     >
       <div className="flex flex-wrap gap-1.5">
-        <Badge tone={persona.activacion.tono}>{persona.activacion.texto}</Badge>
+        <ActivationBadge activated={persona.activada} />
         <Badge>{persona.membresia}</Badge>
       </div>
       <dl className="m-0 grid grid-cols-2 gap-3">
@@ -197,9 +201,7 @@ function TableSample({ params }: { params: WorkParams }) {
                       ),
                       comites: persona.comites,
                       membresia: persona.membresia,
-                      activacion: (
-                        <Badge tone={persona.activacion.tono}>{persona.activacion.texto}</Badge>
-                      ),
+                      activacion: <ActivationBadge activated={persona.activada} />,
                       permanencia: persona.permanencia === null ? "—" : `${persona.permanencia} %`,
                     },
                   }))}
