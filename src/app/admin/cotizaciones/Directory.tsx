@@ -1,5 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { withQuery } from "@/app/_lib/search";
+import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
+import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import {
   QUOTE_REVIEWERS,
   type QuoteWorkspace,
@@ -7,16 +9,16 @@ import {
   SUPPLIER_EXPERIENCES,
   supplierKey,
 } from "@/modules/finance";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
-import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
+import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { base } from "./access";
 import { assignCompanionAction, supplierNoteAction } from "./actions";
-import { RequiredOptions } from "./RequiredOptions";
+import { RequiredSelect } from "./RequiredSelect";
 
 export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]> }) {
   const [label, none, save] = tList("T-5694");
@@ -26,36 +28,33 @@ export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]>
       {!team.companions.length ? <p>{t("T-5703")}</p> : null}
       <div className="divide-y divide-borde">
         {team.committees.map((c) => (
-          <ActionForm
+          <RecordForm
             key={c.id}
             action={assignCompanionAction}
+            hidden={{ committeeId: c.id, back: withQuery(base, { vista: "caf" }) }}
             className="grid min-w-0 items-center gap-3 py-4 lg:grid-cols-[1fr_1fr_auto]"
           >
-            <AdminFormBody>
-              <input type="hidden" name="committeeId" value={c.id} />
-              <input type="hidden" name="back" value={withQuery(base, { vista: "caf" })} />
-              <label className="font-semibold" htmlFor={`caf-${c.id}`}>
-                {c.name}
-                <span className="sr-only"> · {label}</span>
-              </label>
-              <select
-                name="personId"
-                id={`caf-${c.id}`}
-                defaultValue={c.companionId}
-                className={inputClass}
-              >
-                <option value="">{none}</option>
-                {team.companions.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.fullName}
-                  </option>
-                ))}
-              </select>
-              <AdminSubmitButton className="boton-secundario" aria-label={`${save} · ${c.name}`}>
-                {save}
-              </AdminSubmitButton>
-            </AdminFormBody>
-          </ActionForm>
+            <label className="font-semibold" htmlFor={`caf-${c.id}`}>
+              {c.name}
+              <span className="sr-only"> · {label}</span>
+            </label>
+            <select
+              name="personId"
+              id={`caf-${c.id}`}
+              defaultValue={c.companionId}
+              className={inputClass}
+            >
+              <option value="">{none}</option>
+              {team.companions.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.fullName}
+                </option>
+              ))}
+            </select>
+            <AdminSubmitButton className="boton-secundario" aria-label={`${save} · ${c.name}`}>
+              {save}
+            </AdminSubmitButton>
+          </RecordForm>
         ))}
       </div>
     </section>
@@ -72,81 +71,67 @@ function SupplierNoteForm({ supplier: initialSupplier, back }: { supplier: strin
   return (
     <section className="grid gap-4">
       <h2>{create}</h2>
-      <ActionForm action={supplierNoteAction.bind(null, createId())} className="grid min-w-0 gap-4">
-        <AdminFormBody>
-          <input type="hidden" name="back" value={withQuery(back, { nuevo: "1" })} />
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <Campo id="supplier" label={supplier}>
-              <input
-                name="supplier"
-                id="supplier"
-                required
-                minLength={2}
-                maxLength={200}
-                className={inputClass}
-                defaultValue={initialSupplier}
-              />
-            </Campo>
-            <Campo id="service" label={service}>
-              <input
-                name="service"
-                id="service"
-                required
-                minLength={2}
-                maxLength={200}
-                className={inputClass}
-              />
-            </Campo>
-            <Campo id="occurredOn" label={when}>
-              <input
-                type="date"
-                name="occurredOn"
-                id="occurredOn"
-                required
-                max={todayKey()}
-                className={inputClass}
-              />
-            </Campo>
-            <Campo id="aspect" label={aspect}>
-              <select name="aspect" id="aspect" className={inputClass} required defaultValue="">
-                <RequiredOptions
-                  rows={SUPPLIER_ASPECTS.map((id) => ({ id, label: aspects[id] }))}
-                />
-              </select>
-            </Campo>
-            <Campo id="experience" label={experience}>
-              <select
-                name="experience"
-                id="experience"
-                className={inputClass}
-                required
-                defaultValue=""
-              >
-                <RequiredOptions
-                  rows={SUPPLIER_EXPERIENCES.map((id) => ({ id, label: experiences[id] }))}
-                />
-              </select>
-            </Campo>
-          </div>
-          <Campo id="note" label={note} help={t("T-5690")}>
-            <textarea
-              rows={4}
-              name="note"
-              id="note"
-              required
-              minLength={2}
-              maxLength={1200}
-              className={inputClass}
-            />
-          </Campo>
-          <div className="flex flex-wrap gap-3">
-            <AdminSubmitButton className="boton-primario">{save}</AdminSubmitButton>
-            <Link href={back} className="boton-secundario">
-              {t("T-5707")}
-            </Link>
-          </div>
-        </AdminFormBody>
-      </ActionForm>
+      <RecordForm
+        action={supplierNoteAction.bind(null, createId())}
+        hidden={{ back: withQuery(back, { nuevo: "1" }) }}
+        className="grid min-w-0 gap-4"
+      >
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <TextField
+            id="supplier"
+            label={supplier}
+            name="supplier"
+            required
+            minLength={2}
+            maxLength={200}
+            defaultValue={initialSupplier}
+          />
+          <TextField
+            id="service"
+            label={service}
+            name="service"
+            required
+            minLength={2}
+            maxLength={200}
+          />
+          <TextField
+            id="occurredOn"
+            label={when}
+            name="occurredOn"
+            type="date"
+            required
+            max={todayKey()}
+          />
+          <RequiredSelect
+            id="aspect"
+            label={aspect}
+            defaultValue=""
+            options={optionsOf(SUPPLIER_ASPECTS, aspects)}
+          />
+          <RequiredSelect
+            id="experience"
+            label={experience}
+            defaultValue=""
+            options={optionsOf(SUPPLIER_EXPERIENCES, experiences)}
+          />
+        </div>
+        <TextAreaField
+          id="note"
+          label={note}
+          help={t("T-5690")}
+          name="note"
+          rows={4}
+          required
+          minLength={2}
+          maxLength={1200}
+        />
+        <div className="flex flex-wrap gap-3">
+          <AdminSubmitButton className="boton-primario">{save}</AdminSubmitButton>
+          <Link href={back} className="boton-secundario">
+            {t("T-5707")}
+          </Link>
+        </div>
+      </RecordForm>
     </section>
   );
 }
@@ -179,17 +164,15 @@ export function Suppliers({
       <ActionForm action={base} method="get" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="vista" value="proveedores" />
         <div className="min-w-0 flex-[1_1_16rem]">
-          <Campo id="q" label={searchLabel}>
-            <input
-              key={searched}
-              id="q"
-              name="q"
-              type="search"
-              defaultValue={searched}
-              className={inputClass}
-              maxLength={200}
-            />
-          </Campo>
+          <TextField
+            key={searched}
+            id="q"
+            label={searchLabel}
+            name="q"
+            type="search"
+            defaultValue={searched}
+            maxLength={200}
+          />
         </div>
         <AdminSubmitButton className="boton-secundario">{submit}</AdminSubmitButton>
         {q ? (
