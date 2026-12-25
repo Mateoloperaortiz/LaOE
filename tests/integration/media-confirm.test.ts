@@ -1,11 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { confirmUploadAs, getMedia, listMedia, prepareUpload } from "@/modules/content";
-import { lockPersonAnonymization } from "@/modules/people";
 import { deleteObject, headObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -18,8 +18,6 @@ const keys: string[] = [];
 type Scope = Parameters<typeof confirmUploadAs>[2];
 const ADMIN: Scope = { by: "ADMIN" };
 const SELF: Scope = { by: "SELF" };
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 // Errores de quien programa, no copy: la comprobación falta o respondió algo que no se reconoce.
 const MISSING_OWNER_CHECK = /exige la comprobación del dueño/;
 const NOT_AN_ANSWER = /respondió algo que no se reconoce/;

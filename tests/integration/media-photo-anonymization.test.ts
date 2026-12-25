@@ -14,7 +14,6 @@ import {
   endMembershipAs,
   getPersonRecord,
   listAlumniByYear,
-  lockPersonAnonymization,
   recordConsentAs,
   requestDeletionAs,
   setOwnPhotoAs,
@@ -28,7 +27,8 @@ import { memberActor } from "../factories/actor";
 import { session } from "../helpers/current-actor";
 import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
-import { noisePng, uploadAsBrowser } from "../helpers/media";
+import { ownerCheck, uploadAsBrowser } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { afterBackoff, deliver, drainOutbox } from "../helpers/outbox";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -38,8 +38,6 @@ import { truncateAll } from "./db";
 // bucket solo se simula que falle: rechaza el borrado de una clave o la lectura mientras la prueba
 // lo pida.
 
-/** Lo que compone la capa de la app: content pregunta y people responde con la persona tomada. */
-const ownerCheck = { lockOwner: lockPersonAnonymization };
 const keys: string[] = [];
 const bucket = vi.hoisted(() => ({
   /** La clave cuyo borrado rechaza el bucket. */

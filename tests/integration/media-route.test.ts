@@ -5,7 +5,8 @@ import { deleteObject } from "@/shared/adapters/storage";
 import { seedMember } from "../factories";
 import { memberActor } from "../factories/actor";
 import { session } from "../helpers/current-actor";
-import { noisePng, uploadMedia } from "../helpers/media";
+import { uploadMedia } from "../helpers/media";
+import { noisePng } from "../helpers/noise-png";
 import { truncateAll } from "./db";
 
 // La ruta que entrega un medio (ADR-022, ADR-114) con el dominio de verdad, contra Postgres y

@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { desc, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
 import { mediaAsset } from "@/modules/content/schema";
 import { t, tList } from "@/shared/copy";
+import { noisePng } from "../helpers/noise-png";
 import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
@@ -19,11 +19,7 @@ test("un ADMIN sube una portada de 5 MB directo al bucket y se sirve con 302 al 
   test.setTimeout(120_000);
   const name = `e2e-portada-${Date.now().toString(36)}.png`;
   // Ruido sin compresión: 1400 × 1400 × 3 bytes ≈ 5,9 MB de PNG.
-  const buffer = await sharp(randomBytes(1400 * 1400 * 3), {
-    raw: { width: 1400, height: 1400, channels: 3 },
-  })
-    .png({ compressionLevel: 0 })
-    .toBuffer();
+  const buffer = await noisePng(1400, 1400);
   expect(buffer.byteLength).toBeGreaterThan(5 * 1024 * 1024);
 
   await page.goto("/admin/medios");
