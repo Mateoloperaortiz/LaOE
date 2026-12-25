@@ -66,8 +66,6 @@ async function lockMarketOfMatch(ctx: CommandContext, id: string): Promise<Marke
   );
 }
 
-// --- El tope ---
-
 /** Gestión Humana fija cuántos GH Points puede apostar una persona en un partido. */
 async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
   const cap = z.number().int().min(1).max(1000).parse(rawCap);
@@ -91,8 +89,6 @@ async function setMatchCap(ctx: CommandContext, rawCap: number): Promise<void> {
     after: { matchCap: cap },
   });
 }
-
-// --- Los pronósticos de un partido ---
 
 const marketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
@@ -262,8 +258,6 @@ async function cancelAndRefund(
   await settleParlays(ctx, occasionId, title, now);
 }
 
-// --- Pronosticar ---
-
 const ticketInputSchema = z.object({
   occasionId: z.string().trim().min(1),
   stake: z.number().int().min(1),
@@ -389,8 +383,6 @@ export function marketStatusLabel(status: MarketRow["status"]): string {
 export function ticketStatusLabel(status: TicketRow["status"]): string {
   return tLabels("T-5151", PREDICTION_TICKET_STATUSES)[status] ?? status;
 }
-
-// --- Comandos (ADR-003) ---
 
 export function setMatchCapAs(actor: Actor, cap: number): Promise<void> {
   return runCommand(actor, (ctx) => setMatchCap(ctx, cap));

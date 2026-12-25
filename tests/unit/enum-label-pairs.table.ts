@@ -12,6 +12,7 @@ import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
+import { MACROEVENT_TABS } from "@/app/admin/macroeventos/[slug]/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
 import { boardApprovalStatus } from "@/db/enums";
 import {
@@ -1319,7 +1320,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-2375",
     order: "MACROEVENT_TABS",
     positions: { mesa: 0, equipo: 1, gap: 2, ediciones: 3 },
-    copies: ["src/app/admin/macroeventos/[slug]/page.tsx"],
+    canonical: MACROEVENT_TABS,
   },
   {
     code: "T-083",
@@ -1653,7 +1654,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/app/admin/macroeventos/[slug]/page.tsx",
       order: "MACROEVENT_TABS",
       code: "T-2375",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/app/ajustes/page.tsx",

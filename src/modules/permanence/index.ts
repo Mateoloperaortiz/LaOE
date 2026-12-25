@@ -107,6 +107,7 @@ export {
   COMPUTATIONS,
   type Computation,
   GROUP_MODES,
+  type MacroeventGroupKind,
   NEW_MEMBERS_FILTERS,
   RULE_CATEGORIES,
   RULE_OCCASION_KINDS,

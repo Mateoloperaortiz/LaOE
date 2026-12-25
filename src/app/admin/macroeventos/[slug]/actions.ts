@@ -6,7 +6,7 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
-import { getMacroeventEdition, listMacroevents } from "@/modules/events";
+import { getMacroeventEdition, listMacroevents, MACROEVENT_SLUGS } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
   addMacroeventDirectorAs,
@@ -31,6 +31,7 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { isRecordId, recordIdSchema } from "@/shared/lib/record-id";
+import { groupKindOf, MACROEVENT_TABS } from "./_ui/tabs";
 
 const BOARD_OPERATIONS = ["add-director", "remove-director"] as const;
 const GROUP_OPERATIONS = [
@@ -41,9 +42,9 @@ const GROUP_OPERATIONS = [
   "evaluate",
 ] as const;
 const inputSchema = z.object({
-  slug: z.enum(["inventiva", "enfemenino", "dias-eafit"]),
+  slug: z.enum(MACROEVENT_SLUGS),
   termId: recordIdSchema,
-  area: z.enum(["mesa", "equipo", "gap", "ediciones"]),
+  area: z.enum(MACROEVENT_TABS),
   operation: z.enum(["prepare", ...BOARD_OPERATIONS, ...GROUP_OPERATIONS]),
 });
 
@@ -159,7 +160,7 @@ export async function macroeventAction(form: FormData): Promise<void> {
       await changeBoard(actor, event.id, input.operation, form);
     } else {
       if (term.permanenceClosedAt) throw new DomainError(t("T-834"));
-      const kind = input.area === "gap" ? "GAP" : "GT_MACROEVENT";
+      const kind = groupKindOf(input.area);
       if (input.operation === "prepare") {
         await prepareMacroeventGroupAs(actor, event.id, term.id, kind);
       } else {

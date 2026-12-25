@@ -18,7 +18,7 @@ export async function loadPermanence(personId: string, termId: string | null) {
     await Promise.all([
       listCommitteesByIds(result?.results.map((item) => item.committeeId) ?? []),
       personNames(result ? resultEvaluatorIds(result) : []),
-      result?.isNew && term.id === current?.id ? getOnboarding(personId, term.id) : null,
+      result?.isNew && term.id === current?.id ? getOnboarding(personId, term.id) : [],
       listInteractions(personId, "PERMANENCE", 30),
       listSanctionsForPerson(personId),
       sanctionStateFor(personId),
@@ -30,7 +30,7 @@ export async function loadPermanence(personId: string, termId: string | null) {
     view,
     committeeNames: new Map(committees.map((item) => [item.id, item.name])),
     personNames: evaluatorNames,
-    pendingSteps: onboarding?.filter((step) => !step.doneAt) ?? [],
+    pendingSteps: onboarding.filter((step) => !step.doneAt),
     history,
     sanctions,
     suspendedUntil,

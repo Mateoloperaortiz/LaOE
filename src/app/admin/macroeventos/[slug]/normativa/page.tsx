@@ -4,6 +4,7 @@ import { TextField } from "@/app/admin/_kit/fields";
 import { listMacroevents } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import {
+  GOVERNANCE_YEARS,
   getMacroeventGovernance,
   listActiveMemberRefs,
   listMacroeventRoles,
@@ -45,8 +46,11 @@ export default async function GovernancePage({
   if (!event) notFound();
   const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
   const selected = Number(single(search.year));
-  const year =
-    Number.isInteger(selected) && selected >= 2026 && selected <= 2100 ? selected : currentYear;
+  const known =
+    Number.isInteger(selected) &&
+    selected >= GOVERNANCE_YEARS.min &&
+    selected <= GOVERNANCE_YEARS.max;
+  const year = known ? selected : currentYear;
   const [data, roles, members] = await Promise.all([
     getMacroeventGovernance(event.id, year),
     listMacroeventRoles(slug),
@@ -67,8 +71,7 @@ export default async function GovernancePage({
           label={t("T-4810")}
           name="year"
           type="number"
-          min={2026}
-          max={2100}
+          {...GOVERNANCE_YEARS}
           defaultValue={year}
           required
         />

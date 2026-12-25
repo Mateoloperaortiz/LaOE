@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, readSnapshot, runCommand } from "@/db/tx";
-import { listAvailabilityPeople } from "@/modules/people";
+import { canParticipate, listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { weeklyAvailability } from "../schema";
@@ -67,7 +67,7 @@ export async function getAvailabilityAs(
       groups: groups.map(({ personIds: _personIds, ...group }) => group),
       comparison: selected ? compareAvailability(people, responses, WEEK_SLOTS) : null,
       polls: selected && term ? await listMeetingPolls(tx, term.id, selected) : [],
-      canCreate: member.status !== "ON_LEAVE",
+      canCreate: canParticipate(member.status),
     };
   });
 }

@@ -9,6 +9,7 @@ vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),
 }));
 vi.mock("@/modules/events", () => ({
+  MACROEVENT_SLUGS: ["inventiva"],
   listMacroevents: async () => [{ id: "event-sintetico", slug: "inventiva" }],
   getMacroeventEdition: vi.fn(),
 }));

@@ -27,4 +27,4 @@ export {
 } from "./domain/events";
 export { buildIcs } from "./domain/ics-pure";
 export { getEventRef, getMacroeventEdition, listMacroevents } from "./domain/macroevents";
-export { isMacroeventSlug, macroeventRoleCodes } from "./domain/macroevents-pure";
+export { isMacroeventSlug, MACROEVENT_SLUGS, macroeventRoleCodes } from "./domain/macroevents-pure";

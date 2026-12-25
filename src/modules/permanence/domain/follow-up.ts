@@ -73,8 +73,6 @@ export async function currentTermId(): Promise<string> {
   return requireFound(await getCurrentTerm()).id;
 }
 
-// --- Plantillas ---
-
 const templateInputSchema = z.object({
   kind: z.enum(FOLLOW_UP_KINDS),
   roleCode: z.string().trim().min(1).max(60).nullable().default(null),
@@ -116,8 +114,6 @@ async function saveTemplate(ctx: CommandContext, raw: TemplateInput): Promise<vo
     after: { kind: input.kind, roleCode: input.roleCode, questions: input.questions },
   });
 }
-
-// --- Acompañantes del CAP ---
 
 async function companionOf({ tx }: CommandContext, termId: string, committeeId: string) {
   const [row] = await tx
@@ -168,8 +164,6 @@ export async function listCompanions(termId: string): Promise<Map<string, string
   const rows = await getDb().select().from(capCompanion).where(eq(capCompanion.termId, termId));
   return new Map(rows.map((row) => [row.committeeId, row.personId]));
 }
-
-// --- La bitácora del comité ---
 
 const answersSchema = z.array(z.string().trim().max(4000)).max(30);
 

@@ -8,8 +8,7 @@ import { loadCommitteeNames, loadPersonNames } from "./names";
 import { groupParamsSchema, WORK_GROUP_KINDS } from "./params";
 import type { Evaluation } from "./permanence-types";
 
-// Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin y
-// los roles derivados de los datos.
+// Los grupos de trabajo (ADR-036): sus lecturas y los roles que se derivan de sus datos.
 
 export interface GroupRef {
   id: string;
@@ -98,8 +97,6 @@ interface GroupDetail {
   evaluators: Array<{ personId: string; name: string }>;
   members: GroupMemberView[];
 }
-
-// ── Lecturas para el admin ────────────────────────────────────────────────────────────────────
 
 interface GroupListParams extends PageRequest {
   q: string;

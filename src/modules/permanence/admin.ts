@@ -88,8 +88,6 @@ export const complianceResource: ResourceDefinition<ComplianceRow, Empty> = {
   },
 };
 
-// ── Grupos de trabajo ───────────────────────────────────────────────────────────────
-
 const [groupsPlural, groupsSingular] = tList("T-742");
 const groupFieldLabels = tList("T-743");
 const groupColumnLabels = tList("T-744");
@@ -233,8 +231,6 @@ export const workGroupsResource: ResourceDefinition<GroupListRow, GroupForm> = {
     pendientes: row.pending,
   }),
 };
-
-// ── Junta ───────────────────────────────────────────────────────────────────────────
 
 const [boardTitle] = tList("T-821");
 const boardHeaders = tList("T-837");

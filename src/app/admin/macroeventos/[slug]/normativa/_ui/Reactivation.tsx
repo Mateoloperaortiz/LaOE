@@ -1,6 +1,7 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import {
+  GOVERNANCE_YEARS,
   type getMacroeventGovernance,
   type listActiveMemberRefs,
   REACTIVATION_STATUSES,
@@ -34,8 +35,7 @@ export function ProposalForm({
           label={t("T-4810")}
           name="targetYear"
           type="number"
-          min={2026}
-          max={2100}
+          {...GOVERNANCE_YEARS}
           defaultValue={target.year + 1}
           required
         />

@@ -182,6 +182,7 @@ export {
 } from "./domain/macroevent-governance";
 export {
   electionRecordSchema,
+  GOVERNANCE_YEARS,
   MACROEVENT_ORIGINS,
   MACROEVENT_STATUSES,
   REACTIVATION_STATUSES,
