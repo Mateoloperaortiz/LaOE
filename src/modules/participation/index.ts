@@ -51,7 +51,6 @@ export {
   listCampaignsAdmin,
 } from "./domain/boost-campaigns";
 export {
-  type BoosterTarget,
   type BoosterView,
   boosterName,
   boosterOptions,
@@ -294,6 +293,7 @@ export { runWordleReminder } from "./domain/wordle-reminder";
 export type { Game2048Result, Game2048StartResult } from "./game2048-types";
 export type {
   BoosterState,
+  BoosterTarget,
   ChallengeState,
   ChallengeSubmitReply,
 } from "./gamification-types";

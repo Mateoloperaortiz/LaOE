@@ -3,16 +3,10 @@ import { type Actor, runCommand } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import type { BoosterKind } from "../gamification-types";
+import type { BoosterKind, BoosterTarget } from "../gamification-types";
 import { markSeen, setFeatured } from "./badge-collection";
 import { type CampaignInput, cancelCampaign, createCampaigns } from "./boost-campaigns";
-import {
-  type BoosterRow,
-  type BoosterTarget,
-  grantBoosterManually,
-  revokeBooster,
-  setBoosterTarget,
-} from "./boosters";
+import { type BoosterRow, grantBoosterManually, revokeBooster, setBoosterTarget } from "./boosters";
 import { challengeBoosts } from "./challenge-boosts";
 import { annulParticipation, reviewParticipation } from "./challenge-review";
 import {
@@ -197,12 +191,13 @@ export function annulParticipationAs(
 }
 
 /** El término de la ocasión o del reto al que se apunta, si existe. */
-async function targetTermId(target: {
-  occasionId?: string | null | undefined;
-  challengeId?: string | null | undefined;
-}): Promise<string | undefined> {
-  if (target.occasionId) return (await getOccasion(target.occasionId))?.termId;
-  return target.challengeId ? (await findChallenge(target.challengeId))?.termId : undefined;
+async function targetTermId(target: BoosterTarget | null): Promise<string | undefined> {
+  if (!target) return undefined;
+  const found =
+    "occasionId" in target
+      ? await getOccasion(target.occasionId)
+      : await findChallenge(target.challengeId);
+  return found?.termId;
 }
 
 // Boosters y campañas (ADR-067): la membresía se resuelve en el término del objetivo porque el
@@ -213,7 +208,7 @@ export async function setBoosterTargetAs(
   input: { boosterId: string; target: BoosterTarget | null; now?: Date },
 ): Promise<BoosterRow> {
   const settings = await loadGamificationSettings();
-  const termId = (await targetTermId(input.target ?? {})) ?? (await getCurrentTerm())?.id;
+  const termId = (await targetTermId(input.target)) ?? (await getCurrentTerm())?.id;
   const member = termId ? await resolveMemberContext(actor.personId, termId) : null;
   return runCommand(actor, (ctx) =>
     setBoosterTarget(ctx, { personId: actor.personId, ...input }, { member, settings }),
@@ -259,7 +254,8 @@ export async function createSpecialBadgeAs(
   input: SpecialBadgeInput,
 ): Promise<{ id: string }> {
   const { specialOccasionId: occasionId, specialChallengeId: challengeId } = input;
-  const termId = requireFound(await targetTermId({ occasionId, challengeId }), t("T-675"));
+  const target = occasionId ? { occasionId } : challengeId ? { challengeId } : null;
+  const termId = requireFound(await targetTermId(target), t("T-675"));
   return runCommand(actor, (ctx) => createSpecialBadge(ctx, input, { termId }));
 }
 

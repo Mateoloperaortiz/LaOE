@@ -16,6 +16,7 @@ import {
   BOOSTER_STATES,
   type BoosterKind,
   type BoosterState,
+  type BoosterTarget,
 } from "../gamification-types";
 import {
   achievement,
@@ -186,11 +187,6 @@ export async function listBoostersForTerm(
 
 // Apuntar un booster: un objetivo por booster y un booster por objetivo.
 
-export interface BoosterTarget {
-  challengeId?: string;
-  occasionId?: string;
-}
-
 /** Un reto publicado, por abrir o abierto, con puntos, de su audiencia y en el que no participa. */
 async function assertChallengeTargetable(
   tx: Tx,
@@ -262,11 +258,7 @@ async function assertOccasionTargetable(
 }
 
 /** Un booster por objetivo: no puede haber otro propio apuntado ahí (el índice único es el respaldo). */
-async function assertTargetFree(
-  tx: Tx,
-  row: BoosterRow,
-  { challengeId, occasionId }: BoosterTarget,
-): Promise<void> {
+async function assertTargetFree(tx: Tx, row: BoosterRow, target: BoosterTarget): Promise<void> {
   const [conflict] = await tx
     .select({ id: boosterItem.id })
     .from(boosterItem)
@@ -275,9 +267,9 @@ async function assertTargetFree(
         eq(boosterItem.personId, row.personId),
         ne(boosterItem.status, "REVOKED"),
         ne(boosterItem.id, row.id),
-        challengeId
-          ? eq(boosterItem.targetChallengeId, challengeId)
-          : eq(boosterItem.targetOccasionId, occasionId ?? ""),
+        "challengeId" in target
+          ? eq(boosterItem.targetChallengeId, target.challengeId)
+          : eq(boosterItem.targetOccasionId, target.occasionId),
       ),
     )
     .limit(1);
@@ -336,24 +328,23 @@ export async function setBoosterTarget(
   if (state !== "AVAILABLE") {
     throw new DomainError(state === "EXPIRED" ? errors.expired : errors.alreadyUsed);
   }
-  if (input.target === null) {
+  const { target } = input;
+  if (target === null) {
     return saveBoosterTarget(ctx, row, { targetChallengeId: null, targetOccasionId: null });
   }
 
-  const { challengeId, occasionId } = input.target;
-  if (challengeId && !occasionId) {
+  if ("challengeId" in target) {
+    const { challengeId } = target;
     await assertChallengeTargetable(ctx.tx, challengeId, input.personId, context.member, now);
-  } else if (occasionId && !challengeId) {
-    await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   } else {
-    throw new DomainError(errors.notApplicable);
+    const { occasionId } = target;
+    await assertOccasionTargetable(ctx.tx, occasionId, input.personId, input.forCheckInId, now);
   }
-
-  await assertTargetFree(ctx.tx, row, input.target);
+  await assertTargetFree(ctx.tx, row, target);
   try {
     return await saveBoosterTarget(ctx, row, {
-      targetChallengeId: challengeId ?? null,
-      targetOccasionId: occasionId ?? null,
+      targetChallengeId: "challengeId" in target ? target.challengeId : null,
+      targetOccasionId: "occasionId" in target ? target.occasionId : null,
     });
   } catch (error) {
     throw isUniqueViolation(error) ? new DomainError(errors.targetTaken) : error;

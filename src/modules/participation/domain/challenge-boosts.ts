@@ -1,18 +1,17 @@
 import { and, eq, gt, lte, type SQL } from "drizzle-orm";
 import type { Executor } from "@/db/tx";
+import type { BoosterTarget } from "../gamification-types";
 import { boostCampaign, boosterItem } from "../schema";
 import type { RewardBoosts } from "./rewards";
 
 // Boosters y campañas que aplican a un reto: el booster lo elige el miembro sobre el reto o sobre
 // la ocasión vinculada; la campaña la activa GH sobre cualquiera de los dos.
 
-type BoostTarget = { challengeId: string } | { occasionId: string };
-
 /** Booster propio, vigente y apuntado al objetivo. */
 export async function findTargetedBooster(
   exec: Executor,
   personId: string,
-  target: BoostTarget,
+  target: BoosterTarget,
   now: Date,
 ): Promise<RewardBoosts["booster"]> {
   const [row] = await exec
@@ -40,7 +39,7 @@ export function campaignIsLive(now: Date): SQL | undefined {
 /** Campaña vigente de mayor porcentaje sobre el objetivo. */
 export async function activeCampaignFor(
   exec: Executor,
-  target: BoostTarget,
+  target: BoosterTarget,
   now: Date,
 ): Promise<RewardBoosts["campaign"]> {
   const rows = await exec
