@@ -12,9 +12,15 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { parseBonusTotal } from "./bonus-input";
 
+type BonusGroup = PermanenceBonusGroup & { title: string };
 type BonusState = { error: string; refresh?: boolean } | null;
 
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+/** Los criterios y el total viajan en centésimas para comparar enteros. */
+function points(hundredths: number): string {
+  return decimal.format(hundredths / 100);
+}
 
 export function BonusForm({
   groups,
@@ -22,7 +28,7 @@ export function BonusForm({
   back,
   requestId,
 }: {
-  groups: Array<PermanenceBonusGroup & { title: string }>;
+  groups: BonusGroup[];
   action: (state: BonusState, formData: FormData) => Promise<BonusState>;
   back: string;
   requestId: string;
@@ -62,47 +68,20 @@ export function BonusForm({
         <input type="hidden" name="requestId" value={operationId} />
         <p className="text-sm text-tinta-suave">{t("T-4872")}</p>
         {groups.map((group) => (
-          <fieldset
+          <CriteriaGroup
             key={group.committeeId ?? "general"}
-            className="rounded-xl border border-borde px-3 py-1"
-          >
-            <legend className="px-1 text-sm font-semibold">{group.title}</legend>
-            {group.criteria.map((criterion) => (
-              <label
-                key={criterion.ruleId}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm has-checked:bg-fondo-suave"
-              >
-                <input
-                  type="checkbox"
-                  name="ruleIds"
-                  value={criterion.ruleId}
-                  checked={selected.includes(criterion.ruleId)}
-                  onChange={(event) =>
-                    setSelected(
-                      event.target.checked
-                        ? [...selected, criterion.ruleId]
-                        : selected.filter((id) => id !== criterion.ruleId),
-                    )
-                  }
-                  className="mt-0.5 size-5 shrink-0 accent-oe-navy"
-                />
-                <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-2">
-                  <span>{criterion.label}</span>
-                  <span className="shrink-0 tabular-nums text-tinta-suave">
-                    {t("T-4873", { n: decimal.format(criterion.missing / 100) })}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+            group={group}
+            selected={selected}
+            onSelect={setSelected}
+          />
         ))}
         <output className="rounded-lg bg-fondo-suave p-3 text-sm font-semibold tabular-nums">
-          {t("T-4864", { n: decimal.format(required / 100) })}
+          {t("T-4864", { n: points(required) })}
         </output>
         <Campo
           id="bonus-total"
           label={t("T-4868")}
-          {...(wrongTotal ? { help: t("T-4865", { n: decimal.format(required / 100) }) } : {})}
+          {...(wrongTotal ? { help: t("T-4865", { n: points(required) }) } : {})}
         >
           <input
             id="bonus-total"
@@ -140,5 +119,48 @@ export function BonusForm({
         </div>
       </AdminFormBody>
     </ActionForm>
+  );
+}
+
+function CriteriaGroup({
+  group,
+  selected,
+  onSelect,
+}: {
+  group: BonusGroup;
+  selected: string[];
+  onSelect: (ruleIds: string[]) => void;
+}) {
+  return (
+    <fieldset className="rounded-xl border border-borde px-3 py-1">
+      <legend className="px-1 text-sm font-semibold">{group.title}</legend>
+      {group.criteria.map(({ ruleId, label, missing }) => (
+        <label
+          key={ruleId}
+          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm has-checked:bg-fondo-suave"
+        >
+          <input
+            type="checkbox"
+            name="ruleIds"
+            value={ruleId}
+            checked={selected.includes(ruleId)}
+            onChange={(event) =>
+              onSelect(
+                event.target.checked
+                  ? [...selected, ruleId]
+                  : selected.filter((id) => id !== ruleId),
+              )
+            }
+            className="mt-0.5 size-5 shrink-0 accent-oe-navy"
+          />
+          <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-2">
+            <span>{label}</span>
+            <span className="shrink-0 tabular-nums text-tinta-suave">
+              {t("T-4873", { n: points(missing) })}
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
