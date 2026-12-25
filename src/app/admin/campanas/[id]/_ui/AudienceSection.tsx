@@ -2,11 +2,11 @@ import type { estimateAudience } from "@/modules/comms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { BarraTitulo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { CampaignCard } from "../../_ui/CampaignCard";
 import { scheduleAction, sendNowAction, sendTestFromCampaignAction } from "../actions";
 import type { Campaign } from "./CampaignSummary";
 
@@ -73,13 +73,7 @@ export function AudienceSection({
   confirming: boolean;
 }) {
   return (
-    <section
-      aria-labelledby="audiencia"
-      className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4 sm:p-5"
-    >
-      <BarraTitulo color="amarillo" className="self-start">
-        <span id="audiencia">{t("T-1176")}</span>
-      </BarraTitulo>
+    <CampaignCard id="audiencia" title={t("T-1176")} color="amarillo">
       <p className="max-w-prose font-semibold">
         {t("T-1128", {
           n: estimate.eligible,
@@ -111,6 +105,6 @@ export function AudienceSection({
           </AdminFormBody>
         </ActionForm>
       </div>
-    </section>
+    </CampaignCard>
   );
 }

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, ilike, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -220,22 +220,35 @@ interface Submitter {
   firstName: string;
 }
 
+interface Identity {
+  ok: true;
+  personId: string | null;
+  firstName: string;
+  lastName: string | null;
+  email: string;
+}
+
 /** Quién responde: el actor en un formulario de miembros; en uno público, lo que escribió. */
-function readIdentity(target: PublicForm, actor: Submitter | null, raw: SubmitInput["identity"]) {
+function readIdentity(
+  target: PublicForm,
+  actor: Submitter | null,
+  raw: SubmitInput["identity"],
+): Identity | SubmitRejection {
   if (target.audience === "MEMBERS") {
-    return actor
-      ? {
-          ok: true as const,
-          personId: actor.personId,
-          firstName: actor.firstName,
-          lastName: null,
-          email: actor.email.toLowerCase(),
-        }
-      : rejected("INVALID");
+    if (!actor) {
+      return rejected("INVALID");
+    }
+    return {
+      ok: true,
+      personId: actor.personId,
+      firstName: actor.firstName,
+      lastName: null,
+      email: actor.email.toLowerCase(),
+    };
   }
   const parsed = publicIdentitySchema.safeParse(raw ?? {});
   if (parsed.success) {
-    return { ok: true as const, personId: null, ...parsed.data };
+    return { ok: true, personId: null, ...parsed.data };
   }
   const errors: Record<string, string> = {};
   for (const issue of parsed.error.issues) {
@@ -249,7 +262,7 @@ function readIdentity(target: PublicForm, actor: Submitter | null, raw: SubmitIn
 async function resolvePerson(
   ctx: CommandContext,
   target: PublicForm,
-  identity: { email: string; firstName: string | null; lastName: string | null },
+  identity: Identity,
   answers: Record<string, AnswerValue>,
 ): Promise<string | null> {
   if (!target.parsedActions.createPerson) {
@@ -257,14 +270,14 @@ async function resolvePerson(
   }
   const person = await findOrCreatePersonFromForm(ctx, {
     email: identity.email,
-    firstName: identity.firstName ?? "",
+    firstName: identity.firstName,
     lastName: identity.lastName ?? "",
     ...personDataFromAnswers(answers),
   });
   return person.id;
 }
 
-/** Las que descubre la transacción: al lanzarse revierten la persona y los demás efectos. */
+/** El rechazo de lo que lanzó `createSubmission`, ya revertida la transacción; otro error se relanza. */
 function rejectionOf(error: unknown): SubmitRejection {
   if (error instanceof PrivacyPolicyPendingError) {
     return rejected("POLICY_PENDING");
@@ -372,18 +385,18 @@ interface SubmissionListParams {
   pageSize: number;
 }
 
-const joinedColumns = { row: formSubmission, formTitle: form.title, formSlug: form.slug };
+const listColumns = {
+  ...getTableColumns(formSubmission),
+  formTitle: form.title,
+  formSlug: form.slug,
+};
 
 async function withPeople(
-  items: Array<{ row: SubmissionRecord; formTitle: string; formSlug: string }>,
+  rows: Array<Omit<SubmissionListRow, "personName">>,
 ): Promise<SubmissionListRow[]> {
-  const people = await getPeopleByIds(
-    items.map((item) => item.row.personId).filter((id) => id !== null),
-  );
-  return items.map(({ row, formTitle, formSlug }) => ({
+  const people = await getPeopleByIds(rows.map((row) => row.personId).filter((id) => id !== null));
+  return rows.map((row) => ({
     ...row,
-    formTitle,
-    formSlug,
     personName: row.personId ? (people.get(row.personId)?.fullName ?? null) : null,
   }));
 }
@@ -409,7 +422,7 @@ export async function listSubmissions(
   const db = getDb();
   const [rows, [total], target] = await Promise.all([
     db
-      .select(joinedColumns)
+      .select(listColumns)
       .from(formSubmission)
       .innerJoin(form, eq(form.id, formSubmission.formId))
       .where(where)
@@ -423,25 +436,18 @@ export async function listSubmissions(
   ]);
   // Con el formulario fijado, cada fila lleva todas las claves de sus campos (el CSV sale parejo).
   const keys = target[0] ? parseFields(target[0].fields).map((field) => field.key) : null;
-  return {
-    rows: await withPeople(
-      keys
-        ? rows.map((item) => ({
-            ...item,
-            row: {
-              ...item.row,
-              answers: Object.fromEntries(keys.map((key) => [key, item.row.answers[key] ?? null])),
-            },
-          }))
-        : rows,
-    ),
-    total: total?.n ?? 0,
-  };
+  const filled = keys
+    ? rows.map((row) => ({
+        ...row,
+        answers: Object.fromEntries(keys.map((key) => [key, row.answers[key] ?? null])),
+      }))
+    : rows;
+  return { rows: await withPeople(filled), total: total?.n ?? 0 };
 }
 
 export async function getSubmission(id: string): Promise<SubmissionListRow | null> {
   const [row] = await getDb()
-    .select(joinedColumns)
+    .select(listColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.id, id))
@@ -453,7 +459,7 @@ export async function getSubmission(id: string): Promise<SubmissionListRow | nul
 /** Respuestas de una persona, de la más reciente a la más vieja (pestaña Formularios de la 360). */
 export async function listSubmissionsByPerson(personId: string): Promise<SubmissionListRow[]> {
   const rows = await getDb()
-    .select(joinedColumns)
+    .select(listColumns)
     .from(formSubmission)
     .innerJoin(form, eq(form.id, formSubmission.formId))
     .where(eq(formSubmission.personId, personId))

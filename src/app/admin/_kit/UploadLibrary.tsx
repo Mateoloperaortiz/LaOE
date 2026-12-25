@@ -1,4 +1,4 @@
-import { type SearchParams, single } from "@/app/_lib/search";
+import type { SearchParams } from "@/app/_lib/search";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -7,10 +7,11 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 
 export const LIBRARY_PAGE_SIZE = 20;
 
-/** La búsqueda y la página que trae la dirección; una página que no sirve es la primera. */
+/** La búsqueda y la página que trae la dirección. Un parámetro repetido no cuenta (`single` tomaría el primero). */
 export function readLibraryQuery(params: SearchParams): { q: string; page: number } {
-  const page = Number(single(params.pagina));
-  return { q: single(params.q).trim(), page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
+  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const page = typeof params.pagina === "string" ? Number(params.pagina) : 1;
+  return { q, page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
 }
 
 export function LibraryHeader({

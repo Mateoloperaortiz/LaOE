@@ -1,16 +1,10 @@
-import { DOCUMENT_KINDS, type listDocuments } from "@/modules/content";
+import { DOCUMENT_KINDS, type DocumentListRow } from "@/modules/content";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
-export function DocumentsTable({
-  rows,
-  empty,
-}: {
-  rows: Awaited<ReturnType<typeof listDocuments>>["rows"];
-  empty: string;
-}) {
+export function DocumentsTable({ rows, empty }: { rows: DocumentListRow[]; empty: string }) {
   const columns = tList("T-500");
   const [draft, published] = tList("T-288");
   const kinds = tLabels("T-394", DOCUMENT_KINDS);

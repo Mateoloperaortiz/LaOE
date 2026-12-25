@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  inArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -91,6 +103,8 @@ function toView<Row extends FormRecord>(row: Row): Row & FormView {
 const submissionCount =
   sql<number>`(select count(*) from form_submission fs where fs.form_id = form.id)`.mapWith(Number);
 
+const listColumns = { ...getTableColumns(form), submissionCount };
+
 export async function listForms(
   params: FormListParams,
 ): Promise<{ rows: FormListRow[]; total: number }> {
@@ -108,7 +122,7 @@ export async function listForms(
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
-      .select({ row: form, submissionCount })
+      .select(listColumns)
       .from(form)
       .where(where)
       .orderBy(desc(form.updatedAt))
@@ -116,19 +130,12 @@ export async function listForms(
       .offset((params.page - 1) * params.pageSize),
     db.select({ n: count() }).from(form).where(where),
   ]);
-  return {
-    rows: rows.map((item) => ({ ...item.row, submissionCount: item.submissionCount })),
-    total: total?.n ?? 0,
-  };
+  return { rows, total: total?.n ?? 0 };
 }
 
 export async function getForm(id: string): Promise<FormListRow | null> {
-  const [row] = await getDb()
-    .select({ row: form, submissionCount })
-    .from(form)
-    .where(eq(form.id, id))
-    .limit(1);
-  return row ? { ...row.row, submissionCount: row.submissionCount } : null;
+  const [row] = await getDb().select(listColumns).from(form).where(eq(form.id, id)).limit(1);
+  return row ?? null;
 }
 
 export async function getFormView(
@@ -168,6 +175,10 @@ export interface PublicForm extends FormView {
   state: FormOpenState;
 }
 
+function toPublicForm(item: { row: FormRecord; submissionCount: number }, now: Date): PublicForm {
+  return { ...toView(item.row), state: formOpenState(item.row, item.submissionCount, now) };
+}
+
 /** El formulario por su identificador, con su estado de apertura; nulo si no existe. */
 export const getPublicForm = cache(
   async (slug: string, now = new Date()): Promise<PublicForm | null> => {
@@ -176,10 +187,7 @@ export const getPublicForm = cache(
       .from(form)
       .where(eq(form.slug, slug))
       .limit(1);
-    if (!row) {
-      return null;
-    }
-    return { ...toView(row.row), state: formOpenState(row.row, row.submissionCount, now) };
+    return row ? toPublicForm(row, now) : null;
   },
 );
 
@@ -189,12 +197,7 @@ async function openFormsWhere(extra: SQL | undefined, now: Date) {
     .from(form)
     .where(and(eq(form.status, "OPEN"), extra))
     .orderBy(desc(form.updatedAt));
-  return rows
-    .map((item) => ({
-      ...toView(item.row),
-      state: formOpenState(item.row, item.submissionCount, now),
-    }))
-    .filter((item) => item.state === "OPEN");
+  return rows.map((item) => toPublicForm(item, now)).filter((item) => item.state === "OPEN");
 }
 
 /** El formulario público abierto que lleva a uno de esos pipelines (la convocatoria de admisión, T-027). */
@@ -316,11 +319,12 @@ export async function setFormStatus(
   });
 }
 
-async function replaceJson(
+async function replaceDefinition<Column extends "fields" | "actions">(
   ctx: CommandContext,
   id: string,
-  column: "fields" | "actions",
-  after: FormField[] | FormActions,
+  column: Column,
+  after: { fields: FormField[]; actions: FormActions }[Column],
+  action: `form.${Column}-set`,
 ): Promise<void> {
   const [before] = await ctx.tx.select({ value: form[column] }).from(form).where(eq(form.id, id));
   if (!before) {
@@ -331,7 +335,7 @@ async function replaceJson(
     .set({ [column]: after })
     .where(eq(form.id, id));
   await ctx.audit({
-    action: `form.${column}-set`,
+    action,
     entityType: "form",
     entityId: id,
     before: before.value,
@@ -351,7 +355,7 @@ export async function setFormFields(
     const code = issue?.message.startsWith("T-") ? issue.message : "T-925";
     throw new DomainError(t(code as "T-925" | "T-926" | "T-927"), String(issue?.path[0] ?? ""));
   }
-  await replaceJson(ctx, id, "fields", parsed.data);
+  await replaceDefinition(ctx, id, "fields", parsed.data, "form.fields-set");
   return parsed.data;
 }
 
@@ -364,7 +368,7 @@ export async function setFormActions(
   if (!parsed.success) {
     throw new DomainError(t("T-032"));
   }
-  await replaceJson(ctx, id, "actions", parsed.data);
+  await replaceDefinition(ctx, id, "actions", parsed.data, "form.actions-set");
   return parsed.data;
 }
 

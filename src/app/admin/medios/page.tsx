@@ -30,35 +30,35 @@ function formatBytes(bytes: number): string {
 }
 
 function columns(): Column<MediaRow>[] {
-  const [archivo, tamano, dimensiones, estado, subido] = tList("T-364");
-  const [procesando, lista, fallo] = tList("T-358");
+  const [file, size, dimensions, status, uploadedAt] = tList("T-364");
+  const [processing, ready, failed] = tList("T-358");
   return [
     {
       key: "file",
-      label: archivo,
+      label: file,
       render: (row) =>
         row.status === "READY"
           ? { text: row.originalFilename, href: mediaUrl(row.id, 480) }
           : row.originalFilename,
     },
-    { key: "size", label: tamano, render: (row) => formatBytes(row.byteSize) },
+    { key: "size", label: size, render: (row) => formatBytes(row.byteSize) },
     {
       key: "dimensions",
-      label: dimensiones,
+      label: dimensions,
       render: (row) => (row.width && row.height ? `${row.width} × ${row.height}` : null),
     },
     {
       key: "status",
-      label: estado,
+      label: status,
       render: (row) => {
-        if (row.status === "READY") return { text: lista, badge: "azul" };
+        if (row.status === "READY") return { text: ready, badge: "azul" };
         if (row.status === "FAILED") {
-          return { text: row.error ? `${fallo}: ${row.error}` : fallo, badge: "naranja" };
+          return { text: row.error ? `${failed}: ${row.error}` : failed, badge: "naranja" };
         }
-        return { text: procesando, badge: "sky" };
+        return { text: processing, badge: "sky" };
       },
     },
-    { key: "createdAt", label: subido, render: (row) => formatDateTime(row.createdAt) },
+    { key: "createdAt", label: uploadedAt, render: (row) => formatDateTime(row.createdAt) },
   ];
 }
 

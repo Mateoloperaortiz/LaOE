@@ -4,13 +4,13 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { FIELD_TYPES, getFormView, setFormActionsAs, setFormFieldsAs } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Constructor de formularios (ADR-037): campos y acciones se guardan completos en cada escritura;
 // el dominio valida claves únicas, opciones y las acciones que exigen crear la persona.
@@ -41,10 +41,7 @@ async function finish(
   try {
     await command();
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(formId, { ...failedAt, error: error.message }));
-    }
-    throw error;
+    redirect(back(formId, { ...failedAt, error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/formularios/${formId}`);
   redirect(back(formId, { guardado: saved }));

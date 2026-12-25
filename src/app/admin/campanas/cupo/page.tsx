@@ -8,7 +8,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
-import { Card, CutSection, ReserveSection } from "./_ui/QuotaSections";
+import { CampaignCard } from "../_ui/CampaignCard";
+import { CutSection, ReserveSection } from "./_ui/QuotaSections";
 
 // El cupo de correo de las campañas (ADR-116), solo ADMIN. «Hoy» es el día del proveedor, que no es
 // el de Colombia: la pantalla dice a qué hora vuelve a empezar (ADR-121).
@@ -73,7 +74,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
         ) : null}
       </header>
 
-      <Card id="cupo-hoy" title={tList("T-3228")[0]} color="amarillo">
+      <CampaignCard id="cupo-hoy" title={tList("T-3228")[0]} color="amarillo">
         <dl className="grid gap-4 sm:grid-cols-2">
           {facts.map(([label, value]) => (
             <div key={label} className="flex flex-col gap-1">
@@ -87,7 +88,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
             ? t("T-3259", { proveedor: provider, fecha: formatDateTime(daily.resetsAt) })
             : t("T-3230", { proveedor: provider })}
         </p>
-      </Card>
+      </CampaignCard>
       <ReserveSection status={status} />
       <CutSection cut={status.cut} />
     </div>
