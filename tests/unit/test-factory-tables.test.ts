@@ -78,13 +78,6 @@ const EXCEPTIONS: Exception[] = [
       "Son la reserva y el corte del cupo como los deja otro proceso: van directo a la base, sin pasar por `setConfig`, para que la caché de configuración de este proceso no se entere, que es lo que la prueba mira.",
   },
   {
-    path: "tests/integration/crm.test.ts",
-    target: "interaction",
-    inserts: 1,
-    reason:
-      "Es la segunda interacción con la misma referencia, que la prueba escribe para afirmar que el índice de la línea de tiempo la descarta.",
-  },
-  {
     path: "tests/integration/dashboard.test.ts",
     target: "outbox",
     inserts: 1,
