@@ -252,19 +252,13 @@ export {
   getPresenceMembershipHistory,
   isOperative,
   listActiveMemberRefs,
-  listAppointmentsForTerm,
-  listCommitteeIdsForPersonInTerm,
   listMailingRefs,
   listMemberAgendaScopes,
   listMemberRefsByStatus,
   listMembershipPersonIds,
   listMembershipStatuses,
-  listSignInMemberIds,
-  listTermCommitteeMembers,
-  listTermRoster,
   searchMembersByName,
   searchPeople,
-  type TermRosterRow,
 } from "./domain/people-reads";
 export { getPerson360, type Person360 } from "./domain/person-360";
 export { personContactOf, personNameOf } from "./domain/person-names";
@@ -281,10 +275,6 @@ export {
   PERSON_STAGES,
   personInputSchema,
 } from "./domain/persons";
-export {
-  findEligibleMemberByEmail,
-  getMemberSummary,
-} from "./domain/reads";
 export {
   listLiveDirectionForTerm,
   listRepresentatives,
@@ -332,6 +322,11 @@ export {
   listAllSegments,
 } from "./domain/segments";
 export {
+  findEligibleMemberByEmail,
+  getMemberSummary,
+  listSignInMemberIds,
+} from "./domain/sign-in-members";
+export {
   committeeMembersAmong,
   getSocialVisible,
   listCommitteeMates,
@@ -340,6 +335,13 @@ export {
 } from "./domain/social";
 export { markApplicant } from "./domain/stage";
 export { addPersonTags, listAllTags, listPersonTags, type TagRow } from "./domain/tags";
+export {
+  listAppointmentsForTerm,
+  listCommitteeIdsForPersonInTerm,
+  listTermCommitteeMembers,
+  listTermRoster,
+  type TermRosterRow,
+} from "./domain/term-members";
 export { probationInputSchema } from "./domain/term-outcomes";
 export {
   getWalletMemberState,
