@@ -32,7 +32,7 @@ export async function adjustAction(formData: FormData): Promise<void> {
   const back = safeBack(parsed.data?.back, "/admin", "/admin/ledger");
   const panel = withQuery(back, { accion: "ajustar" });
   const actor = await requireAdminContext(panel);
-  const { personId, termId, points, reason } = validInput(panel, parsed, "T-260");
+  const { personId, termId, points, reason } = validInput(panel, parsed);
   await attempt(withQuery(panel, { personId }), () =>
     adjustPointsAs(actor, { personId, termId, points, reason }),
   );

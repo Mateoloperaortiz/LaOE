@@ -38,7 +38,6 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
       requiresRunoff: formChecked(formData, "requiresRunoff"),
       reason: formData.get("reason"),
     }),
-    "T-260",
   );
   await attempt(`${back}&accion=ajustar&personId=${input.personId}`, () =>
     adjustRequirementAs(actor, input),
@@ -60,7 +59,7 @@ export async function recomputeRepresentationAction(formData: FormData): Promise
   });
   const back = termHref(parsed.data?.termId ?? "");
   await requireAdminActor(back);
-  const { occasionId } = validInput(back, parsed, "T-260");
+  const { occasionId } = validInput(back, parsed);
   await recomputeCommitteeAssembly(occasionId);
   revalidatePath("/admin/asambleas");
   redirect(back);

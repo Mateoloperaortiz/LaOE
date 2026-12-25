@@ -103,7 +103,7 @@ export default async function GamificationPage({ searchParams }: PageProps<"/adm
         runs={runs}
         selected={selected}
         confirming={action === "aplicar"}
-        error={error === "T-260" ? t("T-260") : error}
+        error={error}
       />
     </div>
   );

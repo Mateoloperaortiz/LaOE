@@ -75,7 +75,7 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-622")}</h1>
         <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-        <ErrorNotice>{error === "T-260" ? t("T-260") : error}</ErrorNotice>
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
       <Filters query={query} terms={terms} />
       {q ? <PersonMatches people={found} hrefFor={hrefFor} /> : null}

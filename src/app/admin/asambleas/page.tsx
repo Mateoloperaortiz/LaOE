@@ -34,7 +34,7 @@ export default async function AssembliesPage({ searchParams }: PageProps<"/admin
   ]);
   const action = single(search.accion);
   const personId = single(search.personId);
-  const error = single(search.error) === "T-260" ? t("T-260") : single(search.error);
+  const error = single(search.error);
   const savedId = single(search.guardado);
   const savedPerson = savedId ? (await getPeopleByIds([savedId])).get(savedId) : undefined;
   const base = `/admin/asambleas?termId=${term.id}`;

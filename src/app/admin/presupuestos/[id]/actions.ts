@@ -53,7 +53,7 @@ export async function setLinesAction(formData: FormData): Promise<void> {
       sortOrder: formText(formData, `line-${index}-sortOrder`) || String(index),
     });
   }
-  const input = validInput(base(id), budgetLinesInputSchema.safeParse({ lines }), "T-260");
+  const input = validInput(base(id), budgetLinesInputSchema.safeParse({ lines }));
   await run(id, () => setBudgetLinesAs(actor, id, input));
 }
 
@@ -65,7 +65,6 @@ export async function approveAction(formData: FormData): Promise<void> {
       approver: formText(formData, "approver"),
       on: formText(formData, "on"),
     }),
-    "T-260",
   );
   await run(id, () => approveBudgetAs(actor, id, input));
 }
@@ -95,7 +94,6 @@ export async function sanctionAction(formData: FormData): Promise<void> {
       percent: formText(formData, "percent"),
       reason: formText(formData, "reason"),
     }),
-    "T-260",
   );
   await run(id, () => sanctionBudgetAs(actor, id, input));
 }

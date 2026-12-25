@@ -157,7 +157,7 @@ export default async function Page({
       </header>
       {error ? (
         <p role="alert" className="rounded-xl border-2 border-oe-orange px-4 py-2 text-sm">
-          {error === "T-260" ? t("T-260") : error}
+          {error}
         </p>
       ) : null}
       {single(search.guardado) === "1" ? (
