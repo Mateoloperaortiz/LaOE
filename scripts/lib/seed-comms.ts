@@ -21,7 +21,8 @@ import {
 // Datos sintéticos de comunicaciones y encuestas (ADR-038): dos plantillas, una campaña enviada
 // (mensajes por consola, una baja) y una programada, preferencias variadas, unos push registrados, el
 // formulario de encuesta con calificación como encuesta por defecto y una ocasión cerrada de un comité
-// con seis respuestas anónimas. Idempotente por slug, nombre o publicId; nunca corre en producción (lo verifica seed.ts).
+// con seis respuestas anónimas. Idempotente por slug, nombre o publicId; nunca corre en producción
+// (lo verifica seed.ts).
 
 type Member = Awaited<ReturnType<typeof activeMembers>>[number];
 
@@ -101,9 +102,8 @@ async function seedSentCampaign(db: Db, refs: CampaignRefs, members: Member[]): 
   const name = "Bienvenida al semestre (enviada)";
   if (await campaignExists(db, name)) return;
   const startedAt = new Date(Date.now() - 2 * DAY);
-  const optedOut = new Set(
-    members.filter((who) => who.email === demoEmail(4)).map((who) => who.id),
-  );
+  const optedOut = (who: Member) => who.email === demoEmail(4);
+  const skippedCount = members.filter(optedOut).length;
   const [row] = await db
     .insert(campaign)
     .values({
@@ -114,15 +114,15 @@ async function seedSentCampaign(db: Db, refs: CampaignRefs, members: Member[]): 
       startedAt,
       finishedAt: new Date(startedAt.getTime() + 5 * 60_000),
       totalCount: members.length,
-      sentCount: members.length - optedOut.size,
+      sentCount: members.length - skippedCount,
       failedCount: 0,
-      skippedCount: optedOut.size,
+      skippedCount,
     })
     .returning({ id: campaign.id });
   if (!row) throw new Error("No se pudo crear la campaña");
   for (const [index, who] of members.entries()) {
     const sentAt = new Date(startedAt.getTime() + index * 1_500);
-    if (optedOut.has(who.id)) {
+    if (optedOut(who)) {
       await db.insert(campaignRecipient).values({
         campaignId: row.id,
         personId: who.id,
