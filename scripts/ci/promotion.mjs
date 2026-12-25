@@ -1,33 +1,29 @@
 import assert from "node:assert/strict";
+import { SHA } from "./policy.mjs";
 
 export const REPOSITORY = "Mateoloperaortiz/LaOE";
 export const WORKFLOW_PATH = ".github/workflows/ci.yml";
-const SHA = /^[a-f0-9]{40}$/;
+/** Quién aporta evidencia por árbol. */
+const TREE_EVENTS = ["pull_request", "push"];
 
-/** Solo un push a production cuyo HEAD es el `after` del evento puede reutilizar evidencia. */
-export function promotionHead(eventName, ref, event, head) {
-  if (eventName !== "push" || ref !== "refs/heads/production") return null;
-  if (!SHA.test(head) || event?.after !== head) return null;
-  return head;
-}
+/** Solo un push a la rama cuyo HEAD es el `after` del evento puede reutilizar evidencia. */
+const pushedHead = (branch) => (eventName, ref, event, head) =>
+  eventName === "push" && ref === `refs/heads/${branch}` && SHA.test(head) && event?.after === head
+    ? head
+    : null;
 
-/** Solo un push a main cuyo HEAD es el `after` del evento puede reutilizar por árbol (ADR-141). */
-export function reuseHead(eventName, ref, event, head) {
-  if (eventName !== "push" || ref !== "refs/heads/main") return null;
-  if (!SHA.test(head) || event?.after !== head) return null;
-  return head;
-}
+export const promotionHead = pushedHead("production");
 
-/** La ejecución aprobada más reciente de este workflow para el SHA exacto, empujado a main. */
-export function selectEvidenceRun(head, runs, currentRunId) {
+/** Lo que llega a main reutiliza por árbol (ADR-141). */
+export const reuseHead = pushedHead("main");
+
+/** Las ejecuciones aprobadas de este workflow en este repo, sin la actual y de la más reciente a la más vieja. */
+function approvedRuns(runs, currentRunId) {
   assert(Array.isArray(runs), "Listado de ejecuciones inválido");
-  const candidates = runs
+  return runs
     .filter(
       (run) =>
-        run?.head_sha === head &&
-        run.head_branch === "main" &&
-        run.event === "push" &&
-        run.status === "completed" &&
+        run?.status === "completed" &&
         run.conclusion === "success" &&
         run.path === WORKFLOW_PATH &&
         run.repository?.full_name === REPOSITORY &&
@@ -36,8 +32,13 @@ export function selectEvidenceRun(head, runs, currentRunId) {
         Number.isFinite(Date.parse(run.created_at)),
     )
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-  return candidates[0] ?? null;
 }
+
+/** La ejecución aprobada más reciente de este workflow para el SHA exacto, empujado a main. */
+export const selectEvidenceRun = (head, runs, currentRunId) =>
+  approvedRuns(runs, currentRunId).find(
+    (run) => run.head_sha === head && run.head_branch === "main" && run.event === "push",
+  ) ?? null;
 
 /** Lo que toda evidencia reutilizable debe cumplir, venga del SHA exacto o del mismo árbol. */
 function verifyFullEvidence(run, evidence) {
@@ -97,10 +98,7 @@ export function verifyEvidence(head, run, evidence) {
  */
 export function verifyTreeEvidence(tree, run, evidence) {
   assert(SHA.test(tree), "Árbol inválido");
-  assert(
-    ["pull_request", "push"].includes(run?.event),
-    "Solo se reutiliza el CI de un PR o un push",
-  );
+  assert(TREE_EVENTS.includes(run?.event), "Solo se reutiliza el CI de un PR o un push");
   assert.equal(run.conclusion, "success", "La ejecución reutilizada no está aprobada");
   assert.equal(run.path, WORKFLOW_PATH, "La ejecución reutilizada es de otro workflow");
   assert.equal(
@@ -153,21 +151,9 @@ const MAX_TREE_DOWNLOADS = 20;
  */
 export async function findTreeEvidence(tree, { listRuns, downloadResult, currentRunId }) {
   assert(SHA.test(tree), "Árbol inválido");
-  const runs = await listRuns();
-  assert(Array.isArray(runs), "Listado de ejecuciones inválido");
-  const candidates = runs
-    .filter(
-      (run) =>
-        ["pull_request", "push"].includes(run?.event) &&
-        run.status === "completed" &&
-        run.conclusion === "success" &&
-        run.path === WORKFLOW_PATH &&
-        run.repository?.full_name === REPOSITORY &&
-        Number.isSafeInteger(run.id) &&
-        String(run.id) !== String(currentRunId) &&
-        Number.isFinite(Date.parse(run.created_at)),
-    )
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
+  const candidates = approvedRuns(await listRuns(), currentRunId).filter((run) =>
+    TREE_EVENTS.includes(run.event),
+  );
   for (const run of candidates.slice(0, MAX_TREE_DOWNLOADS)) {
     const evidence = await downloadResult(run.id);
     if (!evidence || evidence.mode !== "full" || evidence.tree !== tree) continue;

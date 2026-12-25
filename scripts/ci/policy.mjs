@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { matchesGlob } from "node:path";
 import documentationPaths from "./documentation-paths.json" with { type: "json" };
 
+/** Un commit o un árbol de git, siempre completo. */
+export const SHA = /^[a-f0-9]{40}$/;
+
 /** Un diff ausente, vacío o con cualquier ruta desconocida exige la suite completa. */
 export function classifyPaths(paths) {
   return Array.isArray(paths) &&
@@ -13,16 +16,14 @@ export function classifyPaths(paths) {
 
 /** El rango es del push completo o de la base del PR al merge que realmente se comprueba. */
 export function comparisonBase(eventName, event, head) {
-  if (!/^[a-f0-9]{40}$/.test(head)) return null;
+  if (!SHA.test(head)) return null;
   const base =
     eventName === "push" && event.after === head
       ? event.before
       : eventName === "pull_request"
         ? event.pull_request?.base?.sha
         : null;
-  return typeof base === "string" && /^[a-f0-9]{40}$/.test(base) && !/^0+$/.test(base)
-    ? base
-    : null;
+  return typeof base === "string" && SHA.test(base) && !/^0+$/.test(base) ? base : null;
 }
 
 /** Un job omitido solo es válido con documentación reconocida o con evidencia de promoción (ADR-054). */
