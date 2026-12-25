@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cardUidSchema,
   documentTypeSchema,
-  formatBirthDate,
   hasInstitutionalDomain,
   normalizeCardUid,
   parseBirthDate,
 } from "@/modules/people/domain/person-pure";
 import { personInputSchema } from "@/modules/people/domain/persons";
+import { formatDay } from "@/shared/lib/dates";
+
+vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));
 
 const person = {
   firstName: "Persona",
@@ -78,8 +80,8 @@ describe("identificación y fecha de nacimiento", () => {
   });
 
   it("presenta el nacimiento sin convertirlo al día anterior", () => {
-    expect(formatBirthDate("2004-03-21")).toBe("21 de marzo de 2004");
-    expect(formatBirthDate("2000-01-01")).toBe("1 de enero de 2000");
+    expect(formatDay("2004-03-21")).toBe("21 de marzo de 2004");
+    expect(formatDay("2000-01-01")).toBe("1 de enero de 2000");
   });
 });
 

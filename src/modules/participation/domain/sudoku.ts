@@ -7,6 +7,7 @@ import { type CommandContext, type PersonActor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sudokuCompleted } from "@/domain-events/participation";
 import { t, tLabels } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { logger } from "@/shared/log";
 import { sudokuRun } from "../schema";
 import {
@@ -38,7 +39,6 @@ import {
   todayRunsOf,
   visibleStatus,
 } from "./daily-game-guard";
-import { dayKeyFor } from "./gamification-pure";
 import { creditGame } from "./ledger";
 import { generateSudoku } from "./sudoku-generator";
 

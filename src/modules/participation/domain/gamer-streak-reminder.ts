@@ -4,13 +4,12 @@ import { requireConfig } from "@/modules/system";
 import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
-import { startOfNextDayIn } from "@/shared/lib/dates-pure";
+import { dayKeyFor, startOfNextDayIn } from "@/shared/lib/dates-pure";
 import { groupBy } from "@/shared/lib/group-by";
 import type { GamerParticipation } from "../gamer-types";
 import { loadGamerParticipations } from "./gamer";
 import { gamerStreak } from "./gamer-pure";
 import { getGamificationLaunch } from "./gamification-launch";
-import { dayKeyFor } from "./gamification-pure";
 import { enqueueInBatches } from "./notification-batches";
 
 interface GamerStreakReminderResult {

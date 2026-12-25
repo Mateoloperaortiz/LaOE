@@ -12,7 +12,8 @@ import {
 } from "@/domain-events/participation";
 import { lockOpenTermPoints, lockTermPoints, TermPointsClosedError } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { occasion, occasionKind, sportMatchBoard, sportScoreMode } from "../schema";
 import { lockParticipationBatch } from "./locks";

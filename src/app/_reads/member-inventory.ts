@@ -11,8 +11,8 @@ import {
   remainingLoanLines,
 } from "@/modules/inventory";
 import { getPersonRecord, listAllCommittees, listInternalRoster } from "@/modules/people";
-import { utcToBogotaInput } from "@/shared/lib/dates";
-import { DAY_MS } from "@/shared/lib/dates-pure";
+import { todayKey } from "@/shared/lib/dates";
+import { addDays } from "@/shared/lib/dates-pure";
 
 export type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
 export type LoanSource = MemberInventory["sources"][number];
@@ -53,7 +53,7 @@ export async function getMemberInventory(
   from?: string | null,
   to?: string | null,
 ) {
-  const day = utcToBogotaInput(new Date(Date.now() + DAY_MS)).slice(0, 10);
+  const day = addDays(todayKey(), 1);
   const startsAt = from || `${day}T08:00`;
   const endsAt = to || `${day}T18:00`;
   const range = inventoryRange(startsAt, endsAt);

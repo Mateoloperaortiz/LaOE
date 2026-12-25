@@ -9,8 +9,8 @@ import {
   adjustStockAs,
   cancelReservationAs,
   checkoutAs,
+  collectOwnInventoryData,
   createItemAs,
-  exportOwnInventoryData,
   getAvailability,
   getIncidentForReview,
   getInventoryContext,
@@ -521,7 +521,7 @@ describe("inventario y préstamos de la OE", () => {
     expect(events[0]?.payload).not.toHaveProperty("management");
     expect(await getDb().select().from(sanction)).toHaveLength(0);
     expect(await getIncidentForReview(incident.id, world.director)).toBeNull();
-    const own = await exportOwnInventoryData(world.delegate);
+    const own = await collectOwnInventoryData(world.delegate);
     expect(own.data.inventoryReservations[0]).toMatchObject({
       id: reservation.id,
       asRequester: false,

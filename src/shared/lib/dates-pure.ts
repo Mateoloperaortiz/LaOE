@@ -58,6 +58,15 @@ export function dateKeyIn(timeZone: string, at: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * El día civil de Colombia de un instante, con la zona fija, para código que no lee el entorno:
+ * recortarlo en UTC adelanta el día de 19:00 a 24:00. Es también la clave de los topes y de las
+ * partidas (ADR-119).
+ */
+export function dayKeyFor(at: Date): string {
+  return dateKeyIn(APP_TIME_ZONE, at);
+}
+
 /** Hora (0 a 23) de un instante en la zona dada. */
 export function hourIn(timeZone: string, at: Date): number {
   return Number(zonedParts(timeZone, at)("hour"));
@@ -95,12 +104,24 @@ export function zonedInputToUtc(value: string, timeZone: string): Date {
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Un día "AAAA-MM-DD" que existe en el calendario, o `null`: el 30 de febrero no pasa. */
+export function parseDayKey(raw: string | undefined | null): string | null {
+  if (!raw || !DAY_KEY.test(raw)) return null;
+  const date = new Date(`${raw}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw ? null : raw;
+}
+
 /** El instante en que dan las `hour` en punto de ese día ("AAAA-MM-DD") en la zona dada. */
 export function atHourIn(timeZone: string, dayKey: string, hour: number): Date {
   if (!DAY_KEY.test(dayKey) || !Number.isInteger(hour) || hour < 0 || hour > 23) {
     throw new Error(`Día u hora inválidos: ${dayKey} ${hour}`);
   }
   return zonedInputToUtc(`${dayKey}T${String(hour).padStart(2, "0")}:00`, timeZone);
+}
+
+/** El último milisegundo de ese día ("AAAA-MM-DD") en Colombia. */
+export function endOfDay(dayKey: string): Date {
+  return new Date(atHourIn(APP_TIME_ZONE, addDays(dayKey, 1), 0).getTime() - 1);
 }
 
 /**

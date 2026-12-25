@@ -14,7 +14,7 @@ import {
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels } from "@/shared/copy";
-import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ElectionRecord } from "./_ui/ElectionRecord";
@@ -45,7 +45,7 @@ export default async function GovernancePage({
   const search = await searchParams;
   const event = await getMacroevent(slug);
   if (!event) notFound();
-  const currentYear = Number(dateKeyIn(APP_TIME_ZONE, new Date()).slice(0, 4));
+  const currentYear = Number(dayKeyFor(new Date()).slice(0, 4));
   const year = governanceYearSchema.safeParse(Number(single(search.year))).data ?? currentYear;
   const [data, roles, members] = await Promise.all([
     getMacroeventGovernance(event.id, year),

@@ -2,7 +2,6 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { sourceParam } from "@/app/_lib/source-param";
 import { spaceRequest } from "@/app/_lib/space-request";
 import { loadConflicts, loadSpaces, requestedWeek } from "@/app/_reads/coordination";
@@ -32,6 +31,7 @@ import {
 import { namedOptions } from "@/shared/admin-kit/options";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { parseDayKey } from "@/shared/lib/dates-pure";
 import {
   actionRow,
   dots,

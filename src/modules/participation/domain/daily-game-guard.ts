@@ -4,9 +4,10 @@ import { advisoryLock } from "@/db/locks";
 import { type CommandContext, type Executor, readSnapshot } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { findTermContaining, type TermRow } from "@/modules/terms";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import type { DailyGameRefusal, DailyGameToday } from "../daily-game-types";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
-import { dayKeyFor, nextDayAt } from "./gamification-pure";
+import { nextDayAt } from "./gamification-pure";
 import { lockTermIfOpen } from "./locks";
 
 // La guardia de la partida diaria (ADR-119): el día, el término, los candados, la elegibilidad y el

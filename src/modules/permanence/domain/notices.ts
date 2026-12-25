@@ -7,6 +7,7 @@ import { listTermRoster } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { splitTitleBody } from "@/shared/copy/render";
 import { formatDay } from "@/shared/lib/dates";
+import { parseDayKey } from "@/shared/lib/dates-pure";
 import { workGroup, workGroupEvaluator } from "../schema";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
@@ -32,7 +33,7 @@ async function listEvaluatorIds(termId: string): Promise<Set<string>> {
 /** La `fecha` de un aviso, si es un día civil, escrita para leer. */
 function withReadableDate(notice: Notice): Notice {
   const { fecha } = notice.values;
-  if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+  if (typeof fecha !== "string" || !parseDayKey(fecha)) {
     return notice;
   }
   return { ...notice, values: { ...notice.values, fecha: formatDay(fecha) } };

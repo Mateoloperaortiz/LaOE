@@ -8,8 +8,8 @@ import { t } from "@/shared/copy";
 import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { sumToHundredths } from "@/shared/lib/round";
 import { permanenceBonus, permanenceBonusAllocation, permanenceRule } from "../schema";
-import { round2 } from "./criteria-pure";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { computePerson } from "./permanence-pure";
 import type { CriterionResult } from "./permanence-types";
@@ -83,7 +83,7 @@ async function wasGranted({ tx, actor }: CommandContext, input: BonusInput): Pro
   if (
     first.actorId !== actor.personId ||
     first.reason !== input.reason ||
-    round2(rows.reduce((total, row) => total + row.value, 0)) !== input.total ||
+    sumToHundredths(rows.map((row) => row.value)) !== input.total ||
     rows.length !== input.ruleIds.length ||
     rows.some((row) => !input.ruleIds.includes(row.ruleId))
   ) {

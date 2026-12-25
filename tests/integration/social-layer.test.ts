@@ -14,7 +14,6 @@ import {
   listThresholdRewardsFor,
   myLeague,
 } from "@/modules/participation";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { createGoal } from "@/modules/participation/domain/goals";
 import { closeLeagueWeek } from "@/modules/participation/domain/leagues";
 import {
@@ -24,7 +23,7 @@ import {
 } from "@/modules/participation/domain/threshold-rewards";
 import { setSocialVisibleAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { mondayOf } from "@/shared/lib/dates-pure";
+import { dayKeyFor, mondayOf } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import {
   seedCheckIn,

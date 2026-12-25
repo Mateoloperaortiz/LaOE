@@ -1,3 +1,4 @@
+import { roundToHundredths } from "@/shared/lib/round";
 import {
   type Computation,
   isMacroeventGroup,
@@ -36,17 +37,9 @@ interface Outcome {
 
 type RuleOf<C extends Computation> = Extract<Rule, { computation: C }>;
 
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-export function sum(values: number[]): number {
-  return round2(values.reduce((acc, value) => acc + value, 0));
-}
-
 /** Lleva un puntaje al rango del criterio: de cero a su peso, con dos decimales. */
 function capped(value: number, weight: number): number {
-  return Math.min(weight, Math.max(0, round2(value)));
+  return Math.min(weight, Math.max(0, roundToHundredths(value)));
 }
 
 export function byStart(a: OccasionFact, b: OccasionFact): number {
@@ -225,7 +218,7 @@ function checkInCount(rule: RuleOf<"CHECKIN_COUNT">, scoring: Scoring): Outcome 
     achieved,
     remaining:
       opportunities === null
-        ? round2(left)
+        ? roundToHundredths(left)
         : capped(Math.min(left, perUnit * opportunities), weight),
     detail: { type: "CHECKIN_COUNT", attended, perUnit, occurred, upcoming, opportunities },
   };
@@ -270,7 +263,7 @@ function checkInRate(rule: RuleOf<"CHECKIN_RATE">, { facts, person, now }: Scori
   return {
     achieved,
     remaining,
-    detail: { type: "CHECKIN_RATE", attended, held, future, rate: round2(rate) },
+    detail: { type: "CHECKIN_RATE", attended, held, future, rate: roundToHundredths(rate) },
   };
 }
 
@@ -284,7 +277,7 @@ function groupEvaluated(rule: RuleOf<"GROUP_EVALUATED">, scoring: Scoring): Outc
     achieved,
     remaining: scoring.windowOpen
       ? capped(potential - achieved, weight)
-      : round2(weight - achieved),
+      : roundToHundredths(weight - achieved),
     detail: { type: "GROUP_EVALUATED", groups, goodCount, pendingCount, tier },
   };
 }
@@ -329,7 +322,7 @@ function leaderScore(rule: RuleOf<"LEADER_SCORE">, { person }: Scoring): Outcome
   const achieved = capped(score?.value ?? (mandatory ? weight : 0), weight);
   return {
     achieved,
-    remaining: round2(weight - achieved),
+    remaining: roundToHundredths(weight - achieved),
     detail: {
       type: "LEADER_SCORE",
       value: score?.value ?? null,
@@ -345,7 +338,7 @@ function manual(rule: RuleOf<"MANUAL">, { person }: Scoring): Outcome {
   const achieved = capped(credit?.value ?? 0, rule.weight);
   return {
     achieved,
-    remaining: round2(rule.weight - achieved),
+    remaining: roundToHundredths(rule.weight - achieved),
     detail: { type: "MANUAL", credited: credit?.value ?? null, reason: credit?.reason ?? null },
   };
 }
@@ -379,14 +372,14 @@ function withBonuses(criterion: CriterionResult, bonuses: PersonFacts["bonuses"]
 
   let achieved = criterion.achieved;
   const detail = grants.map(({ id, reason, value }) => {
-    const applied = Math.min(value, round2(criterion.weight - achieved));
-    achieved = round2(achieved + applied);
+    const applied = Math.min(value, roundToHundredths(criterion.weight - achieved));
+    achieved = roundToHundredths(achieved + applied);
     return { id, reason, value, applied };
   });
   return {
     ...criterion,
     achieved,
-    remaining: Math.min(criterion.remaining, round2(criterion.weight - achieved)),
+    remaining: Math.min(criterion.remaining, roundToHundredths(criterion.weight - achieved)),
     bonusBreakdown: { baseAchieved: criterion.achieved, grants: detail },
   };
 }

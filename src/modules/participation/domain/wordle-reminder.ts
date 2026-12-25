@@ -4,8 +4,8 @@ import { listActiveMemberRefs } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { wordleGame } from "../schema";
-import { dayKeyFor } from "./gamification-pure";
 import { enqueueInBatches } from "./notification-batches";
 
 // Aviso diario del Wordle (ADR-074) a los activos y honorarios que no han abierto la partida. comms

@@ -18,7 +18,6 @@ import {
   type DailyGameRules,
   startDailyGame,
 } from "@/modules/participation/domain/daily-game-guard";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { panalPuzzleForDay } from "@/modules/participation/domain/panal-dictionary";
 import { WORDLE_ANSWERS } from "@/modules/participation/domain/wordle-dictionary";
 import { applyGame2048Move, newGame2048 } from "@/modules/participation/game2048-engine";
@@ -32,6 +31,7 @@ import {
 } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import { holdTransaction, queuedWhile } from "../helpers/locks";
 import { db, truncateAll } from "./db";

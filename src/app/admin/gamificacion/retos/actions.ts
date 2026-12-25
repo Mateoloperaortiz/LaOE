@@ -17,7 +17,8 @@ import {
   publishChallengeAs,
   updateChallengeAs,
 } from "@/modules/participation";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
 
 // Acciones del editor de retos (ADR-067): solo ADMIN. Cancelar un reto con premios entregados exige
 // step-up (T-2515).

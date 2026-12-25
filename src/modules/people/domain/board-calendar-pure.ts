@@ -2,7 +2,7 @@ import type {
   GoogleCalendarEvent,
   GoogleCalendarEventBody,
 } from "@/shared/adapters/google-calendar";
-import { APP_TIME_ZONE, addDays, atHourIn, dateKeyIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 import { BOARD_SEATS } from "./appointment-kinds";
 
 // Reglas puras del calendario de la junta (ADR-197): las áreas que dan color, de dónde nació cada
@@ -28,7 +28,7 @@ interface BoardEventContent {
 export function googleBodyFor(id: string, content: BoardEventContent): GoogleCalendarEventBody {
   const time = (at: Date) =>
     content.allDay
-      ? { date: dateKeyIn(APP_TIME_ZONE, at) }
+      ? { date: dayKeyFor(at) }
       : { dateTime: at.toISOString(), timeZone: APP_TIME_ZONE };
   return {
     status: "confirmed",

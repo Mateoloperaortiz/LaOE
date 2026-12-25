@@ -3,8 +3,9 @@ import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { listRequests } from "@/modules/crm";
 import { listReservations } from "@/modules/inventory";
-import { dayKeyFor, listCheckIns, listOccasionsForTerm } from "@/modules/participation";
+import { listCheckIns, listOccasionsForTerm } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
+import { dayKeyFor, endOfDay } from "@/shared/lib/dates-pure";
 
 const QUICK_REQUESTS = 5;
 
@@ -42,7 +43,7 @@ export async function getFieldDay(roles: AdminAreaRoles) {
       })
     : { rows: [], total: 0 };
   // Lo atrasado también cuenta: lo que ya empezó sin entregarse y lo que ya se venció sin volver.
-  const endOfToday = new Date(`${today}T23:59:59-05:00`);
+  const endOfToday = endOfDay(today);
   const reservations = roles.operatesInventory ? await listReservations(actor.personId) : [];
   const toHandOver = reservations.filter(
     (row) => row.status === "CONFIRMED" && row.startsAt <= endOfToday,

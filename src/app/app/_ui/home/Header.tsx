@@ -1,9 +1,8 @@
 import type { Actor } from "@/modules/identity";
-import { dayKeyFor } from "@/modules/participation";
 import { Elemento } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatCount } from "@/shared/copy/format";
-import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, dayKeyFor } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { BellIcon } from "@/shared/ui/icons/BellIcon";
 

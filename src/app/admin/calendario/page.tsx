@@ -4,14 +4,12 @@ import {
   CALENDAR_LAYERS,
   type CalendarView,
   overlappingIds,
-  parseDayKey,
   parseLayers,
   visibleDays,
 } from "@/app/_lib/calendar-grid";
 import { single } from "@/app/_lib/search";
-import { dayKeyFor } from "@/modules/participation";
 import { tList } from "@/shared/copy";
-import { civilNoon } from "@/shared/lib/dates";
+import { civilNoon, dayKeyFor, parseDayKey } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DayCell } from "./_ui/DayCell";
 import { loadItems } from "./_ui/items";

@@ -4,8 +4,9 @@ import { recognitionBadges } from "@/app/_lib/recognition-badges";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listCommitteeRecognitions, listRecognitionsByPeople } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
-import { dayKeyFor, listActiveGoals, listCommitteeApplause } from "@/modules/participation";
+import { listActiveGoals, listCommitteeApplause } from "@/modules/participation";
 import { listCommitteeMates, listInternalRoster } from "@/modules/people";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 /** El comité interno: quiénes están este semestre con sus insignias, y lo último de su cartelera. */
 export async function loadCommittee(actor: Actor, slug: string) {

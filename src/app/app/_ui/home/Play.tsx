@@ -1,7 +1,8 @@
 import type { MemberHome } from "@/app/_reads/member-home";
-import { dayKeyFor, gameEditionFor } from "@/modules/participation";
+import { gameEditionFor } from "@/modules/participation";
 import { ChallengeCard } from "@/modules/participation/components/ChallengeCard";
 import { t, tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { buttonClass } from "@/shared/ui/Button";
 import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";

@@ -173,7 +173,6 @@ vi.mock("@/modules/people", () => ({
   CONSENT_PURPOSES: [],
   SELF_MANAGED_PURPOSES: [],
   canParticipate: () => false,
-  formatBirthDate: () => "",
   getPersonRecord: async () => null,
   getSocialVisible: async () => false,
   listConsents: async () => [],

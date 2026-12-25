@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizePhone } from "@/modules/people";
 import type { CopyCode } from "@/shared/copy";
+import { parseDayKey } from "@/shared/lib/dates-pure";
 import { emailSchema } from "@/shared/lib/email";
 
 // Formularios propios sin I/O (ADR-013, ADR-037). Los textos de error viajan como códigos de copy y
@@ -122,7 +123,6 @@ type AnswersResult =
   | { ok: true; answers: Record<string, AnswerValue> }
   | { ok: false; errors: FieldErrors };
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PHONE_VALUE = /^\+?[\d\s().-]{7,20}$/;
 
 function readList(raw: unknown): string[] {
@@ -130,14 +130,6 @@ function readList(raw: unknown): string[] {
     return raw.filter((item): item is string => typeof item === "string").map((s) => s.trim());
   }
   return typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
-}
-
-function isValidDate(value: string): boolean {
-  if (!ISO_DATE.test(value)) {
-    return false;
-  }
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 type CheckedAnswer = { value: AnswerValue } | { error: CopyCode };
@@ -158,7 +150,7 @@ function checkText(field: FormField, text: string): CheckedAnswer {
     case "SELECT":
       return field.options?.includes(text) ? { value: text } : { error: "T-856" };
     case "DATE":
-      return isValidDate(text) ? { value: text } : { error: "T-857" };
+      return parseDayKey(text) ? { value: text } : { error: "T-857" };
     // Un entero, para promediar en la encuesta (ADR-038).
     case "RATING":
       return /^[1-5]$/.test(text) ? { value: Number(text) } : { error: "T-1171" };

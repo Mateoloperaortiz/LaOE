@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayKeyFor,
   GAMES_FIRST_DAY,
   gameEditionFor,
   nextDayAt,
 } from "@/modules/participation/domain/gamification-pure";
-import { APP_TIME_ZONE, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, atHourIn, dayKeyFor } from "@/shared/lib/dates-pure";
 
 // El día de los juegos y «cuándo empieza el siguiente» se calculan por la zona de la app (ADR-119).
 // Acá se comparan con la resta fija de cinco horas, sobre un año de instantes y en cada medianoche de

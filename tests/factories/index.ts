@@ -27,7 +27,7 @@ import { editionRegistration, form, formSubmission } from "@/modules/forms/schem
 import { createWalletCarnetToken } from "@/modules/identity/domain/carnet-pure";
 import { hashPassword } from "@/modules/identity/domain/pure";
 import { carnetToken, credential, permission } from "@/modules/identity/schema";
-import { dayKeyFor, weekKeyFor } from "@/modules/participation/domain/gamification-pure";
+import { weekKeyFor } from "@/modules/participation/domain/gamification-pure";
 import {
   achievement,
   badgeDefinition,
@@ -73,6 +73,7 @@ import { conventionalTermDates } from "@/modules/terms";
 import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { walletPass } from "@/modules/wallet/schema";
 import { todayKey } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { dateIn } from "../helpers/date-in";
 import { TEST_POLICY_VERSION } from "./policy-version";
 

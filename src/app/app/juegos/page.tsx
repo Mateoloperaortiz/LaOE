@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { GAME_CATALOGUE, gameStatus, loadGames } from "@/app/_reads/games";
 import { requireActor } from "@/modules/identity";
-import { dayKeyFor, type GamerGame, gameEditionFor, type TodayGame } from "@/modules/participation";
+import { type GamerGame, gameEditionFor, type TodayGame } from "@/modules/participation";
 import { GamePreview } from "@/modules/participation/components/GamePreview";
 import {
   GamerLeaderboard,
@@ -11,6 +11,7 @@ import {
 } from "@/modules/participation/components/GamerSeason";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import { TermForm } from "../_ui/TermForm";

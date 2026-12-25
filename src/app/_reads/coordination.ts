@@ -1,9 +1,8 @@
 import "server-only";
-import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { spaceBookingsFor, spaceCatalogFor } from "@/modules/inventory";
 import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { todayKey } from "@/shared/lib/dates";
-import { APP_TIME_ZONE, addDays, atHourIn, mondayOf } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, mondayOf, parseDayKey } from "@/shared/lib/dates-pure";
 
 /** El lunes de la semana pedida en la dirección, o de la actual. */
 export function requestedWeek(value: string | null | undefined): string {

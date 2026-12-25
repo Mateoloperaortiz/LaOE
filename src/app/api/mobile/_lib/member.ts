@@ -22,7 +22,6 @@ import {
   CHALLENGE_KINDS,
   CHALLENGE_STATES,
   challengePrize,
-  dayKeyFor,
   gameEditionFor,
   listAchievementsForPerson,
   listApplauseReceived,
@@ -36,6 +35,7 @@ import { evaluationLabel } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatCount } from "@/shared/copy/format";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 import { commandAt, invalid } from "./commands";
 import {
   actionRow,

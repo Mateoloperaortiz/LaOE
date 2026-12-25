@@ -1,12 +1,6 @@
-import {
-  APP_TIME_ZONE,
-  addDays,
-  DAY_MS,
-  dateKeyIn,
-  daysBetween,
-  midpointDay,
-} from "@/shared/lib/dates-pure";
-import { criterionResult, round2, sum } from "./criteria-pure";
+import { addDays, DAY_MS, dayKeyFor, daysBetween, midpointDay } from "@/shared/lib/dates-pure";
+import { roundToHundredths, sumToHundredths } from "@/shared/lib/round";
+import { criterionResult } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
@@ -49,11 +43,6 @@ export function resultEvaluatorIds(result: ScoredTables): string[] {
     return detail.type === "COMPOSITE" ? (detail.group?.evaluatorIds ?? []) : [];
   });
   return [...new Set(ids)];
-}
-
-/** El «hoy» de ADR-020: recortar el instante en UTC adelanta el día de 19:00 a 24:00 de Colombia. */
-function dayKey(at: Date): string {
-  return dateKeyIn(APP_TIME_ZONE, at);
 }
 
 /** Condición de la persona en un comité: nuevo, en prueba, transferencia o activo. */
@@ -137,7 +126,7 @@ export function evaluationWindow(
   now: Date,
 ): { opensOn: string; open: boolean } {
   const opensOn = addDays(term.endsOn, -config.evaluationWindowDays);
-  return { opensOn, open: term.permanenceClosedAt === null && dayKey(now) >= opensOn };
+  return { opensOn, open: term.permanenceClosedAt === null && dayKeyFor(now) >= opensOn };
 }
 
 /**
@@ -154,7 +143,7 @@ export function stateFor(
   if (closed) {
     return finalStateFor(total, threshold, probationMargin);
   }
-  const margin = round2(total + remaining - threshold);
+  const margin = roundToHundredths(total + remaining - threshold);
   if (total >= threshold || margin >= RISK_BAND) {
     return "EN_CAMINO";
   }
@@ -183,7 +172,7 @@ export function closedResults(open: SnapshotResults): SnapshotResults {
     results: open.results.map((result) => ({
       ...result,
       remaining: 0,
-      margin: round2(result.total - result.threshold),
+      margin: roundToHundredths(result.total - result.threshold),
       state: result.finalState,
       criteria: result.criteria.map(settle),
     })),
@@ -195,14 +184,14 @@ export function closedResults(open: SnapshotResults): SnapshotResults {
  * nadie arranca en «no alcanza».
  */
 function tableTotals(rules: Rule[], criteria: CriterionResult[], nominal: number, closed: boolean) {
-  const total = sum(criteria.map((item) => item.achieved));
+  const total = sumToHundredths(criteria.map((item) => item.achieved));
   if (rules.length === 0) {
     return { total, remaining: closed ? 0 : nominal, max: nominal };
   }
   return {
     total,
-    remaining: sum(criteria.map((item) => item.remaining)),
-    max: sum(rules.map((rule) => rule.weight)),
+    remaining: sumToHundredths(criteria.map((item) => item.remaining)),
+    max: sumToHundredths(rules.map((rule) => rule.weight)),
   };
 }
 
@@ -232,8 +221,8 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
     );
     const criteria = rules.map((rule) => criterionResult(rule, scoring));
     const committeeTotals = tableTotals(rules, criteria, term.committeeNominal, closed);
-    const total = round2(generalTotals.total + committeeTotals.total);
-    const remaining = round2(generalTotals.remaining + committeeTotals.remaining);
+    const total = roundToHundredths(generalTotals.total + committeeTotals.total);
+    const remaining = roundToHundredths(generalTotals.remaining + committeeTotals.remaining);
     const standing = {
       isNew: person.isNew && !membership.reportAsVeteran,
       probation: person.probation || membership.probation,
@@ -251,7 +240,7 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
       committeeMax: committeeTotals.max,
       total,
       remaining,
-      margin: round2(total + remaining - threshold),
+      margin: roundToHundredths(total + remaining - threshold),
       state: stateFor(total, remaining, threshold, probationMargin, closed),
       finalState: finalStateFor(total, threshold, probationMargin),
       criteria,
@@ -388,8 +377,8 @@ export function tableSums(rules: ReadonlyArray<Pick<Rule, "weight" | "appliesTo"
   newcomers: number;
 } {
   return {
-    veterans: sum(rules.filter((r) => r.appliesTo !== "NEW").map((r) => r.weight)),
-    newcomers: sum(rules.filter((r) => r.appliesTo !== "VETERAN").map((r) => r.weight)),
+    veterans: sumToHundredths(rules.filter((r) => r.appliesTo !== "NEW").map((r) => r.weight)),
+    newcomers: sumToHundredths(rules.filter((r) => r.appliesTo !== "VETERAN").map((r) => r.weight)),
   };
 }
 
@@ -419,7 +408,8 @@ export function distribution(
     atRisk: rows.filter((row) => row.state === "EN_RIESGO" || row.state === "PRUEBA").length,
     outOfReach: rows.filter((row) => row.state === "NO_ALCANZA" || row.state === "NO_CUMPLE")
       .length,
-    average: people === 0 ? 0 : round2(rows.reduce((acc, row) => acc + row.total, 0) / people),
+    average:
+      people === 0 ? 0 : roundToHundredths(rows.reduce((acc, row) => acc + row.total, 0) / people),
   };
 }
 
@@ -522,7 +512,7 @@ function evaluatorNotices(
   if (pendingEvaluations <= 0) {
     return [];
   }
-  const justOpened = dayKey(now) <= addDays(opensOn, WINDOW_OPENED_DAYS);
+  const justOpened = dayKeyFor(now) <= addDays(opensOn, WINDOW_OPENED_DAYS);
   return [
     {
       kind: justOpened ? "EVALUATION_WINDOW_OPENED" : "EVALUATIONS_PENDING",
@@ -542,7 +532,7 @@ export function noticesFor(
   const progress =
     term.permanenceClosedAt === null
       ? [
-          ...committeeNotices(result.results, term, config, dayKey(now)),
+          ...committeeNotices(result.results, term, config, dayKeyFor(now)),
           ...assemblyNotices(result.mandatory.upcoming, now),
         ]
       : closedNotices(term, result.evaluated, now);

@@ -1,5 +1,5 @@
 import type { MembershipStatus } from "@/modules/people";
-import { APP_TIME_ZONE, addDays, atHourIn, DAY_MS } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, DAY_MS, dayKeyFor } from "@/shared/lib/dates-pure";
 import type { PresencePauseReason, PresenceStreak, PresenceWeek } from "../presence-types";
 import {
   type AttendanceExtent,
@@ -7,7 +7,7 @@ import {
   ELIGIBLE_STATUSES,
   isCompleteAttendance,
 } from "./check-in-pure";
-import { dayKeyFor, weekKeyFor } from "./gamification-pure";
+import { weekKeyFor } from "./gamification-pure";
 import type { OccasionStatus } from "./occasion-pure";
 
 export interface PresenceMemberHistory {

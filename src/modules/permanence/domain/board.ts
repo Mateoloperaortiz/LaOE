@@ -3,7 +3,7 @@ import { listTermRoster, type TermRosterRow } from "@/modules/people";
 import { getTerm, listAllTerms } from "@/modules/terms";
 import { tList } from "@/shared/copy";
 import { groupBy } from "@/shared/lib/group-by";
-import { round2 } from "./criteria-pure";
+import { roundToHundredths } from "@/shared/lib/round";
 import { loadCommitteeNames } from "./names";
 import { type Distribution, distribution } from "./permanence-pure";
 import { latestComputedAt, listSnapshots } from "./snapshots";
@@ -141,7 +141,7 @@ function categoryIndicators(held: HeldOccasion[], checkInsOf: CheckInsOf): Categ
   return {
     held: held.length,
     checkIns,
-    average: held.length > 0 ? round2(checkIns / held.length) : null,
+    average: held.length > 0 ? roundToHundredths(checkIns / held.length) : null,
   };
 }
 

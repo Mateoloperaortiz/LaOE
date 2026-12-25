@@ -1,4 +1,4 @@
-export { exportOwnAvailabilityData } from "./domain/own-data";
+export { collectOwnAvailabilityData } from "./domain/own-data";
 export {
   closeMeetingPollAs,
   createMeetingPollAs,

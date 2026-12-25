@@ -1,3 +1,4 @@
+import { roundToHundredths, sumToHundredths } from "@/shared/lib/round";
 import type { budgetApproval } from "../schema";
 
 // Presupuesto del comité sin I/O (ADR-059, ADR-060): disponible por rubro, totales, sanción por
@@ -76,17 +77,13 @@ export function committedOf(
   );
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 function totalAmount(rows: readonly { amount: number }[]): number {
-  return round2(rows.reduce((sum, row) => sum + row.amount, 0));
+  return sumToHundredths(rows.map((row) => row.amount));
 }
 
 /** Lo asignado tras la sanción por presentación tardía (Regl. art. 67), a dos decimales. */
 export function sanctioned(assigned: number, percent: number): number {
-  return round2(assigned * (1 - Math.min(Math.max(percent, 0), 100) / 100));
+  return roundToHundredths(assigned * (1 - Math.min(Math.max(percent, 0), 100) / 100));
 }
 
 /**
@@ -113,7 +110,7 @@ export function summarizeLines(
         transferredIn,
         transferredOut,
         committed: reserved,
-        available: round2(assigned + transferredIn - transferredOut - spent - reserved),
+        available: roundToHundredths(assigned + transferredIn - transferredOut - spent - reserved),
       };
     });
 }
@@ -130,10 +127,10 @@ export function availableOf(
 
 export function totalsOf(summaries: readonly LineSummary[]): BudgetTotals {
   return {
-    assigned: round2(summaries.reduce((sum, line) => sum + line.assigned, 0)),
-    spent: round2(summaries.reduce((sum, line) => sum + line.spent, 0)),
-    committed: round2(summaries.reduce((sum, line) => sum + line.committed, 0)),
-    available: round2(summaries.reduce((sum, line) => sum + line.available, 0)),
+    assigned: sumToHundredths(summaries.map((line) => line.assigned)),
+    spent: sumToHundredths(summaries.map((line) => line.spent)),
+    committed: sumToHundredths(summaries.map((line) => line.committed)),
+    available: sumToHundredths(summaries.map((line) => line.available)),
   };
 }
 
