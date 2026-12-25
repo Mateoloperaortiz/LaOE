@@ -21,7 +21,9 @@ function refresh() {
   revalidatePath("/app", "layout");
 }
 
-async function movement(work: () => Promise<unknown>): Promise<{ ok: boolean; error?: string }> {
+async function movement(
+  work: () => Promise<unknown>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await work();
   } catch (error) {
@@ -50,7 +52,7 @@ export async function recordIncidentAction(formData: FormData): Promise<void> {
   redirect(
     withQuery(PATH, {
       reserva: reservationId,
-      ...(result.ok ? { guardado: "1" } : { error: result.error ?? t("T-4357") }),
+      ...(result.ok ? { guardado: "1" } : { error: result.error }),
     }),
   );
 }

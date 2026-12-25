@@ -62,7 +62,7 @@ import {
 } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
+import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { areaHref } from "./_ui/href";
 
 // Acciones de la vista del comité (ADR-058): cada una exige la capacidad de su área, que tienen ADMIN,
@@ -167,13 +167,11 @@ export async function createSeriesAction(formData: FormData): Promise<void> {
       location: formText(formData, "location"),
     }),
   );
-  const firstStartsAt = `${input.firstDate}T${input.time}`;
-  if (!LOCAL_INPUT.test(firstStartsAt)) reject(origin.back);
   const { created, lastStartsAt } = await attempt(origin.back, () =>
     createOccasionSeriesAs(actor, {
       committeeId,
       title: input.title,
-      firstStartsAt: bogotaInputToUtc(firstStartsAt),
+      firstStartsAt: bogotaInputToUtc(`${input.firstDate}T${input.time}`),
       durationMinutes: input.durationMinutes,
       location: input.location,
     }),
@@ -363,11 +361,12 @@ async function financeOf(rawSlug: unknown, budgetId = "") {
   if (budgetId && (await getBudget(budgetId))?.committeeId !== committeeId) {
     reject(origin.back, t("T-032"));
   }
-  return { origin, budgetId, actor, scope: { committeeId } };
+  return { origin, actor, scope: { committeeId } };
 }
 
-function financeForm(formData: FormData) {
-  return financeOf(formData.get("slug"), formText(formData, "budgetId"));
+async function financeForm(formData: FormData) {
+  const budgetId = formText(formData, "budgetId");
+  return { budgetId, ...(await financeOf(formData.get("slug"), budgetId)) };
 }
 
 export async function submitPrerequestAction(formData: FormData): Promise<void> {

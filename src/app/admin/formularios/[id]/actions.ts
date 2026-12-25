@@ -20,13 +20,15 @@ function back(formId: string, extra: Record<string, string> = {}): string {
   return withQuery(`/admin/formularios/${formId}`, extra);
 }
 
-async function load(formId: string) {
+/** El formulario que se edita y quien lo edita, que tiene que ser ADMIN. */
+async function formOf(formData: FormData) {
+  const formId = idSchema.parse(formData.get("formId"));
   const actor = await requireAdminContext(back(formId));
   const view = await getFormView(formId);
   if (!view) {
     redirect("/admin/formularios");
   }
-  return { actor, view };
+  return { formId, actor, view };
 }
 
 /** Corre el comando y vuelve al constructor con lo que pasó. */
@@ -42,8 +44,7 @@ async function finish(
 }
 
 export async function saveFieldAction(formData: FormData): Promise<void> {
-  const formId = idSchema.parse(formData.get("formId"));
-  const { actor, view } = await load(formId);
+  const { formId, actor, view } = await formOf(formData);
   const original = formText(formData, "originalKey");
   const panel = back(formId, { campo: original || "nuevo" });
   const key = validInput(panel, keySchema.safeParse(formText(formData, "key")), t("T-925"));
@@ -64,18 +65,16 @@ export async function saveFieldAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteFieldAction(formData: FormData): Promise<void> {
-  const formId = idSchema.parse(formData.get("formId"));
+  const { formId, actor, view } = await formOf(formData);
   const key = formText(formData, "key");
-  const { actor, view } = await load(formId);
   const fields = view.parsedFields.filter((item) => item.key !== key);
   await finish(formId, "campos", () => setFormFieldsAs(actor, formId, fields));
 }
 
 export async function moveFieldAction(formData: FormData): Promise<void> {
-  const formId = idSchema.parse(formData.get("formId"));
+  const { formId, actor, view } = await formOf(formData);
   const key = formText(formData, "key");
   const direction = formText(formData, "direction") === "up" ? -1 : 1;
-  const { actor, view } = await load(formId);
   const fields = [...view.parsedFields];
   const index = fields.findIndex((item) => item.key === key);
   const target = index + direction;
@@ -90,8 +89,7 @@ export async function moveFieldAction(formData: FormData): Promise<void> {
 }
 
 export async function saveActionsAction(formData: FormData): Promise<void> {
-  const formId = idSchema.parse(formData.get("formId"));
-  const { actor } = await load(formId);
+  const { formId, actor } = await formOf(formData);
   const actions = {
     createPerson: formChecked(formData, "createPerson"),
     pipelineId: formText(formData, "pipelineId") || undefined,
