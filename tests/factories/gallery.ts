@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
@@ -10,7 +10,6 @@ import {
   galleryPhoto,
 } from "@/modules/content/schema";
 import { putObject } from "@/shared/adapters/storage";
-import { sha256 } from "../../scripts/lib/sha256";
 
 /** Fotos geométricas sintéticas, compartidas por integración y E2E; ninguna fotografía real. */
 export async function seedSyntheticGallery(
@@ -39,7 +38,7 @@ export async function seedSyntheticGallery(
   for (let index = 0; index < (options.photoCount ?? 3); index++) {
     const width = 1200;
     const height = 800;
-    const sourceHash = sha256(randomUUID());
+    const sourceHash = createHash("sha256").update(randomUUID()).digest("hex");
     const variants: Record<
       string,
       { key: string; width: number; height: number; byteSize: number; contentType: string }
