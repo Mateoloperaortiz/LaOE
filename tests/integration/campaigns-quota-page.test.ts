@@ -34,6 +34,7 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
 }));
 
 const { default: QuotaPage } = await import("@/app/admin/campanas/cupo/page");
+const { CampaignFact } = await import("@/app/admin/campanas/_ui/CampaignCard");
 
 function useProvider(name: MailProvider): void {
   setMailTransportsForTests({ primary: mailInto([], null, name), overflow: null });
@@ -55,10 +56,9 @@ async function shownAt(now: Date): Promise<Shown> {
     searchParams: Promise.resolve({}),
   });
   const all = elements(tree);
-  const labels = all.filter((item) => item.type === "dt").map((item) => item.props.children);
-  const values = all.filter((item) => item.type === "dd").map((item) => item.props.children);
+  const facts = all.filter((item) => item.type === CampaignFact);
   return {
-    data: new Map(labels.map((label, index) => [label, values[index]])),
+    data: new Map(facts.map(({ props }) => [props.label, props.children])),
     texts: all
       .filter((item) => item.type === "p")
       .map((item) => item.props.children)
