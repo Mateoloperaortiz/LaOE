@@ -1,8 +1,8 @@
 "use client";
 
 import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText } from "@/shared/ui/use-guarded-action-state";
 import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
 
 // Cargar las notas de un jurado de The Challenge pegando su tabla (ADR-103). Con problemas, lo pegado y
@@ -35,7 +35,7 @@ type Props = {
 
 export function ImportarJurado({ competitionId, extraId, action, labels }: Props) {
   const [state, submit, pending] = useSheetAction(action, IMPORT_JURY_IDLE, (payload) => ({
-    judge: submittedText(payload, "judge"),
+    judge: formRaw(payload, "judge"),
   }));
   const id = `jurado-${extraId}`;
   return (

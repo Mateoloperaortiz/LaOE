@@ -14,10 +14,10 @@ import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNo
 import type { TermRow } from "@/modules/terms";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
-import { namedOptions, SelectField, TextAreaField, TextField } from "../../../_kit/fields";
+import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import {
   addAppointmentAction,
   admitAction,
@@ -35,10 +35,6 @@ import { fullName, MAX_COMMITTEES, type Person } from "./person";
 // Los paneles de la membresía: alta, estado, baja, reactivación, comités, condición, cargos y premios.
 
 type Membership = NonNullable<Person360["membership"]>;
-
-function termOptions(terms: readonly TermRow[]): FilterOption[] {
-  return terms.map((term) => ({ value: term.id, label: term.code }));
-}
 
 /** Para elegir, los comités vivos más los que la persona ya tiene (ADR-073). */
 function selectableCommittees(my: MyMembershipView) {

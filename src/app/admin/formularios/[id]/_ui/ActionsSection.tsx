@@ -1,4 +1,4 @@
-import { namedOptions, SelectField } from "@/app/admin/_kit/fields";
+import { SelectField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { listPipelineOptions } from "@/modules/crm";
 import type { listEditionOptions } from "@/modules/events";
@@ -7,6 +7,7 @@ import type { TagRow } from "@/modules/people";
 import { Bloque, Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { saveActionsAction } from "../actions";
 
@@ -55,7 +56,7 @@ export function ActionsSection({
             name="editionId"
             defaultValue={view.parsedActions.editionId ?? ""}
             blank={noEdition}
-            options={editions.map((item) => ({ value: item.id, label: item.label }))}
+            options={labeledOptions(editions)}
           />
           <AdminMultiSelect
             name="tagIds"

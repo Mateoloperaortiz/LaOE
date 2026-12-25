@@ -6,6 +6,7 @@ import { findPublishedCrisisProtocol } from "@/modules/content";
 import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import { AvalHistoria, RiesgoRojo } from "../../../_kit/aval";
@@ -20,11 +21,9 @@ import { DecisionFacts } from "../../_ui/DecisionFacts";
 const [, encabezado] = tList("T-5114");
 export const metadata: Metadata = { title: encabezado };
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export default async function Page({ params }: PageProps<"/admin/avales/[id]/imprimir">) {
   const { id } = await params;
-  if (!ID.test(id)) notFound();
+  if (!isRecordId(id)) notFound();
   const roles = await requireAdminAreaRoles(`/admin/avales/${id}/imprimir`);
   const aval = await getEventApprovalDetail(id);
   if (!aval) notFound();

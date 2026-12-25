@@ -2,7 +2,8 @@
 
 import type { ComponentProps } from "react";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { formRaw } from "@/shared/lib/form-data";
+import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
 // Las piezas de los formularios que reciben una hoja pegada (ADR-094, 095, 098, 101 y 103).
 
@@ -20,7 +21,7 @@ export function useSheetAction<State extends { attempt: number; errors: string[]
     ...kept?.(payload),
     attempt: previous.attempt + 1,
     errors: [message],
-    text: submittedText(payload, "text"),
+    text: formRaw(payload, "text"),
   }));
 }
 

@@ -1,8 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
-import { namedOptions, TextAreaField, TextField } from "@/app/admin/_kit/fields";
+import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { QuoteWorkspace } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";

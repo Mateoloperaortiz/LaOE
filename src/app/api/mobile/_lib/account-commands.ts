@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { actorContext, sessionActorContext } from "@/app/_lib/actor";
+import { cuidSchema } from "@/app/_lib/form";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
 import {
   closeOtherSessions,
@@ -136,13 +137,15 @@ export const accountActions: Record<string, MobileCommand> = {
     },
   },
   "settings.photo": commandAt(data, async (who, v) => {
-    if (!v.assetId || !/^[a-z0-9]+$/.test(v.assetId)) throw invalid();
-    await setOwnPhotoAs(who, v.assetId);
+    const assetId = cuidSchema.safeParse(v.assetId).data;
+    if (!assetId) throw invalid();
+    await setOwnPhotoAs(who, assetId);
   }),
   "settings.photo.remove": commandAt(data, (who) => setOwnPhotoAs(who, null)),
   "settings.device.remove": commandAt(notifications, async (who, v) => {
-    if (!v.id || !/^[a-z0-9]+$/.test(v.id)) throw invalid();
-    await removeSubscriptionAs(who, { id: v.id });
+    const id = cuidSchema.safeParse(v.id).data;
+    if (!id) throw invalid();
+    await removeSubscriptionAs(who, { id });
   }),
   "settings.preferences": commandAt(notifications, (who, v) =>
     updatePreferencesAs(who, {

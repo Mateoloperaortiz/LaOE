@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { excerpt } from "@/modules/content";
-import { getPublishedCommittee } from "@/modules/people";
+import { getPublishedCommittee, isCommitteeSlug } from "@/modules/people";
 import { LogoComite } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
@@ -10,7 +10,6 @@ import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
 import { Aviso } from "../../_ui/Aviso";
-import { isCommitteeSlug } from "../../_ui/slug";
 
 // Ficha editorial de un comité: logo, presentación en Markdown y contacto. Sin roster (ADR-014).
 

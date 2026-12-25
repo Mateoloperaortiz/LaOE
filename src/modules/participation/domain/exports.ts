@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { getPeopleByIds } from "@/modules/people";
-import { listAllTerms } from "@/modules/terms";
+import { listAllTerms, termCodesById } from "@/modules/terms";
 import type { ChallengeKind, ParticipationStatus } from "../gamification-types";
 import {
   achievement,
@@ -133,7 +133,7 @@ export async function listParticipationsForExport(
     params.challengeId ? eq(challengeParticipation.challengeId, params.challengeId) : undefined,
   );
   const db = getDb();
-  const [rows, terms, [total]] = await Promise.all([
+  const [rows, termCode, [total]] = await Promise.all([
     db
       .select({
         participation: challengeParticipation,
@@ -149,14 +149,13 @@ export async function listParticipationsForExport(
       .orderBy(desc(challengeParticipation.submittedAt))
       .limit(params.pageSize)
       .offset((params.page - 1) * params.pageSize),
-    listAllTerms(),
+    termCodesById(),
     db
       .select({ n: count() })
       .from(challengeParticipation)
       .innerJoin(challenge, eq(challenge.id, challengeParticipation.challengeId))
       .where(where),
   ]);
-  const termCode = new Map(terms.map((term) => [term.id, term.code]));
   const people = await getPeopleByIds(
     rows.flatMap(({ participation }) =>
       [participation.personId, participation.decidedById].filter((id) => id !== null),

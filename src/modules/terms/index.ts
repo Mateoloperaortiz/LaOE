@@ -17,5 +17,6 @@ export {
   semesterFromCode,
   TERM_CODE,
   type TermRow,
+  termCodesById,
   updateTerm,
 } from "./domain/terms";

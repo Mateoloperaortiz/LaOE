@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
-import { formChecked } from "@/app/_lib/form";
+import { formChecked, formRaw } from "@/app/_lib/form";
 import { requireAdminActor, safeNextPath } from "@/modules/identity";
 import { deleteSavedViewAs, savedViewQuery, saveViewAs } from "@/modules/system";
 import {
@@ -174,8 +174,7 @@ export async function inlineEditAction(
     return { ok: false, message: t("T-032"), at };
   }
   const submitted = storedFormData(fields, resource.toFormValues(existing));
-  const raw = formData.get("value");
-  submitted.set(field.name, typeof raw === "string" ? raw : "");
+  submitted.set(field.name, formRaw(formData, "value"));
   const parsed = resource.schema.safeParse(formDataToInput(submitted, fields));
   if (!parsed.success) {
     const issue =

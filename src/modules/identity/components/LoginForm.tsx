@@ -1,8 +1,8 @@
 "use client";
 
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-
-import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type LoginState, loginAction } from "../actions";
 import { CurrentPassword } from "./CurrentPassword";
 import { EmailField } from "./SignInFields";
@@ -27,7 +27,7 @@ export function LoginForm({ initialState, labels }: Props) {
     initialState,
     ({ previous, payload, message }) => ({
       ...previous,
-      email: submittedText(payload, "email"),
+      email: formRaw(payload, "email"),
       error: message,
       fieldError: null,
     }),

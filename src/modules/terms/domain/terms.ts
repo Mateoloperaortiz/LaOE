@@ -93,6 +93,11 @@ export async function listAllTerms(exec: Executor = getDb()): Promise<TermRow[]>
   return exec.select().from(term).orderBy(desc(term.startsOn));
 }
 
+/** El código de cada semestre por su id. */
+export async function termCodesById(): Promise<Map<string, string>> {
+  return new Map((await listAllTerms()).map((row) => [row.id, row.code]));
+}
+
 /** Fechas convencionales de un término que no existe: semestre 1 de enero a junio, 2 de julio a diciembre (ADR-034). */
 export function conventionalTermDates(code: string): { startsOn: string; endsOn: string } {
   const year = code.slice(0, 4);

@@ -52,9 +52,3 @@ export function useGuardedActionState<State, Payload = FormData>(
   );
   return [state as State, dispatch, pending];
 }
-
-/** Un campo de texto de lo enviado, tal como se escribió; ausente o archivo cuenta como vacío. */
-export function submittedText(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}

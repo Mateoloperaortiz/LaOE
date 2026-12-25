@@ -12,6 +12,7 @@ import { type Actor, canOperate } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { denied, invalid } from "./commands";
 import {
   actionRow,
@@ -31,14 +32,13 @@ import {
 
 const path = "/admin/solicitudes",
   size = 25;
-const idPattern = /^[a-z0-9-]{10,40}$/;
 const href = (values: Record<string, string>) => filteredPath(path, values);
 const allowed = (actor: Actor) => canOperate(actor) && actor.isAdmin;
 type AdminRequest = NonNullable<Awaited<ReturnType<typeof getRequest>>>;
 
 async function selectedRequest(id: string | null, task: string | null) {
-  if (id && idPattern.test(id)) return getRequest(id);
-  return task && idPattern.test(task) ? getRequestByTask(task) : null;
+  if (id && isRecordId(id)) return getRequest(id);
+  return task && isRecordId(task) ? getRequestByTask(task) : null;
 }
 
 /** Qué va a pasar si se aprueba. */
@@ -199,7 +199,7 @@ export const adminRequestActions: Record<string, MobileCommand> = {
       if (!allowed(actor)) throw denied();
       if (
         !v.requestId ||
-        !idPattern.test(v.requestId) ||
+        !isRecordId(v.requestId) ||
         (v.decision !== "APPROVED" && v.decision !== "REJECTED")
       )
         throw invalid();

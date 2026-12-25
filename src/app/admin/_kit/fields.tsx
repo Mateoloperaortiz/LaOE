@@ -62,11 +62,6 @@ export function SelectField({
   );
 }
 
-/** Opciones de una lista de registros con nombre: comités, rubros, personas. */
-export function namedOptions(rows: ReadonlyArray<{ id: string; name: string }>): FilterOption[] {
-  return rows.map((row) => ({ value: row.id, label: row.name }));
-}
-
 /** Título, responsable y vencimiento de una tarea nueva. */
 export function TaskFields({
   idPrefix,

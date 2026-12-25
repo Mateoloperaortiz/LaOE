@@ -129,6 +129,7 @@ export {
   committeeProfileSchema,
   createCommittee,
   getPublishedCommittee,
+  isCommitteeSlug,
   listAllCommittees,
   listCommitteesByIds,
   listCommitteesForSelection,

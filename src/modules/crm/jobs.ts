@@ -24,7 +24,7 @@ import {
   SANCTION_KINDS,
 } from "@/modules/people";
 import { isOfficeDecorationGroup } from "@/modules/permanence";
-import { listAllTerms } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { atHourIn, bogotaHourToUtc, formatDate, todayKey } from "@/shared/lib/dates";
 import { CALL_ENTRY_STATUSES } from "./domain/calls-pure";
@@ -93,16 +93,15 @@ function labels(): TimelineLabels {
 }
 
 async function timeline(rule: TimelineRule, payload: unknown, ctx: { id: string }) {
-  const [terms, committees, roles] = await Promise.all([
-    listAllTerms(),
+  const [termCodes, committees, roles] = await Promise.all([
+    termCodesById(),
     listAllCommittees(),
     listCommitteeRoles(),
   ]);
-  const termById = new Map(terms.map((item) => [item.id, item.code]));
   const committeeById = new Map(committees.map((item) => [item.id, item.name]));
   const roleByCode = new Map(roles.map((item) => [item.code, item.label]));
   const entry = entryFor(rule, payload, labels(), {
-    termCode: (id) => termById.get(id) ?? "",
+    termCode: (id) => termCodes.get(id) ?? "",
     committeeName: (id) => committeeById.get(id) ?? "",
     roleLabel: (code) => roleByCode.get(code) ?? code,
   });

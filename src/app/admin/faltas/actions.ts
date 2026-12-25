@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt, reject } from "@/app/_lib/action";
 import { requireAreaContext } from "@/app/_lib/area-actor";
-import { formRecordId, formText, recordIdSchema } from "@/app/_lib/form";
+import { formRecordId, formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { recordSanctionAs, revokeSanctionAs, sanctionInputSchema } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { recordIdSchema } from "@/shared/lib/record-id";
 
 // Lo que registra y anula quien decide por la VP de Gestión Humana (ADR-196). El dominio comprueba
 // el cargo; la acción lee el formulario y vuelve a «Faltas» con lo que pasó.

@@ -13,7 +13,7 @@ import {
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { getCurrentTerm } from "@/modules/terms";
+import { getCurrentTerm, termCodesById } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, mentorship, person } from "../schema";
@@ -24,7 +24,6 @@ import {
   signInAccess,
 } from "./access-pure";
 import { liveMembershipIn } from "./committees";
-import { termCodesById } from "./persons";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
 // participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro

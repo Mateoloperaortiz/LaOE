@@ -9,6 +9,7 @@ import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "
 import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { codedOptions } from "@/shared/admin-kit/options";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -102,7 +103,7 @@ function AddDirectorForm({
         name="roleCode"
         required
         blank="—"
-        options={roles.map((role) => ({ value: role.code, label: role.label }))}
+        options={codedOptions(roles)}
         defaultValue=""
       />
       <SelectField

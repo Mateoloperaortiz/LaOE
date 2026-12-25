@@ -3,13 +3,12 @@ import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
 import { findOpenRegistrationForm, submitFormAs } from "@/modules/forms";
 import { writeCorsHeaders } from "@/shared/lib/cors";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ipFromHeaders } from "@/shared/lib/request";
 
 // Inscribirse a una edición desde un frontend delgado (ADR-187). Pasa por el mismo `submitFormAs`
 // del formulario propio, con su campo trampa, su tope por IP y su consentimiento. Nunca lee la
 // sesión: quien se inscribe por aquí es siempre alguien de afuera.
-
-const ID = /^[a-z0-9-]{10,40}$/;
 
 const bodySchema = z.object({
   firstName: z.string().max(200).default(""),
@@ -47,7 +46,7 @@ export async function POST(
   { params }: RouteContext<"/api/v1/ediciones/[id]/inscripciones">,
 ): Promise<Response> {
   const { id } = await params;
-  const edition = ID.test(id) ? await getEdition(id) : null;
+  const edition = isRecordId(id) ? await getEdition(id) : null;
   const form =
     edition?.publicationStatus === "PUBLISHED" ? await findOpenRegistrationForm(edition.id) : null;
   if (!form || form.audience !== "PUBLIC") {

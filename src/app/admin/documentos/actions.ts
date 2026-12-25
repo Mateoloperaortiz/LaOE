@@ -14,11 +14,11 @@ import {
   unpublishDocumentAs,
 } from "@/modules/content";
 import { t } from "@/shared/copy";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 
 // Acciones de /admin/documentos: publicar, despublicar y cargar los artículos desde el JSON del extractor.
 
 const LIST = "/admin/documentos";
-const idSchema = z.string().regex(/^[a-z0-9]{10,40}$/);
 
 function revalidateDocument(id: string): void {
   revalidatePath(LIST);
@@ -29,7 +29,7 @@ function revalidateDocument(id: string): void {
 
 export async function publicationAction(formData: FormData): Promise<void> {
   const actor = await requireAdminContext(LIST);
-  const id = idSchema.safeParse(formData.get("id"));
+  const id = generatedIdSchema.safeParse(formData.get("id"));
   const intent = formData.get("intent");
   const checksum = z
     .string()
@@ -51,7 +51,7 @@ export async function publicationAction(formData: FormData): Promise<void> {
 
 export async function loadArticlesAction(formData: FormData): Promise<void> {
   const actor = await requireAdminContext(LIST);
-  const id = idSchema.safeParse(formData.get("id"));
+  const id = generatedIdSchema.safeParse(formData.get("id"));
   const file = formData.get("json");
   if (!id.success || !(file instanceof File)) {
     redirect(LIST);

@@ -65,7 +65,6 @@ export async function TabPermanencia({ personId, termId, terms, accion, error }:
     <div className="flex flex-col gap-6">
       <TermFilter
         action={`/admin/personas/${personId}`}
-        label={tList("T-570")[0]}
         name="semestre"
         term={{ id: termId }}
         terms={terms}

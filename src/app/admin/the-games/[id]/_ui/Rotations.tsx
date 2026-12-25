@@ -1,4 +1,4 @@
-import { namedOptions, SelectField } from "@/app/admin/_kit/fields";
+import { SelectField } from "@/app/admin/_kit/fields";
 import {
   type BaseRow,
   type MatchupView,
@@ -10,6 +10,7 @@ import {
 } from "@/modules/competition";
 import { ImportarJornada } from "@/modules/competition/components/ImportarJornada";
 import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";

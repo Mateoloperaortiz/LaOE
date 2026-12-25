@@ -1,9 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { ReactNode } from "react";
-import { namedOptions, SelectField, TextField } from "@/app/admin/_kit/fields";
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { BudgetSummary, EventApprovalListRow } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { namedOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";

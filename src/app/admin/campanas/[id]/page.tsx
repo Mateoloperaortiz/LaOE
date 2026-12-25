@@ -9,6 +9,7 @@ import { requireConfig } from "@/modules/system";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { CampaignAlert } from "../_ui/CampaignCard";
 import { AudienceSection } from "./_ui/AudienceSection";
@@ -18,8 +19,6 @@ import { cancelAction } from "./actions";
 
 // Detalle de una campaña (ADR-038): a quiénes les llega, programar o enviar ahora con step-up,
 // cancelar, progreso y destinatarios.
-
-const ID = /^[a-z0-9]{10,40}$/;
 
 function savedNotice(saved: string, scheduledAt: Date | null): string | null {
   if (saved === "programada" && scheduledAt) {
@@ -35,7 +34,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/campanas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const campaign = ID.test(id) ? await getCampaign(id) : null;
+  const campaign = isGeneratedId(id) ? await getCampaign(id) : null;
   return { title: campaign?.name ?? t("T-1123") };
 }
 
@@ -43,7 +42,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const { id } = await params;
   const base = `/admin/campanas/${id}`;
   const actor = await requireAdminActor(base);
-  const campaign = ID.test(id) ? await getCampaign(id) : null;
+  const campaign = isGeneratedId(id) ? await getCampaign(id) : null;
   if (!campaign) {
     notFound();
   }

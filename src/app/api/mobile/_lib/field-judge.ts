@@ -20,6 +20,7 @@ import {
 import { type Actor, canOperate } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 import { denied } from "./commands";
 import {
   emptySection,
@@ -306,10 +307,7 @@ function command(
   return {
     path: "/admin/the-games",
     async run(actor, v) {
-      const id = z
-        .string()
-        .regex(/^[a-z0-9]{10,40}$/)
-        .parse(v.competitionId);
+      const id = generatedIdSchema.parse(v.competitionId);
       if (v.confirm !== "on" || !(await staff(actor, id))) throw denied();
       await run(await sessionActorContext(actor), id, v, v.matchupId ?? "");
       return route(id);

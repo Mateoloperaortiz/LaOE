@@ -8,15 +8,14 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { loadArticlesAction, publicationAction } from "../actions";
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 async function loadPreview(id: string) {
   await requireAdminActor(`/admin/documentos/${id}`);
-  return ID.test(id) ? getDocumentWithArticles(id) : null;
+  return isGeneratedId(id) ? getDocumentWithArticles(id) : null;
 }
 
 export async function generateMetadata({

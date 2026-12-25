@@ -3,7 +3,7 @@ import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { collectionFor } from "@/modules/participation";
 import { BadgeUnlock } from "@/modules/participation/components/BadgeUnlock";
-import { listAllTerms } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
@@ -27,11 +27,10 @@ export default async function ColeccionPage({
   await requireGamification();
   const params = await searchParams;
   const semester = single(params.semestre);
-  const [collection, allTerms] = await Promise.all([
+  const [collection, termCode] = await Promise.all([
     collectionFor(actor.personId, { termId: semester || null }),
-    listAllTerms(),
+    termCodesById(),
   ]);
-  const termCode = new Map(allTerms.map((row) => [row.id, row.code]));
   const back = `/app/gh-points/coleccion${semester ? `?semestre=${semester}` : ""}`;
   const hasAny =
     collection.specials.length > 0 ||

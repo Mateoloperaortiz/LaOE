@@ -1,6 +1,7 @@
 import { runCommand } from "@/db/tx";
 import { listReadyPublicMedia } from "@/modules/content";
 import { MULTI_SEPARATOR } from "@/shared/admin-kit";
+import { labeledOptions, namedOptions } from "@/shared/admin-kit/options";
 import { audienceOptions, statusCell, statusOptions } from "@/shared/admin-kit/publication";
 import type { FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
@@ -34,7 +35,7 @@ async function coverField(): Promise<FieldDefinition> {
     label: t("T-346"),
     type: "select",
     emptyOption: t("T-368"),
-    options: media.map((item) => ({ value: item.id, label: item.label })),
+    options: labeledOptions(media),
   };
 }
 
@@ -165,7 +166,7 @@ async function editionFields(): Promise<FieldDefinition[]> {
       type: "select",
       required: true,
       lockedOnEdit: true,
-      options: events.map((item) => ({ value: item.id, label: item.name })),
+      options: namedOptions(events),
     },
     { name: "name", label: t("T-348"), type: "text", required: true, placeholder: "2026-2" },
     slugField("2026-2"),

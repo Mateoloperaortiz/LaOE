@@ -1,6 +1,7 @@
 import { actorContext } from "@/app/_lib/actor";
 import type { Actor } from "@/modules/identity";
 import { myPredictions, placePredictionAs, ticketStatusLabel } from "@/modules/predictions";
+import { labeledOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -53,10 +54,7 @@ function matchSection(match: Predictions["matches"][number], mine: Predictions):
             name: `market.${market.id}`,
             type: "select",
             label: market.title,
-            options: [
-              { value: "", label: skip },
-              ...market.options.map((option) => ({ value: option.id, label: option.label })),
-            ],
+            options: [{ value: "", label: skip }, ...labeledOptions(market.options)],
           })),
         ),
       );

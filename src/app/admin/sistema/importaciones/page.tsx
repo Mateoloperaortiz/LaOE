@@ -3,7 +3,7 @@ import { TableHead } from "@/app/admin/_kit/table";
 import { requireAdminActor } from "@/modules/identity";
 import { getPeopleByIds } from "@/modules/people";
 import { type ImportJobRow, listImportJobs } from "@/modules/system";
-import { listAllTerms } from "@/modules/terms";
+import { termCodesById } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -42,11 +42,10 @@ function resumen(job: ImportJobRow): string {
 
 export default async function ImportacionesPage() {
   await requireAdminActor("/admin/sistema/importaciones");
-  const [jobs, terms] = await Promise.all([listImportJobs(), listAllTerms()]);
+  const [jobs, termCode] = await Promise.all([listImportJobs(), termCodesById()]);
   const people = await getPeopleByIds(
     jobs.flatMap((job) => (job.createdById ? [job.createdById] : [])),
   );
-  const termCode = new Map(terms.map((term) => [term.id, term.code]));
   const columnas = tList("T-492");
   const estados = tList("T-493");
   return (

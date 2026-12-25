@@ -1,8 +1,9 @@
-import { namedOptions, SelectField, TextAreaField } from "@/app/admin/_kit/fields";
+import { SelectField, TextAreaField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
 import { EvaluationBadge, evaluatedBy } from "@/app/admin/permanencia/_ui/groups";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";

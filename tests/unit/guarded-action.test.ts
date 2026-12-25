@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
-import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
+import { formRaw } from "@/shared/lib/form-data";
+import { guardAction } from "@/shared/ui/use-guarded-action-state";
 import { sourceFiles } from "../helpers/ratchet";
 
 // Los formularios aguantan el rechazo de su acción (ADR-118).
@@ -19,7 +20,7 @@ const keepText = ({
   previous: State;
   payload: FormData;
   message: string;
-}): State => ({ ...previous, message, text: submittedText(payload, "text") });
+}): State => ({ ...previous, message, text: formRaw(payload, "text") });
 
 /**
  * ¿Este archivo usa `useActionState` sin pasar por el ayudante, que maneja el rechazo? Mira el nombre
@@ -78,8 +79,8 @@ describe("el estado de una acción con el rechazo manejado", () => {
     const sent = new FormData();
     sent.set("archivo", new Blob(["a,b"]), "roster.csv");
 
-    expect(submittedText(sent, "archivo")).toBe("");
-    expect(submittedText(sent, "no-existe")).toBe("");
+    expect(formRaw(sent, "archivo")).toBe("");
+    expect(formRaw(sent, "no-existe")).toBe("");
   });
 });
 

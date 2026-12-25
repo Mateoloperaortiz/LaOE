@@ -15,6 +15,7 @@ import {
   reserveAs,
 } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { commandAt, invalid } from "./commands";
@@ -114,10 +115,7 @@ async function reserveAction(
         name: "collectorId",
         label: t("T-4316"),
         type: "select",
-        options: [
-          { value: "", label: t("T-4317") },
-          ...source.delegates.map(({ id, name }) => ({ value: id, label: name })),
-        ],
+        options: [{ value: "", label: t("T-4317") }, ...namedOptions(source.delegates)],
       },
     ],
   };

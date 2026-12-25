@@ -1,8 +1,9 @@
 import { namedScreen, redirectFromDownload } from "@/app/_lib/download";
 import { NO_STORE } from "@/app/api/_lib/json-route";
-import { FILE_ID, signedFileResponse } from "@/app/api/_lib/signed-file";
+import { signedFileResponse } from "@/app/api/_lib/signed-file";
 import { resolveDocumentRedirect } from "@/modules/content";
 import { getActor } from "@/modules/identity";
+import { isGeneratedId } from "@/shared/lib/record-id";
 
 // "Abrir el PDF original" (ADR-034): navegación de primer nivel que redirige a una URL prefirmada
 // de 10 minutos del bucket privado; la CSP no la bloquea y ningún byte atraviesa la app.
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/documentos/[id]/pdf">) {
   const { id } = await params;
-  if (!FILE_ID.test(id)) {
+  if (!isGeneratedId(id)) {
     return new Response("No existe", { status: 404 });
   }
   const url = new URL(request.url);

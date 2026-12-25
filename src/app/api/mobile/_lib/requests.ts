@@ -3,6 +3,7 @@ import { requestTypes } from "@/app/app/solicitudes/form-state";
 import { requestOptions } from "@/app/app/solicitudes/options";
 import type { RequestKind } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
+import { codedOptions, labeledOptions, namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -43,16 +44,8 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
   if (kind === "EXCUSE") {
     const [occasion, cause, evidence] = tList("T-2218");
     return [
-      selectField(
-        "occasionId",
-        occasion,
-        options.occasionOptions.map((o) => ({ value: o.id, label: o.label })),
-      ),
-      selectField(
-        "cause",
-        cause,
-        options.causeOptions.map((o) => ({ value: o.code, label: o.label })),
-      ),
+      selectField("occasionId", occasion, labeledOptions(options.occasionOptions)),
+      selectField("cause", cause, codedOptions(options.causeOptions)),
       { name: "lateSubmission", label: t("T-2336"), type: "checkbox" },
       reason,
       { name: "evidence", label: evidence, type: "text" },
@@ -70,9 +63,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
         name: "joinCommitteeIds",
         label: t("T-885"),
         type: "multiselect",
-        options: options.committees
-          .filter((c) => !ids.has(c.id))
-          .map((c) => ({ value: c.id, label: c.name })),
+        options: namedOptions(options.committees.filter((c) => !ids.has(c.id))),
       },
       reason,
     ];

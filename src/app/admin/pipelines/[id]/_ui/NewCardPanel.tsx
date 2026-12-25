@@ -3,6 +3,7 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { labeledOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -47,7 +48,7 @@ export function NewCardPanel({
           id="n-edition"
           label={edition}
           name="editionId"
-          options={choices.editions.map((item) => ({ value: item.id, label: item.label }))}
+          options={labeledOptions(choices.editions)}
         />
         <TextField id="n-title" label={title} name="title" />
         <SelectField

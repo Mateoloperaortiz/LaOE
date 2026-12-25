@@ -6,6 +6,7 @@ import { duplicateError } from "@/db/errors";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
+import { generatedIdSchema } from "@/shared/lib/record-id";
 import { event, eventEdition } from "../schema";
 
 // Eventos permanentes (Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen): identidad,
@@ -23,11 +24,7 @@ export const slugSchema = z
   .max(60)
   .regex(/^[a-z0-9-]+$/);
 
-export const coverAssetIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[a-z0-9]{10,40}$/)
-  .optional();
+export const coverAssetIdSchema = z.string().trim().pipe(generatedIdSchema).optional();
 
 export const eventInputSchema = z.object({
   slug: slugSchema,

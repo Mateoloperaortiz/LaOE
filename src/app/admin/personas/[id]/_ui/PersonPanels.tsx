@@ -2,9 +2,10 @@ import { type InteractionView, listInteractions } from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
 import { DOCUMENT_TYPE_CODES, listAllTags } from "@/modules/people";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
-import { namedOptions, SelectField, TextAreaField, TextField } from "../../../_kit/fields";
+import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
 import {
   addNoteAction,
   anonymizeAction,

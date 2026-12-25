@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
+import { pageOf } from "@/app/admin/_kit/list-view";
 import {
   getRequest,
   getRequestByTask,
@@ -12,6 +13,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";
@@ -24,7 +26,6 @@ export const metadata: Metadata = { title: t("T-997") };
 
 const BASE = "/admin/solicitudes";
 const PAGE_SIZE = 25;
-const ID = /^[a-z0-9-]{10,40}$/;
 
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
@@ -33,8 +34,8 @@ function pageParam(page: number): string {
 
 /** La solicitud que abre la URL: por su id o por el de su tarea. */
 function openRequest(solicitudId: string, tareaId: string) {
-  if (ID.test(solicitudId)) return getRequest(solicitudId);
-  return ID.test(tareaId) ? getRequestByTask(tareaId) : null;
+  if (isRecordId(solicitudId)) return getRequest(solicitudId);
+  return isRecordId(tareaId) ? getRequestByTask(tareaId) : null;
 }
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
@@ -42,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   const search: SearchParams = await searchParams;
   const estado = single(search.estado) || "PENDING";
   const tipo = single(search.tipo);
-  const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
+  const page = pageOf(search);
   const solicitudId = single(search.solicitud);
   const tareaId = single(search.tarea);
   const error = single(search.error);

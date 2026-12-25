@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { termCodesById } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { committee, committeeMembership, committeeRole, committeeRoleAssignment } from "../schema";
 import { type AppointmentView, appointmentLabel } from "./appointments";
 import { assignedRoleLabel } from "./committee-direction-pure";
-import { termCodesById } from "./persons";
 
 /** Presentación del cargo: no cambia su tipo, sus permisos ni la acreditación institucional. */
 export interface RoleHistoryEntry {

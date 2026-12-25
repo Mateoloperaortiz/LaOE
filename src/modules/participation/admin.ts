@@ -10,8 +10,8 @@ import {
   listCommitteesForSelection,
 } from "@/modules/people";
 import { createAlias, getAlias, type LegacyAliasRow, listAliases } from "@/modules/system";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { optionsOf } from "@/shared/admin-kit/options";
+import { getCurrentTerm, listAllTerms, termCodesById } from "@/modules/terms";
+import { labeledOptions, namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type {
   Badge,
   FieldDefinition,
@@ -190,14 +190,8 @@ export function occasionKindLabel(row: {
   return shortCategoryLabels[row.category] ?? "";
 }
 
-const byName = (item: { id: string; name: string }) => ({ value: item.id, label: item.name });
-
-async function termOptions(): Promise<{ value: string; label: string }[]> {
-  return (await listAllTerms()).map((term) => ({ value: term.id, label: term.code }));
-}
-
 async function termFilter(label: string): Promise<FilterDefinition> {
-  return { key: "termId", label, options: await termOptions() };
+  return { key: "termId", label, options: termOptions(await listAllTerms()) };
 }
 
 async function filters(): Promise<FilterDefinition[]> {
@@ -206,7 +200,7 @@ async function filters(): Promise<FilterDefinition[]> {
     term,
     { key: "kind", label: filterLabels[1], options: kindOptions },
     { key: "status", label: filterLabels[2], options: statusOptions },
-    { key: "committeeId", label: filterLabels[3], options: committees.map(byName) },
+    { key: "committeeId", label: filterLabels[3], options: namedOptions(committees) },
   ];
 }
 
@@ -261,14 +255,14 @@ async function fields(): Promise<FieldDefinition[]> {
       label: label(14),
       type: "select",
       emptyOption: t("T-582"),
-      options: committees.map(byName),
+      options: namedOptions(committees),
     },
     {
       name: "editionId",
       label: label(15),
       type: "select",
       emptyOption: t("T-583"),
-      options: editions.map((item) => ({ value: item.id, label: item.label })),
+      options: labeledOptions(editions),
     },
     {
       name: "surveyFormId",
@@ -276,7 +270,7 @@ async function fields(): Promise<FieldDefinition[]> {
       type: "select",
       emptyOption: t("T-1159"),
       help: t("T-1160"),
-      options: surveys.map((item) => ({ value: item.id, label: item.label })),
+      options: labeledOptions(surveys),
     },
   ];
 }
@@ -468,17 +462,16 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
     },
   ],
   list: async (params) => {
-    const [result, terms] = await Promise.all([
+    const [result, termCode] = await Promise.all([
       listLedger({
         ...params,
         personId: params.filters.personId,
         termId: params.filters.termId,
         kind: params.filters.kind,
       }),
-      listAllTerms(),
+      termCodesById(),
     ]);
     const people = await getPeopleByIds(result.rows.map((row) => row.personId));
-    const termCode = new Map(terms.map((term) => [term.id, term.code]));
     return {
       total: result.total,
       rows: result.rows.map((row) => ({
@@ -860,7 +853,7 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
         name: "committeeId",
         label: goalLabels[3],
         type: "select",
-        options: committees.map(byName),
+        options: namedOptions(committees),
       },
       { name: "startsOn", label: goalLabels[4], type: "date", required: true },
       { name: "endsOn", label: goalLabels[5], type: "date", required: true },
@@ -915,7 +908,7 @@ export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, Re
       label: rewardLabels[0],
       type: "select",
       required: true,
-      options: await termOptions(),
+      options: termOptions(await listAllTerms()),
     },
     { name: "points", label: rewardLabels[1], type: "number", required: true },
     { name: "title", label: rewardLabels[2], type: "text", required: true },

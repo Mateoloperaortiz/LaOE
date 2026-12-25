@@ -25,6 +25,7 @@ import {
   weeklyScheduleConflicts,
 } from "@/modules/participation";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
+import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -138,11 +139,7 @@ function requestSection(day: string, { spaces, sources }: Spaces): MobileSection
       title,
       rows: [
         action("space.request", send, { id: createId(), fecha: day }, [
-          selectField(
-            "space",
-            space,
-            offered.map((s) => ({ value: s.id, label: s.name })),
-          ),
+          selectField("space", space, namedOptions(offered)),
           selectField(
             "source",
             logistics,

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/env";
+import { termCodesById } from "@/modules/terms";
 import { dateKeyIn } from "@/shared/lib/dates";
 import {
   appointment,
@@ -17,7 +18,6 @@ import {
   withEditionLabels,
 } from "./appointments";
 import { liveConsentExists } from "./consents";
-import { termCodesById } from "./persons";
 import { appointmentHistoryEntry, type RoleHistoryEntry } from "./role-history";
 
 // Galería de egresados (ADR-030): quienes salieron, con consentimiento MEMORIAL vivo y sin anonimizar,

@@ -15,6 +15,7 @@ import {
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
+import { recordIdSchema } from "@/shared/lib/record-id";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { resolveGroupEvent } from "./group-links";
 import { loadCommitteeNames, loadPersonNames } from "./names";
@@ -210,7 +211,7 @@ export async function updateGroup(
 }
 
 export const evaluatorIdsSchema = z
-  .array(z.string().regex(/^[a-z0-9-]{10,40}$/))
+  .array(recordIdSchema)
   .max(MAX_INPUT_COLLECTION_ITEMS, { message: t("T-260") });
 
 /** Reemplaza el conjunto de evaluadores del grupo. */

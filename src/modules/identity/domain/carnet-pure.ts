@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { isGeneratedId } from "@/shared/lib/record-id";
 
 // Token del carnet (ADR-034): `oe1.<personId>.<vence en minutos unix>.<HMAC-SHA256 base64url>`
 // firmado con SESSION_SECRET y vigente 24 horas. Puro: la consola anfitrión de la fase 3 lo
@@ -14,7 +15,6 @@ export function createWalletCarnetToken(): string {
   return `${WALLET_CARNET_PREFIX}.${randomBytes(24).toString("base64url")}`;
 }
 
-const PERSON_ID = /^[a-z0-9]{10,40}$/;
 const MINUTES = /^\d{1,12}$/;
 
 function signature(payload: string, secret: string): Buffer {
@@ -30,7 +30,7 @@ export function signCarnet(
   personId: string,
   options: { secret: string; now?: Date; ttlMinutes?: number },
 ): SignedCarnet {
-  if (!PERSON_ID.test(personId)) {
+  if (!isGeneratedId(personId)) {
     throw new Error("personId inválido para el carnet");
   }
   const now = options.now ?? new Date();
@@ -57,7 +57,7 @@ export function verifyCarnet(
     !personId ||
     !minutes ||
     !sig ||
-    !PERSON_ID.test(personId) ||
+    !isGeneratedId(personId) ||
     !MINUTES.test(minutes)
   ) {
     return { ok: false, reason: "MALFORMED" };

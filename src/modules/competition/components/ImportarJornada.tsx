@@ -1,8 +1,8 @@
 "use client";
 
 import { inputClass } from "@/shared/admin-kit/AdminFields";
+import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { submittedText } from "@/shared/ui/use-guarded-action-state";
 import {
   Issues,
   SheetErrors,
@@ -53,7 +53,7 @@ type Props = {
 export function ImportarJornada({ competitionId, day, action, labels }: Props) {
   const [state, submit, pending] = useSheetAction(action, IMPORT_DAY_IDLE, (payload) => ({
     warnings: [],
-    minutes: submittedText(payload, "plannedMinutes"),
+    minutes: formRaw(payload, "plannedMinutes"),
   }));
   const id = `importar-${day}`;
   return (

@@ -12,6 +12,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Approvals, Sanction } from "./_ui/Decisions";
 import { Lines } from "./_ui/Lines";
@@ -21,13 +22,11 @@ import { EventApprovals, Movements, Prerequests } from "./_ui/Records";
 // presolicitudes, avales (la Presidencia decide) y movimientos. ADMIN anota la aprobación de
 // Desarrollo Estudiantil y pide el aval de la VP Financiera, que lo decide en su Mesa (ADR-208).
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/presupuestos/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const summary = ID.test(id) ? await getBudgetSummary(id) : null;
+  const summary = isRecordId(id) ? await getBudgetSummary(id) : null;
   const [, singular] = tList("T-2200");
   return {
     title: summary
@@ -76,7 +75,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/presupuestos/[id]">) {
   const { id } = await params;
-  const summary = ID.test(id) ? await getBudgetSummary(id) : null;
+  const summary = isRecordId(id) ? await getBudgetSummary(id) : null;
   if (!summary) {
     notFound();
   }
