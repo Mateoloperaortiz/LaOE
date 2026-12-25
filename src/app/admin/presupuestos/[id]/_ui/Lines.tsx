@@ -4,8 +4,8 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
 import type { BudgetSummary } from "@/modules/finance";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { setLinesAction } from "../actions";
 
 const BLANK_LINES = 3;
@@ -57,7 +57,7 @@ function LinesForm({ budgetId, lines }: { budgetId: string; lines: BudgetSummary
           </div>
         ))}
       </div>
-      <AdminSubmitButton className="boton-secundario self-start">{saveLabel}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{saveLabel}</SubmitButton>
     </RecordForm>
   );
 }

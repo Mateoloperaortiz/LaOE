@@ -88,3 +88,5 @@ export async function requestOptions(personId: string, selected?: RequestKind) {
     causeOptions,
   };
 }
+
+export type RequestOptions = Awaited<ReturnType<typeof requestOptions>>;

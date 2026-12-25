@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 
 const KEY = "oe-aviso-notificaciones";
 
@@ -14,15 +15,11 @@ type Props = {
 };
 
 // Aviso del inicio de Mi OE para quien no tiene ningún dispositivo con notificaciones (ADR-038).
-// Cerrarlo lo oculta solo en este dispositivo, con localStorage.
+// Cerrarlo lo oculta solo en este dispositivo; sin almacenamiento, vuelve la próxima vez.
 export function InstallBanner({ title, text, button, dismiss, href }: Props) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    try {
-      setVisible(window.localStorage.getItem(KEY) !== "1");
-    } catch {
-      setVisible(true);
-    }
+    setVisible(readStored(KEY) !== "1");
   }, []);
   if (!visible) {
     return null;
@@ -44,11 +41,7 @@ export function InstallBanner({ title, text, button, dismiss, href }: Props) {
           type="button"
           className="min-h-11 px-2 text-sm font-semibold underline"
           onClick={() => {
-            try {
-              window.localStorage.setItem(KEY, "1");
-            } catch {
-              // Sin almacenamiento el aviso vuelve la próxima vez.
-            }
+            writeStored(KEY, "1");
             setVisible(false);
           }}
         >

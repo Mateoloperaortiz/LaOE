@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { DownloadNotice } from "@/app/admin/_kit/notices";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -14,6 +13,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { deliveryStatusLabel } from "../_ui/delivery-labels";
 import { evidenceFiles } from "../_ui/evidence-files";
 import { AnnulPanel } from "../_ui/ReasonPanel";
@@ -32,18 +32,14 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
     <div className="flex flex-wrap items-start gap-4">
       <ActionForm action={reviewAction}>
         <HiddenFields values={{ participationId, decision: "APPROVE", back }} />
-        <AdminSubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">
-          {approve}
-        </AdminSubmitButton>
+        <SubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">{approve}</SubmitButton>
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
         <HiddenFields values={{ participationId, decision: "REJECT", back }} />
         <LabeledField label={t("T-2526")}>
           <input name="reason" required className={inputClass} />
         </LabeledField>
-        <AdminSubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">
-          {reject}
-        </AdminSubmitButton>
+        <SubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">{reject}</SubmitButton>
       </ActionForm>
     </div>
   );
@@ -161,7 +157,7 @@ export default async function ReviewPage({
           <input type="checkbox" name="todas" value="1" defaultChecked={all} />
           {filters[1]}
         </label>
-        <AdminSubmitButton className="boton-secundario">{filters[0]}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{filters[0]}</SubmitButton>
       </ActionForm>
 
       {rows.length === 0 ? (

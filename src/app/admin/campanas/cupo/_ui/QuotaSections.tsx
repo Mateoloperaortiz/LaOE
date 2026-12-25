@@ -2,10 +2,10 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CampaignQuotaStatus } from "@/modules/comms";
 import { quotaProviderLabel, quotaReasonLabel } from "@/modules/comms/admin";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { LabeledControl } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { liftCutAction, resetReserveAction, saveReserveAction } from "../actions";
 
@@ -30,11 +30,11 @@ export function ReserveSection({ status }: { status: CampaignQuotaStatus }) {
             className={adminFieldClass}
           />
         </LabeledControl>
-        <AdminSubmitButton className="boton-secundario">{submitLabel}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{submitLabel}</SubmitButton>
       </RecordForm>
       {status.reserveSetting !== null ? (
         <RecordForm action={resetReserveAction} className="self-start">
-          <AdminSubmitButton className="boton-secundario">{t("T-3242")}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{t("T-3242")}</SubmitButton>
         </RecordForm>
       ) : null}
     </CampaignCard>
@@ -56,7 +56,7 @@ export function CutSection({ cut }: { cut: CampaignQuotaStatus["cut"] }) {
           </p>
           <p className="max-w-prose text-sm text-tinta-suave">{t("T-3239")}</p>
           <RecordForm action={liftCutAction} className="self-start">
-            <AdminSubmitButton className="boton-calido">{t("T-3238")}</AdminSubmitButton>
+            <SubmitButton className="boton-calido">{t("T-3238")}</SubmitButton>
           </RecordForm>
         </>
       ) : (

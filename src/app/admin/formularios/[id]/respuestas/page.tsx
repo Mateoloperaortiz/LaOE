@@ -53,7 +53,6 @@ export default async function Page({
         <ResourcePanel
           title={t("T-946", { formulario: submission.formTitle })}
           closeHref={basePath}
-          closeLabel={t("T-291")}
         >
           <dl className="grid gap-4">
             <AdminFact

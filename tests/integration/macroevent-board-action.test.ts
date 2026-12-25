@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withQuery } from "@/app/_lib/search";
 import { addDirectorAction } from "@/app/admin/eventos/[id]/ediciones/[edicionId]/mesa/actions";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { closeDb, getDb } from "@/db/client";
@@ -49,7 +50,7 @@ describe("mesa directiva desde la edición", () => {
     const destination = await settle(addDirectorAction(boardForm(ids, personId)));
 
     expect(destination).toBe(
-      `redirect:/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa?error=${encodeURIComponent(t("T-3244"))}`,
+      `redirect:${withQuery(`/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa`, { error: t("T-3244") })}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);
   });
@@ -88,7 +89,7 @@ describe("mesa directiva desde el macroevento", () => {
     const destination = await settle(macroeventAction(form));
 
     expect(destination).toBe(
-      `redirect:/admin/macroeventos/inventiva?termId=${current}&area=mesa&editionId=${ids.editionId}&error=${encodeURIComponent(t("T-3244"))}`,
+      `redirect:${withQuery(`/admin/macroeventos/inventiva?termId=${current}&area=mesa&editionId=${ids.editionId}`, { error: t("T-3244") })}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);
   });

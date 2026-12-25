@@ -1,8 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { ContractForm } from "@/app/_ui/ContractForm";
 import { BudgetApprovals } from "@/app/admin/_kit/BudgetApprovals";
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
-import { ContractForm } from "@/app/admin/_kit/ContractForm";
 import {
   type BudgetSummary,
   budgetKindLabel,
@@ -167,12 +167,11 @@ function Budget({
 
 async function Contracts({ committee: { id, slug } }: { committee: InternalCommittee }) {
   const contracts = await listContracts({ committeeId: id });
-  const fields = tList("T-5171");
   const slotLabels = tLabels("T-5172", CONTRACT_FILE_SLOTS);
   return (
     <section aria-labelledby="contratos-comite" className="flex flex-col gap-3">
       <h3 id="contratos-comite" className="text-display-md">
-        {fields[0]}
+        {tList("T-5171")[0]}
       </h3>
       {contracts.map((row) => (
         <details key={row.id} className="rounded-xl border border-borde p-3">
@@ -189,10 +188,9 @@ async function Contracts({ committee: { id, slug } }: { committee: InternalCommi
         uploadPath={`/api/contratos/subidas/${slug}`}
         successPath={areaHref(slug, "finanzas", { guardado: "contrato" })}
         submitAction={submitContractAction.bind(null, slug)}
+        area="operation"
         slots={CONTRACT_FILE_SLOTS.map((slot) => ({ slot, label: slotLabels[slot] }))}
-        fields={fields}
         invalid={t("T-5174")}
-        progress={tList("T-5177")}
       />
     </section>
   );

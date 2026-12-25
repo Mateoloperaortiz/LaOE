@@ -2,7 +2,7 @@ import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { decidesAs, holdsPresidency } from "@/app/_authz/seats";
 import { t, tList } from "@/shared/copy";
 import { isUnder } from "@/shared/lib/internal-path";
-import { adminNavGroups } from "./nav";
+import { type AdminNavGroup, adminNavGroups } from "./nav";
 
 interface OwnLink {
   href: string;
@@ -78,7 +78,7 @@ function dutyLinks(roles: AdminAreaRoles): OwnLink[] {
   return links;
 }
 
-export function operationNavigation(roles: AdminAreaRoles) {
+export function operationNavigation(roles: AdminAreaRoles): AdminNavGroup[] {
   const { isAdmin } = roles.actor;
   const ownLinks = isAdmin ? [] : [...scopeLinks(roles), ...dutyLinks(roles)];
   // Solo viajan al cliente los destinos que el actor puede ver.

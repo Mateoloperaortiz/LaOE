@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { Dashboard } from "./_components/Dashboard";
-import { hasPanorama, Panorama } from "./_components/Panorama";
+import { Dashboard } from "./_ui/Dashboard";
+import { hasPanorama, Panorama } from "./_ui/Panorama";
 
 // Inicio de la Operación (ADR-037, ADR-169): el Panorama con los bloques de los roles del actor y,
 // para ADMIN, su tablero de pendientes.

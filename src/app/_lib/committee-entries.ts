@@ -1,5 +1,6 @@
 import type { rankCommittees } from "@/modules/participation";
 import { t } from "@/shared/copy";
+import { formatScore, formatShare } from "./figures";
 
 /** Valores ya calculados y formateados por el servidor; el cliente solo abre el detalle. */
 export interface CommitteePodiumEntry {
@@ -21,16 +22,18 @@ export interface CommitteePodiumEntry {
   attendanceContribution: string | null;
 }
 
-const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+const DIFFERENCE = new Intl.NumberFormat("es-CO", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
+
+const scoreOrNull = (value: number | null) => (value === null ? null : formatScore(value));
 
 export function committeeEntries(
   ranked: Awaited<ReturnType<typeof rankCommittees>>,
   names: ReadonlyMap<string, string>,
 ): CommitteePodiumEntry[] {
-  const percentage = new Intl.NumberFormat("es-CO", { ...TWO_DECIMALS, style: "percent" });
-  const difference = new Intl.NumberFormat("es-CO", { ...TWO_DECIMALS, signDisplay: "exceptZero" });
-  const decimal = new Intl.NumberFormat("es-CO", TWO_DECIMALS);
-  const decimalOrNull = (value: number | null) => (value === null ? null : decimal.format(value));
   return ranked.slice(0, 10).map(({ rank, total, row }) => {
     // La precisión visible coincide con la usada por el dominio para asignar los puestos.
     const raw = Math.round(row.rawScore * 10_000);
@@ -42,26 +45,24 @@ export function committeeEntries(
       name: row.name ?? names.get(row.committeeId) ?? "",
       rankingMetric: row.rankingMetric,
       score:
-        row.rankingMetric === "COMBINED"
-          ? decimal.format(total / 100)
-          : percentage.format(total / 10_000),
-      rawScore: percentage.format(raw / 10_000),
-      attendanceScore: percentage.format(attendance / 10_000),
-      adjustment: t("T-2609", { n: difference.format((attendance - raw) / 100) }),
+        row.rankingMetric === "COMBINED" ? formatScore(total / 100) : formatShare(total / 10_000),
+      rawScore: formatShare(raw / 10_000),
+      attendanceScore: formatShare(attendance / 10_000),
+      adjustment: t("T-2609", { n: DIFFERENCE.format((attendance - raw) / 100) }),
       occasions: row.occasions,
-      ghAverage: decimalOrNull(row.ghAverage),
-      ghTotal: decimalOrNull(row.ghTotal),
+      ghAverage: scoreOrNull(row.ghAverage),
+      ghTotal: scoreOrNull(row.ghTotal),
       activeMembers: row.activeMembers,
-      ghNormalized: decimalOrNull(ghNormalized && ghNormalized * 100),
-      attendanceNormalized: decimalOrNull(attendanceNormalized && attendanceNormalized * 100),
+      ghNormalized: scoreOrNull(ghNormalized && ghNormalized * 100),
+      attendanceNormalized: scoreOrNull(attendanceNormalized && attendanceNormalized * 100),
       ghContribution:
         ghNormalized === null || policy === null
           ? null
-          : decimal.format(ghNormalized * policy.ghWeight * 100),
+          : formatScore(ghNormalized * policy.ghWeight * 100),
       attendanceContribution:
         attendanceNormalized === null || policy === null
           ? null
-          : decimal.format(attendanceNormalized * policy.attendanceWeight * 100),
+          : formatScore(attendanceNormalized * policy.attendanceWeight * 100),
     };
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { operationCommand, SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
+import { operationCommand, SPACE_KEYS } from "@/app/admin/_ui/operation-keys";
 import {
   addRecent,
   labelFromTitle,
@@ -10,7 +10,7 @@ import {
   pinnableHref,
   resolvePageLabel,
   toggleFavorite,
-} from "@/shared/admin-kit/pinned-pages";
+} from "@/app/admin/_ui/pinned-pages";
 import { buildHref, visibleColumnKeys } from "@/shared/admin-kit/table-view";
 import {
   type FieldDefinition,

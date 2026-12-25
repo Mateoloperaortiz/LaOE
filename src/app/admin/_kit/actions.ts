@@ -4,9 +4,10 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, reject, rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { formChecked, formRaw } from "@/app/_lib/form";
+import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor, safeNextPath } from "@/modules/identity";
 import { deleteSavedViewAs, savedViewQuery, saveViewAs } from "@/modules/system";
 import {
@@ -19,11 +20,11 @@ import {
   withLockedFormValues,
 } from "@/shared/admin-kit";
 import type { InlineState } from "@/shared/admin-kit/InlineEditCell";
+import { resolveFields } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { BATCH_LIMIT } from "./list-view";
 import { getResource } from "./registry";
-import { resourceFields } from "./resource-fields";
 
 // Acciones genéricas del admin kit: validan con Zod, exigen ADMIN (y step-up si el recurso lo pide) y
 // llaman a los comandos del módulo, con la IP del request en el actor para la auditoría (ADR-116).
@@ -34,13 +35,6 @@ async function requireResourceActor(resource: AnyResource, returnTo: string) {
   if (resource.stepUp) requireStepUp(actor, returnTo);
   return actor;
 }
-
-/** `returnTo` con un parámetro más al final. */
-function withParam(returnTo: string, param: string): string {
-  return `${returnTo}${returnTo.includes("?") ? "&" : "?"}${param}`;
-}
-
-const errorParam = (message: string) => `error=${encodeURIComponent(message)}`;
 
 /** El primer mensaje de cada campo. */
 function fieldErrors(issues: z.core.$ZodIssue[]): Record<string, string> {
@@ -69,7 +63,7 @@ export async function saveResourceAction(
     redirect("/admin");
   }
   const actor = await requireResourceActor(resource, returnTo);
-  const fields = await resourceFields(resource);
+  const fields = await resolveFields(resource);
   let submitted = formData;
   if (id) {
     const existing = await resource.get(id);
@@ -118,7 +112,7 @@ export async function saveResourceAction(
     throw error;
   }
   revalidateReturn(returnTo);
-  redirect(withParam(returnTo, "guardado=1"));
+  redirect(withQuery(returnTo, { guardado: "1" }));
 }
 
 export async function rowActionAction(formData: FormData): Promise<void> {
@@ -137,7 +131,7 @@ export async function rowActionAction(formData: FormData): Promise<void> {
   } catch (error) {
     if (error instanceof DomainError) {
       revalidateReturn(returnTo);
-      redirect(withParam(returnTo, errorParam(error.message)));
+      reject(returnTo, error.message);
     }
     throw error;
   }
@@ -162,16 +156,15 @@ export async function inlineEditAction(
     redirect("/admin");
   }
   const actor = await requireResourceActor(resource, returnTo);
-  const at = Date.now();
-  const fields = await resourceFields(resource);
+  const fields = await resolveFields(resource);
   const field = fields.find((item) => item.name === fieldName);
   const declared = Object.values(resource.inlineEdit ?? {}).includes(fieldName);
   if (!field || !declared || !isInlineField(field)) {
-    return { ok: false, message: t("T-4904"), at };
+    return { ok: false, message: t("T-4904") };
   }
   const existing = await resource.get(id);
   if (!existing) {
-    return { ok: false, message: t("T-032"), at };
+    return { ok: false, message: t("T-032") };
   }
   const submitted = storedFormData(fields, resource.toFormValues(existing));
   submitted.set(field.name, formRaw(formData, "value"));
@@ -180,15 +173,15 @@ export async function inlineEditAction(
     const issue =
       parsed.error.issues.find((item) => String(item.path[0] ?? "") === field.name) ??
       parsed.error.issues[0];
-    return { ok: false, message: issue?.message ?? t("T-260"), at };
+    return { ok: false, message: issue?.message ?? t("T-260") };
   }
   try {
     await resource.update(await actorContext(actor), id, parsed.data);
   } catch (error) {
-    return { ok: false, message: rejectionMessage(error), at };
+    return { ok: false, message: rejectionMessage(error) };
   }
   revalidateReturn(returnTo);
-  return { ok: true, message: null, at };
+  return { ok: true, message: null };
 }
 
 /** Las rutas de tabla que se guardan como vista: las del admin. */
@@ -207,24 +200,18 @@ export async function saveViewAction(formData: FormData): Promise<void> {
   const shared = formChecked(formData, "shared");
   const back = query ? `${basePath}?${query}` : basePath;
   const actor = await requireAdminActor(back);
-  try {
-    await saveViewAs(await actorContext(actor), { basePath, name, query, shared });
-  } catch (error) {
-    redirect(withParam(back, errorParam(rejectionMessage(error))));
-  }
+  await attempt(back, async () =>
+    saveViewAs(await actorContext(actor), { basePath, name, query, shared }),
+  );
   revalidateReturn(basePath);
-  redirect(withParam(back, "vista=guardada"));
+  redirect(withQuery(back, { vista: "guardada" }));
 }
 
 export async function deleteViewAction(formData: FormData): Promise<void> {
   const id = z.string().min(1).parse(formData.get("__id"));
   const returnTo = safeNextPath(formData.get("__returnTo"), "/admin");
   const actor = await requireAdminActor(returnTo);
-  try {
-    await deleteSavedViewAs(await actorContext(actor), id);
-  } catch (error) {
-    redirect(withParam(returnTo, errorParam(rejectionMessage(error))));
-  }
+  await attempt(returnTo, async () => deleteSavedViewAs(await actorContext(actor), id));
   revalidateReturn(returnTo);
   redirect(returnTo);
 }
@@ -264,5 +251,5 @@ export async function batchRowAction(formData: FormData): Promise<void> {
     }
   }
   revalidateReturn(returnTo);
-  redirect(withParam(returnTo, `lote_hechas=${done}&lote_fallidas=${failed}`));
+  redirect(withQuery(returnTo, { lote_hechas: String(done), lote_fallidas: String(failed) }));
 }

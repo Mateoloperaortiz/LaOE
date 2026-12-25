@@ -1,9 +1,4 @@
-import {
-  type AnyResource,
-  buildHref,
-  ResourceSubmitButton,
-  ResourceTable,
-} from "@/shared/admin-kit";
+import { type AnyResource, buildHref, ResourceTable } from "@/shared/admin-kit";
 import { InlineEditCell } from "@/shared/admin-kit/InlineEditCell";
 import type { FieldDefinition } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
@@ -11,6 +6,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { BatchBar } from "@/shared/ui/BatchBar";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { ListShortcuts } from "@/shared/ui/ListShortcuts";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { inlineEditAction, rowActionAction } from "./actions";
 import { batchActionsOf, batchFormId, type ListView, rowName } from "./list-view";
 
@@ -75,7 +71,9 @@ export function ResourceRows({
                 __returnTo: href,
               }}
             />
-            <ResourceSubmitButton label={action.label} />
+            <SubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm disabled:cursor-wait disabled:opacity-60">
+              {action.label}
+            </SubmitButton>
           </ActionForm>
         )}
         inlineCell={(row, column, display) => {

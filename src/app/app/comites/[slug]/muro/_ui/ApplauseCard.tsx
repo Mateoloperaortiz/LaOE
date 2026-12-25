@@ -1,8 +1,8 @@
 import type { listCommitteeApplause } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { deleteApplauseAction } from "../actions";
 
 export function ApplauseCard({
@@ -27,9 +27,9 @@ export function ApplauseCard({
         <ActionForm action={deleteApplauseAction}>
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="id" value={applause.id} />
-          <AdminSubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
+          <SubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
             {tList("T-4972")[7]}
-          </AdminSubmitButton>
+          </SubmitButton>
         </ActionForm>
       ) : null}
     </li>

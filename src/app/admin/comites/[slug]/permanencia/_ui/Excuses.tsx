@@ -1,7 +1,7 @@
 import type { RequestView } from "@/modules/crm";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { inputClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { RecordButton, RecordForm } from "../../../../_kit/RecordForm";
 import { Section } from "../../../../_kit/Section";
 import { decideExcuseAction } from "../actions";
@@ -56,7 +56,7 @@ function Excuse({ slug, excuse }: { slug: string; excuse: RequestView }) {
             {t("T-1002")}
             <input id={reasonId} name="reason" type="text" className={inputClass} />
           </label>
-          <AdminSubmitButton className="boton-secundario">{reject}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{reject}</SubmitButton>
         </RecordForm>
       </div>
     </li>

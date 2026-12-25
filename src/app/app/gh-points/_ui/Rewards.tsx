@@ -1,8 +1,8 @@
 import type { listThresholdRewardsFor } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { claimRewardAction } from "../actions";
 
 type Reward = Awaited<ReturnType<typeof listThresholdRewardsFor>>[number];
@@ -26,7 +26,7 @@ function RewardStatus({ reward, total }: { reward: Reward; total: number }) {
   return (
     <ActionForm action={claimRewardAction}>
       <input type="hidden" name="rewardId" value={reward.id} />
-      <AdminSubmitButton className="boton-primario self-start">{claim}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{claim}</SubmitButton>
     </ActionForm>
   );
 }

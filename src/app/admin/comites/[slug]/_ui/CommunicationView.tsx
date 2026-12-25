@@ -1,13 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
-import { CreativeForm } from "@/app/admin/_kit/CreativeForm";
+import { CreativeForm } from "@/app/_ui/CreativeForm";
 import type { CreativeApprovalView } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";
 import { REVIEW_FILE_MAX_BYTES } from "@/shared/adapters/review-file";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -16,6 +15,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import {
   createCommitteeAnnouncementAction,
   publishCreativeAction,
@@ -55,11 +55,7 @@ export function CommunicationView({
     <div className="flex flex-col gap-8">
       {canManageBoard ? <Pieces slug={slug} pieces={pieces} /> : null}
       {panel === "pieza" ? (
-        <ResourcePanel
-          title={tList("T-5178")[5]}
-          closeHref={areaHref(slug, "comunicacion")}
-          closeLabel={t("T-291")}
-        >
+        <ResourcePanel title={tList("T-5178")[5]} closeHref={areaHref(slug, "comunicacion")}>
           <CreativeForm
             directors={directors}
             id={createId()}
@@ -103,9 +99,9 @@ function Pieces({ slug, pieces }: { slug: string; pieces: CreativeApprovalView[]
               {piece.status === "APPROVED" && !piece.publishedAt && (
                 <ActionForm action={publishCreativeAction}>
                   <HiddenFields values={{ slug, pieceId: piece.id }} />
-                  <AdminSubmitButton className="boton-secundario">
+                  <SubmitButton className="boton-secundario">
                     {piece.channel === null ? publish : record}
-                  </AdminSubmitButton>
+                  </SubmitButton>
                 </ActionForm>
               )}
             </li>
@@ -172,7 +168,7 @@ function Profile({ committee, error }: { committee: InternalCommittee; error: st
           />
         </LabeledField>
         <div>
-          <AdminSubmitButton className="boton-primario">{t("T-253")}</AdminSubmitButton>
+          <SubmitButton className="boton-primario">{t("T-253")}</SubmitButton>
         </div>
       </ActionForm>
     </AreaSection>

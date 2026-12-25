@@ -20,7 +20,7 @@ import { truncateAll } from "./db";
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 vi.mock("@/modules/identity/current", () => import("../helpers/current-actor"));
 
-const initial: InlineState = { ok: false, message: null, at: 0 };
+const initial: InlineState = { ok: false, message: null };
 
 function cell(resource: string, id: string, field: string, value: string): FormData {
   return kitForm(resource, { __id: id, __field: field, value });

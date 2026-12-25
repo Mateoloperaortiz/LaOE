@@ -3,13 +3,13 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import type { Computation } from "@/modules/permanence";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 // Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
 // todos los textos por props para no cargar el diccionario en el cliente.
@@ -477,7 +477,7 @@ export function RuleForm({
         ) : null}
 
         <div className="flex items-center gap-3">
-          <AdminSubmitButton className="boton-calido">{labels.save}</AdminSubmitButton>
+          <SubmitButton className="boton-calido">{labels.save}</SubmitButton>
           <Link href={cancelHref} className="boton-secundario">
             {labels.cancel}
           </Link>

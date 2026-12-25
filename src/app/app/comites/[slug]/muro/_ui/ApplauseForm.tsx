@@ -1,7 +1,7 @@
 import { APPLAUSE_MAX } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { applaudAction } from "../actions";
 
 export function ApplauseForm({
@@ -49,7 +49,7 @@ export function ApplauseForm({
           className="rounded-xl border border-borde bg-fondo px-3 py-2"
         />
       </div>
-      <AdminSubmitButton className="boton-primario self-start">{applaud}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{applaud}</SubmitButton>
     </ActionForm>
   );
 }

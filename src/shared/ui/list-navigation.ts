@@ -9,11 +9,6 @@ export function selectionState(checked: number, total: number): SelectionState {
   return checked >= total ? "all" : "some";
 }
 
-/** El texto de la cuenta, con `{n}` en la forma que toque: «1 seleccionada», «3 seleccionadas». */
-export function formatCount(count: number, label: { one: string; other: string }): string {
-  return (count === 1 ? label.one : label.other).replaceAll("{n}", String(count));
-}
-
 type ListCommand = "next" | "previous" | "toggle";
 
 const TEXT_INPUTS = new Set([

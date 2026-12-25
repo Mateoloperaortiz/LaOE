@@ -4,11 +4,11 @@ import { getPeopleByIds, listCommitteesByIds, listTermRoster } from "@/modules/p
 import { previewPermanenceBonus } from "@/modules/permanence";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { grantBonusAction } from "./actions";
 import { BonusForm } from "./BonusForm";
 
@@ -48,7 +48,7 @@ async function PersonPicker({ termId, filter }: { termId: string; filter: string
           ))}
         </select>
       </AdminField>
-      <AdminSubmitButton className="boton-secundario self-start">{t("T-4862")}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{t("T-4862")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -65,7 +65,7 @@ export async function BonusPanel({
   const back = withQuery(path, { termId, filtro: filter });
   if (!personId) {
     return (
-      <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+      <ResourcePanel title={t("T-4860")} closeHref={back}>
         <PersonPicker termId={termId} filter={filter} />
       </ResourcePanel>
     );
@@ -88,7 +88,7 @@ export async function BonusPanel({
   }));
 
   return (
-    <ResourcePanel title={t("T-4860")} closeHref={back} closeLabel={t("T-291")}>
+    <ResourcePanel title={t("T-4860")} closeHref={back}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {preview && person ? (
           <p className="min-w-0 break-words font-semibold">{personLabel(person)}</p>

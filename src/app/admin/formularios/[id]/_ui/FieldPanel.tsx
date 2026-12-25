@@ -3,10 +3,10 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import { FIELD_TYPES, type FormField } from "@/modules/forms";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveFieldAction } from "../actions";
 
 /** Panel para agregar un campo o, si recibe uno, editarlo. */
@@ -79,7 +79,7 @@ export function FieldPanel({
           defaultValue={(field?.options ?? []).join("\n")}
         />
         <div className="flex gap-3">
-          <AdminSubmitButton className="boton-calido">{t("T-253")}</AdminSubmitButton>
+          <SubmitButton className="boton-calido">{t("T-253")}</SubmitButton>
           <Link href={closeHref} className="boton-secundario">
             {t("T-254")}
           </Link>

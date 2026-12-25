@@ -7,13 +7,13 @@ import {
 } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { RoleCheckboxes } from "../../../_kit/role-checkboxes";
 import { addMemberAction, requestRemovalAction, setRolesAction } from "../actions";
 import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
@@ -94,7 +94,7 @@ export async function AddPanel({
     requireConfig("committees.max"),
   ]);
   return (
-    <ResourcePanel title={t("T-2147")} closeHref={areaHref(slug, area)} closeLabel={t("T-291")}>
+    <ResourcePanel title={t("T-2147")} closeHref={areaHref(slug, area)}>
       <div className="flex flex-col gap-4">
         <ActionForm
           key={q}
@@ -163,7 +163,7 @@ function AddForm({
         <RoleCheckboxes idPrefix={`agregar-${candidate.id}`} roles={roles} held={[]} />
       ) : null}
       <div>
-        <AdminSubmitButton className="boton-primario">{t("T-2147")}</AdminSubmitButton>
+        <SubmitButton className="boton-primario">{t("T-2147")}</SubmitButton>
       </div>
     </ActionForm>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { useErrorFocus } from "@/shared/ui/use-error-focus";
 import { withdrawRequestAction } from "../actions";
 import { useRequestAction } from "../use-request-action";
 
@@ -13,17 +13,15 @@ export function WithdrawRequest({
   requestId: string;
   successHref: string;
 }) {
-  const alertRef = useRef<HTMLParagraphElement>(null);
   const { state, action, pending, blocked, onSubmit } = useRequestAction(
     withdrawRequestAction,
     successHref,
     t("T-1595"),
   );
-  useEffect(() => {
-    if (state.error) alertRef.current?.focus();
-  }, [state]);
+  const form = useErrorFocus(state.error ? state : null);
   return (
     <ActionForm
+      ref={form}
       action={action}
       aria-busy={pending}
       onSubmit={onSubmit}
@@ -39,7 +37,7 @@ export function WithdrawRequest({
       </button>
       <output className="sr-only">{pending ? t("T-1594") : ""}</output>
       {state.error ? (
-        <p ref={alertRef} role="alert" tabIndex={-1}>
+        <p role="alert" tabIndex={-1}>
           {state.error}
         </p>
       ) : null}

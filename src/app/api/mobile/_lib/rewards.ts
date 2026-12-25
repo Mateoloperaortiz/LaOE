@@ -6,7 +6,7 @@ import {
   familyProgress,
   pointLevelLabel,
 } from "@/app/_lib/point-labels";
-import { BOARDS, HREFS } from "@/app/_lib/point-routes";
+import { POINT_BOARDS, POINT_PATHS } from "@/app/_lib/point-routes";
 import { loadPoints } from "@/app/_reads/points";
 import type { Actor } from "@/modules/identity";
 import {
@@ -236,7 +236,7 @@ export async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen
       ],
     };
   const { terms, term, cutoffs, nextChallenge } = loaded;
-  const boards = tLabels("T-083", BOARDS);
+  const boards = tLabels("T-083", POINT_BOARDS);
   return {
     title: t("T-080"),
     eyebrow: term.code,
@@ -279,7 +279,9 @@ export async function pointsScreen(actor: Actor, url: URL): Promise<MobileScreen
       {
         id: "boards",
         title: t("T-539"),
-        rows: BOARDS.map((key) => link(`${base}?semestre=${term.id}&tablero=${key}`, boards[key])),
+        rows: POINT_BOARDS.map((key) =>
+          link(`${base}?semestre=${term.id}&tablero=${key}`, boards[key]),
+        ),
       },
       {
         id: "ranking",
@@ -376,8 +378,8 @@ export function withPointTabs(read: (actor: Actor, url: URL) => Promise<MobileSc
     if (!enabled) return pointsScreen(actor, url);
     const screen = await read(actor, url);
     if (!screen) return null;
-    const names = tLabels("T-2402", HREFS);
-    const links = HREFS.map((path) => ({ id: path, title: names[path], href: path }));
+    const names = tLabels("T-2402", POINT_PATHS);
+    const links = POINT_PATHS.map((path) => ({ id: path, title: names[path], href: path }));
     return { ...screen, links };
   };
 }

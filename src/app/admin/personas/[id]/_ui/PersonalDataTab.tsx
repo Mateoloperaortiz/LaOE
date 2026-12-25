@@ -3,11 +3,11 @@ import { consentText, formatBirthDate, type Person360 } from "@/modules/people";
 import { getConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { AdminBlock, AdminFact } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { addBusinessDays, formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { consentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
 import { type Person, personHref } from "./person";
@@ -98,12 +98,12 @@ function Consent({
             action={consentAction}
             hidden={{ personId: person.id, purpose, intent: live ? "revoke" : "grant" }}
           >
-            <AdminSubmitButton
+            <SubmitButton
               className="boton-secundario min-h-8 px-3 py-1 text-xs"
               disabled={!live && !policyReady}
             >
               {live ? revoke : grant}
-            </AdminSubmitButton>
+            </SubmitButton>
           </RecordForm>
         )}
       </div>

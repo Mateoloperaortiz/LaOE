@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { InventoryReservationView } from "@/modules/inventory";
 import type { ReturnDraft } from "@/shared/lib/return-lines";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 
 export type Reservation = Pick<InventoryReservationView, "id" | "collectorId" | "lines"> & {
   status: "CONFIRMED" | "OUT";
@@ -38,19 +39,9 @@ const emptyDraft = (): Draft => ({
 
 function readDraft(key: string): Draft | null {
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Draft) : null;
+    return JSON.parse(readStored(key) ?? "null") as Draft | null;
   } catch {
     return null;
-  }
-}
-
-function storeDraft(key: string, draft: Draft | null) {
-  try {
-    if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Sin almacenamiento la consola sigue funcionando; solo no sobrevive a una recarga.
   }
 }
 
@@ -70,12 +61,12 @@ export function useDraft(key: string) {
   const update: UpdateDraft = (change) =>
     setDraft((current) => {
       const next = change(current);
-      storeDraft(key, next);
+      writeStored(key, JSON.stringify(next));
       return next;
     });
 
   function clear() {
-    storeDraft(key, null);
+    writeStored(key, null);
     setDraft(emptyDraft());
     setRestored(false);
   }

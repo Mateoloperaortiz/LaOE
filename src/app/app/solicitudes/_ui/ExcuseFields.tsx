@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CauseOption, OccasionOption } from "@/app/_lib/request-types";
 import { t, tList } from "@/shared/copy/client";
+import type { CauseOption, OccasionOption } from "../request-types";
 import { describedControl, FieldError, inputClass, LabeledField } from "./fields";
 
 export function ExcuseFields({

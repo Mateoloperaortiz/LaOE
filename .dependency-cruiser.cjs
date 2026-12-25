@@ -27,7 +27,7 @@ const MODULE_DEPS = {
   finance: ["events", "identity", "people", "permanence", "terms"],
   forms: ["events", "people", "system"],
   identity: ["comms", "people"],
-  inventory: ["finance", "people", "permanence", "system", "terms"],
+  inventory: ["finance", "people", "permanence", "terms"],
   participation: ["events", "forms", "people", "system", "terms"],
   people: ["content", "events", "system", "terms"],
   permanence: ["events", "participation", "people", "system", "terms"],

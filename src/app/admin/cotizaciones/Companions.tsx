@@ -2,8 +2,8 @@ import { withQuery } from "@/app/_lib/search";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CompanionAssignments } from "@/modules/finance";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { QUOTES_PATH } from "./access";
 import { assignCompanionAction } from "./actions";
 
@@ -38,9 +38,9 @@ export function Companions({ assignments }: { assignments: CompanionAssignments 
                 </option>
               ))}
             </select>
-            <AdminSubmitButton className="boton-secundario" aria-label={`${save} · ${c.name}`}>
+            <SubmitButton className="boton-secundario" aria-label={`${save} · ${c.name}`}>
               {save}
-            </AdminSubmitButton>
+            </SubmitButton>
           </RecordForm>
         ))}
       </div>

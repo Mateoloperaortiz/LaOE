@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { writeStored } from "@/shared/ui/browser-storage";
 import { MoonIcon } from "@/shared/ui/icons/MoonIcon";
 import { SunIcon } from "@/shared/ui/icons/SunIcon";
 import { THEME_STORAGE_KEY } from "./theme";
@@ -53,11 +54,7 @@ export function ThemeToggle({ labels }: Props) {
   function toggle() {
     const next: Theme = currentTheme() === "dark" ? "light" : "dark";
     applyTheme(next);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // Sin almacenamiento: el tema dura mientras la página esté abierta.
-    }
+    writeStored(THEME_STORAGE_KEY, next);
     setTheme(next);
   }
 

@@ -1,5 +1,5 @@
 import { type RequestMenuOption, requestMenu } from "@/app/_lib/request-menu";
-import { requestOptions } from "@/app/_reads/request-options";
+import { type RequestOptions, requestOptions } from "@/app/_reads/request-options";
 import { createRequestAction, withdrawRequestAction } from "@/app/app/solicitudes/actions";
 import type { RequestKind } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
@@ -23,9 +23,8 @@ import {
 } from "./model";
 
 const base = "/app/solicitudes";
-type Options = Awaited<ReturnType<typeof requestOptions>>;
 
-function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
+function fieldsFor(kind: RequestKind, options: RequestOptions): MobileField[] {
   const reason: MobileField = {
     name: "reason",
     label: t("T-880"),
@@ -81,7 +80,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
 function newRequestRows(
   option: RequestMenuOption | undefined,
   occasionId: string | null,
-  options: Options,
+  options: RequestOptions,
 ): MobileRow[] {
   if (!options.isActive) return [textRow("status", t("T-892"))];
   if (!option)
@@ -111,7 +110,7 @@ function newRequestRows(
   ];
 }
 
-function requestRow(row: Options["requests"][number]): MobileRow {
+function requestRow(row: RequestOptions["requests"][number]): MobileRow {
   const { kindLabel, status } = row;
   return {
     id: row.id,

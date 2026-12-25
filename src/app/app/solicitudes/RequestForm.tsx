@@ -1,37 +1,18 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
-import type {
-  CauseOption,
-  CommitteeOption,
-  OccasionOption,
-  RequestActionState,
-} from "@/app/_lib/request-types";
 import type { RequestKind } from "@/modules/crm";
 import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { useErrorFocus } from "@/shared/ui/use-error-focus";
 import { ExcuseFields } from "./_ui/ExcuseFields";
 import { TextField } from "./_ui/fields";
 import { ResignationFields } from "./_ui/ResignationFields";
 import { TransferFields } from "./_ui/TransferFields";
 import { createRequestAction } from "./actions";
+import type { CauseOption, CommitteeOption, OccasionOption } from "./request-types";
 import { useRequestAction } from "./use-request-action";
-
-/** Al volver con error, el foco va al primer campo inválido a la vista o, si no hay, al aviso. */
-function useErrorFocus(state: RequestActionState) {
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.error) {
-      const invalid = Array.from(
-        formRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ??
-          [],
-      ).find((element) => element.getClientRects().length > 0);
-      (invalid ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
-    }
-  }, [state]);
-  return formRef;
-}
 
 export function RequestForm({
   kind,
@@ -63,7 +44,7 @@ export function RequestForm({
     successHref,
     t("T-1588"),
   );
-  const formRef = useErrorFocus(state);
+  const formRef = useErrorFocus(state.error ? state : null);
   const errors = state.fieldErrors ?? {};
   const waiting = pendingNotice !== null;
 

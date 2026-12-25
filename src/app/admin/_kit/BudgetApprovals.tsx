@@ -5,9 +5,9 @@ import {
   proposalTitle,
 } from "@/modules/finance";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { TextField } from "./fields";
 import { RecordButton, RecordForm } from "./RecordForm";
 
@@ -31,7 +31,7 @@ function CancelForm({ row, slug, budgetId, action, label }: FormProps & { label:
         minLength={2}
         maxLength={500}
       />
-      <AdminSubmitButton className="boton-secundario self-start">{label}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{label}</SubmitButton>
     </RecordForm>
   );
 }
@@ -50,7 +50,7 @@ function PaymentForm({ row, slug, budgetId, action }: FormProps) {
         max={todayKey()}
         defaultValue={todayKey()}
       />
-      <AdminSubmitButton className="boton-secundario self-start">{register}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario self-start">{register}</SubmitButton>
     </RecordForm>
   );
 }

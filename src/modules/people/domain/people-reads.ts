@@ -157,7 +157,7 @@ interface MemberRef {
 }
 
 /** Búsqueda por nombre sin correo, para el anfitrión y la alta manual (los líderes no ven correos). */
-export async function searchMembersByName(q: string, limit = 8): Promise<MemberRef[]> {
+export async function searchMembersByName(q: string): Promise<MemberRef[]> {
   const rows = await getDb()
     .select({
       id: person.id,
@@ -169,7 +169,7 @@ export async function searchMembersByName(q: string, limit = 8): Promise<MemberR
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(resembles(person.fullName, q))
     .orderBy(sql`similarity(${person.fullName}, ${q}) desc`)
-    .limit(limit);
+    .limit(8);
   return rows.map(named);
 }
 

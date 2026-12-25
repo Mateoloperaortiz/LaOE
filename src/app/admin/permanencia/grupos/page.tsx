@@ -4,9 +4,9 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { workGroupsResource } from "@/modules/permanence/admin";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
 
@@ -32,9 +32,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
             className="flex items-center gap-2"
             hidden={{ termId: term.id }}
           >
-            <AdminSubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
+            <SubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
               {tList("T-746")[1]} · {term.code}
-            </AdminSubmitButton>
+            </SubmitButton>
           </RecordForm>
         </section>
       ) : null}

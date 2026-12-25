@@ -16,7 +16,7 @@ import {
   person,
 } from "../schema";
 import { OPERATING_STATUSES } from "./access-pure";
-import { COMMITTEE_CAPABILITIES, type CommitteeCapability } from "./capabilities";
+import { COMMITTEE_CAPABILITIES } from "./capabilities";
 import { isLiveDirection } from "./committee-capabilities";
 import {
   checkRolesChange,
@@ -100,12 +100,11 @@ async function capabilitiesOn(
   return new Set(rows.flatMap((row) => row.capabilities));
 }
 
-/** Resuelve las capacidades del actor sobre el comité y exige la pedida (T-2162). */
-async function requireDirection(
+/** Resuelve las capacidades del actor sobre el comité y exige la del roster (T-2162). */
+async function requireRosterDirection(
   ctx: CommandContext,
   scope: RosterScope,
   actor: RosterActorContext,
-  capability: CommitteeCapability,
 ): Promise<DirectionActor> {
   const { name } = await requireRow(
     ctx.tx
@@ -114,7 +113,7 @@ async function requireDirection(
       .where(eq(committee.id, scope.committeeId)),
   );
   const capabilities = await capabilitiesOn(ctx, scope, actor);
-  if (!capabilities.has(capability)) {
+  if (!capabilities.has("ROSTER")) {
     throw new DomainError(t("T-2162", { comité: name }));
   }
   return { isAdmin: actor.isAdmin, capabilities };
@@ -213,7 +212,7 @@ export async function addCommitteeMember(
   input: RosterChangeInput,
   now = new Date(),
 ): Promise<{ membershipId: string; revived: boolean }> {
-  const direction = await requireDirection(ctx, scope, actor, "ROSTER");
+  const direction = await requireRosterDirection(ctx, scope, actor);
   // El estado y el cupo se leen con el candado tomado: una baja que llega a la vez no deja una
   // pertenencia viva, y dos «Agregar» de la misma persona cuentan su cupo uno después del otro.
   await lockCommitteeChanges(ctx.tx, input.personId);
@@ -280,7 +279,7 @@ export async function setMemberRoles(
   input: RosterChangeInput,
   now = new Date(),
 ): Promise<{ changed: boolean }> {
-  const direction = await requireDirection(ctx, scope, actor, "ROSTER");
+  const direction = await requireRosterDirection(ctx, scope, actor);
   // La aprobación de un cambio de comité copia estos cargos al término siguiente con el mismo candado
   // (ADR-121): una espera a la otra.
   await lockCommitteeChanges(ctx.tx, input.personId);
@@ -307,7 +306,7 @@ export async function requestCommitteeRemoval(
   actor: RosterActorContext,
   input: RemovalRequestInput,
 ): Promise<void> {
-  await requireDirection(ctx, scope, actor, "ROSTER");
+  await requireRosterDirection(ctx, scope, actor);
   const who = await targetPerson(ctx.tx, input.personId);
   if (who.id === ctx.actor.personId && !actor.isAdmin) {
     throw new DomainError(t("T-2163"), "personId");

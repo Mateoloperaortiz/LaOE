@@ -12,12 +12,12 @@ import {
   listMacroeventBoard,
   listMacroeventRoles,
 } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { findEdition, requireEdition } from "../edition";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
@@ -100,9 +100,7 @@ function AddDirectorForm({
       hidden={{ eventId, editionId }}
     >
       <DirectorFields idPrefix="mesa-" roles={roles} members={members} />
-      <AdminSubmitButton className="boton-primario self-start">
-        {tList("T-2270")[2]}
-      </AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{tList("T-2270")[2]}</SubmitButton>
     </RecordForm>
   );
 }

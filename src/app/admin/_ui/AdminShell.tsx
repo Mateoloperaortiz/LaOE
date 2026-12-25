@@ -1,24 +1,26 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
-import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
-import { SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
+import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t, tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { AreaSwitch } from "@/shared/ui/AreaSwitch";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 import { ChevronDownIcon } from "@/shared/ui/icons/ChevronDownIcon";
 import { LayoutSidebarLeftCollapseIcon } from "@/shared/ui/icons/LayoutSidebarLeftCollapseIcon";
 import { LayoutSidebarLeftExpandIcon } from "@/shared/ui/icons/LayoutSidebarLeftExpandIcon";
 import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 import { UserCircleIcon } from "@/shared/ui/icons/UserCircleIcon";
+import { useMediaQuery } from "@/shared/ui/use-media-query";
 import type { CreateItem } from "../_kit/create-items";
+import type { AdminNavGroup } from "../_kit/nav";
 import { CreateMenu } from "./CreateMenu";
 import { Navigation } from "./Navigation";
 import { OperationShortcuts, type ShortcutSpace } from "./OperationShortcuts";
+import { SPACE_KEYS } from "./operation-keys";
 import { FavoriteToggle, RecentTracker } from "./PinnedPages";
-import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El marco de la Operación (ADR-159, con los patrones de escritorio de ADR-167). Desde 1280 px la barra
 // lateral se recoge a pedido, y así queda en ese navegador; entre 1024 y 1279 px es un riel de iconos;
@@ -26,29 +28,6 @@ import { useDismissibleMenu } from "./use-dismissible-menu";
 
 const COLLAPSED_KEY = "oe.operacion.barra";
 const MID_WIDTH = "(min-width: 64rem) and (max-width: 79.999rem)";
-
-function subscribeMidWidth(onChange: () => void): () => void {
-  const query = window.matchMedia(MID_WIDTH);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function readCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === "recogida";
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(collapsed: boolean) {
-  try {
-    if (collapsed) window.localStorage.setItem(COLLAPSED_KEY, "recogida");
-    else window.localStorage.removeItem(COLLAPSED_KEY);
-  } catch {
-    // Sin almacenamiento, la barra solo vuelve a abrirse al recargar.
-  }
-}
 
 function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const [collapse, expand] = tList("T-5042");
@@ -72,13 +51,12 @@ function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 
 function AccountMenu({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const menu = useRef<HTMLDetailsElement>(null);
-  useDismissibleMenu(menu, { escapeNeedsFocus: true });
+  const menuRef = useDismissibleMenu({ escapeNeedsFocus: true });
   useEffect(() => {
-    if (pathname) menu.current?.removeAttribute("open");
-  }, [pathname]);
+    if (pathname) menuRef.current?.removeAttribute("open");
+  }, [pathname, menuRef]);
   return (
-    <details className="admin-account" ref={menu}>
+    <details className="admin-account" ref={menuRef}>
       <summary>
         <UserCircleIcon size={18} className="admin-account-icon" />
         <span className="admin-account-label">{t("T-1403")}</span>
@@ -97,9 +75,7 @@ function shortcutSpaces(groups: AdminNavGroup[], showHome: boolean): ShortcutSpa
     { key: SPACE_KEYS.calendar, href: "/admin/calendario", label: tList("T-4918")[0] },
     ...groups.flatMap((group) => {
       const first = group.items[0];
-      return group.icon && first
-        ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }]
-        : [];
+      return first ? [{ key: SPACE_KEYS[group.icon], href: first.href, label: group.label }] : [];
     }),
   ];
 }
@@ -130,15 +106,11 @@ export function AdminShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerSpace, setDrawerSpace] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const midWidth = useSyncExternalStore(
-    subscribeMidWidth,
-    () => window.matchMedia(MID_WIDTH).matches,
-    () => false,
-  );
+  const midWidth = useMediaQuery(MID_WIDTH, false);
   const rail = collapsed || midWidth;
 
   useEffect(() => {
-    setCollapsed(readCollapsed());
+    setCollapsed(readStored(COLLAPSED_KEY) === "recogida");
   }, []);
   function openDrawer(space: string | null) {
     setDrawerSpace(space);
@@ -172,7 +144,7 @@ export function AdminShell({
             <CollapseButton
               collapsed={collapsed}
               onToggle={() => {
-                writeCollapsed(!collapsed);
+                writeStored(COLLAPSED_KEY, collapsed ? null : "recogida");
                 setCollapsed(!collapsed);
               }}
             />

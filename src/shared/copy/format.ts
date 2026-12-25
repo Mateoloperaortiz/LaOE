@@ -1,4 +1,4 @@
-// Las dos reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor), el
+// Las reglas de formato del inventario de textos. Las comparten el catálogo completo (servidor), el
 // subconjunto de cliente (ADR-081) y el de la app móvil, así que aquí no entra ninguno de los tres.
 
 export type CopyValues = Record<string, string | number>;
@@ -9,6 +9,11 @@ export function fillCopy(text: string, values: CopyValues): string {
     const value = values[key.trim()];
     return value === undefined ? match : String(value);
   });
+}
+
+/** El texto de una cuenta, con `{n}` en la forma que toque: «1 seleccionada», «3 seleccionadas». */
+export function formatCount(count: number, label: { one: string; other: string }): string {
+  return fillCopy(count === 1 ? label.one : label.other, { n: count });
 }
 
 /** Parte un texto que el inventario marca como lista separada por " · ". */

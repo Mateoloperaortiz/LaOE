@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import { getEditionRef, getMacroevent, MACROEVENT_SLUGS } from "@/modules/events";
@@ -155,25 +155,27 @@ export async function macroeventAction(form: FormData): Promise<void> {
   const base = `/admin/macroeventos/${event.slug}`;
   const back = `${base}?${query}`;
   const actor = await actorContext(identity);
-  try {
-    if (input.operation === "add-director" || input.operation === "remove-director") {
-      await changeBoard(actor, event.id, input.operation, form);
-    } else {
-      if (term.permanenceClosedAt) throw new DomainError(t("T-834"));
-      const kind = groupKindOf(input.area);
-      if (input.operation === "prepare") {
-        await prepareMacroeventGroupAs(actor, event.id, term.id, kind);
+  await attempt(
+    back,
+    async () => {
+      if (input.operation === "add-director" || input.operation === "remove-director") {
+        await changeBoard(actor, event.id, input.operation, form);
       } else {
-        const group = await findMacroeventGroup(event.id, term.id, kind);
-        if (!group) throw new DomainError(t("T-2353"));
-        await changeGroup(actor, group.id, input.operation, form, { isAdmin: identity.isAdmin });
-        revalidatePath(`/admin/permanencia/grupos/${group.id}`);
+        if (term.permanenceClosedAt) throw new DomainError(t("T-834"));
+        const kind = groupKindOf(input.area);
+        if (input.operation === "prepare") {
+          await prepareMacroeventGroupAs(actor, event.id, term.id, kind);
+        } else {
+          const group = await findMacroeventGroup(event.id, term.id, kind);
+          if (!group) throw new DomainError(t("T-2353"));
+          await changeGroup(actor, group.id, input.operation, form, { isAdmin: identity.isAdmin });
+          revalidatePath(`/admin/permanencia/grupos/${group.id}`);
+        }
+        revalidatePath("/admin/permanencia/evaluaciones");
       }
-      revalidatePath("/admin/permanencia/evaluaciones");
-    }
-  } catch (error) {
-    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error, t("T-260")))}`);
-  }
+    },
+    t("T-260"),
+  );
   revalidatePath("/admin/personas", "layout");
   revalidatePath("/app", "layout");
   revalidatePath(base);

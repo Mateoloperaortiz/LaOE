@@ -4,9 +4,9 @@ import { TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { CallEntryView } from "@/modules/crm";
 import type { FormView } from "@/modules/forms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { decideEntryAction } from "../actions";
 
 /** Los inscritos por estado, primero los que esperan decisión. */
@@ -129,23 +129,23 @@ function EntryDecision({ entry, hasRoom }: { entry: CallEntryView; hasRoom: bool
         defaultValue={entry.note ?? ""}
       />
       {entry.status !== "ACCEPTED" ? (
-        <AdminSubmitButton
+        <SubmitButton
           name="status"
           value="ACCEPTED"
           className="boton-calido min-h-10 px-4 py-2 text-sm"
           disabled={!hasRoom}
         >
           {entry.status === "WAITLISTED" ? promote : accept}
-        </AdminSubmitButton>
+        </SubmitButton>
       ) : null}
       {entry.status !== "REJECTED" ? (
-        <AdminSubmitButton
+        <SubmitButton
           name="status"
           value="REJECTED"
           className="boton-secundario min-h-10 px-4 py-2 text-sm"
         >
           {reject}
-        </AdminSubmitButton>
+        </SubmitButton>
       ) : null}
     </RecordForm>
   );

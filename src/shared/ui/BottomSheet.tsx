@@ -2,7 +2,7 @@
 
 import { type ReactNode, useId, useRef } from "react";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import { useCloseTo, useFocusOnOpen, useModalDialog } from "@/shared/ui/use-overlay";
+import { useCloseTo, useModalPanel } from "@/shared/ui/use-overlay";
 
 // Hoja inferior de Mi OE y el modo de campo (ADR-163). Sube desde abajo en el celular, al alcance del
 // pulgar; desde 640 px se centra como un diálogo. La URL la abre y cerrar vuelve a `closeHref`: con el
@@ -25,8 +25,7 @@ export function BottomSheet({
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const { close, closing } = useCloseTo(closeHref, dialog);
-  useModalDialog(dialog);
-  useFocusOnOpen(heading);
+  useModalPanel(dialog, heading);
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: tocar el fondo es un atajo del clic; con el teclado cierran Esc (onCancel) y el botón de cerrar.

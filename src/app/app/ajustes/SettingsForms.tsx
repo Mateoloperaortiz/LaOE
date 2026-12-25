@@ -1,8 +1,9 @@
 "use client";
 
-import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { useErrorFocus } from "@/shared/ui/use-error-focus";
 import { useSingleSubmitAction } from "../_ui/use-single-submit-action";
 import {
   type ContactState,
@@ -20,17 +21,12 @@ function useSettingsForm<State extends FormState>(
   save: (previous: State, data: FormData) => Promise<State>,
   initial: State,
 ) {
-  const ref = useRef<HTMLFormElement>(null);
   const { state, action, pending, onSubmit } = useSingleSubmitAction(save, initial, () => ({
     ...initial,
     status: "error",
     message: t("T-1629"),
   }));
-  useEffect(() => {
-    if (state.status === "error") {
-      ref.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
-    }
-  }, [state]);
+  const ref = useErrorFocus(state.status === "error" ? state : null);
   return { state, pending, form: { ref, action, onSubmit } };
 }
 

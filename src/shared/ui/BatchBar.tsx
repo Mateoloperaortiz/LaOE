@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
-import { formatCount } from "@/shared/ui/list-navigation";
+import { formatCount } from "@/shared/copy/format";
 import { onSelectionChange, rowCheckboxes } from "@/shared/ui/table-selection-dom";
 
 // Barra de acciones en lote de la tabla de trabajo (ADR-159). Es el formulario al que pertenecen

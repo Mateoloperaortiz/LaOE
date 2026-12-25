@@ -1,7 +1,7 @@
 import type { myEditionHandovers } from "@/modules/permanence";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveEditionHandoverAction } from "../actions";
 
 /** El empalme de un cargo en la mesa de un macroevento (ADR-197): lo recibido y lo que entrega. */
@@ -60,7 +60,7 @@ export function EditionHandover({
               />
             </label>
           ))}
-          <AdminSubmitButton className="boton-primario self-start">{submit}</AdminSubmitButton>
+          <SubmitButton className="boton-primario self-start">{submit}</SubmitButton>
         </ActionForm>
       )}
     </article>

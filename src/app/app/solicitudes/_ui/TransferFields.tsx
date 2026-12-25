@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CommitteeOption } from "@/app/_lib/request-types";
 import { t } from "@/shared/copy/client";
+import type { CommitteeOption } from "../request-types";
 import { FieldError, inputClass } from "./fields";
 
 export function TransferFields({

@@ -1,6 +1,5 @@
 import { TODO_KINDS, type TodoItem } from "@/app/_lib/todo-items";
 import type { MemberHome } from "@/app/_reads/member-home";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -10,6 +9,7 @@ import { CalendarEventIcon } from "@/shared/ui/icons/CalendarEventIcon";
 import { ChevronRightIcon } from "@/shared/ui/icons/ChevronRightIcon";
 import { ClipboardCheckIcon } from "@/shared/ui/icons/ClipboardCheckIcon";
 import { IdIcon } from "@/shared/ui/icons/IdIcon";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { markStepAction } from "../../actions";
 import { Block, SURFACE } from "./Block";
 
@@ -51,9 +51,9 @@ function PendingSteps({ steps, termId }: { steps: MemberHome["pendingSteps"]; te
             <ActionForm action={markStepAction}>
               <input type="hidden" name="termId" value={termId} />
               <input type="hidden" name="stepKey" value={step.key} />
-              <AdminSubmitButton className={buttonClass({ variant: "secondary", size: "compact" })}>
+              <SubmitButton className={buttonClass({ variant: "secondary", size: "compact" })}>
                 {t("T-377")}
-              </AdminSubmitButton>
+              </SubmitButton>
             </ActionForm>
           </li>
         ))}

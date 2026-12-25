@@ -4,13 +4,13 @@ import {
   type OccasionRow,
 } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { recomputeRepresentationAction } from "../actions";
 
 type Representation = Awaited<ReturnType<typeof listAssemblyRepresentation>>;
@@ -46,9 +46,9 @@ function AssemblyCard({
         >
           <HiddenFields values={{ occasionId: assembly.id, termId }} />
           <span className="text-tinta-suave">{t("T-2252", { n: represented, m: total })}</span>
-          <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
+          <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
             {t("T-2254")}
-          </AdminSubmitButton>
+          </SubmitButton>
         </ActionForm>
       ) : null}
     </li>

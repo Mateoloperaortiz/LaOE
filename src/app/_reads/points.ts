@@ -1,6 +1,6 @@
 import "server-only";
-import { BOARDS } from "@/app/_lib/point-routes";
-import { committeeEntries } from "@/app/_reads/committee-entries";
+import { committeeEntries } from "@/app/_lib/committee-entries";
+import { POINT_BOARDS } from "@/app/_lib/point-routes";
 import {
   assemblyStatusFor,
   balanceFor,
@@ -34,7 +34,7 @@ export async function loadPoints(
   termId: string | null,
   requestedBoard: string | null,
 ) {
-  const board = BOARDS.find((key) => key === requestedBoard) ?? "nuevos";
+  const board = POINT_BOARDS.find((key) => key === requestedBoard) ?? "nuevos";
   const [terms, current, member, levels, { enabled }] = await Promise.all([
     listAllTerms(),
     getCurrentTerm(),

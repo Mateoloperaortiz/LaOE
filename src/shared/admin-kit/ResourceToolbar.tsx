@@ -5,7 +5,7 @@ import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { XIcon } from "@/shared/ui/icons/XIcon";
-import { ColumnsMenu, type SavedViews, SavedViewsMenu, useDismissibleMenus } from "./ToolbarMenus";
+import { ColumnsMenu, type SavedViews, SavedViewsMenu } from "./ToolbarMenus";
 import { buildHref, COLUMNS_PARAM } from "./table-view";
 import type { FilterDefinition } from "./types";
 
@@ -143,7 +143,6 @@ export function ResourceToolbar({
   const visibleFilters = filters.filter((filter) => filter.options.length > 0);
   const activeFilters = visibleFilters.filter((filter) => Boolean(filterValues[filter.key])).length;
   const disclosure = useFilterDisclosure(activeFilters);
-  const tools = useDismissibleMenus();
   const columnsParam = visibleColumns ? visibleColumns.join(",") : "";
   const keep = { [COLUMNS_PARAM]: columnsParam };
   const chips = activeChips(basePath, visibleFilters, { q, ...filterValues, ...keep });
@@ -185,7 +184,7 @@ export function ResourceToolbar({
       {chips.length > 0 ? (
         <ActiveFilters chips={chips} clearHref={buildHref(basePath, keep)} />
       ) : null}
-      <div className="admin-resource-tools" ref={tools}>
+      <div className="admin-resource-tools">
         <SavedViewsMenu id={id} basePath={basePath} views={views} />
         {columns.length > 1 ? (
           <ColumnsMenu

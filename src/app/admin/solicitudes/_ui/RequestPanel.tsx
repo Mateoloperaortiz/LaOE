@@ -5,12 +5,12 @@ import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
 import { AdminFact, AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { decideRequestAction } from "../actions";
 
 // Panel de una solicitud: rechazar pide el motivo que la persona va a leer.
@@ -98,9 +98,7 @@ export function RequestPanel({
                   </p>
                 </AdminField>
               ) : null}
-              <AdminSubmitButton className="boton-calido self-start">
-                {approveLabel}
-              </AdminSubmitButton>
+              <SubmitButton className="boton-calido self-start">{approveLabel}</SubmitButton>
             </AdminFormBody>
           </ActionForm>
           <RecordForm
@@ -109,9 +107,7 @@ export function RequestPanel({
             className="flex flex-col gap-3"
           >
             <TextAreaField id={`motivo-${request.id}`} label={t("T-1002")} name="reason" rows={3} />
-            <AdminSubmitButton className="boton-secundario self-start">
-              {rejectLabel}
-            </AdminSubmitButton>
+            <SubmitButton className="boton-secundario self-start">{rejectLabel}</SubmitButton>
           </RecordForm>
         </div>
       ) : (

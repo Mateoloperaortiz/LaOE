@@ -105,13 +105,13 @@ export async function listCampaignOptions(): Promise<Array<{ id: string; name: s
 }
 
 /** Programadas o en curso, para el tablero del admin. */
-export async function listActiveCampaigns(limit = 6): Promise<CampaignListRow[]> {
+export async function listActiveCampaigns(): Promise<CampaignListRow[]> {
   const rows = await getDb()
     .select()
     .from(campaign)
     .where(inArray(campaign.status, ["SCHEDULED", "SENDING"]))
     .orderBy(asc(campaign.scheduledAt))
-    .limit(limit);
+    .limit(6);
   return withNames(rows);
 }
 
@@ -315,10 +315,7 @@ type RecipientView = typeof campaignRecipient.$inferSelect & {
   email: string;
 };
 
-export async function listRecipients(
-  campaignId: string,
-  limit = 200,
-): Promise<Page<RecipientView>> {
+export async function listRecipients(campaignId: string): Promise<Page<RecipientView>> {
   const db = getDb();
   const [rows, total] = await Promise.all([
     db
@@ -326,7 +323,7 @@ export async function listRecipients(
       .from(campaignRecipient)
       .where(eq(campaignRecipient.campaignId, campaignId))
       .orderBy(asc(campaignRecipient.createdAt))
-      .limit(limit),
+      .limit(200),
     db.$count(campaignRecipient, eq(campaignRecipient.campaignId, campaignId)),
   ]);
   const people = await getPeopleByIds(rows.map((row) => row.personId));

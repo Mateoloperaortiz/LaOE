@@ -3,14 +3,13 @@ import { requireStepUp } from "@/app/_lib/actor";
 import type { SearchParams } from "@/app/_lib/search";
 import type { Actor } from "@/modules/identity";
 import { buildHref, ResourceForm, ResourcePanel } from "@/shared/admin-kit";
-import type { RowAction } from "@/shared/admin-kit/types";
+import { type RowAction, resolveFields } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { uniqueIds } from "@/shared/lib/unique-ids";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { batchRowAction, saveResourceAction } from "./actions";
 import { BATCH_LIMIT, type ListView, rowName } from "./list-view";
-import { resourceFields } from "./resource-fields";
 
 // Los paneles del listado. Son funciones y no componentes: el 404 y el paso de seguridad se
 // resuelven antes de que la página empiece a responder.
@@ -36,7 +35,6 @@ export async function batchPanel(
       key={`${resource.key}:lote`}
       title={t("T-4938", { acción: action.label })}
       closeHref={href}
-      closeLabel={t("T-291")}
     >
       <div className="flex flex-col gap-4">
         <p className="font-semibold">{t("T-4939", { n: applies.length, total: found.length })}</p>
@@ -86,13 +84,12 @@ export async function formPanel(
     const open = editId ? { editar: editId } : { nuevo: "1" };
     requireStepUp(actor, buildHref(basePath, { ...params, ...open }));
   }
-  const fields = await resourceFields(resource);
+  const fields = await resolveFields(resource);
   return (
     <ResourcePanel
       key={`${resource.key}:${editId ?? "new"}`}
       title={`${editId ? t("T-252") : t("T-251")} · ${resource.names.singular}`}
       closeHref={href}
-      closeLabel={t("T-291")}
     >
       <ResourceForm
         resourceKey={resource.key}

@@ -6,10 +6,10 @@ import { requireAdminActor } from "@/modules/identity";
 import { listOccasionsForTerm, loadGamificationSettings } from "@/modules/participation";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
 import { listCommitteesForSelection } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { defaultWindow } from "../../_ui/default-window";
 import { saveChallengeAction } from "../actions";
 
@@ -66,7 +66,7 @@ export default async function NewChallengePage({
           defaults={settings.defaults}
         />
         <div className="flex items-center gap-3">
-          <AdminSubmitButton className="boton-primario">{tList("T-2510")[0]}</AdminSubmitButton>
+          <SubmitButton className="boton-primario">{tList("T-2510")[0]}</SubmitButton>
           <Link href={back} className="boton-secundario">
             {t("T-254")}
           </Link>

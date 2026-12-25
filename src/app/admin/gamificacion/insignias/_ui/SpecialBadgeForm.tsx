@@ -1,7 +1,7 @@
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { controlClass } from "@/shared/ui/field-class";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createSpecialBadgeAction } from "../actions";
 
 type Target = { id: string; title: string };
@@ -61,7 +61,7 @@ export function SpecialBadgeForm({
             </select>
           </div>
         </fieldset>
-        <AdminSubmitButton className="boton-primario self-start">{t("T-2542")}</AdminSubmitButton>
+        <SubmitButton className="boton-primario self-start">{t("T-2542")}</SubmitButton>
       </ActionForm>
     </section>
   );

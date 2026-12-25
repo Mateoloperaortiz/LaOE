@@ -11,12 +11,12 @@ import {
   type SupplierNotes,
   supplierKey,
 } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { QUOTES_PATH } from "./access";
 import { supplierNoteAction } from "./actions";
 
@@ -85,7 +85,7 @@ function SupplierNoteForm({ supplier: initialSupplier, back }: { supplier: strin
           maxLength={1200}
         />
         <div className="flex flex-wrap gap-3">
-          <AdminSubmitButton className="boton-primario">{save}</AdminSubmitButton>
+          <SubmitButton className="boton-primario">{save}</SubmitButton>
           <Link href={back} className="boton-secundario">
             {t("T-5707")}
           </Link>
@@ -137,7 +137,7 @@ export function Suppliers({
             maxLength={200}
           />
         </div>
-        <AdminSubmitButton className="boton-secundario">{submit}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{submit}</SubmitButton>
         {searchKey ? (
           <Link className="inline-flex min-h-11 items-center" href={directory}>
             {clear}

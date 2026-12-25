@@ -1,11 +1,11 @@
 import { PanelForm } from "@/app/admin/_kit/PanelForm";
 import { type listReconciliationRuns, reconciliationReport } from "@/modules/participation";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { HeadCells } from "../../_kit/table";
 import { resumeReconciliationAction, startReconciliationAction } from "../actions";
 
@@ -91,9 +91,9 @@ function RunsTable({ runs }: { runs: readonly Run[] }) {
                   {run.status === "FAILED" ? (
                     <ActionForm action={resumeReconciliationAction}>
                       <input type="hidden" name="runId" value={run.id} />
-                      <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
+                      <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                         {t("T-2587")}
-                      </AdminSubmitButton>
+                      </SubmitButton>
                     </ActionForm>
                   ) : null}
                 </td>
@@ -165,9 +165,9 @@ export function Reconciliation({
       <div className="flex flex-wrap items-center gap-3">
         <ActionForm action={startReconciliationAction}>
           <input type="hidden" name="mode" value="DRY_RUN" />
-          <AdminSubmitButton disabled={running} className="boton-secundario">
+          <SubmitButton disabled={running} className="boton-secundario">
             {simulate}
-          </AdminSubmitButton>
+          </SubmitButton>
         </ActionForm>
         {running ? (
           <span className="boton-calido pointer-events-none opacity-50" aria-disabled="true">

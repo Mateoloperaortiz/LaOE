@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
-import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
+import { DownloadNotice, exportLimitNotice } from "@/app/admin/_kit/notices";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {

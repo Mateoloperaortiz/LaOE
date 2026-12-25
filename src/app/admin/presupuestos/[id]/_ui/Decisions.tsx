@@ -3,10 +3,10 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { Section } from "@/app/admin/_kit/Section";
 import { APPROVERS, type BudgetSummary, LATE_BUDGET_SANCTION_PERCENT } from "@/modules/finance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import {
   approveAction,
   closeAction,
@@ -44,7 +44,7 @@ function ApprovalForm({ budgetId }: { budgetId: string }) {
         required
         defaultValue={todayKey()}
       />
-      <AdminSubmitButton className="boton-secundario">{recordApprovalLabel}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario">{recordApprovalLabel}</SubmitButton>
     </RecordForm>
   );
 }
@@ -54,9 +54,9 @@ function StatusForm({ budget }: { budget: Budget }) {
   const [, openLabel, closeLabel] = tList("T-2303");
   return (
     <RecordForm action={draft ? openAction : closeAction} hidden={{ budgetId: budget.id }}>
-      <AdminSubmitButton className={draft ? "boton-primario" : "boton-secundario"}>
+      <SubmitButton className={draft ? "boton-primario" : "boton-secundario"}>
         {draft ? openLabel : closeLabel}
-      </AdminSubmitButton>
+      </SubmitButton>
     </RecordForm>
   );
 }
@@ -115,7 +115,7 @@ export function Sanction({ budget }: { budget: Budget }) {
             defaultValue={String(budget.sanctionPercent || LATE_BUDGET_SANCTION_PERCENT)}
           />
           <TextField id="sancion-reason" label={reasonLabel} name="reason" required />
-          <AdminSubmitButton className="boton-secundario">{applySanctionLabel}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{applySanctionLabel}</SubmitButton>
         </RecordForm>
       )}
     </Section>

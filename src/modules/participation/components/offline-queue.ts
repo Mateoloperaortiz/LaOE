@@ -68,7 +68,7 @@ export interface OfflineQueueRunner {
   stop(): void;
 }
 
-export function parseQueue(raw: string | null): QueuedScan[] {
+export function parseQueue(raw: string | null | undefined): QueuedScan[] {
   return parseStoredList<QueuedScan>(
     raw,
     ({ token, at }) => typeof token === "string" && token.length > 0 && typeof at === "number",

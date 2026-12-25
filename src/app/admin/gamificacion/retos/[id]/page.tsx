@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { DownloadNotice } from "@/app/admin/_kit/notices";
 import { requireAdminActor } from "@/modules/identity";
 import {
   getChallengeAdmin,

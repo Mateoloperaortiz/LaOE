@@ -1,33 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useId, useRef, useState, useTransition } from "react";
-
-type Props = {
-  title: string;
-  closeHref: string;
-  closeLabel: string;
-  children: ReactNode;
-};
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { t } from "@/shared/copy/client";
+import { useCloseTo, useModalPanel } from "@/shared/ui/use-overlay";
 
 // La URL es la fuente de verdad; el dialog solo aporta modalidad y navegación por teclado.
-export function ResourcePanel({ title, closeHref, closeLabel, children }: Props) {
-  const router = useRouter();
+export function ResourcePanel({
+  title,
+  closeHref,
+  children,
+}: {
+  title: string;
+  closeHref: string;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
-  const [closing, startTransition] = useTransition();
+  const { close, closing } = useCloseTo(closeHref, dialog);
   const [busy, setBusy] = useState(false);
+
+  useModalPanel(dialog, heading);
 
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const openerHref = opener?.closest("a")?.getAttribute("href");
-    const previousOverflow = document.body.style.overflow;
-    element.showModal();
-    document.body.style.overflow = "hidden";
-    heading.current?.focus({ preventScroll: true });
     const updateBusy = () => setBusy(Boolean(element.querySelector('[aria-busy="true"]')));
     const observer = new MutationObserver(updateBusy);
     // El formulario ocupado puede desmontarse al llegar el resultado de la navegación.
@@ -38,32 +35,8 @@ export function ResourcePanel({ title, closeHref, closeLabel, children }: Props)
       subtree: true,
     });
     updateBusy();
-    return () => {
-      observer.disconnect();
-      element.close();
-      document.body.style.overflow = previousOverflow;
-      requestAnimationFrame(() => {
-        const replacement = openerHref
-          ? [...document.querySelectorAll<HTMLAnchorElement>("a[href]")].find(
-              (link) => link.getAttribute("href") === openerHref,
-            )
-          : null;
-        const target = opener?.isConnected && opener !== document.body ? opener : replacement;
-        if (target) {
-          target.focus({ preventScroll: true });
-        } else {
-          const pageTitle = document.querySelector<HTMLElement>("main h1");
-          pageTitle?.setAttribute("tabindex", "-1");
-          pageTitle?.focus({ preventScroll: true });
-        }
-      });
-    };
+    return () => observer.disconnect();
   }, []);
-
-  function close() {
-    if (dialog.current?.querySelector('[aria-busy="true"]')) return;
-    startTransition(() => router.replace(closeHref, { scroll: false }));
-  }
 
   return (
     <dialog
@@ -87,7 +60,7 @@ export function ResourcePanel({ title, closeHref, closeLabel, children }: Props)
             disabled={closing || busy}
             className="boton-secundario min-h-11 shrink-0 px-4 py-2 text-sm disabled:opacity-60"
           >
-            {closeLabel}
+            {t("T-291")}
           </button>
         </div>
         <div className="admin-panel-body flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-5 sm:p-8">

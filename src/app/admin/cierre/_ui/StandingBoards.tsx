@@ -1,7 +1,7 @@
+import { formatScore, formatShare } from "@/app/_lib/figures";
 import type { getTermStanding } from "@/modules/participation";
 import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatScore, formatShare } from "../../_kit/figures";
 
 type Standing = NonNullable<Awaited<ReturnType<typeof getTermStanding>>>;
 type Place = { rank: number; name: string; value: string };

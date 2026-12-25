@@ -9,11 +9,11 @@ import {
   teamLabel,
 } from "@/modules/competition";
 import { Countdown } from "@/modules/competition/components/Countdown";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { competitionAction } from "../actions";
 import type { Area } from "../areas";
 import type { OperationName } from "../operations";
@@ -61,7 +61,7 @@ export function Submit({
   children: ReactNode;
   variant?: "primario" | "secundario" | "calido";
 }) {
-  return <AdminSubmitButton className={`boton-${variant} min-h-11`}>{children}</AdminSubmitButton>;
+  return <SubmitButton className={`boton-${variant} min-h-11`}>{children}</SubmitButton>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {

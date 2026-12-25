@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { RecordForm } from "./RecordForm";
 
 export type PanelFormProps = {
@@ -35,7 +35,7 @@ export function PanelForm({
   children,
 }: PanelFormProps) {
   return (
-    <ResourcePanel title={title} closeHref={closeHref} closeLabel={t("T-291")}>
+    <ResourcePanel title={title} closeHref={closeHref}>
       {intro}
       <RecordForm action={action} hidden={hidden} className="flex flex-col gap-4">
         {children}
@@ -46,12 +46,9 @@ export function PanelForm({
               : "flex items-center gap-3"
           }
         >
-          <AdminSubmitButton
-            className={warm ? "boton-calido" : "boton-primario"}
-            disabled={disabled}
-          >
+          <SubmitButton className={warm ? "boton-calido" : "boton-primario"} disabled={disabled}>
             {submit}
-          </AdminSubmitButton>
+          </SubmitButton>
           <Link href={closeHref} className="boton-secundario">
             {t("T-254")}
           </Link>

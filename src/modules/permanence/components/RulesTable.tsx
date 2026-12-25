@@ -1,6 +1,5 @@
 import { APPLIES_TO, COMPUTATIONS, type Rule } from "@/modules/permanence";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -8,6 +7,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 // Una tabla de permanencia (general o de un comité) con sus sumas frente al nominal, su estado y sus
 // criterios; los enlaces de edición los arma la página según el rol.
@@ -39,7 +39,7 @@ function DeleteRuleForm({
     <ActionForm action={action} className="ml-3 inline">
       <AdminFormBody>
         <HiddenFields values={hidden} />
-        <AdminSubmitButton className="underline">{t("T-843")}</AdminSubmitButton>
+        <SubmitButton className="underline">{t("T-843")}</SubmitButton>
       </AdminFormBody>
     </ActionForm>
   );

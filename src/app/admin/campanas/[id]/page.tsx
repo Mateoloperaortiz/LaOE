@@ -6,11 +6,11 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { estimateAudience, getCampaign, getCampaignBacklog, listRecipients } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
 import { requireConfig } from "@/modules/system";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { isGeneratedId } from "@/shared/lib/record-id";
 import { DoneNotice } from "@/shared/ui/Notice";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignAlert } from "../_ui/CampaignCard";
 import { AudienceSection } from "./_ui/AudienceSection";
 import { BacklogNote, CampaignSummary } from "./_ui/CampaignSummary";
@@ -87,7 +87,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
           className="self-start"
           hidden={{ campaignId: campaign.id }}
         >
-          <AdminSubmitButton className="boton-secundario">{t("T-1132")}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{t("T-1132")}</SubmitButton>
         </RecordForm>
       ) : null}
 

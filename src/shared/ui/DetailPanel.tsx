@@ -1,9 +1,9 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { isTextEntry } from "@/shared/ui/list-navigation";
-import { useCloseTo, useFocusOnOpen, useModalDialog, useWideLayout } from "@/shared/ui/use-overlay";
+import { useCloseTo, useModalPanel, useWideLayout } from "@/shared/ui/use-overlay";
 
 // Detalle de la vista dividida (ADR-159): desde 1280 px, un panel junto a la lista; por debajo, un
 // diálogo. La URL lleva el registro abierto y cerrar vuelve a `closeHref`. Esc no cierra mientras
@@ -33,22 +33,21 @@ export function DetailPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const { close, closing } = useCloseTo(closeHref, wide ? root : dialog);
-  useModalDialog(dialog, !wide);
-  useFocusOnOpen(heading, !wide);
+  useModalPanel(dialog, heading, !wide);
 
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && isTextEntry(active)) return;
+    if (active?.closest("dialog[open]")) return;
+    event.preventDefault();
+    close();
+  });
   useEffect(() => {
     if (!wide) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && isTextEntry(active)) return;
-      if (active?.closest("dialog[open]")) return;
-      event.preventDefault();
-      close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [wide, close]);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [wide]);
 
   const header = (
     <div className="flex items-start justify-between gap-3">

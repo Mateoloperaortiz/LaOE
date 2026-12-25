@@ -1,8 +1,8 @@
 import { DirectorFields } from "@/app/admin/_kit/DirectorFields";
 import { ElectionGuidance } from "@/modules/people/components/ElectionGuidance";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { type MacroContext, MacroForm } from "./Fields";
 
 type Role = { code: string; label: string };
@@ -38,12 +38,12 @@ function Seat({
       </div>
       {row ? (
         <MacroForm context={context} operation="remove-director" hidden={{ appointmentId: row.id }}>
-          <AdminSubmitButton
+          <SubmitButton
             className="min-h-11 min-w-11 underline"
             aria-label={`${removeLabel} · ${row.fullName}`}
           >
             {removeLabel}
-          </AdminSubmitButton>
+          </SubmitButton>
         </MacroForm>
       ) : null}
     </div>
@@ -71,7 +71,7 @@ function AppointForm({
         className="flex max-w-xl flex-col gap-4"
       >
         <DirectorFields roles={roles} members={members} />
-        <AdminSubmitButton className="boton-primario self-start">{t("T-2374")}</AdminSubmitButton>
+        <SubmitButton className="boton-primario self-start">{t("T-2374")}</SubmitButton>
       </MacroForm>
     </section>
   );

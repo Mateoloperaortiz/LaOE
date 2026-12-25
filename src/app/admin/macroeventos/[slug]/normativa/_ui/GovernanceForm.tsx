@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { governanceAction } from "../actions";
 
 /** El macroevento y el año que se están mirando: los lleva cada formulario. */
@@ -32,7 +32,7 @@ export function GovernanceForm({
       hidden={{ slug: target.slug, year: String(target.year), operation, ...hidden }}
     >
       {children}
-      <AdminSubmitButton className="boton-primario self-start">{submit}</AdminSubmitButton>
+      <SubmitButton className="boton-primario self-start">{submit}</SubmitButton>
     </RecordForm>
   );
 }

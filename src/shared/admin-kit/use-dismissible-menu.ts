@@ -1,15 +1,14 @@
-import { type RefObject, useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * Cierra un menú desplegable al tocar afuera, y con Escape devolviéndole el foco a su botón. Con
- * `escapeNeedsFocus`, Escape solo lo cierra si el foco está adentro.
+ * `escapeNeedsFocus`, Escape solo lo cierra si el foco está adentro; con `closeOnFocusOut`, también se
+ * cierra al enfocar algo afuera.
  */
-export function useDismissibleMenu(
-  menu: RefObject<HTMLDetailsElement | null>,
-  { escapeNeedsFocus = false } = {},
-) {
+export function useDismissibleMenu({ escapeNeedsFocus = false, closeOnFocusOut = false } = {}) {
+  const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    function dismiss(event: PointerEvent) {
+    function dismiss(event: Event) {
       if (event.target instanceof Node && !menu.current?.contains(event.target)) {
         menu.current?.removeAttribute("open");
       }
@@ -25,10 +24,13 @@ export function useDismissibleMenu(
       }
     }
     document.addEventListener("pointerdown", dismiss);
+    if (closeOnFocusOut) document.addEventListener("focusin", dismiss);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [menu, escapeNeedsFocus]);
+  }, [escapeNeedsFocus, closeOnFocusOut]);
+  return menu;
 }

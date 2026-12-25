@@ -81,7 +81,6 @@ export const clientCopyCatalog = {
   "T-1428": "Busca una opción",
   "T-1429": "Seleccionadas: {n}",
   "T-1430": "Obligatorio",
-  "T-1431": "Procesando…",
   "T-1433": "No hay opciones para esa búsqueda.",
   "T-1434": "Todos",
   "T-1435": "Todavía no hay opciones disponibles.",
@@ -639,6 +638,8 @@ export const clientCopyCatalog = {
   "T-5072": "Recuperamos lo que llevabas sin confirmar. Revísalo antes de confirmar.",
   "T-5073":
     "Sin señal. Quedó guardado en el teléfono y lo confirmamos solo cuando vuelva la conexión.",
+  "T-5171":
+    "Contratos · Objeto del contrato · Proveedor · Monto en pesos · Enviar para firma · Registrar mi firma",
   "T-5177": "Subiendo los archivos… · No se pudo completar el envío. Intenta de nuevo.",
   "T-5178":
     "Piezas de comunicación · Título de la pieza · Canal de difusión · Texto que acompaña la pieza · Archivo de la pieza · Pedir aval",

@@ -6,12 +6,12 @@ import {
   type listBoostersForTerm,
 } from "@/modules/participation";
 import type { getPeopleByIds, searchPeople } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { ScrollRegion } from "../../_ui/ScrollRegion";
 import { grantBoosterAction, revokeBoosterAction } from "../actions";
 
@@ -44,7 +44,7 @@ export function PersonSearch({
           <span className="eyebrow text-xs">{tList("T-2546")[0]}</span>
           <input name="q" defaultValue={query} className={fieldClass} placeholder={t("T-264")} />
         </label>
-        <AdminSubmitButton className="boton-secundario">{t("T-250")}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
       </ActionForm>
 
       {query && found.length === 0 ? <p className="text-tinta-suave">{t("T-256")}</p> : null}
@@ -97,7 +97,7 @@ export function GrantBoosterForm({
         <span className="eyebrow text-xs">{reason}</span>
         <input name="reason" required maxLength={300} className={fieldClass} />
       </label>
-      <AdminSubmitButton className="boton-primario">{t("T-2545")}</AdminSubmitButton>
+      <SubmitButton className="boton-primario">{t("T-2545")}</SubmitButton>
     </ActionForm>
   );
 }
@@ -149,9 +149,9 @@ export function BoosterTable({
                       aria-label={revokeReason}
                       className="rounded-xl border-2 border-borde bg-fondo px-3 py-1 text-sm"
                     />
-                    <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
+                    <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
                       {revoke}
-                    </AdminSubmitButton>
+                    </SubmitButton>
                   </ActionForm>
                 ) : null}
               </td>

@@ -31,7 +31,7 @@ import { countPendingFor, editionsPendingClosure } from "@/modules/permanence";
 import { countDeadLetters } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
-import { formatCount } from "@/shared/ui/list-navigation";
+import { formatCount } from "@/shared/copy/format";
 import { approvalHref } from "./approval-kinds";
 import { missingRoleAlerts, viabilityAlerts } from "./committee-alerts";
 import {

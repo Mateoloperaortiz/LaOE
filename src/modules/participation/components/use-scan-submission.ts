@@ -2,12 +2,12 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 import {
   createOfflineQueueRunner,
   type FlushResult,
   type OfflineQueueRunner,
   parseQueue,
-  type QueuedScan,
   type QueueStorage,
   type RejectedScan,
   submitScan,
@@ -38,22 +38,8 @@ export type OfflineQueue = { key: string; labels: QueueLabels };
 
 function createLocalQueueStorage(key: string): QueueStorage {
   return {
-    read: () => {
-      try {
-        return parseQueue(window.localStorage.getItem(key));
-      } catch {
-        return [];
-      }
-    },
-    write: (queue: QueuedScan[]) => {
-      try {
-        if (queue.length === 0) window.localStorage.removeItem(key);
-        else window.localStorage.setItem(key, JSON.stringify(queue));
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    read: () => parseQueue(readStored(key)),
+    write: (queue) => writeStored(key, queue.length === 0 ? null : JSON.stringify(queue)),
   };
 }
 

@@ -1,10 +1,10 @@
 import { pollLabels } from "@/app/_lib/poll-labels";
 import { listPolls } from "@/modules/participation";
 import { LivePolls } from "@/modules/participation/components/LivePolls";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createPollAction, pollStatusAction } from "../actions";
 
 /** Las consultas de una asamblea (ADR-180): crear, abrir y cerrar, con los resultados en vivo. */
@@ -59,7 +59,7 @@ export async function AssemblyPolls({ occasionId }: { occasionId: string }) {
           <input type="checkbox" name="secret" />
           {secret}
         </label>
-        <AdminSubmitButton className="boton-secundario self-start">{create}</AdminSubmitButton>
+        <SubmitButton className="boton-secundario self-start">{create}</SubmitButton>
       </ActionForm>
     </section>
   );

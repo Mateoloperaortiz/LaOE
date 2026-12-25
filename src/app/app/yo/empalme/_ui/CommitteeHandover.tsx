@@ -1,9 +1,9 @@
 import type { listHandoverDocsFor } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { Markdown } from "@/shared/ui/Markdown";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { saveHandoverAction, verifyHandoverAction } from "../actions";
 
 type HandoverDoc = Awaited<ReturnType<typeof listHandoverDocsFor>>[number];
@@ -53,13 +53,13 @@ function HandoverForms({ doc, id }: { doc: HandoverDoc; id: string }) {
           defaultValue={doc.body}
           className="rounded-xl border border-borde bg-fondo p-3 font-mono text-sm"
         />
-        <AdminSubmitButton className="boton-primario self-start">{save}</AdminSubmitButton>
+        <SubmitButton className="boton-primario self-start">{save}</SubmitButton>
       </ActionForm>
       {doc.body && !doc.verifiedAt ? (
         <ActionForm action={verifyHandoverAction}>
           <input type="hidden" name="committeeId" value={doc.committeeId} />
           <input type="hidden" name="roleCode" value={doc.roleCode} />
-          <AdminSubmitButton className="boton-secundario">{verify}</AdminSubmitButton>
+          <SubmitButton className="boton-secundario">{verify}</SubmitButton>
         </ActionForm>
       ) : null}
     </>

@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CommitteePodiumEntry } from "@/app/_reads/committee-entries";
+import type { CommitteePodiumEntry } from "@/app/_lib/committee-entries";
 import { t, tList } from "@/shared/copy/client";
 import styles from "./committee-podium.module.css";
 

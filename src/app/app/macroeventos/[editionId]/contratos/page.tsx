@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { ContractForm } from "@/app/_ui/ContractForm";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
-import { ContractForm } from "@/app/admin/_kit/ContractForm";
 import { getEditionRef } from "@/modules/events";
 import {
   CONTRACT_FILE_MAX_BYTES,
@@ -80,11 +80,10 @@ export default async function EditionContractsPage({
               uploadPath={`/api/contratos/ediciones/${editionId}/subidas`}
               successPath={`${path}?guardado=contrato`}
               submitAction={submitEditionContractAction.bind(null, editionId)}
-              slots={CONTRACT_FILE_SLOTS.map((slot) => ({ slot, label: labels[slot] }))}
-              fields={tList("T-5171")}
-              invalid={t("T-5973")}
-              progress={tList("T-5177")}
+              area="mi-oe"
               pdfOnly
+              slots={CONTRACT_FILE_SLOTS.map((slot) => ({ slot, label: labels[slot] }))}
+              invalid={t("T-5973")}
             />
           </section>
         )}

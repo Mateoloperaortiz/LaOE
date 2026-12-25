@@ -274,13 +274,12 @@ type Props = {
 /** La partida del día y lo que se puede hacer con ella. */
 function useWordleGame({ initial, onStart, onGuess }: Props) {
   const today = useDailyGame<SubmitWordleInput, WordleGameView>(initial, "T-1254");
-  const { busy, ask, setMessage, retry, setRetry, game, draft, setDraft, canPlay } = today;
+  const { busy, ask, setMessage, retry, game, draft, setDraft, canPlay } = today;
   const active = canPlay && game?.status === "IN_PROGRESS";
 
   function act(request?: SubmitWordleInput) {
     ask(async () => {
       const result = request ? await onGuess(request) : await onStart();
-      setRetry(null);
       if (result.game) today.setGame(result.game);
       if (result.ok || result.reason === "STALE_ATTEMPT") setDraft("");
       if (!result.ok) {

@@ -225,7 +225,7 @@ export async function listExtras(competitionId: string): Promise<ExtraView[]> {
   });
 }
 
-export async function listLedger(competitionId: string, limit = 200) {
+export async function listLedger(competitionId: string) {
   return getDb()
     .select({
       id: competitionPointEntry.id,
@@ -242,7 +242,7 @@ export async function listLedger(competitionId: string, limit = 200) {
     .innerJoin(competitionTeam, eq(competitionTeam.id, competitionPointEntry.teamId))
     .where(eq(competitionPointEntry.competitionId, competitionId))
     .orderBy(desc(competitionPointEntry.createdAt))
-    .limit(limit);
+    .limit(200);
 }
 
 /** Lo que cada equipo suma a la general: el saldo, sin descontar lo apostado que sigue sin resolver. En

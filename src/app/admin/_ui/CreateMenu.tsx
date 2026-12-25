@@ -1,23 +1,21 @@
 "use client";
 
-import { useRef } from "react";
+import { useDismissibleMenu } from "@/shared/admin-kit/use-dismissible-menu";
 import { t } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import type { CreateItem } from "../_kit/create-items";
-import { useDismissibleMenu } from "./use-dismissible-menu";
 
 // El botón «Crear» de la barra superior (ADR-167): lo que el actor puede crear, cada cosa dentro de
 // su alcance, y lo mismo que ofrece ⌘K como acción. Sin nada que crear no aparece. Se abre con C
 // cuando la pantalla no tiene su propio «Nuevo».
 
 export function CreateMenu({ items }: { items: CreateItem[] }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  useDismissibleMenu(menu);
+  const menuRef = useDismissibleMenu();
   if (items.length === 0) return null;
   return (
     <details
-      ref={menu}
+      ref={menuRef}
       className="admin-create"
       data-shortcut="crear"
       onToggle={(event) => {
@@ -33,7 +31,7 @@ export function CreateMenu({ items }: { items: CreateItem[] }) {
       <ul className="admin-create-menu">
         {items.map((item) => (
           <li key={item.href}>
-            <Link href={item.href} onClick={() => menu.current?.removeAttribute("open")}>
+            <Link href={item.href} onClick={() => menuRef.current?.removeAttribute("open")}>
               {item.label}
             </Link>
           </li>

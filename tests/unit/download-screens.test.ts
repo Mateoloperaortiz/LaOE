@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { DownloadNotice } from "@/app/admin/_kit/notices";
 import DocumentPreviewPage from "@/app/admin/documentos/[id]/page";
 import ChallengePage from "@/app/admin/gamificacion/retos/[id]/page";
 import ReviewPage from "@/app/admin/gamificacion/revision/page";

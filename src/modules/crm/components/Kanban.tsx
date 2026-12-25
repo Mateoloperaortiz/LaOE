@@ -2,10 +2,10 @@
 
 import { type Ref, useRef, useState, useTransition } from "react";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink } from "@/shared/ui/AppLink";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 
 // Kanban de un pipeline (ADR-037): columnas por etapa; cada tarjeta se mueve con "Mover a…"
 // (selector y botón, sin JS) o arrastrándola a otra columna con la API nativa del navegador. Las
@@ -98,9 +98,9 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
               </option>
             ))}
           </select>
-          <AdminSubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
+          <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
             {moveLabel}
-          </AdminSubmitButton>
+          </SubmitButton>
         </AdminFormBody>
       </ActionForm>
     </details>

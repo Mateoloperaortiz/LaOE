@@ -34,6 +34,7 @@ import { challengeNotes } from "@/modules/participation/components/ChallengeCard
 import { canParticipate, getCurrentCommittees } from "@/modules/people";
 import { evaluationLabel } from "@/modules/permanence";
 import { t, tLabels, tList } from "@/shared/copy";
+import { formatCount } from "@/shared/copy/format";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import { commandAt, invalid } from "./commands";
 import {
@@ -307,14 +308,13 @@ export async function homeScreen(actor: Actor): Promise<MobileScreen> {
   const data = await loadMemberHome(actor);
   const { mine, unread, announcements, participationAllowed: allowed, doneSteps, goal } = data;
   const { term, committees } = mine;
-  const [bell, one, many] = tList("T-4889");
-  const unreadText = unread === 1 ? one : many;
+  const [bell, one, other] = tList("T-4889");
   return {
     title: t("T-060", { "nombre preferido": actor.name }),
     subtitle: term?.code,
     home: {
       unread,
-      unreadLabel: unread ? unreadText.replace("{n}", String(unread)) : bell,
+      unreadLabel: unread ? formatCount(unread, { one, other }) : bell,
       ...(term
         ? { balance: { label: t("T-065", { n: data.balance }), linkLabel: t("T-555") } }
         : {}),

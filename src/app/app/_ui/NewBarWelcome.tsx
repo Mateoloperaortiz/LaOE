@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { readStored, writeStored } from "@/shared/ui/browser-storage";
 
 // La bienvenida a la barra nueva (ADR-160): un recordatorio al final de «Hoy», la primera vez que
 // la persona ve la barra en este navegador, que dice dónde quedó cada cosa. No es modal: no tapa la
@@ -8,22 +9,6 @@ import { useEffect, useId, useState } from "react";
 // almacenamiento, no se muestra (mejor nada que cada vez).
 
 const SEEN_KEY = "oe.mi-oe.barra-nueva";
-
-function alreadySeen(): boolean {
-  try {
-    return window.localStorage.getItem(SEEN_KEY) === "vista";
-  } catch {
-    return true;
-  }
-}
-
-function markSeen() {
-  try {
-    window.localStorage.setItem(SEEN_KEY, "vista");
-  } catch {
-    // Sin almacenamiento no hay nada que recordar.
-  }
-}
 
 export function NewBarWelcome({
   title,
@@ -37,7 +22,8 @@ export function NewBarWelcome({
   const titleId = useId();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    setVisible(!alreadySeen());
+    const seen = readStored(SEEN_KEY);
+    setVisible(seen !== undefined && seen !== "vista");
   }, []);
   if (!visible) {
     return null;
@@ -57,7 +43,7 @@ export function NewBarWelcome({
         type="button"
         className="boton-secundario shrink-0"
         onClick={() => {
-          markSeen();
+          writeStored(SEEN_KEY, "vista");
           setVisible(false);
         }}
       >

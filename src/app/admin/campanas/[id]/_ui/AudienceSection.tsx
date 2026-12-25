@@ -1,11 +1,11 @@
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import type { estimateAudience } from "@/modules/comms";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { LabeledControl } from "@/shared/ui/LabeledField";
+import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { CampaignCard } from "../../_ui/CampaignCard";
 import { scheduleAction, sendNowAction, sendTestFromCampaignAction } from "../actions";
 import type { Campaign } from "./CampaignSummary";
@@ -29,7 +29,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
           className={adminFieldClass}
         />
       </LabeledControl>
-      <AdminSubmitButton className="boton-secundario">{submitLabel}</AdminSubmitButton>
+      <SubmitButton className="boton-secundario">{submitLabel}</SubmitButton>
     </RecordForm>
   );
 }
@@ -45,9 +45,9 @@ function ConfirmSend({ campaign, eligible }: { campaign: Campaign; eligible: num
         {t("T-1131", { plantilla: campaign.templateName, n: eligible })}
       </p>
       <div className="flex flex-wrap gap-3">
-        <AdminSubmitButton className="boton-calido" disabled={eligible === 0}>
+        <SubmitButton className="boton-calido" disabled={eligible === 0}>
           {t("T-1130")}
-        </AdminSubmitButton>
+        </SubmitButton>
         <Link href={`/admin/campanas/${campaign.id}`} className="boton-secundario">
           {t("T-254")}
         </Link>

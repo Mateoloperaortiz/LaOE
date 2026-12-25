@@ -111,9 +111,8 @@ export async function isMacroeventDirector(
 export async function listDirectedEditionIds(
   personId: string,
   roleCode: string,
-  exec: Executor = getDb(),
 ): Promise<string[]> {
-  const rows = await exec
+  const rows = await getDb()
     .select({ editionId: appointment.editionId })
     .from(appointment)
     .where(and(eq(appointment.personId, personId), eq(appointment.roleCode, roleCode)));
