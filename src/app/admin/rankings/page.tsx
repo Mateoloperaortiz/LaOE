@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import type { ReactElement } from "react";
 import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { peopleBoards, rankCommittees } from "@/modules/participation";
@@ -19,19 +19,21 @@ type CommitteeRank = Awaited<ReturnType<typeof rankCommittees>>[number];
 
 const cellClass = "py-2 pr-4 tabular-nums";
 
+// Son funciones y no componentes porque las pruebas buscan las filas en el árbol de la página.
+
 /** Un tablero con su tabla, o la frase de que todavía no hay a quién ordenar. */
-function Board({
+function board({
   title,
   intro,
   columns,
-  children,
+  rows,
 }: {
   title: string;
   intro?: string;
   columns: readonly string[];
-  children: ReactNode[];
+  rows: ReactElement[];
 }) {
-  const empty = children.length === 0;
+  const empty = rows.length === 0;
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <h2 className="text-display-md">{title}</h2>
@@ -39,15 +41,13 @@ function Board({
       {empty ? (
         <p className="text-tinta-suave">{t("T-542")}</p>
       ) : (
-        <PlainTable label={title} columns={columns}>
-          {children}
-        </PlainTable>
+        PlainTable({ label: title, columns, children: rows })
       )}
     </section>
   );
 }
 
-function RankCell({ rank }: { rank: number }) {
+function rankCell(rank: number) {
   return (
     <td className="py-2 pr-4">
       <Numeral valor={rank} className="text-display-md text-titulo" />
@@ -55,33 +55,25 @@ function RankCell({ rank }: { rank: number }) {
   );
 }
 
-function PeopleBoard({
-  title,
-  rows,
-  termCode,
-}: {
-  title: string;
-  rows: PersonRank[];
-  termCode: Map<string, string>;
-}) {
-  return (
-    <Board title={title} columns={tList("T-636")}>
-      {rows.map((item) => (
-        <tr key={item.row.personId} className="border-borde border-t">
-          <RankCell rank={item.rank} />
-          <td className="py-2 pr-4 font-semibold">
-            {item.row.anonymized ? (
-              t("T-223")
-            ) : (
-              <Link href={`/admin/personas/${item.row.personId}`}>{item.row.name}</Link>
-            )}
-          </td>
-          <td className="py-2 pr-4">{termCode.get(item.row.firstTermId) ?? ""}</td>
-          <td className={cellClass}>{item.total}</td>
-        </tr>
-      ))}
-    </Board>
-  );
+function peopleBoard(title: string, ranked: PersonRank[], termCode: Map<string, string>) {
+  return board({
+    title,
+    columns: tList("T-636"),
+    rows: ranked.map((item) => (
+      <tr key={item.row.personId} className="border-borde border-t">
+        {rankCell(item.rank)}
+        <td className="py-2 pr-4 font-semibold">
+          {item.row.anonymized ? (
+            t("T-223")
+          ) : (
+            <Link href={`/admin/personas/${item.row.personId}`}>{item.row.name}</Link>
+          )}
+        </td>
+        <td className="py-2 pr-4">{termCode.get(item.row.firstTermId) ?? ""}</td>
+        <td className={cellClass}>{item.total}</td>
+      </tr>
+    )),
+  });
 }
 
 function CommitteeRow({
@@ -96,7 +88,7 @@ function CommitteeRow({
   const { row } = item;
   return (
     <tr className="border-borde border-t">
-      <RankCell rank={item.rank} />
+      {rankCell(item.rank)}
       <td className="py-2 pr-4 font-semibold">{name}</td>
       <td className={cellClass}>
         {row.rankingMetric === "COMBINED"
@@ -149,22 +141,21 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
         <h1 className="text-display-lg">{t("T-635", { término: term.code })}</h1>
         <TermFilter action="/admin/rankings" label={tList("T-570")[0]} term={term} terms={terms} />
       </header>
-      <PeopleBoard title={tabNuevos} rows={nuevos} termCode={termCode} />
-      <PeopleBoard title={tabVeteranos} rows={veteranos} termCode={termCode} />
-      <Board
-        title={tabComites}
-        intro={t(combined ? "T-3566" : "T-3572")}
-        columns={[tList("T-636")[0], ...tList(combined ? "T-3573" : "T-543")]}
-      >
-        {comites.map((item) => (
+      {peopleBoard(tabNuevos, nuevos, termCode)}
+      {peopleBoard(tabVeteranos, veteranos, termCode)}
+      {board({
+        title: tabComites,
+        intro: t(combined ? "T-3566" : "T-3572"),
+        columns: [tList("T-636")[0], ...tList(combined ? "T-3573" : "T-543")],
+        rows: comites.map((item) => (
           <CommitteeRow
             key={item.row.committeeId}
             item={item}
             name={item.row.name ?? committeeName.get(item.row.committeeId) ?? ""}
             combined={combined}
           />
-        ))}
-      </Board>
+        )),
+      })}
     </div>
   );
 }
