@@ -2,6 +2,7 @@ import { z } from "zod";
 import { competitionEntryFor } from "@/app/_authz/competition";
 import { sessionActorContext } from "@/app/_lib/actor";
 import {
+  type CompetitionActor,
   crewByRole,
   declarePowerAs,
   type JudgeMatchupPowers,
@@ -286,10 +287,9 @@ export async function judgeScreen(actor: Actor, id: string): Promise<MobileScree
     });
   return { title: t("T-2875"), eyebrow: access.competition.name, subtitle: t("T-2880"), sections };
 }
-type JudgeActor = Awaited<ReturnType<typeof sessionActorContext<Actor>>>;
 function command(
   run: (
-    actor: JudgeActor,
+    actor: CompetitionActor,
     id: string,
     values: Record<string, string>,
     matchupId: string,

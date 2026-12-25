@@ -13,7 +13,8 @@ import { canParticipate } from "@/modules/people";
 
 // Quién entra a The Games en el admin (ADR-089): ADMIN, la Dirección de The Games de la edición,
 // los operadores y los jueces asignados. El dominio de `competition` lo vuelve a leer dentro de
-// cada transacción; esto solo decide qué página se muestra.
+// cada transacción; esto decide quién entra a las pantallas, a la tabla en vivo y al modo de campo
+// del celular.
 
 interface CompetitionEntry {
   competition: CompetitionRow;
@@ -29,8 +30,9 @@ interface CompetitionAccess extends CompetitionEntry {
 }
 
 /**
- * Qué puede hacer el actor en la competencia, sin redirigir: para las rutas de datos (ADR-179), que
- * responden con su código. `null` si la competencia no existe.
+ * La competencia y lo que el actor puede hacer en ella, sin redirigir: las páginas pasan por los
+ * `require…` de abajo; las rutas de datos (ADR-179) y el celular responden con su código. `null` si
+ * la competencia no existe.
  */
 export async function competitionEntryFor(
   actor: Actor,
