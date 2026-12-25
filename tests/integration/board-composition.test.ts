@@ -34,8 +34,7 @@ describe("la junta del semestre", () => {
     ] as const;
     const people = new Map<string, string>();
     for (const [kind, email] of positions) {
-      const personId = await seedAppointee(email, termId, kind);
-      people.set(kind, personId);
+      people.set(kind, await seedAppointee(email, termId, kind));
     }
     await seedWorkCommitteesAs(SYSTEM_ACTOR, termId);
 

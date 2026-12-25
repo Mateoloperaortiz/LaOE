@@ -24,6 +24,7 @@ import {
   seedApprovedBudgetEvent,
   seedCommittee,
   seedMember,
+  seedPermission,
   seedTerm,
 } from "../factories";
 import { actor } from "../factories/actor";
@@ -48,6 +49,7 @@ async function fixture({ withVp = true } = {}) {
   const vp = actor(await seedMember("vpfin@eafit.edu.co"));
   const president = actor(await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT"));
   const adminMember = actor(await seedMember("admin@eafit.edu.co"));
+  await seedPermission(adminMember.personId, "ADMIN");
   if (withVp) await seedAppointment(vp.personId, termId, "VP_FINANCE");
   const scope = { committeeId };
   const { id: budgetId, logistics, catering } = await seedOpenBudget(committeeId, finance);

@@ -3,7 +3,6 @@ import { createItemAs, setReservationGrantAs } from "@/modules/inventory";
 import { listLogisticsSources } from "@/modules/people";
 import { updateOwnContact } from "@/modules/people/domain/own-data";
 import {
-  seedAppointment,
   seedCommittee,
   seedCommitteeMembership,
   seedMember,
@@ -13,6 +12,7 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { actor } from "../factories/actor";
+import { seedAppointee } from "../factories/appointee";
 
 /** Quien cambia la dirección logística: ese comando pregunta además si es ADMIN, y acá no lo es. */
 export const manager = (personId: string) => ({ ...actor(personId), isAdmin: false });
@@ -20,8 +20,7 @@ export const manager = (personId: string) => ({ ...actor(personId), isAdmin: fal
 /** La VP, un comité con logística que puede reservar, su delegado con carnet y quien entrega por el CML. */
 export async function inventoryWorld() {
   const termId = await seedTerm("2026-2");
-  const vp = await seedMember("vp.inventario.sintetica@eafit.edu.co");
-  await seedAppointment(vp, termId, "VP_ADMIN");
+  const vp = await seedAppointee("vp.inventario.sintetica@eafit.edu.co", termId, "VP_ADMIN");
   const committeeId = await seedCommittee("materiales-sinteticos", "Comité sintético");
   const director = await seedVeteran("director.inventario.sintetico@eafit.edu.co");
   await seedCommitteeMembership(director, committeeId, termId, "LOGISTICA");

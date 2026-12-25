@@ -42,11 +42,8 @@ async function fixture() {
   const committeeId = await seedCommittee("teatro", "Teatro");
   const actor = { personId: await seedMember("finanzas@eafit.edu.co"), ip: null };
   const vp = { personId: await seedMember("vpfin@eafit.edu.co"), ip: null };
-  const president = {
-    personId: await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT"),
-    ip: null,
-  };
-  return { termId, committeeId, actor, vp, president };
+  const presidentId = await seedAppointee("presi@eafit.edu.co", termId, "PRESIDENT");
+  return { termId, committeeId, actor, vp, president: { personId: presidentId, ip: null } };
 }
 describe("avales de la VP Financiera", () => {
   beforeEach(truncateAll);

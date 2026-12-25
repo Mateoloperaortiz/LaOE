@@ -4,7 +4,7 @@ import { SYSTEM_ACTOR } from "@/db/tx";
 import { decideEventApprovalAs, requestEventApprovalAs } from "@/modules/finance";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
-import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
+import { seedAppointment, seedCommittee, seedMember, seedPermission, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
 import { seedAppointee } from "../factories/appointee";
 import { approvalOf } from "../helpers/event-approvals";
@@ -40,9 +40,11 @@ describe("quién decide el aval de evento", () => {
 
   it("ni ADMIN, ni otra VP, ni quien lo pidió lo deciden: lo decide la Presidencia, y no escribe nada", async () => {
     const f = await setup();
+    const adminId = await seedMember("admin.avales@eafit.edu.co");
+    await seedPermission(adminId, "ADMIN");
     const before = (await writtenRows()).audits;
 
-    for (const who of [SYSTEM_ACTOR, actor(f.financeId), actor(f.requesterId)]) {
+    for (const who of [SYSTEM_ACTOR, ...[adminId, f.financeId, f.requesterId].map(actor)]) {
       for (const decision of ["APPROVED", "REJECTED"] as const) {
         await expect(
           decideEventApprovalAs(who, f.approvalId, { decision, note: "Sin el cargo" }),
