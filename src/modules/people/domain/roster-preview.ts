@@ -32,7 +32,7 @@ import {
 } from "./inhabilities-pure";
 import { honoraryBlockedAmong } from "./membership";
 import { committeesToWrite, type DiffGroup, diffRoster } from "./roster-diff-pure";
-import { ROSTER_MAX_BYTES, readRosterCells, rosterFormat } from "./roster-file";
+import { ROSTER_MAX_BYTES, type RosterFormat, readRosterCells, rosterFormat } from "./roster-file";
 import {
   detectMapping,
   ROSTER_COLUMNS,
@@ -405,7 +405,7 @@ interface CreatePreviewInput {
   termId: string;
 }
 
-function fileKeyFor(fileId: string, format: "csv" | "xlsx"): string {
+function fileKeyFor(fileId: string, format: RosterFormat): string {
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");

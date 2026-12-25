@@ -7,8 +7,7 @@ import { STEP_UP_WINDOW_MS } from "./pure";
 // `requireAdminActor` o con un guard de `src/app/_authz`; el comando de dominio comprueba el
 // alcance y no vuelve a llamar un guard, salvo `rotateCarnetTokenAs` para el carnet ajeno.
 
-// Los permisos guardados no habilitan operaciones mientras la persona está en licencia.
-
+/** Los permisos guardados no habilitan operaciones mientras la persona está en licencia. */
 export function hasPermission(
   actor: Actor,
   code: ActorPermission["code"],

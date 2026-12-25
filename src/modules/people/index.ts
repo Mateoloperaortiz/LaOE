@@ -118,12 +118,12 @@ export {
 export {
   type CommitteeMembershipInput,
   type CommitteeRoleRow,
+  type CurrentMembership,
   committeeMembershipInputSchema,
-  getMyMembership,
-  getMyMembershipForUpdate,
+  getCurrentMembership,
+  getCurrentMembershipForUpdate,
   listCommitteeMembershipsByTerm,
   listCommitteeRoles,
-  type MyMembership as MyMembershipView,
   membershipTitle,
   setCommitteeMemberships,
 } from "./domain/committee-memberships";
@@ -138,6 +138,7 @@ export {
   listCommitteesForSelection,
   listLiveCommitteeIds,
   listPublishedCommittees,
+  type PublicCommittee,
   searchCommittees,
 } from "./domain/committees";
 export {

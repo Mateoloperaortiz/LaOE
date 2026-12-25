@@ -1,4 +1,4 @@
-import type { MyMembershipView, Person360, TagRow } from "@/modules/people";
+import type { CurrentMembership, Person360, TagRow } from "@/modules/people";
 import type { TermRow } from "@/modules/terms";
 import {
   AdmitPanel,
@@ -18,7 +18,7 @@ type Props = {
   action: string;
   frame: PanelFrame;
   data: Person360;
-  my: MyMembershipView;
+  current: CurrentMembership;
   terms: TermRow[];
   /** El término que pide la URL, si existe. */
   term: TermRow | undefined;
@@ -32,7 +32,7 @@ export function ActivePanel({
   action,
   frame,
   data,
-  my,
+  current,
   terms,
   term,
   tags,
@@ -61,11 +61,13 @@ export function ActivePanel({
       return (
         !membership &&
         person.kind === "STUDENT" && (
-          <AdmitPanel frame={frame} person={person} my={my} policyReady={policyReady} />
+          <AdmitPanel frame={frame} person={person} current={current} policyReady={policyReady} />
         )
       );
     case "comites":
-      return my.term && <CommitteesPanel frame={frame} my={my} term={my.term} />;
+      return (
+        current.term && <CommitteesPanel frame={frame} current={current} term={current.term} />
+      );
     case "condicion":
       return (
         live && (
@@ -73,14 +75,14 @@ export function ActivePanel({
             frame={frame}
             data={data}
             terms={terms}
-            term={term ?? my.term ?? terms[0] ?? null}
+            term={term ?? current.term ?? terms[0] ?? null}
           />
         )
       );
     case "cargo":
-      return <AppointmentPanel frame={frame} my={my} terms={terms} />;
+      return <AppointmentPanel frame={frame} current={current} terms={terms} />;
     case "premio":
-      return live && <AwardPanel frame={frame} my={my} terms={terms} />;
+      return live && <AwardPanel frame={frame} current={current} terms={terms} />;
     case "nota":
       return <NotePanel frame={frame} noteId={noteId} />;
     case "tarea":

@@ -153,7 +153,7 @@ export async function listCommitteeMembershipsByTerm(personId: string): Promise<
     .sort((a, b) => startsOn(b.termId).localeCompare(startsOn(a.termId)));
 }
 
-export interface MyMembership {
+export interface CurrentMembership {
   term: TermRow | null;
   committees: (CommitteeMembershipView & { logoKey: string | null })[];
   /** Entró en el término actual: el inicio le muestra el onboarding. */
@@ -161,11 +161,11 @@ export interface MyMembership {
 }
 
 /** Los comités vivos de la persona en el término actual (inicio de Mi OE, directorio, carnet). */
-export async function getMyMembership(
+export async function getCurrentMembership(
   personId: string,
   exec: Executor = getDb(),
   now = new Date(),
-): Promise<MyMembership> {
+): Promise<CurrentMembership> {
   const current = await getCurrentTerm(now, exec);
   if (!current) {
     return { term: null, committees: [], isNew: false };
@@ -211,13 +211,13 @@ export async function lockCommitteeChanges(tx: Tx, personId: string): Promise<vo
  * Los mismos comités vivos, para quien va a armar un cambio sobre ellos dentro de su comando: lo que
  * devuelve no cambia hasta que la transacción confirme (ADR-121 regla 15).
  */
-export async function getMyMembershipForUpdate(
+export async function getCurrentMembershipForUpdate(
   tx: Tx,
   personId: string,
   now = new Date(),
-): Promise<MyMembership> {
+): Promise<CurrentMembership> {
   await lockCommitteeChanges(tx, personId);
-  return getMyMembership(personId, tx, now);
+  return getCurrentMembership(personId, tx, now);
 }
 
 interface LiveCommitteePayload {

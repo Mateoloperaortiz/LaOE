@@ -40,6 +40,9 @@ export function formLines(formData: FormData, name: string): string[] {
 /** Un id o un slug que llega de la ruta o de un campo oculto. */
 export const idSchema = z.string().regex(/^[a-z0-9-]+$/);
 
+/** Un id que el dominio busca tal como llega: solo se acota su largo. */
+export const boundedIdSchema = z.string().min(1).max(64);
+
 /** Un id que generó la app, sin guiones; el largo lo exige `generatedIdSchema`. */
 export const cuidSchema = z.string().regex(/^[a-z0-9]+$/);
 

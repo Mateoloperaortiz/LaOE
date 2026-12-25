@@ -6,7 +6,7 @@ import { getCurrentTerm } from "@/modules/terms";
 
 /** Activos y honorarios: la audiencia de un anuncio general, una convocatoria o un recordatorio general. */
 export async function membersAudience(): Promise<string[]> {
-  const refs = await listActiveMemberRefs(true);
+  const refs = await listActiveMemberRefs({ includeHonorary: true });
   return refs.filter((item) => !item.anonymized).map((item) => item.personId);
 }
 

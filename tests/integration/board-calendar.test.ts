@@ -12,10 +12,8 @@ import {
 } from "@/modules/people";
 import { pullBoardCalendar, pushBoardEvent } from "@/modules/people/domain/board-calendar";
 import { boardCalendarEvent } from "@/modules/people/schema";
-import {
-  type GoogleCalendarEvent,
-  setGoogleCalendarTransport,
-} from "@/shared/adapters/google-calendar";
+import { setGoogleCalendarTransport } from "@/shared/adapters/google-calendar";
+import type { GoogleCalendarEvent } from "@/shared/adapters/google-calendar-types";
 import { tList } from "@/shared/copy";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 import { outboxRows } from "../helpers/records";

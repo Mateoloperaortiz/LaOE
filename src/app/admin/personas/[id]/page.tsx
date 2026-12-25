@@ -17,11 +17,11 @@ import {
   requiredTotal,
 } from "@/modules/participation";
 import {
-  getMyMembership,
+  type CurrentMembership,
+  getCurrentMembership,
   getPerson360,
   listAllCommittees,
   listPersonTags,
-  type MyMembershipView,
   type Person360,
 } from "@/modules/people";
 import { listTeamParticipations } from "@/modules/permanence";
@@ -75,8 +75,8 @@ export default async function PersonPage({
   if (action === "anonimizar") {
     requireStepUp(actor, personHref(id, tab, { accion: action }));
   }
-  const [my, permissions, committees, terms, tags, policy] = await Promise.all([
-    getMyMembership(id),
+  const [current, permissions, committees, terms, tags, policy] = await Promise.all([
+    getCurrentMembership(id),
     listPermissionsFor(id),
     listAllCommittees(),
     listAllTerms(),
@@ -89,7 +89,7 @@ export default async function PersonPage({
     search,
     actor,
     data,
-    my,
+    current,
     permissions,
     committeeNames,
     terms,
@@ -100,7 +100,7 @@ export default async function PersonPage({
     <div className="flex flex-col gap-8">
       <PersonHeader
         data={data}
-        my={my}
+        current={current}
         permissions={permissions}
         committeeNames={committeeNames}
         tags={tags}
@@ -114,7 +114,7 @@ export default async function PersonPage({
           action={action}
           frame={{ personId: id, closeHref: personHref(id, tab), error }}
           data={data}
-          my={my}
+          current={current}
           terms={terms}
           term={requestedTerm(terms, search)}
           tags={tags}
@@ -140,7 +140,7 @@ type PersonView = {
   search: SearchParams;
   actor: Actor;
   data: Person360;
-  my: MyMembershipView;
+  current: CurrentMembership;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   terms: TermRow[];
@@ -148,7 +148,7 @@ type PersonView = {
 };
 
 async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
-  const { search, actor, data, my, terms } = view;
+  const { search, actor, data, current, terms } = view;
   const personId = data.person.id;
   switch (tab) {
     case "resumen":
@@ -164,7 +164,7 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       return (
         <PermanenceTab
           personId={personId}
-          termId={(requestedTerm(terms, search) ?? my.term)?.id ?? null}
+          termId={(requestedTerm(terms, search) ?? current.term)?.id ?? null}
           terms={terms}
           action={single(search.accion)}
           error={single(search.error)}
@@ -189,9 +189,9 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
       );
     }
     case "membresia":
-      return <MembershipTab data={data} my={my} />;
+      return <MembershipTab data={data} current={current} />;
     case "comunicaciones":
-      return <CommunicationsTab data={data} actor={actor} />;
+      return <CommunicationsTab data={data} viewerId={actor.personId} />;
     case "tareas":
       return <TasksTab personId={personId} />;
     case "datos":
@@ -200,7 +200,13 @@ async function tabContent(tab: Tab, view: PersonView): Promise<ReactNode> {
 }
 
 /** La ficha abre con la actividad reciente y, al lado, las propiedades (ADR-169). */
-async function summary({ actor, data, my: { term }, permissions, committeeNames }: PersonView) {
+async function summary({
+  actor,
+  data,
+  current: { term },
+  permissions,
+  committeeNames,
+}: PersonView) {
   const personId = data.person.id;
   const [interactions, openTasks, lastContact, balance, assemblies, teams] = await Promise.all([
     listInteractions(personId, "ALL"),

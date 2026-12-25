@@ -1,9 +1,8 @@
 import type { ActorPermission } from "@/modules/identity";
 import {
+  type CurrentMembership,
   committeeRolesLabel,
-  type MyMembershipView,
   type Person360,
-  partitionRoleHistory,
   type TagRow,
 } from "@/modules/people";
 import { stageCell, statusCell } from "@/modules/people/admin";
@@ -13,7 +12,7 @@ import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { fullName, liveMembership, personHref } from "./person";
+import { fullName, liveMembership, personHref, roleHistoryOf } from "./person";
 import { permissionLabel, type Tab } from "./person-tabs";
 
 type HeaderAction = { label: string; href: string; warm?: boolean };
@@ -72,23 +71,19 @@ function isAdmissible({ person, membership }: Person360): boolean {
 /** Quién es, en qué está y qué se puede hacer con ella. */
 export function PersonHeader({
   data,
-  my,
+  current,
   permissions,
   committeeNames,
   tags,
 }: {
   data: Person360;
-  my: MyMembershipView;
+  current: CurrentMembership;
   permissions: ActorPermission[];
   committeeNames: Map<string, string>;
   tags: TagRow[];
 }) {
   const { person, membership } = data;
-  const { current } = partitionRoleHistory(
-    data.roleHistory,
-    my.term,
-    liveMembership(data) !== null,
-  );
+  const { current: held } = roleHistoryOf(data, current);
   const [email, phone, program, joined] = tList("T-511");
   const stage = stageCell(person.stage);
   const status = membership && statusCell(membership.status);
@@ -127,11 +122,11 @@ export function PersonHeader({
           value={membership?.firstTermCode}
         />
       </dl>
-      <CurrentCommittees committees={my.committees} admissible={isAdmissible(data)} />
-      {current.length > 0 ? (
+      <CurrentCommittees committees={current.committees} admissible={isAdmissible(data)} />
+      {held.length > 0 ? (
         <section aria-label={t("T-374")} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-titulo">{t("T-374")}</h2>
-          <RoleHistoryList entries={current} showTerm={false} />
+          <RoleHistoryList entries={held} showTerm={false} />
         </section>
       ) : null}
     </header>
@@ -170,7 +165,7 @@ function CurrentCommittees({
   committees,
   admissible,
 }: {
-  committees: MyMembershipView["committees"];
+  committees: CurrentMembership["committees"];
   admissible: boolean;
 }) {
   return (

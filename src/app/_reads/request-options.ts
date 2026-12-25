@@ -5,7 +5,11 @@ import {
   listCheckInsForPerson,
   listOccasionsForTerm,
 } from "@/modules/participation";
-import { getMembershipRef, getMyMembership, listCommitteesForSelection } from "@/modules/people";
+import {
+  getCurrentMembership,
+  getMembershipRef,
+  listCommitteesForSelection,
+} from "@/modules/people";
 import { getPrivacyPolicyState } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
@@ -15,7 +19,7 @@ export async function requestOptions(personId: string, selected?: RequestKind) {
   const [requests, membership, mine, committees, policy, term] = await Promise.all([
     listRequestsByPerson(personId),
     getMembershipRef(personId),
-    getMyMembership(personId),
+    getCurrentMembership(personId),
     listCommitteesForSelection(),
     getPrivacyPolicyState(),
     getCurrentTerm(),

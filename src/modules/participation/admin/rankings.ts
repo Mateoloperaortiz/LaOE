@@ -161,7 +161,11 @@ export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Em
     const frozen = standing?.stats.gamerRankingMetric ? standing.topGamer : [];
     const ranking = term.pointsClosedAt
       ? frozen
-      : await rankGamerFromMembers(getDb(), term.id, await listActiveMemberRefs(true));
+      : await rankGamerFromMembers(
+          getDb(),
+          term.id,
+          await listActiveMemberRefs({ includeHonorary: true }),
+        );
     const rows = ranking.map((item) => ({
       id: item.personId,
       rank: item.rank,

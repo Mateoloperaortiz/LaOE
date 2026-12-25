@@ -10,12 +10,12 @@ import { getCurrentTerm } from "@/modules/terms";
 import {
   deleteCalendarEvent,
   GoogleCalendarError,
-  type GoogleCalendarEvent,
   insertCalendarEvent,
   isGoogleCalendarConfigured,
   listCalendarEvents,
   patchCalendarEvent,
 } from "@/shared/adapters/google-calendar";
+import type { GoogleCalendarEvent } from "@/shared/adapters/google-calendar-types";
 import { t, tList } from "@/shared/copy";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { LOCAL_INPUT } from "@/shared/lib/dates-pure";

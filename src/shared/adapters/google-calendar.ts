@@ -2,8 +2,6 @@ import { createPrivateKey, sign } from "node:crypto";
 import { getEnv } from "@/env";
 import type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-calendar-types";
 
-export type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-calendar-types";
-
 // Google Calendar de la junta (ADR-197): usa la cuenta de servicio de Google Wallet sobre un
 // calendario compartido con ella. Sin ese calendario o sin la cuenta, la sincronización queda
 // apagada.

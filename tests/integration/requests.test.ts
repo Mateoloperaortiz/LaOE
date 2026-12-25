@@ -18,8 +18,8 @@ import { interaction, task } from "@/modules/crm/schema";
 import {
   changeMembershipStatusAs,
   endMembershipAs,
+  getCurrentMembership,
   getMembershipRef,
-  getMyMembership,
   hasLiveConsent,
   listConsents,
   setCommitteeMembershipsAs,
@@ -276,7 +276,7 @@ describe("solicitudes", () => {
     );
     // El término actual no cambia.
     expect(
-      (await getMyMembership(personId)).committees.map((row) => row.committeeSlug).sort(),
+      (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug).sort(),
     ).toEqual(["a3", "pixel"]);
   });
 
@@ -330,9 +330,9 @@ describe("solicitudes", () => {
     );
     expect((await getRequest(created.id))?.status).toBe("PENDING");
     expect(await findTermByCode(nextTermCode(currentTermCode()))).toBeNull();
-    expect((await getMyMembership(personId)).committees.map((row) => row.committeeSlug)).toEqual([
-      "a3",
-    ]);
+    expect(
+      (await getCurrentMembership(personId)).committees.map((row) => row.committeeSlug),
+    ).toEqual(["a3"]);
   });
 
   // El término siguiente se asegura antes de validar el conjunto, para tomar el candado del

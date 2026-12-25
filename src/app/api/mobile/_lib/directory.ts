@@ -1,13 +1,13 @@
 import { roleInCommittee } from "@/app/_lib/person-labels";
 import { loadCardDetails } from "@/app/_reads/card-details";
 import { loadCommittee } from "@/app/_reads/committee";
+import { searchInstitutionalDirectory } from "@/app/_reads/institutional-directory";
 import { excerpt } from "@/modules/content";
-import { listInstitutionalDirectory } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import {
   appointmentLabel,
   boardApprovalLabel,
-  getMyMembership,
+  getCurrentMembership,
   listDirectory,
   listInternalCommittees,
   membershipStatusLabel,
@@ -75,33 +75,28 @@ export const directoryActions: Record<string, MobileCommand> = {
 export async function institutionScreen(url: URL): Promise<MobileScreen> {
   const [title, subtitle, search, , empty, functions, handles] = tList("T-5141");
   const q = url.searchParams.get("q")?.trim() ?? "";
-  const units = await listInstitutionalDirectory({ publishedOnly: true });
+  const units = await searchInstitutionalDirectory(q);
   const sections: MobileSection[] = [
     searchSection("directory.institution", search, { q }, [
       { name: "q", label: search, type: "text" },
     ]),
+    ...(units.length
+      ? units.map((unit) => ({
+          id: unit.id,
+          title: unit.name,
+          rows: unit.people.map((p) => ({
+            id: p.contactId,
+            title: p.fullName,
+            detail: lines(
+              p.role,
+              p.functions && `${functions}: ${p.functions}`,
+              p.handles && `${handles}: ${p.handles}`,
+            ),
+            ...avatar(p.photoAssetId),
+          })),
+        }))
+      : [emptySection(empty)]),
   ];
-  for (const unit of units) {
-    const rows = unit.people
-      .filter((p) =>
-        [unit.name, p.fullName, p.role, p.functions, p.handles]
-          .join(" ")
-          .toLocaleLowerCase("es")
-          .includes(q.toLocaleLowerCase("es")),
-      )
-      .map((p) => ({
-        id: p.contactId,
-        title: p.fullName,
-        detail: lines(
-          p.role,
-          p.functions && `${functions}: ${p.functions}`,
-          p.handles && `${handles}: ${p.handles}`,
-        ),
-        ...avatar(p.photoAssetId),
-      }));
-    if (rows.length) sections.push({ id: unit.id, title: unit.name, rows });
-  }
-  if (sections.length === 1) sections.push(emptySection(empty));
   return { title, subtitle, sections };
 }
 type Directory = Awaited<ReturnType<typeof listDirectory>>;
@@ -201,7 +196,7 @@ function candidacySections(
 }
 export async function committeesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const [mine, committees, candidacies] = await Promise.all([
-    getMyMembership(actor.personId),
+    getCurrentMembership(actor.personId),
     listInternalCommittees(),
     myCandidacies(actor.personId),
   ]);
@@ -271,31 +266,31 @@ export async function committeeScreen(actor: Actor, slug: string): Promise<Mobil
           : []),
       ],
     },
-  ];
-  sections.push({
-    id: "announcements",
-    title: t("T-301"),
-    rows: announcements.map((r) =>
-      link(
-        `/app/cartelera/${r.id}`,
-        r.title,
-        r.publishedAt ? formatDate(r.publishedAt) : undefined,
+    {
+      id: "announcements",
+      title: t("T-301"),
+      rows: announcements.map((r) =>
+        link(
+          `/app/cartelera/${r.id}`,
+          r.title,
+          r.publishedAt ? formatDate(r.publishedAt) : undefined,
+        ),
       ),
-    ),
-  });
-  sections.push({
-    id: "roster",
-    title: t("T-383"),
-    rows: rowsOr(
-      members.map((p) => ({
-        id: p.personId,
-        title: p.fullName,
-        ...avatar(p.photoAssetId),
-        meta: membershipStatusLabel(p.status),
-        detail: [roleInCommittee(p, committee.name), ...badgesOf(p.personId)].join(" · "),
-      })),
-      t("T-384"),
-    ),
-  });
+    },
+    {
+      id: "roster",
+      title: t("T-383"),
+      rows: rowsOr(
+        members.map((p) => ({
+          id: p.personId,
+          title: p.fullName,
+          ...avatar(p.photoAssetId),
+          meta: membershipStatusLabel(p.status),
+          detail: [roleInCommittee(p, committee.name), ...badgesOf(p.personId)].join(" · "),
+        })),
+        t("T-384"),
+      ),
+    },
+  ];
   return { title: committee.name, subtitle: term?.code, sections };
 }

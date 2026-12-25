@@ -58,7 +58,7 @@ export async function runGamerStreakReminder(now = new Date()): Promise<GamerStr
   if (!term || term.pointsClosedAt) return empty;
 
   const [members, participations] = await Promise.all([
-    listActiveMemberRefs(true),
+    listActiveMemberRefs({ includeHonorary: true }),
     loadGamerParticipations(term.id),
   ]);
   const { withWildcard, wildcardUsed } = atRiskOfLosing(members, participations, term, day);

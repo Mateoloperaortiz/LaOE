@@ -122,7 +122,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listStaff(id),
       listSupport(id),
       listBases(id),
-      listActiveMemberRefs(true),
+      listActiveMemberRefs({ includeHonorary: true }),
       actor.isAdmin
         ? false
         : isMacroeventDirector(actor.personId, competition.editionId, THE_GAMES_ROLE_CODE),

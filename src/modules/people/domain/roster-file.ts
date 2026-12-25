@@ -7,7 +7,7 @@ import { DomainError } from "@/shared/lib/errors";
 
 export const ROSTER_MAX_BYTES = 5 * 1024 * 1024;
 
-type RosterFormat = "csv" | "xlsx";
+export type RosterFormat = "csv" | "xlsx";
 
 export function rosterFormat(filename: string, contentType: string): RosterFormat | null {
   const lower = filename.toLowerCase();

@@ -102,7 +102,7 @@ const ROSTER = "src/modules/people/domain/roster-pure.ts";
 const ASSIGNMENT_ERRORS = distinct(
   [...sourceOf(ROSTER).matchAll(/return \{ bySlug, error: (\d+) \}/g)].map(([, n]) => Number(n)),
 );
-const WRITTEN_ROSTER_ERRORS = [...sourceOf(ROSTER).matchAll(/\btext\((\d+)/g)].map(([, n]) =>
+const WRITTEN_ROSTER_ERRORS = [...sourceOf(ROSTER).matchAll(/\berrorText\((\d+)/g)].map(([, n]) =>
   Number(n),
 );
 

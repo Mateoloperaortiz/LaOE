@@ -1,24 +1,15 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import {
-  type MyMembershipView,
-  type Person360,
-  partitionRoleHistory,
-  type RoleHistoryEntry,
-} from "@/modules/people";
+import type { CurrentMembership, Person360, RoleHistoryEntry } from "@/modules/people";
 import { RoleHistoryList } from "@/modules/people/components/RoleHistoryList";
 import { AdminBlock } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { removeAppointmentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
-import { liveMembership, personHref } from "./person";
+import { personHref, roleHistoryOf } from "./person";
 
-export function RoleHistory({ data, my }: { data: Person360; my: MyMembershipView }) {
-  const { current, past, upcoming } = partitionRoleHistory(
-    data.roleHistory,
-    my.term,
-    liveMembership(data) !== null,
-  );
+export function RoleHistory({ data, current }: { data: Person360; current: CurrentMembership }) {
+  const { current: held, past, upcoming } = roleHistoryOf(data, current);
   const [add, remove] = tList("T-447");
   const actions = (entry: RoleHistoryEntry) =>
     entry.appointmentId ? (
@@ -41,8 +32,8 @@ export function RoleHistory({ data, my }: { data: Person360; my: MyMembershipVie
         <PanelLink href={personHref(data.person.id, "membresia", { accion: "cargo" })}>
           {add}
         </PanelLink>
-        {current.length ? (
-          <RoleHistoryList entries={current} actions={actions} />
+        {held.length ? (
+          <RoleHistoryList entries={held} actions={actions} />
         ) : (
           <p className="text-sm text-tinta-suave">{t("T-2396")}</p>
         )}
