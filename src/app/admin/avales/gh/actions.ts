@@ -4,12 +4,12 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs } from "@/app/_authz/seats";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formLines, formText } from "@/app/_lib/form";
 import { ghRubricInput, saveGhReviewRubricAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { decidesAs } from "../../_kit/seats";
 
 const PAGE = "/admin/avales";
 

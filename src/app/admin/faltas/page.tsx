@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs } from "@/app/_authz/seats";
 import { single, withQuery } from "@/app/_lib/search";
 import { listSanctionsOfTerm } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
@@ -13,7 +14,6 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { ResultBanner } from "../_kit/ResultBanner";
-import { decidesAs } from "../_kit/seats";
 import { listCandidates, RecordSanction } from "./_ui/RecordSanction";
 import { SanctionDetail, StateBadge } from "./_ui/SanctionDetail";
 

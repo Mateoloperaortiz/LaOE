@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { holdsPresidency } from "@/app/_authz/seats";
 import { listReadyPublicMedia } from "@/modules/content";
 import { listInstitutionalDirectory } from "@/modules/crm";
 import { tList } from "@/shared/copy";
@@ -10,7 +11,6 @@ import { Field, TextInput } from "@/shared/ui/Field";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../_kit/ResultBanner";
-import { holdsPresidency } from "../_kit/seats";
 import { UnitSection } from "./_ui/UnitSection";
 import { createUnitAction } from "./actions";
 

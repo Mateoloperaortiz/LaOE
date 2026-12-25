@@ -1,5 +1,5 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
-import { decidesAs } from "@/app/admin/_kit/seats";
+import { decidesAs } from "@/app/_authz/seats";
 import { CONTRACT_FILE_SLOTS, contractFileUrl } from "@/modules/finance";
 import { getActor } from "@/modules/identity";
 
