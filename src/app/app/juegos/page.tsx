@@ -30,9 +30,12 @@ export const metadata: Metadata = { title: t("T-2621") };
 
 type Estado = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
 
-function EstadoDeHoy({ game: { availability, credited } }: { game: TodayGame }) {
-  const available: Estado = credited ? 1 : 0;
-  const estado: Estado = availability === "AVAILABLE" ? available : 2;
+function estadoDe({ availability, credited }: TodayGame): Estado {
+  if (availability !== "AVAILABLE") return 2;
+  return credited ? 1 : 0;
+}
+
+function EstadoDeHoy({ estado }: { estado: Estado }) {
   const fondos = ["sky", "amarillo", "paper"] as const;
   return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
 }
@@ -58,7 +61,7 @@ function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>>
               <div className={styles.gameCopy}>
                 <h3 className={styles.gameName}>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
-                <EstadoDeHoy game={games[game]} />
+                <EstadoDeHoy estado={estadoDe(games[game])} />
               </div>
               <ArrowRightIcon />
             </Link>
@@ -84,7 +87,7 @@ function ColorFeature({ game }: { game: TodayGame }) {
         </Link>
         <p className={styles.featureNote}>{t("T-3491")}</p>
         <div className="mt-3">
-          <EstadoDeHoy game={game} />
+          <EstadoDeHoy estado={estadoDe(game)} />
         </div>
       </div>
       <div className={styles.featureArt}>
