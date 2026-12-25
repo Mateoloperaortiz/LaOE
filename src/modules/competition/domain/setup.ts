@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
-import type { CommandContext, Executor } from "@/db/tx";
+import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
 import { getSubmission } from "@/modules/forms";
-import { getMembershipRef, isMacroeventDirector } from "@/modules/people";
+import { getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -21,10 +21,17 @@ import {
   competitionStaff,
   competitionSupport,
   competitionTeam,
-  competitionTeamCaptain,
 } from "../schema";
-import { assertOperator, type CompetitionActor, THE_GAMES_ROLE_CODE } from "./access";
+import { assertOperator, type CompetitionActor } from "./access";
 import { generateTeamCode, hashTeamCode } from "./codes-pure";
+import {
+  assertDirector,
+  dayField,
+  idField,
+  lockedCompetition,
+  openCompetition,
+  purgeCaptains,
+} from "./command-scope";
 import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
@@ -38,80 +45,9 @@ import { extraDelta } from "./scoring-pure";
 // anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
 // quién opera dentro de la transacción (ADR-072).
 
-export const dayField = z.coerce
-  .number()
-  .int()
-  .pipe(z.union([z.literal(1), z.literal(2)]));
-export const idField = z.string().trim().min(1);
-
-/** Bloquea la competencia sin mirar su estado. */
-export async function lockedCompetition(ctx: CommandContext, competitionId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competition)
-    .where(eq(competition.id, competitionId))
-    .for("update");
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
-}
-
-/** Borra los capitanes de todos los equipos de la competencia (ADR-095) y dice cuántos había. */
-export async function purgeCaptains(ctx: CommandContext, competitionId: string): Promise<number> {
-  const teams = ctx.tx
-    .select({ id: competitionTeam.id })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
-  const removed = await ctx.tx
-    .delete(competitionTeamCaptain)
-    .where(inArray(competitionTeamCaptain.teamId, teams))
-    .returning({ id: competitionTeamCaptain.id });
-  return removed.length;
-}
-
-/** Bloquea la competencia y comprueba que todavía admite cambios. Todos los comandos la bloquean
- *  primero, así el orden de los candados es siempre el mismo. */
-export async function writableCompetition(ctx: CommandContext, competitionId: string) {
-  const row = await lockedCompetition(ctx, competitionId);
-  if (row.status === "FINISHED" || row.status === "ARCHIVED") {
-    throw new DomainError(t("T-2793"));
-  }
-  return row;
-}
-
-/** La competencia existe, admite cambios y el actor la opera. */
-export async function openCompetition(
-  ctx: CommandContext,
-  actor: CompetitionActor,
-  competitionId: string,
-) {
-  const row = await writableCompetition(ctx, competitionId);
-  await assertOperator(actor, competitionId, ctx.tx);
-  return row;
-}
-
-/** Lanza si no es ADMIN ni dirige el macroevento de la edición. */
-export async function assertDirector(
-  ctx: CommandContext,
-  actor: CompetitionActor,
-  editionId: string,
-): Promise<void> {
-  if (actor.isAdmin) return;
-  if (!(await isMacroeventDirector(actor.personId, editionId, THE_GAMES_ROLE_CODE, ctx.tx))) {
-    throw new DomainError(t("T-2765"));
-  }
-}
-
-/** Los equipos con lo que hace falta para reconocerlos en una hoja pegada. */
-export async function sheetTeams(ctx: CommandContext, competitionId: string) {
-  return ctx.tx
-    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
-}
-
 /** Un equipo de la competencia; uno ajeno se responde como inexistente. */
-async function ownedTeam(exec: Executor, competitionId: string, teamId: string) {
-  const [row] = await exec
+async function ownedTeam(ctx: CommandContext, competitionId: string, teamId: string) {
+  const [row] = await ctx.tx
     .select()
     .from(competitionTeam)
     .where(and(eq(competitionTeam.id, teamId), eq(competitionTeam.competitionId, competitionId)))
@@ -329,7 +265,7 @@ export async function updateTeam(
   raw: TeamUpdateInput,
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const before = await ownedTeam(ctx.tx, competitionId, teamId);
+  const before = await ownedTeam(ctx, competitionId, teamId);
   const input = teamUpdateSchema.parse(raw);
   try {
     await ctx.tx.update(competitionTeam).set(input).where(eq(competitionTeam.id, teamId));
@@ -353,7 +289,7 @@ export async function setTeamStatus(
   status: "ACTIVE" | "WITHDRAWN",
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const before = await ownedTeam(ctx.tx, competitionId, teamId);
+  const before = await ownedTeam(ctx, competitionId, teamId);
   if (before.status === status) return;
   await ctx.tx.update(competitionTeam).set({ status }).where(eq(competitionTeam.id, teamId));
   await ctx.audit({
@@ -798,7 +734,7 @@ export async function setExtraPoints(
   const input = extraPointsSchema.parse(raw);
   const extra = await lockedExtra(ctx, competitionId, input.extraId);
   if (extra.rubricScale !== null) throw new DomainError(t("T-2899"));
-  await ownedTeam(ctx.tx, competitionId, input.teamId);
+  await ownedTeam(ctx, competitionId, input.teamId);
   const delta = await applyExtraTotal(ctx, actor, competitionId, extra, input.teamId, input.total);
   if (delta !== 0) {
     await ctx.audit({
@@ -831,7 +767,7 @@ export async function setRubricScores(
   const input = rubricScoresSchema.parse(raw);
   const extra = await lockedExtra(ctx, competitionId, input.extraId);
   if (extra.rubricScale === null) throw new DomainError(t("T-2764"));
-  await ownedTeam(ctx.tx, competitionId, input.teamId);
+  await ownedTeam(ctx, competitionId, input.teamId);
   const criteria = await ctx.tx
     .select()
     .from(competitionExtraCriterion)
@@ -895,7 +831,7 @@ export async function addAdjustment(
   const parsed = adjustmentInputSchema.safeParse(raw);
   if (!parsed.success) throw new DomainError(t("T-2789"), "reason");
   const input = parsed.data;
-  await ownedTeam(ctx.tx, competitionId, input.teamId);
+  await ownedTeam(ctx, competitionId, input.teamId);
   const [row] = await ctx.tx
     .insert(competitionPointEntry)
     .values({

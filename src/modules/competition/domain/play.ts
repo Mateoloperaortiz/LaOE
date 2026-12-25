@@ -15,6 +15,7 @@ import {
   competitionTeam,
 } from "../schema";
 import { assertCanRecordAt, type CompetitionActor } from "./access";
+import { dayField, idField, openCompetition, writableCompetition } from "./command-scope";
 import { powerName } from "./labels";
 import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import {
@@ -30,7 +31,6 @@ import {
   validateSchedule,
 } from "./schedule-pure";
 import { type Outcome, pointsFor } from "./scoring-pure";
-import { dayField, idField, openCompetition, writableCompetition } from "./setup";
 
 // El juego en vivo de The Games (ADR-089): el calendario de cada jornada, las rotaciones con su
 // reloj y los resultados. Los puntos los calcula el servidor desde el desenlace y quedan en el

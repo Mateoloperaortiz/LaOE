@@ -13,9 +13,9 @@ import {
   competitionSupport,
 } from "../schema";
 import type { CompetitionActor } from "./access";
+import { assertDirector, dayField, openCompetition } from "./command-scope";
 import { dayName } from "./labels";
 import type { Day } from "./schedule-pure";
-import { assertDirector, dayField, openCompetition } from "./setup";
 import {
   type CurrentStaffRow,
   type DesiredStaffRow,
