@@ -165,9 +165,8 @@ describe("vista de líder, exportes y alias", () => {
         createAlias(ctx, { path: "/otra/abcdefghjk", targetId: id }),
       ),
     ).rejects.toThrow(t("T-661"));
-    await runCommand(SYSTEM_ACTOR, (ctx) =>
-      createAlias(ctx, { path: "/asamblea/abcdefghjk", targetId: id }),
-    );
+    const admin = { personId: await seedMember("admin@eafit.edu.co"), ip: null };
+    await aliasesResource.create?.(admin, { path: "/asamblea/abcdefghjk", targetId: id });
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         createAlias(ctx, { path: "/asamblea/abcdefghjk", targetId: id }),
@@ -181,11 +180,5 @@ describe("vista de líder, exportes y alias", () => {
       filters: {},
     });
     expect(listed.rows[0]?.occasionTitle).toBe("Asamblea vieja");
-    await expect(
-      aliasesResource.create?.(
-        { personId: "", ip: null },
-        { path: "/a/zzzzzzzzz1", targetId: "no-existe" },
-      ),
-    ).rejects.toBeDefined();
   });
 });

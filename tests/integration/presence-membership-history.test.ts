@@ -1,11 +1,13 @@
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb } from "@/db/client";
+import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   type PresenceOccasionFact,
   presenceStreakFromFacts,
 } from "@/modules/participation/domain/presence-streak-pure";
 import { getPresenceMembershipHistory, setCommitteeMembershipsAs } from "@/modules/people";
+import { membership } from "@/modules/people/schema";
 import { seedCommittee, seedMembershipEvent, seedTerm, seedVeteran } from "../factories";
 import { truncateAll } from "./db";
 
@@ -71,15 +73,24 @@ describe("oportunidades con historia de comités", () => {
   it("una membresía importada sin eventos no crea oportunidades antes de su primera evidencia", async () => {
     const personId = await seedVeteran("sin-historia-miembro@example.test");
     const termId = await seedTerm("2026-2");
+    // `created_at` la pone el reloj de PostgreSQL, que no sigue el Date simulado.
+    const importedAt = at("2026-09-21");
+    await getDb()
+      .update(membership)
+      .set({ createdAt: importedAt })
+      .where(eq(membership.personId, personId));
     const history = await getPresenceMembershipHistory(personId, termId);
-    expect(history?.changes[0]).toMatchObject({ from: "INACTIVE", to: "ACTIVE" });
+    expect(history?.changes).toEqual([{ at: importedAt, from: "INACTIVE", to: "ACTIVE" }]);
     const result = presenceStreakFromFacts({
       term: { id: termId, startsOn: "2026-09-07", endsOn: "2026-12-31" },
       member: history,
       launchedAt: at("2026-09-01"),
       now: at("2026-09-28"),
-      occasions: [closedOccasion("2026-09-15", null, null)],
+      occasions: [
+        closedOccasion("2026-09-15", null, null),
+        closedOccasion("2026-09-22", null, null),
+      ],
     });
-    expect(result.weeks[1]?.status).toBe("PAUSED");
+    expect(result.weeks.slice(1, 3).map((week) => week.status)).toEqual(["PAUSED", "MISSED"]);
   });
 });

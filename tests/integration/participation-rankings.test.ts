@@ -14,6 +14,7 @@ import {
   listLedger,
 } from "@/modules/participation/domain/ledger";
 import { peopleBoards, rankCommittees } from "@/modules/participation/domain/rankings";
+import { occasion } from "@/modules/participation/schema";
 import { membership } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
@@ -139,11 +140,17 @@ describe("tableros y ledger manual", () => {
     await seedCommitteeMembership(c, c2, termId);
     const closed = await seedOccasion(termId, { points: 10 });
     const open = await seedOccasion(termId, { points: 10 });
+    const withoutPoints = await seedOccasion(termId, { points: 10 });
     await checkInSelfAs({ personId: a, ip: null }, { publicId: closed.publicId });
     await checkInSelfAs({ personId: c, ip: null }, { publicId: closed.publicId });
     await checkInSelfAs({ personId: c, ip: null }, { publicId: open.publicId });
+    await checkInSelfAs({ personId: a, ip: null }, { publicId: withoutPoints.publicId });
     await closeOccasionAs({ personId: a, ip: null }, closed.id);
+    await closeOccasionAs({ personId: a, ip: null }, withoutPoints.id);
     await drainOutbox();
+    // Queda en cero con su tasa ya calculada: a la que nace sin puntos no se le guarda ninguna, y el
+    // ranking tampoco tiene que contar la que esté guardada.
+    await db().update(occasion).set({ points: 0 }).where(eq(occasion.id, withoutPoints.id));
     const ranking = await rankCommittees(termId);
     expect(ranking.map((item) => [item.rank, item.row.committeeId, item.row.occasions])).toEqual([
       [1, c2, 1],
