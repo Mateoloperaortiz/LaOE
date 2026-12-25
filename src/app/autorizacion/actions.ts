@@ -10,7 +10,7 @@ import { PrivacyPolicyPendingError } from "@/modules/system";
 // las estampa el dominio. La importación del roster ya no crea consentimientos.
 export async function autorizarAction(): Promise<void> {
   const actor = await requireSignedIn("/app");
-  let registrado = true;
+  let recorded = true;
   try {
     await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");
   } catch (error) {
@@ -18,7 +18,7 @@ export async function autorizarAction(): Promise<void> {
       throw error;
     }
     // La política volvió a `pendiente` entre que se pintó la pantalla y el envío.
-    registrado = false;
+    recorded = false;
   }
-  redirect(registrado ? "/app" : "/autorizacion");
+  redirect(recorded ? "/app" : "/autorizacion");
 }

@@ -9,9 +9,8 @@ import {
 } from "@/modules/identity";
 import { clientIp } from "@/shared/lib/request";
 
-// Quién ejecuta un comando, con la IP del request (ADR-082). `runCommand` escribe la IP del actor en la
-// auditoría: armar el actor a mano como `{ personId }` dejaba sin IP justo las acciones más sensibles
-// del admin (anonimizar, cambiar el estado de la membresía, sancionar, aplicar el roster).
+// Quién ejecuta un comando, con la IP del request, que `runCommand` escribe en la auditoría (ADR-082):
+// no armar el actor a mano como `{ personId }`.
 
 export interface CommandActor {
   personId: string;

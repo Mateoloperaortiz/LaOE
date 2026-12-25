@@ -27,14 +27,14 @@ import { INVENTORY_PATHS, type InventoryTab } from "./_ui/tabs";
 // Las acciones de la VP administrativa (ADR-150). Cada una vuelve a su pestaña con lo que acaba de
 // pasar en la dirección, y con el registro abierto cuando lo hay.
 
-type Volver = { tab: InventoryTab; keep?: Record<string, string> };
+type Origin = { tab: InventoryTab; keep?: Record<string, string> };
 
 async function run<T>(
-  volver: Volver,
+  origin: Origin,
   work: () => Promise<T>,
   after?: (result: T) => Record<string, string>,
 ) {
-  const back = withQuery(INVENTORY_PATHS[volver.tab], volver.keep ?? {});
+  const back = withQuery(INVENTORY_PATHS[origin.tab], origin.keep ?? {});
   const result = await attempt(back, work, t("T-4357"));
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/app/inventario");

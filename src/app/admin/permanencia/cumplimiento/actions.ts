@@ -17,8 +17,6 @@ import { parseBonusTotal } from "./bonus-input";
 
 const PATH = "/admin/permanencia/cumplimiento";
 
-// Recalcular ahora (ADR-036): encola el recompute del término con su clave; el poller lo corre.
-
 export async function grantBonusAction(
   termId: string,
   personId: string,
@@ -49,6 +47,7 @@ export async function grantBonusAction(
   redirect(withQuery(back, { bonoGuardado: "1" }));
 }
 
+/** Recalcular ahora (ADR-036): encola el recompute del término con su clave; el poller lo corre. */
 export async function recomputeAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const back = `${PATH}?termId=${termId}`;

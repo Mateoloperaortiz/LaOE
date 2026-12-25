@@ -19,7 +19,7 @@ const PAGE = "/app/juegos/wordle";
 const ownActor = () => requireActorContext(PAGE);
 
 /** Revalida también el resumen y la biblioteca: los dos muestran el estado del juego. */
-function revalidateGame(won = false) {
+function revalidateWordle(won = false) {
   revalidatePath(PAGE);
   revalidatePath("/app/juegos");
   revalidatePath("/app/gh-points");
@@ -28,7 +28,7 @@ function revalidateGame(won = false) {
 
 export async function startWordleAction(): Promise<WordleResult> {
   const result = await startWordleAs(await ownActor());
-  if (result.ok) revalidateGame();
+  if (result.ok) revalidateWordle();
   return result;
 }
 
@@ -37,6 +37,6 @@ export async function submitWordleAction(input: unknown): Promise<WordleResult> 
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "INVALID_INPUT" };
   const result = await submitWordleGuessAs(actor, parsed.data);
-  if (result.ok || result.game) revalidateGame(result.ok && result.game.status === "WON");
+  if (result.ok || result.game) revalidateWordle(result.ok && result.game.status === "WON");
   return result;
 }
