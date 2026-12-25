@@ -3,21 +3,42 @@ import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
 import { judgeView } from "@/modules/competition";
 import { Actualizador } from "@/modules/competition/components/Actualizador";
-import { Cronometro } from "@/modules/competition/components/Cronometro";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { JudgeMatchup } from "../_ui/Judge";
+import { RotationClock } from "../_ui/shared";
 
-// Pantalla del juez (ADR-089): primero celular. Su base, el enfrentamiento de la rotación en curso
-// y tres botones grandes. Antes de empezar, registra las tarjetas de poder que le entregan y
-// empieza la base (ADR-098). Arriba ve quién lo acompaña en la base (ADR-101). Si le falta
-// registrar, el aviso dice cuántas bases ya lo hicieron, y una rotación cerrada sin su resultado le
-// pide pasárselo a la operación (ADR-105). Se actualiza sola cada pocos segundos con la pestaña
-// visible.
+// Pantalla del juez (ADR-089), primero para celular: quién lo acompaña, lo que debe registrar y el
+// enfrentamiento de la rotación en curso. Una rotación cerrada sin su resultado se le pasa a la
+// operación (ADR-105).
 
 export async function generateMetadata() {
   return { title: t("T-2882") };
+}
+
+/** Quién acompaña al líder en una base (ADR-101). */
+function Crew({
+  baseName,
+  crew,
+}: {
+  baseName: string;
+  crew: Record<"GRADER" | "OVERSEER" | "VAR", string[]>;
+}) {
+  const [, calificador, veedores, vars] = tList("T-3155");
+  const parts = (
+    [
+      [calificador, crew.GRADER],
+      [veedores, crew.OVERSEER],
+      [vars, crew.VAR],
+    ] as const
+  ).flatMap(([label, names]) => (names.length > 0 ? [`${label}: ${names.join(", ")}`] : []));
+  return (
+    <section className="flex flex-col gap-1 rounded-xl border border-borde px-4 py-3">
+      <h2 className="font-semibold">{t("T-3161", { base: baseName })}</h2>
+      <p className="text-sm">{parts.join(" · ")}</p>
+    </section>
+  );
 }
 
 export default async function JudgePage({
@@ -30,9 +51,6 @@ export default async function JudgePage({
   const { actor, competition, roles } = await requireCompetitionStaff(id, base);
   const view = await judgeView(id, actor.personId);
   const serverNow = new Date().toISOString();
-  const [quedan, cumplido] = tList("T-2881");
-  const kinds = tList("T-2824");
-  const crewLabels = tList("T-3155");
   const saved = single(search.guardado);
   const notice = single(search.aviso);
   const error = single(search.error);
@@ -54,23 +72,7 @@ export default async function JudgePage({
       </header>
       {view.bases.map((base) => {
         const crew = view.crew.get(base.id);
-        if (!crew) return null;
-        const parts = (
-          [
-            [crewLabels[1], crew.GRADER],
-            [crewLabels[2], crew.OVERSEER],
-            [crewLabels[3], crew.VAR],
-          ] as const
-        ).flatMap(([label, names]) => (names.length > 0 ? [`${label}: ${names.join(", ")}`] : []));
-        return (
-          <section
-            key={base.id}
-            className="flex flex-col gap-1 rounded-xl border border-borde px-4 py-3"
-          >
-            <h2 className="font-semibold">{t("T-3161", { base: base.name })}</h2>
-            <p className="text-sm">{parts.join(" · ")}</p>
-          </section>
-        );
+        return crew ? <Crew key={base.id} baseName={base.name} crew={crew} /> : null;
       })}
       {saved ? (
         <output className="block rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
@@ -100,10 +102,9 @@ export default async function JudgePage({
               {t("T-2837", { n: view.current.number, dia: view.current.day })}
             </h2>
             {view.current.endsAt ? (
-              <Cronometro
-                endsAt={view.current.endsAt.toISOString()}
+              <RotationClock
+                endsAt={view.current.endsAt}
                 serverNow={serverNow}
-                labels={{ left: quedan, done: cumplido }}
                 className="text-display-md"
               />
             ) : null}
@@ -126,7 +127,7 @@ export default async function JudgePage({
                   matchup={matchup}
                   powers={view.powers.get(matchup.id)}
                   serverNow={serverNow}
-                  macroLabel={kinds[1]}
+                  macroLabel={tList("T-2824")[1]}
                 />
               </Fragment>
             );

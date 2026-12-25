@@ -14,6 +14,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
+  ColumnHeads,
   OperationForm,
   type PanelContext,
   Section,
@@ -105,11 +106,7 @@ function JuryRanking({ jury, teams }: { jury: Jury; teams: TeamRow[] }) {
         <caption className="mb-2 text-left font-semibold">{t("T-3180")}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            {tList("T-3175").map((column) => (
-              <th key={column} scope="col" className="px-2 py-1 font-semibold">
-                {column}
-              </th>
-            ))}
+            <ColumnHeads columns={tList("T-3175")} className="px-2 py-1 font-semibold" />
           </tr>
         </thead>
         <tbody>

@@ -13,6 +13,14 @@ import { ipFromHeaders } from "@/shared/lib/request";
 // Piezas comunes de la API del hub de capitanes (ADR-096): CORS con credenciales solo para DÍAS,
 // respuestas sin caché y la cookie firmada de la sesión del equipo, que DÍAS nunca lee.
 
+function corsHeaders(request: NextRequest, methods: string) {
+  return credentialedCorsHeaders(
+    getEnv().PUBLIC_API_ORIGINS,
+    request.headers.get("origin"),
+    methods,
+  );
+}
+
 export function hubJson(
   request: NextRequest,
   methods: string,
@@ -22,11 +30,7 @@ export function hubJson(
   return NextResponse.json(body, {
     status,
     headers: {
-      ...credentialedCorsHeaders(
-        getEnv().PUBLIC_API_ORIGINS,
-        request.headers.get("origin"),
-        methods,
-      ),
+      ...corsHeaders(request, methods),
       "cache-control": "no-store",
     },
   });
@@ -35,11 +39,7 @@ export function hubJson(
 export function hubPreflight(request: NextRequest, methods: string): Response {
   return new Response(null, {
     status: 204,
-    headers: credentialedCorsHeaders(
-      getEnv().PUBLIC_API_ORIGINS,
-      request.headers.get("origin"),
-      methods,
-    ),
+    headers: corsHeaders(request, methods),
   });
 }
 

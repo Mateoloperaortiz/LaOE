@@ -67,6 +67,9 @@ type Operation = (
 const checked = (form: FormData, name: string) => form.get(name) === "on";
 const nullable = (form: FormData, name: string) => formOptional(form, name) ?? null;
 const numeric = (form: FormData, name: string) => Number(formText(form, name));
+/** Los campos de texto que el comando recibe con el mismo nombre del formulario. */
+const texts = <Name extends string>(form: FormData, ...names: Name[]) =>
+  Object.fromEntries(names.map((name) => [name, formText(form, name)])) as Record<Name, string>;
 const idOf = (form: FormData, name: string) => cuid.parse(formText(form, name));
 
 /** Un resumen legible de los problemas del validador, para la vuelta con `?error=`. */
@@ -220,22 +223,17 @@ export const OPERATIONS = {
     });
   },
   "remove-jury": async (actor, id, form) => {
-    await removeJuryScoresAs(actor, id, {
-      extraId: formText(form, "extraId"),
-      judge: formText(form, "judge"),
-    });
+    await removeJuryScoresAs(actor, id, texts(form, "extraId", "judge"));
   },
   "rubric-scores": async (actor, id, form) => {
     await setRubricScoresAs(actor, id, {
-      extraId: formText(form, "extraId"),
-      teamId: formText(form, "teamId"),
+      ...texts(form, "extraId", "teamId"),
       scores: form.getAll("scores").map((value) => Number(String(value).trim())),
     });
   },
   "extra-points": async (actor, id, form) => {
     await setExtraPointsAs(actor, id, {
-      extraId: formText(form, "extraId"),
-      teamId: formText(form, "teamId"),
+      ...texts(form, "extraId", "teamId"),
       total: numeric(form, "total"),
     });
   },
@@ -282,11 +280,8 @@ export const OPERATIONS = {
   },
   "place-bet": async (actor, id, form) => {
     const result = await placeBetAs(actor, id, {
-      marketId: formText(form, "marketId"),
-      teamId: formText(form, "teamId"),
-      pickTeamId: formText(form, "pickTeamId"),
+      ...texts(form, "marketId", "teamId", "pickTeamId", "code"),
       stake: numeric(form, "stake"),
-      code: formText(form, "code"),
     });
     return result.ok
       ? ["aviso", t("T-2874", { saldo: result.balance })]
@@ -309,16 +304,10 @@ export const OPERATIONS = {
     });
   },
   "void-power": async (actor, id, form) => {
-    await voidPowerGrantAs(actor, id, {
-      grantId: formText(form, "grantId"),
-      reason: formText(form, "reason"),
-    });
+    await voidPowerGrantAs(actor, id, texts(form, "grantId", "reason"));
   },
   "revert-power-use": async (actor, id, form) => {
-    await revertPowerUseAs(actor, id, {
-      useId: formText(form, "useId"),
-      reason: formText(form, "reason"),
-    });
+    await revertPowerUseAs(actor, id, texts(form, "useId", "reason"));
   },
 } satisfies Record<string, Operation>;
 

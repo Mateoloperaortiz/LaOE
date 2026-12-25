@@ -136,3 +136,40 @@ export function outcomeInline(matchup: MatchupView, outcome: Outcome): string {
   const label = outcomeLabel(matchup, outcome);
   return label.charAt(0).toLowerCase() + label.slice(1);
 }
+
+export function ColumnHeads({
+  columns,
+  className = "py-2",
+}: {
+  columns: readonly string[];
+  className?: string;
+}) {
+  return columns.map((column) => (
+    <th key={column} scope="col" className={className}>
+      {column}
+    </th>
+  ));
+}
+
+/** El botón que publica en la vitrina lo que está oculto, o al revés. */
+export function VisibilityForm({
+  context,
+  operation,
+  visible,
+  labels: [show, hide],
+}: {
+  context: PanelContext;
+  operation: string;
+  visible: boolean;
+  labels: readonly [show: string, hide: string];
+}) {
+  return (
+    <OperationForm
+      context={context}
+      operation={operation}
+      hidden={{ visible: visible ? "0" : "1" }}
+    >
+      <Submit variant={visible ? "secundario" : "primario"}>{visible ? hide : show}</Submit>
+    </OperationForm>
+  );
+}
