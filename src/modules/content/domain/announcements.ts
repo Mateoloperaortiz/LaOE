@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
