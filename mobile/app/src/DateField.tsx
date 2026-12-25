@@ -6,7 +6,7 @@ import { civilDate } from "./dates";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, useColors } from "./theme";
 
-export default function DateField({
+export function DateField({
   label,
   value,
   required,
