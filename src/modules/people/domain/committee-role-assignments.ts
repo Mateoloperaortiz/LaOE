@@ -22,7 +22,7 @@ export type RoleAssignmentInput = z.infer<typeof roleAssignmentInputSchema>;
 /** Un cargo como llega de un formulario o de un lector viejo: la codirección puede faltar. */
 type RoleAssignmentLike = { roleCode: string; coDirector?: boolean | undefined };
 
-export interface LiveRole extends RoleAssignmentInput {
+interface LiveRole extends RoleAssignmentInput {
   roleLabel: string;
   isLeadership: boolean;
   required: boolean;

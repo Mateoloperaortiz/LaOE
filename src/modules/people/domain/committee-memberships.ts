@@ -16,7 +16,6 @@ import { type RoleView, rolesKey } from "./committee-direction-pure";
 import { closeCommitteeMembership } from "./committee-membership-closing";
 import {
   type CommitteeMembershipRef,
-  type LiveRole,
   listLiveRolesByMembership,
   normalizeRoles,
   type RoleAssignmentInput,
@@ -56,12 +55,22 @@ interface CommitteeMembershipView {
   leftAt: Date | null;
 }
 
-/** Los cargos vivos de una pertenencia como vista: solo lo que la interfaz muestra. */
-export function rolesOf(roles: Map<string, LiveRole[]>, membershipId: string): RoleView[] {
-  return (roles.get(membershipId) ?? []).map(({ roleCode, roleLabel, coDirector }) => ({
-    roleCode,
-    roleLabel,
-    coDirector,
+/** Cada pertenencia, por su `id`, con sus cargos vivos: solo lo que la interfaz muestra de ellos. */
+export async function withRoles<Row extends { id: string }>(
+  exec: Executor,
+  rows: Row[],
+): Promise<(Row & { roles: RoleView[] })[]> {
+  const roles = await listLiveRolesByMembership(
+    exec,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => ({
+    ...row,
+    roles: (roles.get(row.id) ?? []).map(({ roleCode, roleLabel, coDirector }) => ({
+      roleCode,
+      roleLabel,
+      coDirector,
+    })),
   }));
 }
 
@@ -72,7 +81,7 @@ export async function listLiveCommitteesOf(personIds: string[], termId: string) 
   }
   const rows = await getDb()
     .select({
-      membershipId: committeeMembership.id,
+      id: committeeMembership.id,
       personId: committeeMembership.personId,
       committeeId: committee.id,
       slug: committee.slug,
@@ -87,11 +96,7 @@ export async function listLiveCommitteesOf(personIds: string[], termId: string) 
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
     .where(and(inArray(committeeMembership.personId, personIds), liveCommitteeMembershipIn(termId)))
     .orderBy(asc(committee.name));
-  const roles = await listLiveRolesByMembership(
-    getDb(),
-    rows.map((row) => row.membershipId),
-  );
-  return rows.map(({ membershipId, ...row }) => ({ ...row, roles: rolesOf(roles, membershipId) }));
+  return (await withRoles(getDb(), rows)).map(({ id: _id, ...row }) => row);
 }
 
 export interface TermCommittees {
@@ -135,16 +140,12 @@ export async function listCommitteeMembershipsByTerm(personId: string): Promise<
       .orderBy(asc(committee.name)),
     listAllTerms(),
   ]);
-  const roles = await listLiveRolesByMembership(
-    getDb(),
-    rows.map((row) => row.id),
-  );
   const termById = new Map(terms.map((term) => [term.id, term]));
   const startsOn = (termId: string) => termById.get(termId)?.startsOn ?? "";
   const grouped = groupBy(
-    rows,
+    await withRoles(getDb(), rows),
     (row) => row.termId,
-    ({ termId: _termId, ...view }) => ({ ...view, roles: rolesOf(roles, view.id) }),
+    ({ termId: _termId, ...view }) => view,
   );
   return [...grouped]
     .map(([termId, items]) => ({ termId, termCode: termById.get(termId)?.code ?? "", items }))
@@ -179,13 +180,9 @@ export async function getCurrentCommittees(
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
     .where(and(eq(committeeMembership.personId, personId), liveCommitteeMembershipIn(current.id)))
     .orderBy(asc(committee.name));
-  const roles = await listLiveRolesByMembership(
-    exec,
-    rows.map((row) => row.id),
-  );
   return {
     term: current,
-    committees: rows.map((row) => ({ ...row, roles: rolesOf(roles, row.id) })),
+    committees: await withRoles(exec, rows),
     isNew: own?.firstTermId === current.id,
   };
 }

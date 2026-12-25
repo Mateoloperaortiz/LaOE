@@ -20,8 +20,7 @@ import {
   withEditionLabels,
 } from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
-import { listLiveCommitteesOf, rolesOf } from "./committee-memberships";
-import { listLiveRolesByMembership } from "./committee-role-assignments";
+import { listLiveCommitteesOf, withRoles } from "./committee-memberships";
 import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
@@ -232,7 +231,7 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
   const rows = await db
     .select({
       ...baseColumns,
-      membershipId: committeeMembership.id,
+      id: committeeMembership.id,
       photoAllowed: liveConsentExists("DIRECTORY_PHOTO"),
       roleCode: committeeMembership.roleCode,
       roleLabel: committeeRole.label,
@@ -244,17 +243,13 @@ export async function listInternalRoster(slug: string): Promise<InternalRoster |
     .innerJoin(committeeRole, eq(committeeRole.code, committeeMembership.roleCode))
     .where(inRosterOf(found.id, term.id))
     .orderBy(asc(person.fullName));
-  const roles = await listLiveRolesByMembership(
-    db,
-    rows.map((row) => row.membershipId),
-  );
-  const members: RosterMember[] = rows
+  const members: RosterMember[] = (await withRoles(db, rows))
     .map((row) => ({
       ...publicProfile(row),
       roleCode: row.roleCode,
       roleLabel: row.roleLabel,
       isLeadership: row.isLeadership,
-      roles: rolesOf(roles, row.membershipId),
+      roles: row.roles,
     }))
     .sort((a, b) => Number(b.isLeadership) - Number(a.isLeadership));
   return { committee: { ...found, memberCount: members.length }, term, members };
