@@ -41,14 +41,11 @@ import {
   addCommitteeMemberAs,
   type CommitteeArea,
   type CommitteeCapability,
-  type CommitteeRoleRow,
   committeeProfileSchema,
   getPeopleByIds,
   listCommitteeRoles,
-  MEMBER_ROLE,
   personNameOf,
   REPRESENTATIVE_ROLES,
-  type RoleView,
   removalRequestSchema,
   requestCommitteeRemovalAs,
   rosterChangeSchema,
@@ -60,6 +57,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
 import { recordIdSchema } from "@/shared/lib/record-id";
+import { rolesFromForm } from "../../_kit/role-checkboxes";
 import { areaHref } from "./_ui/href";
 
 // Acciones de la vista del comité (ADR-058): cada una exige la capacidad de su área, que tienen ADMIN,
@@ -194,29 +192,6 @@ async function rosterOf(rawSlug: unknown, panel: Params) {
   };
 }
 
-/**
- * Los cargos marcados en las casillas `role-CODIGO` y `co-CODIGO`. Uno de dirección que el actor no
- * puede tocar (sin DIRECTION) se conserva como está en `current`.
- */
-function rolesFromForm(
-  formData: FormData,
-  catalog: CommitteeRoleRow[],
-  current: RoleView[],
-  canDirect: boolean,
-): Array<{ roleCode: string; coDirector: boolean }> {
-  return catalog.flatMap(({ code, isLeadership }) => {
-    if (code === MEMBER_ROLE) return [];
-    if (isLeadership && !canDirect) {
-      return current
-        .filter((role) => role.roleCode === code)
-        .map(({ roleCode, coDirector }) => ({ roleCode, coDirector }));
-    }
-    return formChecked(formData, `role-${code}`)
-      ? [{ roleCode: code, coDirector: formChecked(formData, `co-${code}`) }]
-      : [];
-  });
-}
-
 export async function addMemberAction(formData: FormData): Promise<void> {
   const q = formText(formData, "q");
   const { origin, actor, scope, context, canDirect } = await rosterOf(formData.get("slug"), {
@@ -227,7 +202,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
     origin.back,
     rosterChangeSchema.safeParse({
       personId: formText(formData, "personId"),
-      roles: rolesFromForm(formData, await listCommitteeRoles(), [], canDirect),
+      roles: rolesFromForm(formData, await listCommitteeRoles(), { canDirect }),
     }),
   );
   await attempt(origin.back, () => addCommitteeMemberAs(actor, scope, context, input));
@@ -241,12 +216,12 @@ export async function setRolesAction(formData: FormData): Promise<void> {
     formData.get("slug"),
     { accion: "cargos", persona: personId },
   );
-  const current = members.find((item) => item.personId === personId)?.roles ?? [];
+  const held = members.find((item) => item.personId === personId)?.roles ?? [];
   const input = validInput(
     origin.back,
     rosterChangeSchema.safeParse({
       personId,
-      roles: rolesFromForm(formData, await listCommitteeRoles(), current, canDirect),
+      roles: rolesFromForm(formData, await listCommitteeRoles(), { held, canDirect }),
     }),
   );
   await run(origin, () => setMemberRolesAs(actor, scope, context, input));

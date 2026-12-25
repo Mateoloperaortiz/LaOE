@@ -6,7 +6,6 @@ import {
   type CurrentCommittees,
   listCommitteeRoles,
   listCommitteesForSelection,
-  MEMBER_ROLE,
   MEMBERSHIP_END_REASONS,
   MEMBERSHIP_STATUSES,
   membershipStatusLabel,
@@ -21,6 +20,7 @@ import { namedOptions, optionsOf, termOptions } from "@/shared/admin-kit/options
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
 import { SelectField, TextAreaField, TextField } from "../../../_kit/fields";
+import { RoleCheckboxes } from "../../../_kit/role-checkboxes";
 import {
   addAppointmentAction,
   admitAction,
@@ -240,7 +240,7 @@ export async function CommitteesPanel({
   );
 }
 
-/** Un puesto del formulario de comités. Los nombres `role{n}-CODIGO` y `co{n}-CODIGO` los lee la action. */
+/** Un puesto del formulario de comités. */
 function CommitteeFields({
   position,
   row,
@@ -253,10 +253,6 @@ function CommitteeFields({
   roles: CommitteeRoleRow[];
 }) {
   const [committeeLabel, roleLabel, transferLabel] = tList("T-450");
-  const held = new Map(row?.roles.map((role) => [role.roleCode, role]));
-  const offered = roles.filter(
-    (role) => role.code !== MEMBER_ROLE && (!role.retired || held.has(role.code)),
-  );
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-borde p-3">
       <legend className="eyebrow px-1 text-xs">{position}</legend>
@@ -270,24 +266,7 @@ function CommitteeFields({
       />
       <fieldset className="flex flex-col gap-2">
         <legend className="eyebrow px-1 text-xs">{roleLabel}</legend>
-        {offered.map((role) => (
-          <div key={role.code} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <AdminCheckbox
-              id={`campo-role${position}-${role.code}`}
-              name={`role${position}-${role.code}`}
-              label={role.label}
-              defaultChecked={held.has(role.code)}
-            />
-            {role.isLeadership ? (
-              <AdminCheckbox
-                id={`campo-co${position}-${role.code}`}
-                name={`co${position}-${role.code}`}
-                label={t("T-2153")}
-                defaultChecked={held.get(role.code)?.coDirector ?? false}
-              />
-            ) : null}
-          </div>
-        ))}
+        <RoleCheckboxes idPrefix="campo" slot={position} roles={roles} held={row?.roles ?? []} />
       </fieldset>
       <AdminCheckbox
         id={`campo-transferredIn${position}`}

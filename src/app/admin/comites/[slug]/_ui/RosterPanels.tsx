@@ -2,14 +2,11 @@ import {
   type CommitteeRoleRow,
   type EligibleMember,
   listCommitteeRoles,
-  MEMBER_ROLE,
-  type RoleView,
   type RosterMember,
   searchEligibleMembers,
 } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -17,6 +14,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { ErrorNotice } from "@/shared/ui/Notice";
+import { RoleCheckboxes } from "../../../_kit/role-checkboxes";
 import { addMemberAction, requestRemovalAction, setRolesAction } from "../actions";
 import { CommitteePanel, type PanelFrame } from "./CommitteePanel";
 import { areaHref } from "./href";
@@ -39,10 +37,10 @@ export async function RolesPanel({
       action={setRolesAction}
       personId={member.personId}
     >
-      <RoleBoxes
-        prefix={`cargos-${member.personId}`}
+      <RoleCheckboxes
+        idPrefix={`cargos-${member.personId}`}
         roles={await listCommitteeRoles()}
-        current={member.roles}
+        held={member.roles}
         canDirect={canDirect}
       />
       {canDirect ? null : <p className="text-sm text-tinta-suave">{t("T-2167")}</p>}
@@ -162,56 +160,11 @@ function AddForm({
     <ActionForm action={addMemberAction} className="flex flex-col gap-3">
       <HiddenFields values={{ slug, personId: candidate.id, q }} />
       {roles ? (
-        <RoleBoxes prefix={`agregar-${candidate.id}`} roles={roles} current={[]} canDirect />
+        <RoleCheckboxes idPrefix={`agregar-${candidate.id}`} roles={roles} held={[]} />
       ) : null}
       <div>
         <AdminSubmitButton className="boton-primario">{t("T-2147")}</AdminSubmitButton>
       </div>
     </ActionForm>
-  );
-}
-
-/** Una casilla por cargo del catálogo (sin Miembro) y, en los de dirección, otra para la codirección. */
-function RoleBoxes({
-  prefix,
-  roles,
-  current,
-  canDirect,
-}: {
-  prefix: string;
-  roles: CommitteeRoleRow[];
-  current: RoleView[];
-  canDirect: boolean;
-}) {
-  return (
-    <ul className="flex list-none flex-col gap-2 p-0">
-      {roles
-        .filter((role) => role.code !== MEMBER_ROLE)
-        .map((role) => ({ role, mine: current.find((item) => item.roleCode === role.code) }))
-        .filter(({ role, mine }) => !role.retired || mine)
-        .map(({ role, mine }) => {
-          const locked = role.isLeadership && !canDirect;
-          return (
-            <li key={role.code} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-              <AdminCheckbox
-                id={`${prefix}-role-${role.code}`}
-                name={`role-${role.code}`}
-                label={role.label}
-                defaultChecked={mine !== undefined}
-                disabled={locked}
-              />
-              {role.isLeadership ? (
-                <AdminCheckbox
-                  id={`${prefix}-co-${role.code}`}
-                  name={`co-${role.code}`}
-                  label={t("T-2153")}
-                  defaultChecked={mine?.coDirector ?? false}
-                  disabled={locked}
-                />
-              ) : null}
-            </li>
-          );
-        })}
-    </ul>
   );
 }
