@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { CreativeDetails } from "@/app/_ui/CreativeDetails";
-import { CreativeForm } from "@/app/admin/_kit/CreativeForm";
+import { CreativeForm } from "@/app/_ui/CreativeForm";
 import type { CreativeApprovalView } from "@/modules/comms";
 import type { MemberAnnouncement } from "@/modules/content";
 import { boardApprovalLabel, type InternalCommittee } from "@/modules/people";

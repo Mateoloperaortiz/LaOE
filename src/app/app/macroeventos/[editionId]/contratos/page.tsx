@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { ContractForm } from "@/app/_ui/ContractForm";
 import { APPROVAL_TONE } from "@/app/_ui/event-approval";
-import { ContractForm } from "@/app/admin/_kit/ContractForm";
 import { getMacroeventEdition } from "@/modules/events";
 import {
   CONTRACT_FILE_MAX_BYTES,

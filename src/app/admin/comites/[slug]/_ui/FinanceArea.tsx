@@ -1,7 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ContractDetails } from "@/app/_ui/ContractDetails";
+import { ContractForm } from "@/app/_ui/ContractForm";
 import { BudgetLinesTable } from "@/app/admin/_kit/BudgetLinesTable";
-import { ContractForm } from "@/app/admin/_kit/ContractForm";
 import { FinancialApprovals } from "@/app/admin/_kit/FinancialApprovals";
 import {
   type BudgetSummary,
