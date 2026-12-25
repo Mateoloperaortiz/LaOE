@@ -10,6 +10,7 @@ export {
 } from "./domain/brand-commitments";
 export {
   applyToCallAs,
+  callEntryMessage,
   decideEntryAs,
   getCall,
   listCallEntries,

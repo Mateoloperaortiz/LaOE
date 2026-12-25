@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { BarSection } from "@/app/_ui/BarSection";
 import { CallEntryBadge } from "@/app/_ui/status-badges";
-import { getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
+import { callEntryMessage, getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -12,19 +12,6 @@ import { Vacio } from "../_ui/Vacio";
 import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };
-
-function appliedMessage(status: string, group: string): string | null {
-  switch (status) {
-    case "ACCEPTED":
-      return t("T-148", { grupo: group });
-    case "WAITLISTED":
-      return t("T-147");
-    case "APPLIED":
-      return t("T-901", { grupo: group });
-    default:
-      return null;
-  }
-}
 
 type Entry = Awaited<ReturnType<typeof listMyEntries>>[number];
 
@@ -59,7 +46,7 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
   const justApplied = inscrita && convocatoriaId ? await getCall(convocatoriaId) : null;
   const appliedIds = new Set(mine.map((entry) => entry.callId));
   const groupName = (id: string) => groups.get(id)?.name ?? "";
-  const message = justApplied ? appliedMessage(inscrita, groupName(justApplied.groupId)) : null;
+  const message = justApplied ? callEntryMessage(inscrita, groupName(justApplied.groupId)) : null;
 
   return (
     <div className="flex flex-col gap-10">
