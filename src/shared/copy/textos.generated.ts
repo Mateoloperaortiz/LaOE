@@ -19172,7 +19172,7 @@ export const copyCatalog = {
     where: "Cierre de puntos: pronósticos en juego",
     text: "Pronósticos del Athletic en juego: {n}, con {m} GH Points. Antes de cerrar, quien lidera el Athletic registra el resultado de cada partido o cancela el pronóstico.",
     owner: "MATEO",
-    status: "Propuesta",
+    status: "Aprobado",
   },
   "T-606": {
     where: "Consola: score todavía no calculado",
@@ -19184,19 +19184,19 @@ export const copyCatalog = {
     where: "Admin cierre: pronósticos (fila del resumen · enlace)",
     text: "Pronósticos en juego · Ver quién lidera el Athletic",
     owner: "MATEO",
-    status: "Propuesta",
+    status: "Aprobado",
   },
   "T-6061": {
     where: "Admin cierre: un partido con pronósticos en juego",
     text: "{partido} · {fecha} · Pronósticos en juego: {n}",
     owner: "MATEO",
-    status: "Propuesta",
+    status: "Aprobado",
   },
   "T-6062": {
     where: "Admin cierre: pronósticos en juego sin semestre vigente (aviso · enlace)",
     text: "No hay un semestre vigente, así que nadie lidera el Athletic. Crea el semestre, siembra sus comités de trabajo y designa a quien lo lidera. · Ir a Términos",
     owner: "MATEO",
-    status: "Propuesta",
+    status: "Aprobado",
   },
   "T-607": {
     where: "Consola: enlace al modo anfitrión",
