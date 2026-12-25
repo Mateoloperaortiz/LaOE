@@ -12,7 +12,6 @@ const hasStatus = (e: unknown, statuses: number[]) =>
 
 const refreshEvery = { scheduled: 60_000, live: 12_000, final: null };
 
-export type SendMatch = (action: string, source: SportMatch, score?: SportScore) => Promise<void>;
 export type SportsFeed = ReturnType<typeof useSportsFeed>;
 
 /** El calendario, o un partido si llega `id`: lo mantiene al día y manda los cambios de a uno. */
@@ -82,7 +81,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     };
   }, [refreshInterval, focused, reload]);
 
-  const send: SendMatch = async (action, source, score) => {
+  async function send(action: string, source: SportMatch, score?: SportScore) {
     if (mutation.current) return;
     ctrl.current?.abort();
     mutation.current = true;
@@ -111,7 +110,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
       setRefreshing(false);
       if (active.current) void reload();
     }
-  };
+  }
   function refresh() {
     setError(null);
     setRefreshing(true);
