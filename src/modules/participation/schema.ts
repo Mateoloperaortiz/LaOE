@@ -137,8 +137,7 @@ export const badgeFamily = pgEnum("badge_family", [
 export const reconciliationMode = pgEnum("reconciliation_mode", ["DRY_RUN", "APPLY"]);
 export const reconciliationStatus = pgEnum("reconciliation_status", ["RUNNING", "DONE", "FAILED"]);
 
-// La respuesta es privada: únicamente las proyecciones del dominio pueden salir de este módulo.
-// Panal diario: el catálogo privado se conserva por versión, el progreso por palabra.
+// El catálogo del Panal es privado y se conserva por versión; el progreso, por palabra.
 export const panalGame = pgTable(
   "panal_game",
   {
@@ -459,10 +458,10 @@ export const colorRun = pgTable(
   ],
 );
 
-// Momento con check-in: actividad, asamblea o sesión de una edición. `publicId` va en la URL y el QR.
 export const sportScoreMode = pgEnum("sport_score_mode", ["points", "sets"]);
 export const sportMatchStatus = pgEnum("sport_match_status", ["scheduled", "live", "final"]);
 
+// Momento con check-in: actividad, asamblea o sesión de una edición. `publicId` va en la URL y el QR.
 export const occasion = pgTable(
   "occasion",
   {

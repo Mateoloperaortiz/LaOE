@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { defineEvent } from "./define";
 
-// Eventos que emite `crm`. Los campos de tipo enumerado (estado de una inscripción o de una solicitud,
-// clase de solicitud) viajan como texto: un valor nuevo no debe dejar eventos en dead letter.
+// Eventos que emite `crm`.
 
 const id = z.string().min(1);
 

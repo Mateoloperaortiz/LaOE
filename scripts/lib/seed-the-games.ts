@@ -192,7 +192,6 @@ export async function seedTheGames(
   const [operatorId, judgeOne, judgeTwo] = staff.map(({ id }) => id);
   const { id, codes } = await buildTheGamesRehearsal({
     editionId,
-    // Un script no tiene request: el ADMIN de la semilla va sin IP.
     actor: { personId: admin.id, isAdmin: true, ip: null },
     slug: THE_GAMES_REHEARSAL_SLUG,
     name: "Ensayo de The Games",

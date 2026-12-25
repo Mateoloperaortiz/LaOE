@@ -287,7 +287,6 @@ async function requireExistingAdmin(id: string): Promise<Actor> {
   ) {
     throw new DocumentImportError("El actor debe ser un ADMIN existente y habilitado");
   }
-  // Un script no tiene request: el ADMIN que lo corre va sin IP.
   return { personId: id, ip: null };
 }
 

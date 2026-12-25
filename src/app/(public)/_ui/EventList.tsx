@@ -4,7 +4,6 @@ import { t } from "@/shared/copy";
 import { EventCard } from "./EventCard";
 import type { EventWithCover } from "./event-covers";
 
-/** Los eventos publicados con su próxima edición. */
 export function EventList({
   events,
   nextEditions,

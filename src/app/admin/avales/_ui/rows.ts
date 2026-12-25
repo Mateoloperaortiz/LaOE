@@ -50,7 +50,7 @@ export const sanctionRow = (row: SanctionListRow): ApprovalRow => ({
   statusLabel: row.stateLabel,
 });
 
-/** Los que decide un cargo de la junta por `board_approval`. */
+/** Los que decide un cargo de la junta. */
 const boardRow = (
   kind: ApprovalKind,
   title: string,

@@ -268,7 +268,7 @@ function reasonSpec(reason: TaskReason, title: string): ReasonSpec {
         legacy: and(eq(task.personId, personId), eq(task.kind, "LEAVE_EXPIRED")),
       };
     }
-    // La solicitud y la tarjeta no buscaban una tarea abierta: no tienen regla vieja.
+    // La solicitud y la tarjeta no se buscan entre las tareas sin clave.
     case "REQUEST":
       return {
         ...none,

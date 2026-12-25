@@ -42,7 +42,7 @@ export interface CommitteeAccess extends CommitteeCapabilities {
   actor: Actor;
   roster: InternalRoster;
   isAdmin: boolean;
-  /** Cómo llega el actor a los comandos de `people`, que no conocen `Permission`. */
+  /** Cómo llega el actor a los comandos de `people`, que no conocen `ActorPermission`. */
   context: RosterActorContext;
 }
 

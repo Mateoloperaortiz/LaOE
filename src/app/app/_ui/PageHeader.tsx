@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** La cabecera de una pantalla de Mi OE: su título y una línea que la explica. */
 export function PageHeader({
   title,
   intro,

@@ -4,9 +4,9 @@ import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 import { cellWords, cleanCell, resolveTeam, sheetRows, teamKey } from "./sheet-pure";
 import { type NumberedTeam, teamLabel } from "./team-pure";
 
-// Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
-// el resolvedor que fija el resultado oficial y los puntos de una base, los límites del reparto y el
-// lector de la hoja de reparto. El resultado de la cancha nunca se toca: el oficial va aparte.
+// Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas, el resolvedor que fija
+// el resultado oficial y los puntos de una base, los límites del reparto y el lector de la hoja de
+// reparto. El resultado de la cancha nunca se toca: el oficial va aparte.
 
 export const POWER_TYPES = [
   "RESULT_SWAP",

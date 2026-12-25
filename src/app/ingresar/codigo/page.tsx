@@ -9,7 +9,7 @@ import { SignIn } from "../_ui/SignIn";
 
 export const metadata: Metadata = { title: t("T-5553"), robots: { index: false } };
 
-// Método alterno (ADR-051): el OTP al correo institucional, que Check Point sigue reteniendo.
+// Método alterno (ADR-051): el OTP al correo institucional.
 export default async function CodeLoginPage({ searchParams }: PageProps<"/ingresar/codigo">) {
   const params = await searchParams;
   const next = safeNextPath(params.next);

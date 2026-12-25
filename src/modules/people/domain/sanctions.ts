@@ -358,8 +358,6 @@ export async function revokeSanction(
   );
 }
 
-// Lecturas.
-
 function selectSanctions(where: SQL) {
   return getDb()
     .select({ row: sanction, committeeName: committee.name })

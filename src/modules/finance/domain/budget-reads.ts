@@ -23,9 +23,6 @@ import {
 } from "./budget-pure";
 import { withCommittees } from "./committees";
 
-// Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
-// pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.
-
 export const BUDGET_KINDS = budgetKind.enumValues;
 export const BUDGET_STATUSES = budgetStatus.enumValues;
 

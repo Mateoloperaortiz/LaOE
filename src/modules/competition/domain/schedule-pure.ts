@@ -29,7 +29,7 @@ interface StarterAdders {
   addersB: readonly number[];
 }
 
-/** La construcción de 15 bases y 30 equipos, verificada el 2026-09-23. */
+/** La construcción de 15 bases y 30 equipos. */
 export const STARTER_ADDERS_15: StarterAdders = {
   starter: [
     [1, 2],

@@ -41,7 +41,6 @@ const submitSchema = z.object({
   expectedAttempt: z.number().int().min(1).max(WORDLE_MAX_ATTEMPTS),
 });
 
-/** Lo que el Wordle le declara a la guardia de la partida diaria (ADR-119). */
 const DAILY_RULES = {
   // Serializa solamente la asignación: respuestas únicas por día para toda la comunidad.
   lock: { key: "wordle-day", per: "DAY" },

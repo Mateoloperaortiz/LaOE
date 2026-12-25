@@ -869,7 +869,7 @@ html:has(.member-shell) {
   }
 }
 
-/* Transición entre pestañas de Mi OE (plan maestro §4.5): el contenido viejo se va rápido y el nuevo
+/* Transición entre pestañas de Mi OE: el contenido viejo se va rápido y el nuevo
    llega con un fundido y un desplazamiento corto hacia arriba. La barra y la cabecera no se mueven,
    y los clics no se pierden mientras dura. Con movimiento reducido no hay animación. */
 ::view-transition {
@@ -906,7 +906,7 @@ html:has(.member-shell) {
   }
 }
 
-/* Ruta de permanencia (plan maestro §7): paradas unidas por un camino vertical; la lograda en el
+/* Ruta de permanencia: paradas unidas por un camino vertical; la lograda en el
    acento, la cerrada atenuada y la meta al final. */
 .ruta {
   display: flex;

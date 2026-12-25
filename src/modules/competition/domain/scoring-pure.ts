@@ -7,7 +7,7 @@ export type BaseKind = (typeof BASE_KINDS)[number];
 export const OUTCOMES = ["A_WIN", "B_WIN", "DRAW"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
-/** Confirmado por la OE el 2026-09-23: las bases de inflables son macro. */
+/** Las bases de inflables son macro. */
 export const POINTS: Record<BaseKind, { win: number; draw: number; loss: number }> = {
   NORMAL: { win: 1000, draw: 500, loss: 0 },
   MACRO: { win: 2000, draw: 1000, loss: 0 },

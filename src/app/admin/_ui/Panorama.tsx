@@ -284,7 +284,7 @@ export async function Panorama({ roles, term }: { roles: AdminAreaRoles; term: T
     listOccasionsBetween(now, within(30)),
     term && roles.isAdmin ? listPendingReviews(term.id) : [],
     term && roles.isAdmin ? countPendingFor(roles.actor.personId, term.id) : 0,
-    // Las campañas son de ADMIN: la VP de Comunicaciones todavía no tiene acceso propio a ellas.
+    // Las campañas son de ADMIN.
     roles.isAdmin ? listActiveCampaigns() : [],
     roles.isAdmin ? getCampaignQuotaStatus(now) : null,
   ]);

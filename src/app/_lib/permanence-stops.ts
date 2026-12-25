@@ -1,7 +1,7 @@
 import type { CommitteeResult, CriterionResult } from "@/modules/permanence";
 
-// La ruta de permanencia de Mi OE (plan maestro §7): cada criterio de un comité es una parada con su
-// estado, y la meta es el umbral.
+// La ruta de permanencia de Mi OE: cada criterio de un comité es una parada con su estado, y la meta
+// es el umbral.
 
 export const STOP_STATES = ["done", "progress", "todo", "closed"] as const;
 type StopState = (typeof STOP_STATES)[number];

@@ -30,7 +30,7 @@ export const event = pgTable(
   ],
 );
 
-// Ocurrencia fechada de un evento, con lugar y organizadores; la inscripción propia llega en la fase 5.
+// Ocurrencia fechada de un evento, con lugar y organizadores.
 export const eventEdition = pgTable(
   "event_edition",
   {

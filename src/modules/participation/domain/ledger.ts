@@ -417,7 +417,7 @@ export interface LedgerListRow extends PointEntryRow {
   account: "GH" | "GAMER";
 }
 
-// SQL crudo con la tabla exterior calificada (dentro de una plantilla `sql` las columnas salen sin calificar).
+// La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
 const reversedBy = sql<string | null>`(
   select r.id from point_entry r where r.reversal_of_id = point_entry.id limit 1
 )`;
