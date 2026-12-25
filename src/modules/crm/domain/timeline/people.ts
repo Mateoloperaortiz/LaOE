@@ -19,8 +19,7 @@ import {
 } from "@/domain-events/people";
 import { personDataExported } from "@/domain-events/system";
 import { committeeRolesLabel } from "@/modules/people";
-import { fillCopy } from "@/shared/copy/format";
-import { label, rule, type TimelineRule } from "./kit";
+import { label, rule, type TimelineRule, textAt } from "./kit";
 
 // La persona y su membresía: roster, estados, comités, cargos, consentimientos, datos, sanciones y permisos.
 
@@ -28,14 +27,14 @@ import { label, rule, type TimelineRule } from "./kit";
 function dataRule(definition: DomainEventDefinition, index: number): TimelineRule {
   return rule(definition, (_payload, { labels }) => ({
     kind: "DATA",
-    summary: labels.texts[index] ?? "",
+    summary: textAt(labels.texts, index),
   }));
 }
 
 export const PEOPLE_RULES: readonly TimelineRule[] = [
   rule(personImported, ({ termCode }, { labels }) => ({
     kind: "IMPORTED",
-    summary: fillCopy(labels.texts[0] ?? "", { término: termCode }),
+    summary: textAt(labels.texts, 0, { término: termCode }),
   })),
 
   rule(membershipChanged, ({ from, to, reason, endReason }, { labels }) => {
@@ -46,14 +45,14 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
     const motivo = reason || endReason || "—";
     const metadata = { from, to };
     if (to === "INACTIVE") {
-      return { kind: "MEMBERSHIP", summary: fillCopy(labels.texts[2] ?? "", { motivo }), metadata };
+      return { kind: "MEMBERSHIP", summary: textAt(labels.texts, 2, { motivo }), metadata };
     }
     if (from === "INACTIVE") {
-      return { kind: "MEMBERSHIP", summary: labels.texts[3] ?? "", metadata };
+      return { kind: "MEMBERSHIP", summary: textAt(labels.texts, 3), metadata };
     }
     return {
       kind: "MEMBERSHIP",
-      summary: fillCopy(labels.texts[1] ?? "", {
+      summary: textAt(labels.texts, 1, {
         de: label(labels.statuses, from),
         a: label(labels.statuses, to),
         motivo,
@@ -78,7 +77,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
     });
     return {
       kind: "COMMITTEES",
-      summary: fillCopy(labels.texts[4] ?? "", {
+      summary: textAt(labels.texts, 4, {
         término: lookup.termCode(termId),
         comités: names.length > 0 ? names.join(", ") : "—",
       }),
@@ -87,7 +86,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
 
   rule(committeeRemovalRequested, ({ committeeId, termId, reason }, { labels, lookup }) => ({
     kind: "COMMITTEES",
-    summary: fillCopy(labels.directionTexts[0] ?? "", {
+    summary: textAt(labels.directionTexts, 0, {
       comité: lookup.committeeName(committeeId),
       motivo: reason || "—",
     }),
@@ -100,8 +99,8 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
       kind: "APPOINTMENT",
       summary:
         action === "REMOVED"
-          ? fillCopy(labels.texts[6] ?? "", { cargo })
-          : fillCopy(labels.texts[5] ?? "", { cargo, término: lookup.termCode(termId) }),
+          ? textAt(labels.texts, 6, { cargo })
+          : textAt(labels.texts, 5, { cargo, término: lookup.termCode(termId) }),
     };
   }),
 
@@ -109,13 +108,13 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
     const propósito = label(labels.purposes, purpose);
     return {
       kind: "CONSENT",
-      summary: fillCopy(labels.texts[action === "REVOKED" ? 8 : 7] ?? "", { propósito }),
+      summary: textAt(labels.texts, action === "REVOKED" ? 8 : 7, { propósito }),
     };
   }),
 
   rule(personUpdated, ({ fields }, { labels }) => ({
     kind: "DATA",
-    summary: fillCopy(labels.texts[9] ?? "", {
+    summary: textAt(labels.texts, 9, {
       campos: fields.map((field) => label(labels.fields, field)).join(", "),
     }),
   })),
@@ -126,13 +125,13 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
 
   rule(stageChanged, ({ from, to }, { labels }) => ({
     kind: "MEMBERSHIP",
-    summary: fillCopy(labels.crmTexts[4] ?? "", { etapa: label(labels.stages, to) }),
+    summary: textAt(labels.crmTexts, 4, { etapa: label(labels.stages, to) }),
     metadata: { from, to },
   })),
 
   rule(personAdmitted, ({ termId, termCode, committees }, { labels, lookup }) => ({
     kind: "MEMBERSHIP",
-    summary: fillCopy(labels.crmTexts[5] ?? "", {
+    summary: textAt(labels.crmTexts, 5, {
       término: termCode || lookup.termCode(termId),
       comités: committees.join(", "),
     }),
@@ -144,7 +143,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
     const index = committeeId ? (probation ? 9 : 10) : probation ? 7 : 8;
     return {
       kind: "PERMANENCE",
-      summary: fillCopy(labels.permanenceTexts[index] ?? "", {
+      summary: textAt(labels.permanenceTexts, index, {
         término: lookup.termCode(termId),
         comité: committeeId ? lookup.committeeName(committeeId) : "",
         motivo: reason || "—",
@@ -155,7 +154,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
 
   rule(sanctionRecorded, ({ sanctionId, kind, cause }, { labels }) => ({
     kind: "MEMBERSHIP",
-    summary: fillCopy(labels.sanctionTexts?.[0] ?? "", {
+    summary: textAt(labels.sanctionTexts, 0, {
       tipo: label(labels.sanctionKinds ?? {}, kind),
       causal: cause,
     }),
@@ -163,7 +162,7 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
   })),
   rule(sanctionRevoked, ({ sanctionId, kind, reason }, { labels }) => ({
     kind: "MEMBERSHIP",
-    summary: fillCopy(labels.sanctionTexts?.[1] ?? "", {
+    summary: textAt(labels.sanctionTexts, 1, {
       tipo: label(labels.sanctionKinds ?? {}, kind),
       motivo: reason || "—",
     }),
@@ -172,12 +171,12 @@ export const PEOPLE_RULES: readonly TimelineRule[] = [
 
   rule(permissionGranted, ({ code, committeeId }, { labels }) => ({
     kind: "PERMISSION",
-    summary: fillCopy(labels.texts[14] ?? "", { permiso: label(labels.permissions, code) }),
+    summary: textAt(labels.texts, 14, { permiso: label(labels.permissions, code) }),
     metadata: { code, committeeId },
   })),
   rule(permissionRevoked, ({ code, committeeId }, { labels }) => ({
     kind: "PERMISSION",
-    summary: fillCopy(labels.texts[15] ?? "", { permiso: label(labels.permissions, code) }),
+    summary: textAt(labels.texts, 15, { permiso: label(labels.permissions, code) }),
     metadata: { code, committeeId },
   })),
 ];
