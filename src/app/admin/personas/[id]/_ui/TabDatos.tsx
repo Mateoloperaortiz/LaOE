@@ -11,9 +11,8 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { consentAction } from "../actions";
 import { PanelLink } from "./PanelLink";
-import { personHref } from "./person";
+import { type Person, personHref } from "./person";
 
-type Person = Person360["person"];
 type ConsentState = Person360["consents"][number];
 
 const CONSENT_TEXTS = {

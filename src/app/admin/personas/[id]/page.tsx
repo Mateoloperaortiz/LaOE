@@ -2,12 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { type SearchParams, single } from "@/app/_lib/search";
-import {
-  countOpenTasksFor,
-  type InteractionKind,
-  latestContact,
-  listInteractions,
-} from "@/modules/crm";
+import { countOpenTasksFor, latestContact, listInteractions } from "@/modules/crm";
 import {
   type Actor,
   type ActorPermission,
@@ -36,7 +31,7 @@ import { listAllTerms, type TermRow } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Cabecera } from "./_ui/Cabecera";
-import { isTab, isTimelineFilter, type Tab, tabLabels } from "./_ui/etiquetas";
+import { isTab, isTimelineFilter, MAIN_KINDS, type Tab, tabLabels } from "./_ui/etiquetas";
 import { Paneles } from "./_ui/Paneles";
 import { Pestanas } from "./_ui/Pestanas";
 import { fullName, personHref } from "./_ui/person";
@@ -54,21 +49,6 @@ import { TabTareas } from "./_ui/TabTareas";
 
 /** Cuántas entradas de la línea muestra la ficha como actividad reciente. */
 const RECENT_ACTIVITY = 8;
-
-/** Los tipos con filtro propio en la línea de tiempo; «Otros» es todo lo demás. */
-const MAIN_KINDS: InteractionKind[] = [
-  "NOTE",
-  "MEMBERSHIP",
-  "COMMITTEES",
-  "CONSENT",
-  "DATA",
-  "IMPORTED",
-  "PARTICIPATION",
-  "FORM",
-  "PIPELINE",
-  "REQUEST",
-  "CALL",
-];
 
 export async function generateMetadata({
   params,

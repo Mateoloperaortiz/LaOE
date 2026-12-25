@@ -1,6 +1,6 @@
 import { type InteractionView, listInteractions } from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
-import { DOCUMENT_TYPE_CODES, listAllTags, type Person360 } from "@/modules/people";
+import { DOCUMENT_TYPE_CODES, listAllTags } from "@/modules/people";
 import { AdminMultiSelect } from "@/shared/admin-kit/AdminMultiSelect";
 import { t, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
@@ -14,11 +14,9 @@ import {
   updatePersonAction,
 } from "../actions";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
-import { fullName } from "./person";
+import { fullName, type Person } from "./person";
 
 // Los paneles de la ficha que no tocan la membresía: datos, anonimizar, nota, tarea y etiquetas.
-
-type Person = Person360["person"];
 
 export function EditPanel({ frame, person }: { frame: PanelFrame; person: Person }) {
   const campos = tList("T-427");

@@ -5,7 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext, requireAdminContext, sessionActorContext } from "@/app/_lib/actor";
+import {
+  actorContext,
+  type CommandActor,
+  requireAdminContext,
+  sessionActorContext,
+} from "@/app/_lib/actor";
 import { formOptional, formText } from "@/app/_lib/form";
 import {
   addNoteAs,
@@ -54,13 +59,12 @@ import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import type { Tab } from "./_ui/etiquetas";
-import { personHref } from "./_ui/person";
+import { MAX_COMMITTEES, personHref } from "./_ui/person";
 
 // Acciones de la Persona 360 (ADR-034): viven en src/app porque componen identity con people y crm.
 // Cada una exige ADMIN, parsea con Zod y vuelve a la ficha con `guardado=1` o con el error del dominio.
 
 const idSchema = z.string().regex(/^[a-z0-9-]+$/);
-const MAX_ROWS = 3;
 
 /** El panel de la ficha desde el que se envió el formulario; sin `accion`, la pestaña sola. */
 type Panel = { id: string; tab: Tab; accion: string };
@@ -80,6 +84,28 @@ function fail({ id, tab, accion }: Panel, message: string): never {
   redirect(personHref(id, tab, { accion, error: message }));
 }
 
+/** La entrada leída por su esquema; si no pasa, vuelve al panel. */
+function valid<Input>(
+  panel: Panel,
+  parsed: z.ZodSafeParseResult<Input>,
+  message = t("T-260"),
+): Input {
+  if (!parsed.success) {
+    fail(panel, message);
+  }
+  return parsed.data;
+}
+
+/** El panel que envió el formulario y el ADMIN que lo envía. */
+async function personForm(
+  formData: FormData,
+  tab: Tab,
+  accion = "",
+): Promise<{ panel: Panel; admin: CommandActor }> {
+  const id = idSchema.parse(formData.get("personId"));
+  return { panel: { id, tab, accion }, admin: await requireAdminContext(personHref(id, tab)) };
+}
+
 /** Corre el comando y vuelve a la pestaña; un DomainError vuelve al panel con su mensaje. */
 async function run(panel: Panel, command: () => Promise<unknown>): Promise<never> {
   try {
@@ -91,28 +117,14 @@ async function run(panel: Panel, command: () => Promise<unknown>): Promise<never
   redirect(personHref(panel.id, panel.tab, { guardado: "1" }));
 }
 
-/** `run` con la entrada del formulario ya leída por su esquema; si no pasa, vuelve al panel sin correr nada. */
-async function runParsed<Input>(
-  panel: Panel,
-  parsed: z.ZodSafeParseResult<Input>,
-  command: (input: Input) => Promise<unknown>,
-  invalid = t("T-260"),
-): Promise<never> {
-  if (!parsed.success) {
-    fail(panel, invalid);
-  }
-  return run(panel, () => command(parsed.data));
-}
-
 function stepUpHref(returnTo: string): string {
   return `/ingresar/paso?next=${encodeURIComponent(returnTo)}`;
 }
 
 export async function updatePersonAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "datos"));
-  await runParsed(
-    { id, tab: "datos", accion: "editar" },
+  const { panel, admin } = await personForm(formData, "datos", "editar");
+  const input = valid(
+    panel,
     personInputSchema.safeParse({
       firstName: formText(formData, "firstName"),
       lastName: formText(formData, "lastName"),
@@ -129,45 +141,42 @@ export async function updatePersonAction(formData: FormData): Promise<void> {
       ...(formData.has("epikId") ? { epikId: formText(formData, "epikId") } : {}),
       ...(formData.has("birthDate") ? { birthDate: formText(formData, "birthDate") } : {}),
     }),
-    (input) => updatePersonAs(admin, id, input),
   );
+  await run(panel, () => updatePersonAs(admin, panel.id, input));
 }
 
 export async function admitAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await runParsed(
-    { id, tab: "membresia", accion: "alta" },
+  const { panel, admin } = await personForm(formData, "membresia", "alta");
+  const input = valid(
+    panel,
     admitInputSchema.safeParse({
       termId: formText(formData, "termId"),
       committeeIds: formData
         .getAll("committeeIds")
         .filter((item): item is string => typeof item === "string" && item !== ""),
     }),
-    (input) => admitPersonAs(admin, id, input),
-    t("T-451", { min: 1, max: MAX_ROWS }),
+    t("T-451", { min: 1, max: MAX_COMMITTEES }),
   );
+  await run(panel, () => admitPersonAs(admin, panel.id, input));
 }
 
 export async function changeStatusAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await runParsed(
-    { id, tab: "membresia", accion: "estado" },
+  const { panel, admin } = await personForm(formData, "membresia", "estado");
+  const input = valid(
+    panel,
     changeStatusSchema.safeParse({
       to: formText(formData, "to"),
       reason: formText(formData, "reason"),
       leaveUntil: formOptional(formData, "leaveUntil"),
     }),
-    (input) => changeMembershipStatusAs(admin, id, input),
   );
+  await run(panel, () => changeMembershipStatusAs(admin, panel.id, input));
 }
 
 export async function endMembershipAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await runParsed(
-    { id, tab: "membresia", accion: "baja" },
+  const { panel, admin } = await personForm(formData, "membresia", "baja");
+  const input = valid(
+    panel,
     endMembershipSchema.safeParse({
       endReason: formText(formData, "endReason"),
       note: formOptional(formData, "note"),
@@ -175,21 +184,20 @@ export async function endMembershipAction(formData: FormData): Promise<void> {
       contactConsent: checked(formData, "contactConsent"),
       personalEmail: formOptional(formData, "personalEmail"),
     }),
-    (input) => endMembershipAs(admin, id, input),
   );
+  await run(panel, () => endMembershipAs(admin, panel.id, input));
 }
 
 export async function reactivateAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await runParsed(
-    { id, tab: "membresia", accion: "reactivar" },
+  const { panel, admin } = await personForm(formData, "membresia", "reactivar");
+  const input = valid(
+    panel,
     reactivateSchema.safeParse({
       email: formOptional(formData, "email"),
       reason: formOptional(formData, "reason"),
     }),
-    (input) => reactivateMembershipAs(admin, id, input),
   );
+  await run(panel, () => reactivateMembershipAs(admin, panel.id, input));
 }
 
 /** Anonimizar exige un código nuevo (step-up): borra nombre y contacto y no se deshace. */
@@ -206,56 +214,59 @@ export async function anonymizeAction(formData: FormData): Promise<void> {
 }
 
 export async function setCommitteesAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  const panel: Panel = { id, tab: "membresia", accion: "comites" };
+  const { panel, admin } = await personForm(formData, "membresia", "comites");
   const termId = formText(formData, "termId");
   const catalog = await listCommitteeRoles();
   const rows: CommitteeMembershipInput[] = [];
-  for (let index = 1; index <= MAX_ROWS; index += 1) {
+  for (let index = 1; index <= MAX_COMMITTEES; index += 1) {
     const committeeId = formText(formData, `committeeId${index}`);
     if (!committeeId) {
       continue;
     }
     // Varios cargos por comité (ADR-058): casillas `role{n}-CODIGO` y `co{n}-CODIGO`.
-    const parsed = committeeMembershipInputSchema.safeParse({
-      committeeId,
-      roles: catalog
-        .filter((role) => role.code !== "MIEMBRO" && checked(formData, `role${index}-${role.code}`))
-        .map((role) => ({
-          roleCode: role.code,
-          coDirector: checked(formData, `co${index}-${role.code}`),
-        })),
-      transferredIn: checked(formData, `transferredIn${index}`),
-    });
-    if (!parsed.success) {
-      fail(panel, t("T-260"));
-    }
-    rows.push(parsed.data);
+    const row = valid(
+      panel,
+      committeeMembershipInputSchema.safeParse({
+        committeeId,
+        roles: catalog
+          .filter(
+            (role) => role.code !== "MIEMBRO" && checked(formData, `role${index}-${role.code}`),
+          )
+          .map((role) => ({
+            roleCode: role.code,
+            coDirector: checked(formData, `co${index}-${role.code}`),
+          })),
+        transferredIn: checked(formData, `transferredIn${index}`),
+      }),
+    );
+    rows.push(row);
   }
   if (!termId) {
     fail(panel, t("T-260"));
   }
-  await run(panel, () => setCommitteeMembershipsAs(admin, id, termId, rows, override(formData)));
+  await run(panel, () =>
+    setCommitteeMembershipsAs(admin, panel.id, termId, rows, override(formData)),
+  );
 }
 
 /** Condición del semestre (ADR-056): marca o retira el periodo de prueba de un término, con motivo. */
 export async function setProbationAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  const panel: Panel = { id, tab: "membresia", accion: "condicion" };
+  const { panel, admin } = await personForm(formData, "membresia", "condicion");
   const termId = formText(formData, "termId");
-  const parsed = probationInputSchema.safeParse({
-    probation: checked(formData, "probation"),
-    reason: formText(formData, "reason"),
-    committeeId: formText(formData, "committeeId") || null,
-    reportAsVeteran: checked(formData, "reportAsVeteran"),
-    academicVerified: checked(formData, "academicVerified"),
-  });
-  if (!parsed.success || !termId || !(await getTerm(termId))) {
+  const input = valid(
+    panel,
+    probationInputSchema.safeParse({
+      probation: checked(formData, "probation"),
+      reason: formText(formData, "reason"),
+      committeeId: formText(formData, "committeeId") || null,
+      reportAsVeteran: checked(formData, "reportAsVeteran"),
+      academicVerified: checked(formData, "academicVerified"),
+    }),
+  );
+  if (!termId || !(await getTerm(termId))) {
     fail(panel, t("T-260"));
   }
-  await run(panel, () => setProbationAs(admin, id, termId, parsed.data));
+  await run(panel, () => setProbationAs(admin, panel.id, termId, input));
 }
 
 export async function addAppointmentAction(formData: FormData): Promise<void> {
@@ -266,36 +277,34 @@ export async function addAppointmentAction(formData: FormData): Promise<void> {
   if (grantBoard && !hasRecentStepUp(actor)) {
     redirect(stepUpHref(returnTo));
   }
-  await runParsed(
-    { id, tab: "membresia", accion: "cargo" },
+  const panel: Panel = { id, tab: "membresia", accion: "cargo" };
+  const input = valid(
+    panel,
     appointmentInputSchema.safeParse({
       kind: formText(formData, "kind"),
       termId: formText(formData, "termId"),
       committeeId: formOptional(formData, "committeeId"),
       title: formOptional(formData, "title"),
     }),
-    async (input) => {
-      const admin = await actorContext(actor);
-      await addAppointmentAs(admin, id, input, override(formData));
-      const who = grantBoard ? await getPersonRecord(id) : null;
-      if (!who) return;
-      try {
-        await grantPermissionAs(admin, { email: who.email, code: "BOARD" });
-      } catch (error) {
-        // Ya tenía el permiso: el cargo quedó igual.
-        if (!(error instanceof DomainError)) throw error;
-      }
-    },
   );
+  await run(panel, async () => {
+    const admin = await actorContext(actor);
+    await addAppointmentAs(admin, id, input, override(formData));
+    const who = grantBoard ? await getPersonRecord(id) : null;
+    if (!who) return;
+    try {
+      await grantPermissionAs(admin, { email: who.email, code: "BOARD" });
+    } catch (error) {
+      // Ya tenía el permiso: el cargo quedó igual.
+      if (!(error instanceof DomainError)) throw error;
+    }
+  });
 }
 
 export async function removeAppointmentAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
   const appointmentId = idSchema.parse(formData.get("appointmentId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await run({ id, tab: "membresia", accion: "cargo" }, () =>
-    removeAppointmentAs(admin, appointmentId, { personId: id }),
-  );
+  const { panel, admin } = await personForm(formData, "membresia", "cargo");
+  await run(panel, () => removeAppointmentAs(admin, appointmentId, { personId: panel.id }));
 }
 
 const consentSchema = z.object({
@@ -305,92 +314,80 @@ const consentSchema = z.object({
 
 /** Consentimiento dado en persona (fuente ADMIN) o retirado desde la ficha. */
 export async function consentAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "datos"));
-  await runParsed(
-    { id, tab: "datos", accion: "" },
+  const { panel, admin } = await personForm(formData, "datos");
+  const input = valid(
+    panel,
     consentSchema.safeParse({
       purpose: formText(formData, "purpose"),
       intent: formText(formData, "intent"),
     }),
-    (input) =>
-      input.intent === "grant"
-        ? recordConsentAs(admin, id, input.purpose, "ADMIN")
-        : revokeConsentAs(admin, id, input.purpose),
+  );
+  await run(panel, () =>
+    input.intent === "grant"
+      ? recordConsentAs(admin, panel.id, input.purpose, "ADMIN")
+      : revokeConsentAs(admin, panel.id, input.purpose),
   );
 }
 
 const bodySchema = z.string().trim().min(1).max(5_000);
 
 export async function addNoteAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "linea"));
-  await runParsed(
-    { id, tab: "linea", accion: "nota" },
-    bodySchema.safeParse(formText(formData, "body")),
-    (input) => addNoteAs(admin, id, input),
-  );
+  const { panel, admin } = await personForm(formData, "linea", "nota");
+  const input = valid(panel, bodySchema.safeParse(formText(formData, "body")));
+  await run(panel, () => addNoteAs(admin, panel.id, input));
 }
 
 export async function editNoteAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
   const noteId = idSchema.parse(formData.get("noteId"));
-  const admin = await requireAdminContext(personHref(id, "linea"));
-  await runParsed(
-    { id, tab: "linea", accion: "nota" },
-    bodySchema.safeParse(formText(formData, "body")),
-    (input) => editNoteAs(admin, noteId, input, { personId: id }),
-  );
+  const { panel, admin } = await personForm(formData, "linea", "nota");
+  const input = valid(panel, bodySchema.safeParse(formText(formData, "body")));
+  await run(panel, () => editNoteAs(admin, noteId, input, { personId: panel.id }));
 }
 
 export async function createTaskAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "tareas"));
-  await runParsed(
-    { id, tab: "tareas", accion: "tarea" },
+  const { panel, admin } = await personForm(formData, "tareas", "tarea");
+  const input = valid(
+    panel,
     taskInputSchema.safeParse({
       title: formText(formData, "title"),
       assigneeId: formOptional(formData, "assigneeId"),
       dueAt: formOptional(formData, "dueAt"),
       kind: formText(formData, "kind") || "GENERAL",
-      personId: id,
+      personId: panel.id,
     }),
-    (input) => createTaskAs(admin, input),
   );
+  await run(panel, () => createTaskAs(admin, input));
 }
 
 export async function completeTaskAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
   const taskId = idSchema.parse(formData.get("taskId"));
-  const admin = await requireAdminContext(personHref(id, "tareas"));
-  await run({ id, tab: "tareas", accion: "" }, () =>
-    completePersonTaskAs(admin, taskId, { personId: id }),
-  );
+  const { panel, admin } = await personForm(formData, "tareas");
+  await run(panel, () => completePersonTaskAs(admin, taskId, { personId: panel.id }));
 }
 
 export async function setTagsAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "resumen"));
+  const { panel, admin } = await personForm(formData, "resumen", "etiquetas");
   const tagIds = formData
     .getAll("tagIds")
     .filter((item): item is string => typeof item === "string" && idSchema.safeParse(item).success);
-  await run({ id, tab: "resumen", accion: "etiquetas" }, () => setPersonTagsAs(admin, id, tagIds));
+  await run(panel, () => setPersonTagsAs(admin, panel.id, tagIds));
 }
 
 /** Crédito manual de permanencia (ADR-036): solo criterios manuales, con motivo. */
 export async function grantCreditAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("personId"));
   const admin = await requireAdminContext(personHref(id, "permanencia", { accion: "credito" }));
-  await runParsed(
-    { id, tab: "permanencia", accion: "credito" },
+  const panel: Panel = { id, tab: "permanencia", accion: "credito" };
+  const input = valid(
+    panel,
     manualCreditInputSchema.safeParse({
       ruleId: formText(formData, "ruleId"),
       personId: id,
       value: Number(formText(formData, "value")),
       reason: formText(formData, "reason"),
     }),
-    (input) => grantManualCreditAs(admin, input),
   );
+  await run(panel, () => grantManualCreditAs(admin, input));
 }
 
 /** Revocación individual del QR de billetera: ADMIN, confirmación y auditoría, sin step-up. */
@@ -414,16 +411,15 @@ export async function revokeCarnetAction(formData: FormData): Promise<void> {
 
 /** Premios OE (Regl. art. 71): la categoría del año queda como reconocimiento. */
 export async function grantAwardAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("personId"));
-  const admin = await requireAdminContext(personHref(id, "membresia"));
-  await runParsed(
-    { id, tab: "membresia", accion: "premio" },
+  const { panel, admin } = await personForm(formData, "membresia", "premio");
+  const input = valid(
+    panel,
     recognitionInputSchema.safeParse({
-      personId: id,
+      personId: panel.id,
       kind: "OE_AWARD",
       termId: formText(formData, "termId"),
       award: formText(formData, "award"),
     }),
-    (input) => grantRecognitionAs(admin, input),
   );
+  await run(panel, () => grantRecognitionAs(admin, input));
 }
