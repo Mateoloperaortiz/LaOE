@@ -1,3 +1,4 @@
+import { LATE_START_SECONDS, type PowerSide } from "./powers-pure";
 import type { JudgeMatchupPowers } from "./powers-reads";
 import type { MatchupView } from "./schedule-reads";
 
@@ -48,4 +49,19 @@ export function matchupStage(
     declared: powers?.uses.length ?? 0,
     available: (powers?.available.A.length ?? 0) + (powers?.available.B.length ?? 0),
   });
+}
+
+type Sides = Pick<MatchupView, "teamA" | "teamB">;
+
+export function teamOn({ teamA, teamB }: Sides, side: PowerSide) {
+  return side === "A" ? teamA : teamB;
+}
+
+export function rivalOf({ teamA, teamB }: Sides, side: PowerSide) {
+  return side === "A" ? teamB : teamA;
+}
+
+/** Cuándo arranca el rival de quien usó «El adversario empieza 1 min tarde». */
+export function rivalStartsAt(startedAt: Date): Date {
+  return new Date(startedAt.getTime() + LATE_START_SECONDS * 1000);
 }

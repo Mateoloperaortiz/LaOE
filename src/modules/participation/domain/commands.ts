@@ -231,7 +231,7 @@ export async function closeTermPointsAs(
 ): Promise<{ id: string }> {
   const [members, gamerMembers] = await Promise.all([
     listActiveMemberRefs(),
-    listActiveMemberRefs(true),
+    listActiveMemberRefs({ includeHonorary: true }),
   ]);
   return runCommand(actor, async (ctx) => {
     await lockParticipationBatch(ctx.tx);

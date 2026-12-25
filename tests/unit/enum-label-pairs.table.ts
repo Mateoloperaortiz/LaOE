@@ -13,6 +13,7 @@ import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
+import { AREAS } from "@/app/admin/the-games/[id]/areas";
 import { boardApprovalStatus } from "@/db/enums";
 import {
   campaignStatusLabel,
@@ -30,10 +31,17 @@ import {
 import { INBOX_FILTER_KEYS } from "@/modules/comms/domain/inbox";
 import { messageChannel, messageKind, messageStatus } from "@/modules/comms/schema";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
+import { COMPETITION_STATUSES } from "@/modules/competition/domain/competition-status-pure";
+import { EXTRA_KINDS } from "@/modules/competition/domain/extras";
 import { powerName } from "@/modules/competition/domain/labels";
-import { POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
-import { SCHEDULE_ISSUE_KINDS } from "@/modules/competition/domain/schedule-pure";
-import { COMPETITION_STATUSES } from "@/modules/competition/domain/setup";
+import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "@/modules/competition/domain/powers-pure";
+import { RUBRIC_LEVELS } from "@/modules/competition/domain/rubric-pure";
+import {
+  ROTATION_STATUSES,
+  SCHEDULE_ISSUE_KINDS,
+} from "@/modules/competition/domain/schedule-pure";
+import { BASE_KINDS } from "@/modules/competition/domain/scoring-pure";
+import { ANNOUNCEMENT_LEVELS } from "@/modules/competition/domain/showcase-pure";
 import { STAFF_SHEET_ROLES } from "@/modules/competition/domain/staff-import-pure";
 import { DOCUMENT_KINDS } from "@/modules/content/domain/documents-pure";
 import {
@@ -839,13 +847,13 @@ export const PAIRS: readonly LabelPair[] = [
       poderes: 10,
       seguimiento: 11,
     },
-    copies: ["src/app/admin/the-games/[id]/page.tsx"],
+    canonical: AREAS,
   },
   {
     code: "T-2834",
-    order: "ROUND_STATUSES",
+    order: "ROTATION_STATUSES",
     positions: { PENDING: 0, ACTIVE: 1, CLOSED: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Rotations.tsx"],
+    canonical: ROTATION_STATUSES,
   },
   {
     code: "T-2841",
@@ -873,7 +881,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2860",
     order: "ANNOUNCEMENT_LEVELS",
     positions: { INFO: 0, WARNING: 1, URGENT: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Community.tsx"],
+    canonical: ANNOUNCEMENT_LEVELS,
   },
   {
     code: "T-2867",
@@ -883,9 +891,9 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-2895",
-    order: "LEVEL_ORDER",
+    order: "RUBRIC_LEVELS",
     positions: { EXCELLENT: 0, GOOD: 1, FAIR: 2, TO_IMPROVE: 3 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Extras.tsx"],
+    canonical: RUBRIC_LEVELS,
   },
   {
     code: "T-3040",
@@ -904,7 +912,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-3046",
     order: "GRANT_STATES",
     positions: { ASSIGNED: 0, DELIVERED: 1, USED: 2, EXPIRED: 3, VOIDED: 4 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Powers.tsx"],
+    canonical: GRANT_STATES,
   },
   {
     code: "T-3047",
@@ -1399,6 +1407,18 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     },
     copies: ["src/modules/participation/admin/attendance.ts"],
   },
+  {
+    code: "T-2824",
+    order: "BASE_KINDS",
+    positions: { NORMAL: 0, MACRO: 1 },
+    canonical: BASE_KINDS,
+  },
+  {
+    code: "T-2894",
+    order: "EXTRA_KINDS",
+    positions: { DIRECT: 0, THE_CHALLENGE_RUBRIC: 1 },
+    canonical: EXTRA_KINDS,
+  },
 ];
 
 export type UnevenPair = {
@@ -1604,13 +1624,13 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       file: "src/app/admin/the-games/[id]/_ui/Rotations.tsx",
       order: "ROTATION_STATUSES",
       code: "T-2834",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/_ui/Community.tsx",
       order: "ANNOUNCEMENT_LEVELS",
       code: "T-2860",
-      own: true,
+      own: false,
     },
     {
       file: "src/app/admin/the-games/[id]/_ui/Community.tsx",

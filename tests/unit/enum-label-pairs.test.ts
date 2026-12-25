@@ -136,7 +136,8 @@ describe("la tabla de los pares", () => {
     // Los tres nuevos fijan cobertura, lista acreditada y estado de excusa por separado.
     // Los tableros de GH Points de web y del cliente nativo comparten T-083.
     // El Wordle lee T-1240 con el orden que también usa la app.
-    expect(UNSEEN_PAIRS).toHaveLength(29);
+    // Los tipos de base y de extra de The Games, que sus selectores leían por posición.
+    expect(UNSEEN_PAIRS).toHaveLength(31);
     expect(UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(0);
     expect(UNDONE_UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(1);
   });

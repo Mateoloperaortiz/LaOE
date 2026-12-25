@@ -12,11 +12,11 @@ import {
 import { baseCrew } from "./crew-reads";
 import type { PowerDetail } from "./powers-pure";
 import { type JudgeMatchupPowers, judgePowers } from "./powers-reads";
-import { type PublicTeam, publicTeamLookup } from "./public-team-pure";
 import { listBases, listTeams } from "./reads";
 import { type RouteStop, toRouteStops } from "./route-pure";
 import { nextPendingRotation, toSchedule } from "./schedule-pure";
 import type { BaseKind, Outcome } from "./scoring-pure";
+import { type PublicTeam, publicTeamLookup } from "./team-pure";
 import { listJudgeDebts } from "./tracking";
 import { judgeNudges } from "./tracking-pure";
 
@@ -243,7 +243,7 @@ export async function listPendingMatchups(competitionId: string): Promise<Matchu
   return matchups.filter((matchup) => matchup.outcome === null);
 }
 
-/** Las rotaciones de una competencia con sus enfrentamientos, para el validador y los mapas de calor. */
+/** Las rotaciones de una competencia con sus enfrentamientos, para el validador. */
 export async function scheduleRows(competitionId: string, exec: Executor = getDb()) {
   const rotations = await exec
     .select()
@@ -263,7 +263,7 @@ export async function scheduleRows(competitionId: string, exec: Executor = getDb
   return { rotations, matchups };
 }
 
-/** El calendario completo como lo leen el validador y los mapas de calor. */
+/** El calendario completo como lo lee el validador. */
 export async function getScheduleForValidation(competitionId: string) {
   const { rotations, matchups } = await scheduleRows(competitionId);
   const teams = await listTeams(competitionId);
@@ -321,7 +321,6 @@ export async function judgeView(competitionId: string, personId: string) {
   return {
     bases,
     current,
-    next,
     currentMatchups,
     nextMatchups: mine(next),
     powers,

@@ -6,15 +6,20 @@ import type { CommandContext } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { competitionBase, competitionStaff, competitionSupport } from "../schema";
+import {
+  competitionBase,
+  competitionStaff,
+  competitionStaffRole,
+  competitionSupport,
+} from "../schema";
 import type { CompetitionActor } from "./access";
 import { assertDirector, idField, inCompetition, openCompetition } from "./command-scope";
 
-// --- Personal ------------------------------------------------------------------------------------
+export const STAFF_ROLES = competitionStaffRole.enumValues;
 
 const staffInputSchema = z.object({
   personId: idField,
-  role: z.enum(["OPERATOR", "JUDGE"]),
+  role: z.enum(STAFF_ROLES),
   baseId: idField.nullable().default(null),
 });
 type StaffInput = z.input<typeof staffInputSchema>;

@@ -4,8 +4,7 @@ import { listSubmissions } from "@/modules/forms";
 import { competition, competitionAnnouncement, competitionBase, competitionTeam } from "../schema";
 
 // Lecturas de The Games para el área de administración y la vitrina. Quién puede leer qué lo decide
-// src/app; aquí no hay datos personales salvo el nombre del personal asignado y el nombre y el
-// celular de los capitanes (ADR-095).
+// src/app; aquí no hay datos personales.
 
 /** La clave del campo del formulario de inscripción que lleva el nombre del equipo. */
 export const TEAM_NAME_FIELD = "equipo";
@@ -31,7 +30,7 @@ export interface TeamRow {
   number: number;
   name: string;
   color: string | null;
-  status: "ACTIVE" | "WITHDRAWN";
+  status: (typeof competitionTeam.$inferSelect)["status"];
   submissionId: string | null;
   hasCode: boolean;
   codeLocked: boolean;
@@ -110,7 +109,7 @@ export type AnnouncementRow = typeof competitionAnnouncement.$inferSelect;
 
 export async function listAnnouncements(
   competitionId: string,
-  onlyActive = false,
+  { onlyActive = false }: { onlyActive?: boolean } = {},
 ): Promise<AnnouncementRow[]> {
   return getDb()
     .select()

@@ -1,7 +1,15 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
-import { type BaseRow, COMPETITION_STATUSES, type CompetitionRow } from "@/modules/competition";
+import {
+  BASE_KINDS,
+  type BaseRow,
+  COMPETITION_STATUSES,
+  type CompetitionRow,
+  DAYS,
+  type Day,
+  isClosedCompetition,
+} from "@/modules/competition";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
-import { labeledOptions } from "@/shared/admin-kit/options";
+import { labeledOptions, optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { OperationForm, type PanelContext, Section, Submit } from "./shared";
@@ -94,12 +102,9 @@ export function Summary({
 }) {
   const statuses = tLabels("T-2804", COMPETITION_STATUSES);
   const actions = tLabels("T-2808", COMPETITION_STATUSES);
-  const closed = competition.status === "FINISHED" || competition.status === "ARCHIVED";
-  const canReopen = !closed || isAdmin;
+  const canReopen = !isClosedCompetition(competition.status) || isAdmin;
   const nextStatuses = COMPETITION_STATUSES.filter(
-    (status) =>
-      status !== competition.status &&
-      (canReopen || status === "FINISHED" || status === "ARCHIVED"),
+    (status) => status !== competition.status && (canReopen || isClosedCompetition(status)),
   );
   return (
     <Section title={tList("T-2805")[0]}>
@@ -140,13 +145,12 @@ function BaseForm({
   order,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   base?: BaseRow;
   /** Contado desde 1, como en la pantalla. */
   order: number;
 }) {
   const [orderLabel, nameLabel, kindLabel, locationLabel] = tList("T-2823");
-  const [normal, macro] = tList("T-2824");
   const fieldId = (field: string) => (base ? `${field}-${base.id}` : `new-${field}-${day}`);
   return (
     <OperationForm
@@ -175,10 +179,7 @@ function BaseForm({
         label={kindLabel}
         name="kind"
         defaultValue={base?.kind}
-        options={[
-          { value: "NORMAL", label: normal },
-          { value: "MACRO", label: macro },
-        ]}
+        options={optionsOf(BASE_KINDS, tLabels("T-2824", BASE_KINDS))}
       />
       <TextField
         id={fieldId("location")}
@@ -194,7 +195,7 @@ function BaseForm({
 export function Bases({ context, bases }: { context: PanelContext; bases: BaseRow[] }) {
   return (
     <Section title={tList("T-2805")[2]}>
-      {([1, 2] as const).map((day) => {
+      {DAYS.map((day) => {
         const own = bases.filter((base) => base.day === day);
         const nextNumber = Math.max(0, ...own.map((base) => base.orderIndex + 1)) + 1;
         return (

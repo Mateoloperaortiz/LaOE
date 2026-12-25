@@ -1,6 +1,9 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
+  DAYS,
   dayName,
+  GRANT_STATES,
   POWER_EFFECTS,
   POWER_RULES,
   POWER_TYPES,
@@ -14,7 +17,6 @@ import { ImportSheet } from "@/modules/competition/components/ImportSheet";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { importPowersAction } from "../actions";
 import { PowerMedal } from "./Judge";
 import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";
@@ -22,8 +24,6 @@ import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./s
 // El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
 // en las bases con su efecto, y las reglas vigentes. Cada cambio pasa por un comando auditado; anular y
 // revertir piden motivo.
-
-const GRANT_STATES = ["ASSIGNED", "DELIVERED", "USED", "EXPIRED", "VOIDED"] as const;
 
 function ReasonField({ id }: { id: string }) {
   return (
@@ -76,7 +76,7 @@ function TeamGrants({ context, team }: { context: PanelContext; team: PowerBoard
           {team.complete ? completeLabel : incompleteLabel} · {team.dayOne}/{team.dayTwo}
         </span>
       </td>
-      {([1, 2] as const).map((day) => (
+      {DAYS.map((day) => (
         <td key={day} data-label={columns[day]} className="py-2">
           <ul className="flex flex-col gap-2">
             {team.grants
@@ -109,7 +109,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {([1, 2] as const).map((day) => (
+        {DAYS.map((day) => (
           <OperationForm
             key={day}
             context={context}
@@ -137,7 +137,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
 }
 
 function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
-  const [teamLabel, powerLabel, dayLabel] = tList("T-3119");
+  const [teamFieldLabel, powerLabel, dayLabel] = tList("T-3119");
   const [dayOne, dayTwo] = tList("T-3048");
   return (
     <details className="rounded-xl border border-borde p-4">
@@ -149,7 +149,7 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
       >
         <SelectField
           id="poder-equipo"
-          label={teamLabel}
+          label={teamFieldLabel}
           name="teamId"
           required
           options={teams.map((team) => ({

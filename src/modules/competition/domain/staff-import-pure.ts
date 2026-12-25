@@ -34,7 +34,7 @@ export type StaffSheetProblem =
 
 export interface StaffBase {
   id: string;
-  day: number;
+  day: Day;
   orderIndex: number;
   name: string;
 }

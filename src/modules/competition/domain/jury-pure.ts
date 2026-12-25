@@ -1,4 +1,4 @@
-import { type CaptainsTeam, resolveTeam } from "./captains-pure";
+import { resolveTeam } from "./captains-pure";
 import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
@@ -7,6 +7,7 @@ import {
   rubricLevel,
 } from "./rubric-pure";
 import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Las notas de los jurados de The Challenge (ADR-103), sin I/O. Cada jurado califica por aparte con la
 // rúbrica; aquí se lee la tabla que se pega de un jurado y se ordena a los equipos con el promedio de
@@ -39,9 +40,9 @@ function cellNumber(cell: string): number | undefined {
 function readJuryRow(
   line: number,
   cells: readonly string[],
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   count: number,
-): { team: CaptainsTeam; scores: number[] } | JuryProblem | null {
+): { team: NumberedTeam; scores: number[] } | JuryProblem | null {
   const [first = "", ...rest] = cells.map(cleanTeamName);
   if (first === "" || teamKey(first).startsWith("promedio")) return null;
   const numbers = rest.flatMap((cell) => {
@@ -68,7 +69,7 @@ function readJuryRow(
  *  ignoran. Entra la tabla completa o nada. */
 export function parseJurySheet(
   text: string,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   count: number,
 ): { rows: JuryRow[] | null; problems: JuryProblem[] } {
   const problems: JuryProblem[] = [];
@@ -84,7 +85,7 @@ export function parseJurySheet(
     const { team, scores } = row;
     const other = seen.get(team.id);
     if (other !== undefined) {
-      problems.push({ kind: "TWICE", line, team: `${team.number} ${team.name}`, other });
+      problems.push({ kind: "TWICE", line, team: teamLabel(team), other });
       continue;
     }
     seen.set(team.id, line);

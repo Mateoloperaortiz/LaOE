@@ -11,9 +11,11 @@ import {
   competitionRotation,
   competitionTeam,
 } from "../schema";
+import type { HubState } from "./hub-pure";
 import {
   finishedDays,
   type GrantState,
+  type GrantStatus,
   grantState,
   isCompleteSplit,
   POWER_TYPES,
@@ -26,6 +28,7 @@ import {
 } from "./powers-pure";
 import type { Day } from "./schedule-pure";
 import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 
 // Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
 // las tarjetas del equipo en el hub. Ninguna lleva datos personales.
@@ -136,7 +139,7 @@ function declaredPowers(
 
 /** Los poderes de los enfrentamientos de una rotación que ve un líder. */
 export async function judgePowers(
-  rotation: { id: string; day: number },
+  rotation: { id: string; day: Day },
   matchups: readonly PoweredMatchup[],
 ): Promise<Map<string, JudgeMatchupPowers>> {
   if (matchups.length === 0) return new Map();
@@ -196,7 +199,7 @@ export interface PowerBoardGrant {
   id: string;
   power: Power;
   day: Day;
-  status: "ASSIGNED" | "DELIVERED" | "VOIDED";
+  status: GrantStatus;
   state: GrantState;
   deliveredAt: Date | null;
   voidReason: string | null;
@@ -216,10 +219,10 @@ export interface PowerBoardTeam {
 
 export interface PowerBoardUse {
   id: string;
-  day: number;
+  day: Day;
   rotation: number;
   base: string;
-  team: { number: number; name: string };
+  team: TeamName;
   power: Power;
   status: "ACTIVE" | "REVERTED";
   receivedAt: Date;
@@ -301,7 +304,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
         (grant): PowerBoardGrant => ({
           id: grant.id,
           power: grant.power,
-          day: grant.day === 2 ? 2 : 1,
+          day: grant.day,
           status: grant.status,
           state: grantState(grant, usedGrantIds.has(grant.id), finished),
           deliveredAt: grant.deliveredAt,
@@ -312,21 +315,18 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
   });
   return {
     teams: board,
-    uses: uses.map((use) => {
-      const team = teamById.get(use.teamId);
-      return {
-        id: use.id,
-        day: use.day,
-        rotation: use.rotation,
-        base: use.base,
-        team: { number: team?.number ?? 0, name: team?.name ?? "" },
-        power: use.power,
-        status: use.status,
-        receivedAt: use.receivedAt,
-        revertReason: use.revertReason,
-        effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
-      };
-    }),
+    uses: uses.map((use) => ({
+      id: use.id,
+      day: use.day,
+      rotation: use.rotation,
+      base: use.base,
+      team: numberAndName(teamById.get(use.teamId)),
+      power: use.power,
+      status: use.status,
+      receivedAt: use.receivedAt,
+      revertReason: use.revertReason,
+      effect: use.status === "ACTIVE" ? (effects.get(use.id) ?? null) : null,
+    })),
     totals: {
       grants: board.reduce((sum, team) => sum + team.dayOne + team.dayTwo, 0),
       delivered: board.reduce((sum, team) => sum + team.delivered, 0),
@@ -338,21 +338,14 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
 
 // --- Hub de capitanes ----------------------------------------------------------------------------
 
-interface TeamPower {
-  power: Power;
-  day: Day;
-  status: Exclude<GrantState, "VOIDED">;
-  use: {
-    rotation: number;
-    base: string;
-    rival: { number: number; name: string };
-    effect: PowerEffect | "PENDING";
-  } | null;
-}
+type TeamPower = HubState["powers"][number];
 
-/** El rival de un equipo en cada una de esas rotaciones. */
-async function rivalsOf(teamId: string, rotationIds: string[]) {
-  if (rotationIds.length === 0) return [];
+/** El rival de un equipo en cada una de esas rotaciones, por rotación. */
+async function rivalsOf(
+  teamId: string,
+  rotationIds: string[],
+): Promise<Map<string, TeamName | undefined>> {
+  if (rotationIds.length === 0) return new Map();
   const db = getDb();
   const matchups = await db
     .select({
@@ -367,7 +360,7 @@ async function rivalsOf(teamId: string, rotationIds: string[]) {
         or(eq(competitionMatchup.teamAId, teamId), eq(competitionMatchup.teamBId, teamId)),
       ),
     );
-  if (matchups.length === 0) return [];
+  if (matchups.length === 0) return new Map();
   const rivals = matchups.map(({ rotationId, teamAId, teamBId }) => ({
     rotationId,
     id: teamAId === teamId ? teamBId : teamAId,
@@ -377,10 +370,9 @@ async function rivalsOf(teamId: string, rotationIds: string[]) {
     .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
     .from(competitionTeam)
     .where(inArray(competitionTeam.id, rivalIds));
-  return rivals.map(({ rotationId, id }) => {
-    const team = teams.find((item) => item.id === id);
-    return { rotationId, number: team?.number ?? 0, name: team?.name ?? "" };
-  });
+  return new Map(
+    rivals.map(({ rotationId, id }) => [rotationId, teams.find((team) => team.id === id)]),
+  );
 }
 
 /** Las tarjetas de un equipo para su hub (ADR-096): sin ids ni las anuladas. */
@@ -432,17 +424,16 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
   const effects = await effectsOf(uses);
   return grants.map((grant): TeamPower => {
     const use = uses.find((item) => item.grantId === grant.id);
-    const rival = rivals.find((item) => item.rotationId === use?.rotationId);
     const state = grantState(grant, use !== undefined, finished);
     return {
       power: grant.power,
-      day: grant.day === 2 ? 2 : 1,
+      day: grant.day,
       status: state === "VOIDED" ? "ASSIGNED" : state,
       use: use
         ? {
             rotation: use.rotation,
             base: use.base,
-            rival: { number: rival?.number ?? 0, name: rival?.name ?? "" },
+            rival: numberAndName(rivals.get(use.rotationId)),
             effect: effects.get(use.id) ?? "PENDING",
           }
         : null,

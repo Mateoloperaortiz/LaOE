@@ -208,7 +208,9 @@ async function challengeAudience({
   audienceCommitteeIds,
   termId,
 }: EventPayload<typeof challengePublished>): Promise<string[]> {
-  const members = (await listActiveMemberRefs(true)).filter((ref) => !ref.anonymized);
+  const members = (await listActiveMemberRefs({ includeHonorary: true })).filter(
+    (ref) => !ref.anonymized,
+  );
   const idsWhere = (belongs: (ref: (typeof members)[number]) => boolean) =>
     members.filter(belongs).map((ref) => ref.personId);
   switch (audience) {

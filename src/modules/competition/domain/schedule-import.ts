@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
-import { t, tLabels } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
   competitionBase,
@@ -10,9 +10,9 @@ import {
   competitionTeam,
 } from "../schema";
 import type { CompetitionActor } from "./access";
-import type { CaptainsTeam } from "./captains-pure";
 import { dayField, openCompetition, sheetTeams } from "./command-scope";
 import { dayRotations, scheduleOf } from "./day-schedule";
+import { scheduleIssueText } from "./labels";
 import {
   MAX_SHEET_LENGTH,
   namedBases,
@@ -24,11 +24,11 @@ import {
 import {
   type Day,
   newIssues,
-  SCHEDULE_ISSUE_KINDS,
   type ScheduleIssue,
   type ScheduleRotation,
   validateSchedule,
 } from "./schedule-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
 // schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el
@@ -109,7 +109,7 @@ interface NewBase {
 
 /** Qué equipo de la competencia es cada nombre de la hoja. Sin equipos, se crean todos, con un id
  *  provisional hasta guardarlos. */
-function matchTeams(named: ScheduleSheet["teams"], teams: readonly CaptainsTeam[]) {
+function matchTeams(named: ScheduleSheet["teams"], teams: readonly NumberedTeam[]) {
   if (teams.length === 0) {
     const created = named.map(({ key, name }, index) => ({
       key,
@@ -153,7 +153,7 @@ function matchBases(numbers: readonly number[], day: Day, bases: readonly DayBas
 function resolveSheet(
   sheet: ScheduleSheet,
   day: Day,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   dayBases: readonly DayBase[],
 ) {
   const teamMatch = matchTeams(sheet.teams, teams);
@@ -176,25 +176,12 @@ function resolveSheet(
     newTeams,
     newBases,
     names: new Map([
-      ...teams.map((team) => [team.id, `${team.number} ${team.name}`] as const),
-      ...newTeams.map((team) => [team.tempId, `${team.number} ${team.name}`] as const),
+      ...teams.map((team) => [team.id, teamLabel(team)] as const),
+      ...newTeams.map((team) => [team.tempId, teamLabel(team)] as const),
       ...dayBases.map((base) => [base.id, base.name] as const),
       ...newBases.map((base) => [base.tempId, base.name] as const),
     ]),
   };
-}
-
-/** Un problema del validador con los nombres de los equipos y las bases. */
-function describeIssue(issue: ScheduleIssue, names: ReadonlyMap<string, string>): string {
-  const label = tLabels("T-2841", SCHEDULE_ISSUE_KINDS)[issue.kind] ?? issue.kind;
-  const nameOf = (id: string) => names.get(id) ?? id;
-  if ("teamAId" in issue) return `${label}: ${nameOf(issue.teamAId)} · ${nameOf(issue.teamBId)}`;
-  const parts = [
-    "rotation" in issue ? t("T-2837", { n: issue.rotation, dia: issue.day }) : null,
-    "teamId" in issue ? nameOf(issue.teamId) : null,
-    "baseId" in issue ? nameOf(issue.baseId) : null,
-  ].filter(Boolean);
-  return `${label}: ${parts.join(" · ")}`;
 }
 
 /** Guarda los equipos nuevos y devuelve el id de cada id provisional. */
@@ -289,7 +276,7 @@ export async function importDaySchedule(
   await openCompetition(ctx, actor, competitionId);
   const parsed = importDayInputSchema.safeParse(raw);
   if (!parsed.success) {
-    const tooLong = typeof raw.text === "string" && raw.text.length > MAX_SHEET_LENGTH;
+    const tooLong = raw.text.length > MAX_SHEET_LENGTH;
     throw new DomainError(t(tooLong ? "T-2923" : "T-2777"), tooLong ? "text" : "plannedMinutes");
   }
   const input = parsed.data;
@@ -327,7 +314,7 @@ export async function importDaySchedule(
     validateSchedule(current.schedule, current.teams, current.bases),
     validateSchedule([...current.schedule, ...rotations], allTeams, allBases),
   );
-  const describe = (issue: ScheduleIssue) => describeIssue(issue, names);
+  const describe = (issue: ScheduleIssue) => scheduleIssueText(issue, names);
   if (errors.length > 0) return blocked(errors.map(describe));
   if (warnings.length > 0 && !input.confirmWarnings) return blocked([], warnings.map(describe));
 

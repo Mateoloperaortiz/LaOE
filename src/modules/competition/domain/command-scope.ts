@@ -7,14 +7,13 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionTeam, competitionTeamCaptain } from "../schema";
 import { assertOperator, type CompetitionActor, THE_GAMES_ROLE_CODE } from "./access";
+import { isClosedCompetition } from "./competition-status-pure";
+import { DAYS } from "./schedule-pure";
 
 // Lo que comparten los comandos de The Games: los campos de sus entradas, abrir la competencia con su
 // candado y su permiso (ADR-072), y los equipos y capitanes que tocan varios.
 
-export const dayField = z.coerce
-  .number()
-  .int()
-  .pipe(z.union([z.literal(1), z.literal(2)]));
+export const dayField = z.coerce.number().int().pipe(z.literal(DAYS));
 export const idField = z.string().trim().min(1);
 
 /** La fila `id`, solo si es de la competencia: una ajena se responde como inexistente. */
@@ -62,9 +61,7 @@ export async function purgeCaptains(ctx: CommandContext, competitionId: string):
  *  primero, así el orden de los candados es siempre el mismo. */
 export async function writableCompetition(ctx: CommandContext, competitionId: string) {
   const row = await lockedCompetition(ctx, competitionId);
-  if (row.status === "FINISHED" || row.status === "ARCHIVED") {
-    throw new DomainError(t("T-2793"));
-  }
+  if (isClosedCompetition(row.status)) throw new DomainError(t("T-2793"));
   return row;
 }
 

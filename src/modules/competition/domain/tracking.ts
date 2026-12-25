@@ -13,6 +13,7 @@ import {
 } from "../schema";
 import type { Day } from "./schedule-pure";
 import type { BaseKind } from "./scoring-pure";
+import { numberAndName, type TeamName } from "./team-pure";
 import {
   type BaseState,
   type DelayRow,
@@ -35,11 +36,6 @@ export interface TrackerBase {
   graders: string[];
 }
 
-interface TrackerTeam {
-  number: number;
-  name: string;
-}
-
 export interface RecordingTracker {
   /** La jornada de la tabla de demoras. */
   day: Day;
@@ -55,8 +51,8 @@ export interface RecordingTracker {
     matchupId: string;
     rotation: { day: Day; number: number };
     base: TrackerBase;
-    teamA: TrackerTeam;
-    teamB: TrackerTeam;
+    teamA: TeamName;
+    teamB: TeamName;
   }>;
   /** Rotaciones de la jornada que ya empezaron. */
   playedRotations: number;
@@ -65,7 +61,7 @@ export interface RecordingTracker {
 
 async function readTrackerRows(competitionId: string) {
   const db = getDb();
-  const [rotationRows, bases, judges, graders, teams] = await Promise.all([
+  const [rotations, bases, judges, graders, teams] = await Promise.all([
     db
       .select({
         id: competitionRotation.id,
@@ -113,7 +109,6 @@ async function readTrackerRows(competitionId: string) {
       .from(competitionTeam)
       .where(eq(competitionTeam.competitionId, competitionId)),
   ]);
-  const rotations = rotationRows.map((row) => ({ ...row, day: row.day as Day }));
   const started = rotations.filter((rotation) => rotation.status !== "PENDING");
   const matchups = started.length
     ? await db
@@ -175,7 +170,6 @@ async function trackerBases({
       row.id,
       {
         ...row,
-        day: row.day as Day,
         judges: judgeNames.get(row.id) ?? [],
         graders: graderNames.get(row.id) ?? [],
       },
@@ -207,10 +201,6 @@ function listDebts(
 ): RecordingTracker["debts"] {
   const rotationById = new Map(rotations.map((rotation) => [rotation.id, rotation]));
   const teamById = new Map(teams.map((team) => [team.id, team]));
-  const teamOf = (id: string): TrackerTeam => ({
-    number: teamById.get(id)?.number ?? 0,
-    name: teamById.get(id)?.name ?? "",
-  });
   return matchups
     .flatMap((row) => {
       const rotation = rotationById.get(row.rotationId);
@@ -220,8 +210,8 @@ function listDebts(
           matchupId: row.id,
           rotation: { day: rotation.day, number: rotation.number },
           base: baseOf(row.baseId),
-          teamA: teamOf(row.teamAId),
-          teamB: teamOf(row.teamBId),
+          teamA: numberAndName(teamById.get(row.teamAId)),
+          teamB: numberAndName(teamById.get(row.teamBId)),
         },
       ];
     })
@@ -298,7 +288,7 @@ export async function listJudgeDebts(
   baseIds: string[],
 ): Promise<Array<{ matchupId: string; day: Day; number: number; baseName: string }>> {
   if (baseIds.length === 0) return [];
-  const rows = await getDb()
+  return getDb()
     .select({
       matchupId: competitionMatchup.id,
       day: competitionRotation.day,
@@ -323,5 +313,4 @@ export async function listJudgeDebts(
       ),
     )
     .orderBy(asc(competitionRotation.day), asc(competitionRotation.number));
-  return rows.map((row) => ({ ...row, day: row.day as Day }));
 }

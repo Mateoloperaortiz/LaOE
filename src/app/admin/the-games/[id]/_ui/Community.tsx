@@ -1,5 +1,6 @@
 import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import {
+  ANNOUNCEMENT_LEVELS,
   type AnnouncementRow,
   type CompetitionRow,
   MARKET_STATUSES,
@@ -22,8 +23,6 @@ import {
 
 // Anuncios de la vitrina (ADR-089) y apuestas con puntos virtuales (ADR-091): el operador abre las
 // apuestas y registra la de cada equipo con su código; la vitrina muestra la bolsa.
-
-const ANNOUNCEMENT_LEVELS = ["INFO", "WARNING", "URGENT"] as const;
 
 export function Announcements({
   context,
@@ -140,7 +139,7 @@ function PlaceBet({
   options: TeamRow[];
   teams: TeamRow[];
 }) {
-  const [teamLabel, codeLabel, pickLabel, stakeLabel] = tList("T-2871");
+  const [teamFieldLabel, codeLabel, pickLabel, stakeLabel] = tList("T-2871");
   return (
     <OperationForm
       context={context}
@@ -150,7 +149,7 @@ function PlaceBet({
     >
       <SelectField
         id={`bet-team-${market.id}`}
-        label={teamLabel}
+        label={teamFieldLabel}
         name="teamId"
         required
         options={teamOptions(teams)}

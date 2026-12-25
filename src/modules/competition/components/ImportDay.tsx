@@ -1,5 +1,6 @@
 "use client";
 
+import type { Day } from "@/modules/competition";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -33,7 +34,7 @@ const IMPORT_DAY_IDLE: ImportDayState = {
 
 type Props = {
   competitionId: string;
-  day: 1 | 2;
+  day: Day;
   action: (state: ImportDayState, form: FormData) => Promise<ImportDayState>;
   labels: {
     title: string;

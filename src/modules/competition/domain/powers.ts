@@ -31,6 +31,8 @@ import {
   parsePowerSheet,
 } from "./powers-pure";
 import { currentResult, lockedMatchup, rescoreMatchup } from "./results";
+import type { Day } from "./schedule-pure";
+import { teamLabel } from "./team-pure";
 
 // Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
 // base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación
@@ -133,7 +135,7 @@ export async function addPowerGrant(
   await openCompetition(ctx, actor, competitionId);
   const input = addPowerInputSchema.parse(raw);
   const team = await ownedTeam(ctx, competitionId, input.teamId);
-  const label = `${team.number} ${team.name}`;
+  const label = teamLabel(team);
   const [problem] = checkGrantLimits(await activeGrants(ctx, competitionId, input.teamId), [
     { teamId: input.teamId, day: input.day },
   ]);
@@ -266,7 +268,7 @@ export type DeclarePowerInput = z.input<typeof declarePowerInputSchema>;
 async function lockAvailableGrant(
   ctx: CommandContext,
   competitionId: string,
-  { teamId, power, day }: { teamId: string; power: Power; day: number },
+  { teamId, power, day }: { teamId: string; power: Power; day: Day },
 ) {
   const [grant] = await ctx.tx
     .select({ id: competitionPowerGrant.id })

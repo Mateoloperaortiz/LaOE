@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { type MatchupView, type Outcome, outcomeLabel, type TeamRow } from "@/modules/competition";
+import {
+  type MatchupView,
+  type Outcome,
+  outcomeLabel,
+  type TeamRow,
+  teamLabel,
+} from "@/modules/competition";
 import { Countdown } from "@/modules/competition/components/Countdown";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
@@ -86,7 +92,7 @@ export function TeamChip({
 export const activeTeams = (teams: TeamRow[]) => teams.filter((team) => team.status === "ACTIVE");
 
 export const teamOptions = (teams: { id: string; number: number; name: string }[]) =>
-  teams.map((team) => ({ value: team.id, label: `${team.number} ${team.name}` }));
+  teams.map((team) => ({ value: team.id, label: teamLabel(team) }));
 
 /** El botón que quita a una persona; el nombre va adentro para el lector de pantalla. */
 export function RemoveSubmit({ name }: { name: string }) {

@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 import { SelectField } from "@/app/admin/_kit/fields";
 import { memberOptions } from "@/app/admin/_kit/members";
-import type { BaseRow, StaffRow, SupportRow } from "@/modules/competition";
+import {
+  type BaseRow,
+  DAYS,
+  type Day,
+  type StaffRow,
+  type SupportRow,
+} from "@/modules/competition";
 import { ImportStaff } from "@/modules/competition/components/ImportStaff";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -132,7 +138,7 @@ function DayStaff({
   isAdmin,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   tables: StaffTables;
   isAdmin: boolean;
 }) {
@@ -241,7 +247,7 @@ export function Staff({
           </ul>
         </section>
       ) : null}
-      {([1, 2] as const).map((day) => (
+      {DAYS.map((day) => (
         <DayStaff key={day} context={context} day={day} tables={tables} isAdmin={isAdmin} />
       ))}
       <OperationForm

@@ -16,13 +16,11 @@ import { idField, openCompetition, writableCompetition } from "./command-scope";
 import { powerName } from "./labels";
 import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import { activePowerUses } from "./powers-reads";
-import { type Outcome, pointsFor } from "./scoring-pure";
-
-// --- Resultados ----------------------------------------------------------------------------------
+import { OUTCOMES, type Outcome, pointsFor } from "./scoring-pure";
 
 const resultInputSchema = z.object({
   matchupId: idField,
-  outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]),
+  outcome: z.enum(OUTCOMES),
   notes: z.string().trim().max(500).default(""),
 });
 export type ResultInput = z.input<typeof resultInputSchema>;

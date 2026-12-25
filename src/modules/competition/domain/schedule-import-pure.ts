@@ -1,3 +1,5 @@
+import { stripAccents } from "@/shared/lib/accents";
+
 // La hoja de rotaciones de la OE (ADR-094): una fila por equipo y rotación con Equipo, Rotación,
 // Base y Rival, pegada desde la hoja de cálculo. Aquí solo se lee y se comprueba que sea coherente;
 // qué equipo y qué base de la competencia es cada nombre lo resuelve el comando.
@@ -49,7 +51,7 @@ export function cleanTeamName(value: string): string {
 
 /** La clave para comparar nombres: sin mayúsculas, tildes ni espacios de más. */
 export function teamKey(value: string): string {
-  return cleanTeamName(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return stripAccents(cleanTeamName(value)).toLowerCase();
 }
 
 /** Las palabras de una celda para comparar: sin mayúsculas, tildes ni signos. */

@@ -1,7 +1,9 @@
-import { type CaptainsTeam, resolveTeam } from "./captains-pure";
+import { resolveTeam } from "./captains-pure";
+import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
-import type { Day } from "./schedule-pure";
+import { DAYS, type Day, type RotationStatus } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { type NumberedTeam, teamLabel } from "./team-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
 // el resolvedor que fija el resultado oficial y los puntos de una base, los límites del reparto y el
@@ -34,7 +36,8 @@ const POWERS_PER_DAY = 3;
 /** «El adversario empieza 1 min tarde»: el rival arranca este tiempo después del inicio de la base. */
 export const LATE_START_SECONDS = 60;
 
-export type PowerSide = "A" | "B";
+export const POWER_SIDES = ["A", "B"] as const;
+export type PowerSide = (typeof POWER_SIDES)[number];
 
 export const POWER_EFFECTS = ["APPLIED", "CANCELLED", "NO_EFFECT", "NEUTRALIZED"] as const;
 /** Qué pasó con un poder en su base: tuvo efecto, se lo anuló un Cancelar del rival, no tuvo efecto
@@ -183,8 +186,8 @@ type GrantLimitProblem =
 
 /** Los equipos que pasarían de 5 tarjetas activas o de 3 en una jornada si se suman `added`. */
 export function checkGrantLimits(
-  existing: ReadonlyArray<{ teamId: string; day: number }>,
-  added: ReadonlyArray<{ teamId: string; day: number }>,
+  existing: ReadonlyArray<{ teamId: string; day: Day }>,
+  added: ReadonlyArray<{ teamId: string; day: Day }>,
 ): GrantLimitProblem[] {
   const totals = new Map<string, number>();
   const perDay = new Map<string, number>();
@@ -196,15 +199,14 @@ export function checkGrantLimits(
   const problems: GrantLimitProblem[] = [];
   const reported = new Set<string>();
   for (const grant of added) {
-    const day = grant.day === 2 ? 2 : 1;
     if ((totals.get(grant.teamId) ?? 0) > POWERS_PER_TEAM && !reported.has(grant.teamId)) {
       reported.add(grant.teamId);
       problems.push({ kind: "TEAM_TOTAL", teamId: grant.teamId });
     }
-    const key = `${grant.teamId}:${day}`;
+    const key = `${grant.teamId}:${grant.day}`;
     if ((perDay.get(key) ?? 0) > POWERS_PER_DAY && !reported.has(key)) {
       reported.add(key);
-      problems.push({ kind: "TEAM_DAY", teamId: grant.teamId, day });
+      problems.push({ kind: "TEAM_DAY", teamId: grant.teamId, day: grant.day });
     }
   }
   return problems;
@@ -218,12 +220,12 @@ export function isCompleteSplit(dayOne: number, dayTwo: number): boolean {
 /** Las jornadas que ya terminaron: por el cierre de todas sus rotaciones o, la 1, también porque empezó
  *  la 2. Sale de las rotaciones, no del reloj. */
 export function finishedDays(
-  competitionStatus: string,
-  rotations: ReadonlyArray<{ day: number; status: "PENDING" | "ACTIVE" | "CLOSED" }>,
+  competitionStatus: CompetitionStatus,
+  rotations: ReadonlyArray<{ day: Day; status: RotationStatus }>,
 ): Set<number> {
-  if (competitionStatus === "FINISHED" || competitionStatus === "ARCHIVED") return new Set([1, 2]);
+  if (isClosedCompetition(competitionStatus)) return new Set(DAYS);
   const finished = new Set<number>();
-  for (const dayNumber of [1, 2]) {
+  for (const dayNumber of DAYS) {
     const own = rotations.filter((rotation) => rotation.day === dayNumber);
     if (own.length > 0 && own.every((rotation) => rotation.status === "CLOSED")) {
       finished.add(dayNumber);
@@ -235,12 +237,15 @@ export function finishedDays(
   return finished;
 }
 
-/** Cómo está una tarjeta para quien la mira: anulada, usada, sin entregar, vencida (su jornada ya
- *  pasó sin usarla) o disponible. */
-export type GrantState = "ASSIGNED" | "DELIVERED" | "USED" | "EXPIRED" | "VOIDED";
+export const GRANT_STATES = ["ASSIGNED", "DELIVERED", "USED", "EXPIRED", "VOIDED"] as const;
+/** Cómo está una tarjeta para quien la mira: sin entregar, disponible, usada, vencida (su jornada ya
+ *  pasó sin usarla) o anulada. */
+export type GrantState = (typeof GRANT_STATES)[number];
+/** El estado que guarda la tarjeta; usada y vencida se calculan. */
+export type GrantStatus = Exclude<GrantState, "USED" | "EXPIRED">;
 
 export function grantState(
-  grant: { status: "ASSIGNED" | "DELIVERED" | "VOIDED"; day: number },
+  grant: { status: GrantStatus; day: Day },
   used: boolean,
   finished: ReadonlySet<number>,
 ): GrantState {
@@ -309,7 +314,7 @@ export function parseDay(cell: string): Day | undefined {
 function readGrant(
   line: number,
   cells: readonly string[],
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
 ): ParsedGrant | PowerSheetProblem {
   const [teamCell = "", powerCell = "", dayCell = ""] = cells;
   if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
@@ -330,8 +335,8 @@ function readGrant(
  *  ya tiene la competencia, para los límites por equipo. */
 export function parsePowerSheet(
   text: string,
-  teams: readonly CaptainsTeam[],
-  existing: ReadonlyArray<{ teamId: string; day: number }> = [],
+  teams: readonly NumberedTeam[],
+  existing: ReadonlyArray<{ teamId: string; day: Day }> = [],
 ): { grants: ParsedGrant[] | null; problems: PowerSheetProblem[] } {
   const problems: PowerSheetProblem[] = [];
   const grants: ParsedGrant[] = [];
@@ -345,7 +350,7 @@ export function parsePowerSheet(
   }
   const label = (teamId: string) => {
     const team = teams.find((item) => item.id === teamId);
-    return team ? `${team.number} ${team.name}` : teamId;
+    return team ? teamLabel(team) : teamId;
   };
   for (const problem of checkGrantLimits(existing, grants)) {
     problems.push(

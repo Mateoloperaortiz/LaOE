@@ -10,8 +10,6 @@ import type { CompetitionActor } from "./access";
 import { dayField, inCompetition, openCompetition } from "./command-scope";
 import { BASE_KINDS } from "./scoring-pure";
 
-// --- Bases ---------------------------------------------------------------------------------------
-
 const baseInputSchema = z.object({
   day: dayField,
   orderIndex: z.coerce.number().int().min(0).max(99),

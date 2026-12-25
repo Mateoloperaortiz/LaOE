@@ -9,7 +9,11 @@
 //   desplaza las rotaciones de la jornada 1 para no repetir rival (con n rotaciones es inevitable).
 // Así cada equipo pasa una vez por cada base de cada jornada.
 
-export type Day = 1 | 2;
+export const DAYS = [1, 2] as const;
+export type Day = (typeof DAYS)[number];
+
+export const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
+export type RotationStatus = (typeof ROTATION_STATUSES)[number];
 
 /** Un enfrentamiento por siembra: `a` y `b` son números de equipo (1..2n); `base` es 0..n−1. */
 export interface SeedPairing {
@@ -110,17 +114,6 @@ export function dayTwoRounds(
     rounds.push(round.sort((x, y) => x.base - y.base));
   }
   return rounds;
-}
-
-/** Las dos jornadas completas para 2n equipos y n bases por jornada. */
-export function buildSeedSchedule(
-  n: number,
-  rotations: { day1: number; day2: number },
-): Record<Day, SeedPairing[][]> {
-  return {
-    1: dayOneRounds(n, rotations.day1),
-    2: dayTwoRounds(n, rotations.day1, rotations.day2),
-  };
 }
 
 function differenceClass(value: number, n: number): number {
@@ -245,16 +238,6 @@ export type ScheduleIssue =
   | { kind: "BASE_REPEATED_IN_DAY"; day: Day; teamId: string; baseId: string; times: number }
   | { kind: "TEAM_IDLE"; rotation: number; day: Day; teamId: string };
 
-export const SCHEDULE_ERROR_KINDS = [
-  "SELF_MATCH",
-  "TEAM_TWICE_IN_ROTATION",
-  "BASE_TWICE_IN_ROTATION",
-  "BASE_OF_OTHER_DAY",
-  "UNKNOWN_TEAM",
-  "WITHDRAWN_TEAM",
-  "BASE_REPEATED_IN_DAY",
-] as const satisfies ReadonlyArray<ScheduleIssue["kind"]>;
-
 /** Todos los tipos, en el orden de sus textos (T-2841). */
 export const SCHEDULE_ISSUE_KINDS = [
   "SELF_MATCH",
@@ -271,11 +254,6 @@ export const SCHEDULE_ISSUE_KINDS = [
 export interface ScheduleReport {
   errors: ScheduleIssue[];
   warnings: ScheduleIssue[];
-}
-
-/** Clave de `pairCounts` para dos equipos, en cualquier orden. */
-export function pairCountKey(x: string, y: string): string {
-  return x < y ? `${x}|${y}` : `${y}|${x}`;
 }
 
 /** Los errores de una rotación, en el orden de sus enfrentamientos. */
@@ -337,8 +315,15 @@ function repeatedVisits(rotations: readonly ScheduleRotation[]): ScheduleIssue[]
     .map((visit) => ({ kind: "BASE_REPEATED_IN_DAY", ...visit }));
 }
 
+/** Los pares de equipos que se cruzan más de una vez. */
 function repeatedPairs(rotations: readonly ScheduleRotation[]): ScheduleIssue[] {
-  return [...pairCounts(rotations)].flatMap(([key, times]): ScheduleIssue[] => {
+  const counts = new Map<string, number>();
+  for (const { teamAId, teamBId } of rotations.flatMap((rotation) => rotation.matchups)) {
+    if (teamAId === teamBId) continue;
+    const key = [teamAId, teamBId].sort().join("|");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].flatMap(([key, times]): ScheduleIssue[] => {
     if (times < 2) return [];
     const [teamAId = "", teamBId = ""] = key.split("|");
     return [{ kind: "REPEATED_PAIR", teamAId, teamBId, times }];
@@ -379,43 +364,30 @@ export function newIssues(before: ScheduleReport, after: ScheduleReport): Schedu
 
 /** Las filas de la base como las lee el validador. */
 export function toSchedule(
-  rotations: ReadonlyArray<{ id: string; day: number; number: number }>,
+  rotations: ReadonlyArray<{ id: string; day: Day; number: number }>,
   matchups: ReadonlyArray<ScheduleMatchup & { rotationId: string }>,
   teams: ReadonlyArray<{ id: string; number: number; status: string }>,
-  bases: ReadonlyArray<{ id: string; day: number }>,
+  bases: ReadonlyArray<{ id: string; day: Day }>,
 ) {
   return {
     schedule: rotations.map(
       ({ id, day, number }): ScheduleRotation => ({
         id,
-        day: day as Day,
+        day,
         number,
         matchups: matchups.filter((matchup) => matchup.rotationId === id),
       }),
     ),
     teams: teams.map(({ id, number, status }) => ({ id, number, active: status === "ACTIVE" })),
-    bases: bases.map((base) => ({ id: base.id, day: base.day as Day })),
+    bases: bases.map(({ id, day }) => ({ id, day })),
   };
-}
-
-/** Cuántas veces se cruzó cada par de equipos. */
-export function pairCounts(rotations: readonly ScheduleRotation[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const rotation of rotations) {
-    for (const matchup of rotation.matchups) {
-      if (matchup.teamAId === matchup.teamBId) continue;
-      const key = pairCountKey(matchup.teamAId, matchup.teamBId);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return counts;
 }
 
 /** La rotación que sigue (ADR-118): la primera pendiente de la jornada en curso, que es la más alta
  *  con una rotación iniciada, o de una posterior. Una pendiente de una jornada anterior se inicia a
  *  mano. */
 export function nextPendingRotation<
-  T extends { day: number; number: number; status: "PENDING" | "ACTIVE" | "CLOSED" },
+  T extends { day: number; number: number; status: RotationStatus },
 >(rotations: readonly T[]): T | null {
   const currentDay = Math.max(
     0,

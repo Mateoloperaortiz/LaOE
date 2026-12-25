@@ -1,5 +1,6 @@
 "use client";
 
+import type { IssuedCode } from "@/modules/competition";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
@@ -7,15 +8,8 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 // Emisión de los códigos de equipo (ADR-089): la acción los devuelve una sola vez y aquí se arman
 // las tarjetas para imprimir. No viajan en una URL ni quedan guardados en el navegador.
 
-interface IssuedCodeView {
-  teamId: string;
-  number: number;
-  name: string;
-  /** Ya con la forma ABCD-EFGH de la tarjeta. */
-  code: string;
-}
-
-type State = { codes: IssuedCodeView[]; error: string | null };
+/** Los códigos llegan ya con la forma ABCD-EFGH de la tarjeta. */
+type State = { codes: IssuedCode[]; error: string | null };
 
 type Props = {
   competitionId: string;

@@ -1,12 +1,17 @@
 import { SelectField } from "@/app/admin/_kit/fields";
 import {
   type BaseRow,
+  DAYS,
+  type Day,
   type MatchupView,
+  ROTATION_STATUSES,
   type RotationSummary,
   type RotationView,
-  SCHEDULE_ISSUE_KINDS,
+  type ScheduleIssue,
   type ScheduleReport,
+  scheduleIssueText,
   type TeamRow,
+  teamLabel,
 } from "@/modules/competition";
 import { ImportDay } from "@/modules/competition/components/ImportDay";
 import { AdminCheckbox, AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
@@ -27,7 +32,7 @@ import {
 
 // Calendario y rotaciones (ADR-089): la rotación en juego, las dos jornadas y los problemas del cruce.
 
-function importLabels(day: 1 | 2) {
+function importLabels(day: Day) {
   const [sheet, minutes] = tList("T-2904");
   return {
     title: t("T-2902", { dia: day }),
@@ -42,8 +47,6 @@ function importLabels(day: 1 | 2) {
     more: t("T-2922"),
   };
 }
-
-const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
 
 /** La rotación en juego: su reloj, los ajustes de tiempo y el cierre. */
 function ActiveRotation({
@@ -96,7 +99,7 @@ function EmptyDay({
   baseCount,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   baseCount: number;
 }) {
   const [rotationsLabel, minutesLabel] = tList("T-2832");
@@ -150,7 +153,7 @@ function DayRotations({
   canStart,
 }: {
   context: PanelContext;
-  day: 1 | 2;
+  day: Day;
   rotations: RotationSummary[];
   canStart: boolean;
 }) {
@@ -204,19 +207,17 @@ function DayRotations({
   );
 }
 
-type ScheduleProblem = ScheduleReport["errors"][number];
-
 function ProblemList({
   problems,
-  describe,
+  names,
 }: {
-  problems: ScheduleProblem[];
-  describe: (problem: ScheduleProblem) => string;
+  problems: ScheduleIssue[];
+  names: ReadonlyMap<string, string>;
 }) {
   return (
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
       {problems.map((problem) => (
-        <li key={JSON.stringify(problem)}>{describe(problem)}</li>
+        <li key={JSON.stringify(problem)}>{scheduleIssueText(problem, names)}</li>
       ))}
     </ul>
   );
@@ -233,37 +234,24 @@ function ScheduleProblems({
   teams: TeamRow[];
 }) {
   const [errorsTitle, warningsTitle] = tList("T-2840");
-  const issueLabels = tLabels("T-2841", SCHEDULE_ISSUE_KINDS);
-  const teamName = (id: string) => {
-    const team = teams.find((item) => item.id === id);
-    return team ? `${team.number} ${team.name}` : id;
-  };
-  const baseName = (id: string) => bases.find((item) => item.id === id)?.name ?? id;
-  const describe = (issue: ScheduleProblem) => {
-    const label = issueLabels[issue.kind] ?? issue.kind;
-    if ("teamAId" in issue)
-      return `${label}: ${teamName(issue.teamAId)} · ${teamName(issue.teamBId)}`;
-    const parts = [
-      "rotation" in issue ? t("T-2837", { n: issue.rotation, dia: issue.day }) : null,
-      "teamId" in issue ? teamName(issue.teamId) : null,
-      "baseId" in issue ? baseName(issue.baseId) : null,
-    ].filter(Boolean);
-    return `${label}: ${parts.join(" · ")}`;
-  };
+  const names = new Map([
+    ...teams.map((team) => [team.id, teamLabel(team)] as const),
+    ...bases.map((base) => [base.id, base.name] as const),
+  ]);
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-titulo-md">{errorsTitle}</h3>
       {report.errors.length === 0 ? (
         <p>{t("T-2843")}</p>
       ) : (
-        <ProblemList problems={report.errors} describe={describe} />
+        <ProblemList problems={report.errors} names={names} />
       )}
       {report.warnings.length > 0 ? (
         <details>
           <summary className="cursor-pointer font-semibold">
             {warningsTitle} ({report.warnings.length})
           </summary>
-          <ProblemList problems={report.warnings.slice(0, 200)} describe={describe} />
+          <ProblemList problems={report.warnings.slice(0, 200)} names={names} />
         </details>
       ) : null}
     </div>
@@ -302,7 +290,7 @@ export function Rotations({
         <Submit variant="primario">{tList("T-2835")[3]}</Submit>
       </OperationForm>
 
-      {([1, 2] as const).map((day) => {
+      {DAYS.map((day) => {
         const dayRotations = rotations.filter((rotation) => rotation.day === day);
         return (
           <div key={day} className="flex flex-col gap-3">

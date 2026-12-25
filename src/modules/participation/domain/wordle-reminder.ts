@@ -27,7 +27,7 @@ export async function runWordleReminder(now = new Date()): Promise<WordleReminde
     return { day, audience: 0, enqueued: 0 };
   }
   const [members, games] = await Promise.all([
-    listActiveMemberRefs(true),
+    listActiveMemberRefs({ includeHonorary: true }),
     db.select({ personId: wordleGame.personId }).from(wordleGame).where(eq(wordleGame.day, day)),
   ]);
   const played = new Set(games.map((row) => row.personId));

@@ -1,19 +1,24 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
+  DAYS,
+  EXTRA_KINDS,
   type ExtraView,
   type listLedger,
   PODIUM_POINTS,
   podiumTie,
+  RUBRIC_LEVELS,
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
   type TeamRow,
+  teamLabel,
 } from "@/modules/competition";
 import { ImportJury } from "@/modules/competition/components/ImportJury";
 import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
+import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
@@ -29,8 +34,6 @@ import {
 
 // Las competencias extra, por rúbrica o de puntos directos, y los ajustes de puntos (ADR-089).
 
-const LEVEL_ORDER = ["EXCELLENT", "GOOD", "FAIR", "TO_IMPROVE"] as const;
-
 /** La rúbrica de una competencia extra: las notas consolidadas de cada equipo, del 1 al 10. */
 function RubricTeams({
   context,
@@ -43,7 +46,7 @@ function RubricTeams({
   rubric: NonNullable<ExtraView["rubric"]>;
   teams: TeamRow[];
 }) {
-  const levels: Readonly<Record<string, string>> = tLabels("T-2895", LEVEL_ORDER);
+  const levels: Readonly<Record<string, string>> = tLabels("T-2895", RUBRIC_LEVELS);
   return (
     <ul className="m-0 mt-3 flex list-none flex-col divide-y divide-borde p-0">
       {teams.map((team) => {
@@ -129,7 +132,7 @@ function JuryRankingRow({
   row: Jury["ranking"][number];
   team: TeamRow | undefined;
 }) {
-  const levels = tLabels("T-2895", LEVEL_ORDER);
+  const levels = tLabels("T-2895", RUBRIC_LEVELS);
   const decimal = (value: number, digits: number) =>
     value.toLocaleString("es-CO", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const podium = row.rank === null ? undefined : PODIUM_POINTS[row.rank - 1];
@@ -144,7 +147,7 @@ function JuryRankingRow({
         ) : null}
       </td>
       <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal">
-        {team ? `${team.number} ${team.name}` : ""}
+        {team ? teamLabel(team) : ""}
         {podium !== undefined ? (
           <span className="ml-1 block text-xs font-semibold">
             {t("T-3177", { puntos: formatPoints(podium) })}
@@ -270,8 +273,11 @@ function DirectPoints({
 function DaySelect({ id, className }: { id: string; className: string }) {
   return (
     <select id={id} name="day" className={className}>
-      <option value="1">1</option>
-      <option value="2">2</option>
+      {DAYS.map((day) => (
+        <option key={day} value={day}>
+          {day}
+        </option>
+      ))}
     </select>
   );
 }
@@ -288,7 +294,7 @@ export function Extras({
   ledger: Awaited<ReturnType<typeof listLedger>>;
 }) {
   const [extraNameLabel, extraDayLabel] = tList("T-2855");
-  const [teamLabel, dayLabel, pointsLabel, reasonLabel] = tList("T-2858");
+  const [teamFieldLabel, dayLabel, pointsLabel, reasonLabel] = tList("T-2858");
   const active = activeTeams(teams);
   return (
     <Section title={tList("T-2805")[7]}>
@@ -320,10 +326,7 @@ export function Extras({
           id="extra-kind"
           label={t("T-2900")}
           name="kind"
-          options={[
-            { value: "DIRECT", label: tList("T-2894")[0] },
-            { value: "THE_CHALLENGE_RUBRIC", label: tList("T-2894")[1] },
-          ]}
+          options={optionsOf(EXTRA_KINDS, tLabels("T-2894", EXTRA_KINDS))}
         />
         <Submit variant="primario">{t("T-2854")}</Submit>
       </OperationForm>
@@ -336,7 +339,7 @@ export function Extras({
       >
         <SelectField
           id="adj-team"
-          label={teamLabel}
+          label={teamFieldLabel}
           name="teamId"
           required
           options={teamOptions(active)}

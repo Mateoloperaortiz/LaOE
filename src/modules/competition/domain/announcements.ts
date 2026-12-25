@@ -5,12 +5,11 @@ import { t } from "@/shared/copy";
 import { competitionAnnouncement } from "../schema";
 import type { CompetitionActor } from "./access";
 import { inCompetition, openCompetition } from "./command-scope";
-
-// --- Anuncios ------------------------------------------------------------------------------------
+import { ANNOUNCEMENT_LEVELS } from "./showcase-pure";
 
 const announcementInputSchema = z.object({
   message: z.string().trim().min(1).max(280),
-  level: z.enum(["INFO", "WARNING", "URGENT"]).default("INFO"),
+  level: z.enum(ANNOUNCEMENT_LEVELS).default("INFO"),
 });
 type AnnouncementInput = z.input<typeof announcementInputSchema>;
 

@@ -2,7 +2,7 @@
 // enfrentamiento desde el inicio de la rotación: la duración planeada puede ser provisional y no sirve
 // para decir quién llegó tarde.
 
-import type { Day } from "./schedule-pure";
+import type { Day, RotationStatus } from "./schedule-pure";
 
 export type RecordedBy = "JUDGE" | "OPERATION";
 
@@ -10,7 +10,7 @@ export interface TrackingRotation {
   id: string;
   day: Day;
   number: number;
-  status: "PENDING" | "ACTIVE" | "CLOSED";
+  status: RotationStatus;
   startsAt: Date | null;
 }
 

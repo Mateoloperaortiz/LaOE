@@ -20,12 +20,3 @@ export function pointsFor(kind: BaseKind, outcome: Outcome): { a: number; b: num
   if (outcome === "B_WIN") return { a: table.loss, b: table.win };
   return { a: table.draw, b: table.draw };
 }
-
-export function isOutcome(value: unknown): value is Outcome {
-  return OUTCOMES.some((outcome) => outcome === value);
-}
-
-/** Lo que hay que insertar para que el total de un equipo en una extra quede en `target`. */
-export function extraDelta(current: number, target: number): number {
-  return target - current;
-}

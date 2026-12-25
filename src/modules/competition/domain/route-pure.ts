@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { type PublicTeam, publicTeamSchema } from "./public-team-pure";
-import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { COMPETITION_STATUSES } from "./competition-status-pure";
+import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
+import { BASE_KINDS, type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
+import { type PublicTeam, publicTeamSchema } from "./team-pure";
 
 // El recorrido de un equipo (ADR-097), sin I/O: una parada por rotación en la que juega, con la base,
 // el rival y cómo le fue. Público como la vitrina: por número de equipo, sin ids ni personas. Con
@@ -9,12 +11,12 @@ import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 export const ROUTE_VERSION = 1;
 
 export const routeStopSchema = z.object({
-  day: z.union([z.literal(1), z.literal(2)]),
+  day: z.literal(DAYS),
   rotation: z.number().int(),
-  status: z.enum(["PENDING", "ACTIVE", "CLOSED"]),
+  status: z.enum(ROTATION_STATUSES),
   base: z.object({
     name: z.string(),
-    kind: z.enum(["NORMAL", "MACRO"]),
+    kind: z.enum(BASE_KINDS),
     location: z.string().nullable(),
   }),
   rival: publicTeamSchema,
@@ -29,7 +31,7 @@ export const teamRouteSchema = z.object({
   competition: z.object({
     slug: z.string(),
     name: z.string(),
-    status: z.enum(["LIVE", "FINISHED", "ARCHIVED"]),
+    status: z.enum(COMPETITION_STATUSES).exclude(["DRAFT"]),
     rehearsal: z.boolean(),
   }),
   team: publicTeamSchema,
@@ -41,9 +43,9 @@ interface RouteSource {
   teamId: string;
   rotations: ReadonlyArray<{
     id: string;
-    day: number;
+    day: Day;
     number: number;
-    status: "PENDING" | "ACTIVE" | "CLOSED";
+    status: RotationStatus;
   }>;
   matchups: ReadonlyArray<{
     rotationId: string;
@@ -83,7 +85,7 @@ export function toRouteStops(source: RouteSource): RouteStop[] {
       const rival = isA ? teamB : teamA;
       return [
         {
-          day: rotation.day === 2 ? 2 : 1,
+          day: rotation.day,
           rotation: rotation.number,
           status: rotation.status,
           base: { name: base.name, kind: base.kind, location: base.location },

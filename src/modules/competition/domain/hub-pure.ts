@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { DomainError } from "@/shared/lib/errors";
-import type { MarketStatus } from "./betting-pure";
-import { POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
-import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
+import type { BetReturn, MarketStatus } from "./betting-pure";
+import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
 import { type RouteStop, routeStopSchema } from "./route-pure";
+import { DAYS } from "./schedule-pure";
+import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./team-pure";
 
 // El hub de capitanes (ADR-096), sin I/O: la sesión es una cookie firmada del equipo, no de una
 // persona, con la competencia, el equipo, cuándo se emitió su código y cuándo vence. Volver a emitir
@@ -115,8 +116,8 @@ export const hubStateSchema = z.object({
   powers: z.array(
     z.object({
       power: z.enum(POWER_TYPES),
-      day: z.union([z.literal(1), z.literal(2)]),
-      status: z.enum(["ASSIGNED", "DELIVERED", "USED", "EXPIRED"]),
+      day: z.literal(DAYS),
+      status: z.enum(GRANT_STATES).exclude(["VOIDED"]),
       use: z
         .object({
           rotation: z.number().int(),
@@ -157,14 +158,14 @@ interface HubSource {
     pools: ReadonlyMap<string, number>;
     bets: ReadonlyArray<{ id: string; teamId: string; pickTeamId: string; stake: number }>;
   }>;
-  returns: ReadonlyMap<string, { kind: "PAYOUT" | "REFUND"; amount: number }>;
+  returns: ReadonlyMap<string, BetReturn>;
   route: readonly RouteStop[];
   powers: HubState["powers"];
 }
 
 function betResult(
   status: MarketStatus,
-  received: "PAYOUT" | "REFUND" | undefined,
+  received: BetReturn["kind"] | undefined,
 ): HubState["bets"][number]["result"] {
   if (status === "CANCELLED") return "CANCELLED";
   if (status !== "RESOLVED") return "PENDING";

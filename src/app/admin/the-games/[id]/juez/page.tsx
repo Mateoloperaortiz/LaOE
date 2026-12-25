@@ -1,9 +1,9 @@
 import { Fragment } from "react";
 import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
-import { judgeView } from "@/modules/competition";
+import { type BaseCrew, crewByRole, judgeView } from "@/modules/competition";
 import { AutoRefresh } from "@/modules/competition/components/AutoRefresh";
-import { t, tList } from "@/shared/copy";
+import { t } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { JudgeMatchup } from "../_ui/Judge";
@@ -18,25 +18,15 @@ export async function generateMetadata() {
 }
 
 /** Quién acompaña al líder en una base (ADR-101). */
-function Crew({
-  baseName,
-  crew,
-}: {
-  baseName: string;
-  crew: Record<"GRADER" | "OVERSEER" | "VAR", string[]>;
-}) {
-  const [, grader, overseers, vars] = tList("T-3155");
-  const parts = (
-    [
-      [grader, crew.GRADER],
-      [overseers, crew.OVERSEER],
-      [vars, crew.VAR],
-    ] as const
-  ).flatMap(([label, names]) => (names.length > 0 ? [`${label}: ${names.join(", ")}`] : []));
+function Crew({ baseName, crew }: { baseName: string; crew: BaseCrew }) {
   return (
     <section className="flex flex-col gap-1 rounded-xl border border-borde px-4 py-3">
       <h2 className="font-semibold">{t("T-3161", { base: baseName })}</h2>
-      <p className="text-sm">{parts.join(" · ")}</p>
+      <p className="text-sm">
+        {crewByRole(crew)
+          .map(({ label, names }) => `${label}: ${names}`)
+          .join(" · ")}
+      </p>
     </section>
   );
 }

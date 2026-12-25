@@ -11,10 +11,10 @@ const team = (id: string, number: number) => ({
   color: null,
 });
 const rotations = [
-  { id: "r2", day: 1, number: 2, status: "ACTIVE" as const },
-  { id: "r1", day: 1, number: 1, status: "CLOSED" as const },
-  { id: "r16", day: 2, number: 16, status: "PENDING" as const },
-  { id: "r3", day: 1, number: 3, status: "PENDING" as const },
+  { id: "r2", day: 1 as const, number: 2, status: "ACTIVE" as const },
+  { id: "r1", day: 1 as const, number: 1, status: "CLOSED" as const },
+  { id: "r16", day: 2 as const, number: 16, status: "PENDING" as const },
+  { id: "r3", day: 1 as const, number: 3, status: "PENDING" as const },
 ];
 const base = (name: string, kind: "NORMAL" | "MACRO" = "NORMAL") => ({
   name,

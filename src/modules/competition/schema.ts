@@ -17,6 +17,7 @@ import { eventEdition } from "@/modules/events/schema";
 import { form, formSubmission } from "@/modules/forms/schema";
 import { person } from "@/modules/people/schema";
 import type { PowerDetail } from "./domain/powers-pure";
+import type { Day } from "./domain/schedule-pure";
 
 // The Games, la competencia por equipos de Días EAFIT (ADR-089), sus apuestas (ADR-091) y sus poderes
 // (ADR-098). Los capitanes no son usuarios: de ellos se guarda solo el nombre y el celular (ADR-095),
@@ -204,7 +205,7 @@ export const competitionBase = pgTable(
     competitionId: text()
       .notNull()
       .references(() => competition.id, { onDelete: "cascade" }),
-    day: integer().notNull(),
+    day: integer().$type<Day>().notNull(),
     orderIndex: integer().notNull(),
     name: text().notNull(),
     kind: competitionBaseKind().notNull().default("NORMAL"),
@@ -286,7 +287,7 @@ export const competitionRotation = pgTable(
     competitionId: text()
       .notNull()
       .references(() => competition.id, { onDelete: "cascade" }),
-    day: integer().notNull(),
+    day: integer().$type<Day>().notNull(),
     number: integer().notNull(),
     status: competitionRotationStatus().notNull().default("PENDING"),
     /** Duración prevista; la fija el operador al generar (no hay valor por defecto inventado). */
@@ -393,7 +394,7 @@ export const competitionExtra = pgTable(
       .notNull()
       .references(() => competition.id, { onDelete: "cascade" }),
     name: text().notNull(),
-    day: integer().notNull(),
+    day: integer().$type<Day>().notNull(),
     /** Con rúbrica: los puntos son el total (0 a 100) por esta escala. Nulo: puntos directos. */
     rubricScale: integer(),
     createdAt: createdAt(),
@@ -495,7 +496,7 @@ export const competitionPointEntry = pgTable(
     teamId: text()
       .notNull()
       .references(() => competitionTeam.id, { onDelete: "cascade" }),
-    day: integer().notNull(),
+    day: integer().$type<Day>().notNull(),
     kind: competitionPointKind().notNull(),
     points: integer().notNull(),
     reason: text().notNull().default(""),
@@ -680,7 +681,7 @@ export const competitionPowerGrant = pgTable(
       .notNull()
       .references(() => competitionTeam.id, { onDelete: "cascade" }),
     power: competitionPower().notNull(),
-    day: integer().notNull(),
+    day: integer().$type<Day>().notNull(),
     status: competitionPowerGrantStatus().notNull().default("ASSIGNED"),
     deliveredAt: timestampTz(),
     deliveredById: text().references(() => person.id, { onDelete: "set null" }),

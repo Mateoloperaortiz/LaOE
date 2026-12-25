@@ -155,7 +155,7 @@ async function frozenSeason(termId: string): Promise<GamerSeason> {
 
 const seasonForRender = cache(async (termId: string) => {
   const [members, credits, term, launch] = await Promise.all([
-    listActiveMemberRefs(true),
+    listActiveMemberRefs({ includeHonorary: true }),
     creditRows(getDb(), { termId }),
     getTerm(termId),
     getGamificationLaunch(),

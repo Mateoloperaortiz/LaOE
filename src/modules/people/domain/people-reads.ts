@@ -244,7 +244,11 @@ export interface ActiveMemberRef {
  * Miembros activos con su primer término: nuevos y veteranos de los tableros (ADR-008). Con
  * `includeHonorary`, también los honorarios: la audiencia de los push (ADR-038).
  */
-export async function listActiveMemberRefs(includeHonorary = false): Promise<ActiveMemberRef[]> {
+export async function listActiveMemberRefs({
+  includeHonorary = false,
+}: {
+  includeHonorary?: boolean;
+} = {}): Promise<ActiveMemberRef[]> {
   const rows = await getDb()
     .select({
       personId: person.id,

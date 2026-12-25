@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import {
+  ANNOUNCEMENT_LEVELS,
   addAdjustmentAs,
   addPowerGrantAs,
   adjustRotationTimerAs,
@@ -34,6 +35,7 @@ import {
   revertPowerUseAs,
   SCHEDULE_ISSUE_KINDS,
   type ScheduleIssue,
+  STAFF_ROLES,
   saveBaseAs,
   saveRotationMatchupsAs,
   setAnnouncementActiveAs,
@@ -45,6 +47,7 @@ import {
   setStandingsVisibilityAs,
   setTeamStatusAs,
   startRotationAs,
+  TEAM_STATUSES,
   updateCompetitionSettingsAs,
   voidPowerGrantAs,
   voidResultAs,
@@ -133,7 +136,7 @@ export const OPERATIONS = {
     });
   },
   "team-status": async (actor, id, form) => {
-    const status = z.enum(["ACTIVE", "WITHDRAWN"]).parse(formText(form, "status"));
+    const status = z.enum(TEAM_STATUSES).parse(formText(form, "status"));
     await setTeamStatusAs(actor, id, idOf(form, "teamId"), status);
   },
   "captains-visibility": async (actor, id, form) => {
@@ -158,7 +161,7 @@ export const OPERATIONS = {
   "assign-staff": async (actor, id, form) => {
     await assignStaffAs(actor, id, {
       personId: formText(form, "personId"),
-      role: z.enum(["OPERATOR", "JUDGE"]).parse(formText(form, "role")),
+      role: z.enum(STAFF_ROLES).parse(formText(form, "role")),
       baseId: nullable(form, "baseId"),
     });
   },
@@ -252,7 +255,7 @@ export const OPERATIONS = {
   announce: async (actor, id, form) => {
     await createAnnouncementAs(actor, id, {
       message: formText(form, "message"),
-      level: z.enum(["INFO", "WARNING", "URGENT"]).parse(formText(form, "level")),
+      level: z.enum(ANNOUNCEMENT_LEVELS).parse(formText(form, "level")),
     });
   },
   "announcement-active": async (actor, id, form) => {

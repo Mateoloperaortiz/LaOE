@@ -1,6 +1,6 @@
 // Apuestas de The Games sin I/O (ADR-091): estado de una apuesta según la hora, reparto por bolsa
-// que conserva el total y saldo de un equipo. Los puntos de apuestas no son dinero ni GH Points;
-// suman a la tabla general (ADR-104).
+// que conserva el total. Los puntos de apuestas no son dinero ni GH Points; suman a la tabla general
+// (ADR-104).
 
 export const MARKET_STATUSES = ["DRAFT", "OPEN", "CLOSED", "RESOLVED", "CANCELLED"] as const;
 export type MarketStatus = (typeof MARKET_STATUSES)[number];
@@ -24,11 +24,15 @@ interface BetLike {
   createdAt: Date;
 }
 
-interface Settlement {
-  betId: string;
-  teamId: string;
+/** Lo que recibe una apuesta: el pago si acertó o la devolución. */
+export interface BetReturn {
   kind: "PAYOUT" | "REFUND";
   amount: number;
+}
+
+interface Settlement extends BetReturn {
+  betId: string;
+  teamId: string;
 }
 
 /** Reparto por bolsa. Cada acertante recibe su apuesta más ⌊apuesta × perdedora / ganadora⌋, y el
@@ -85,9 +89,4 @@ export function poolByOption(
   const pools = new Map<string, number>();
   for (const bet of bets) pools.set(bet.pickTeamId, (pools.get(bet.pickTeamId) ?? 0) + bet.stake);
   return pools;
-}
-
-/** El saldo es la suma del libro de puntos de apuestas del equipo. */
-export function balanceOf(entries: readonly { amount: number }[]): number {
-  return entries.reduce((sum, entry) => sum + entry.amount, 0);
 }
