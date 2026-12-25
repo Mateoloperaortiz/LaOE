@@ -25,16 +25,17 @@ import {
   TIMELINE_RULES,
   type TimelineLabels,
 } from "@/modules/crm/domain/timeline-pure";
+import { BOOSTER_KINDS } from "@/modules/participation/gamification-types";
 import { normalizePhone } from "@/modules/people/domain/person-pure";
 import { segmentFilterSchema } from "@/modules/people/domain/segments";
-import { t, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 
 const labels: TimelineLabels = {
   texts: tList("T-458"),
   participationTexts: tList("T-667"),
   partialAttendanceText: "Asistió parcialmente a {ocasion}",
-  boosterNames: {},
+  boosterNames: tLabels("T-2451", BOOSTER_KINDS),
   permanenceTexts: tList("T-832"),
   crmTexts: tList("T-1046"),
   directionTexts: tList("T-2171"),

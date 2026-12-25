@@ -22,7 +22,7 @@ import { rule, type TimelineRule, textAt } from "./kit";
 
 // Participación: check-ins, retos, insignias, boosters, juegos y movimientos del libro de puntos.
 
-// Un booster de un tipo sin nombre lleva el del primer tipo y, si tampoco está, su código.
+// Un booster de un tipo sin nombre lleva el del primer tipo.
 const [FIRST_BOOSTER_KIND] = BOOSTER_KINDS;
 
 export const PARTICIPATION_RULES: readonly TimelineRule[] = [
@@ -97,7 +97,8 @@ export const PARTICIPATION_RULES: readonly TimelineRule[] = [
     if (source !== "MANUAL") {
       return null;
     }
-    const booster = labels.boosterNames[kind] ?? labels.boosterNames[FIRST_BOOSTER_KIND] ?? kind;
+    const names: Readonly<Record<string, string>> = labels.boosterNames;
+    const booster = names[kind] ?? labels.boosterNames[FIRST_BOOSTER_KIND];
     return {
       kind: "PARTICIPATION",
       summary: textAt(labels.participationTexts, 10, { booster }),

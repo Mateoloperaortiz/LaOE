@@ -1,5 +1,6 @@
 import type { DomainEventDefinition, EventPayload } from "@/domain-events/define";
-import { type CopyValues, fillCopy } from "@/shared/copy/format";
+import type { BOOSTER_KINDS } from "@/modules/participation";
+import { type CopyLabels, type CopyValues, fillCopy } from "@/shared/copy/format";
 import type { InteractionKind } from "../../schema";
 
 // Piezas de la línea de tiempo (02-crm.md, ADR-084). Una regla dice cómo se cuenta UN tipo de evento: su
@@ -13,7 +14,7 @@ export interface TimelineLabels {
   participationTexts: string[];
   partialAttendanceText: string;
   /** El nombre de cada tipo de booster de T-2451, por valor (ADR-067); los usa booster.granted. */
-  boosterNames: Readonly<Record<string, string>>;
+  boosterNames: CopyLabels<(typeof BOOSTER_KINDS)[number]>;
   /** Los textos de permanencia de T-832, en orden. */
   permanenceTexts: string[];
   /** Los textos de admisión, aliados y contactos de T-1046, en orden. */
