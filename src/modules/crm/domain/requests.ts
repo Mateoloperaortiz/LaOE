@@ -34,7 +34,6 @@ import { ensureNextTerm, getCurrentTerm, type TermRow } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { addBusinessDays, formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { request } from "../schema";
 import {
   EXCUSE_BUSINESS_DAYS,
@@ -136,9 +135,7 @@ async function describe(row: RequestRecord): Promise<string> {
 }
 
 async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
-  const people = await getPeopleByIds(
-    uniqueIds(rows.flatMap((row) => [row.personId, row.decidedById])),
-  );
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.personId, row.decidedById]));
   return Promise.all(
     rows.map(async (row) => ({
       ...row,

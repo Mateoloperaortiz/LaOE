@@ -9,7 +9,6 @@ import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { emailTemplate } from "../schema";
 import { sendTransactionalEmail } from "./send";
 import {
@@ -144,7 +143,7 @@ export async function loadCommitteeIndex(personIds: string[]): Promise<Map<strin
     (row) => wanted.has(row.personId) && row.leftAt === null,
   );
   const names = new Map(
-    (await listCommitteesByIds(uniqueIds(rows.map((row) => row.committeeId)))).map((item) => [
+    (await listCommitteesByIds(rows.map((row) => row.committeeId))).map((item) => [
       item.id,
       item.name,
     ]),

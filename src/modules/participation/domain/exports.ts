@@ -159,9 +159,7 @@ export async function listParticipationsForExport(
   ]);
   const termCode = new Map(terms.map((term) => [term.id, term.code]));
   const people = await getPeopleByIds(
-    rows.flatMap(({ participation }) =>
-      [participation.personId, participation.decidedById].filter((id) => id !== null),
-    ),
+    rows.flatMap(({ participation }) => [participation.personId, participation.decidedById]),
   );
   const mapped = rows.map((item) => ({
     id: item.participation.id,

@@ -139,9 +139,10 @@ export async function creativeMentoringFor(personId: string, now = new Date()) {
         )
         .orderBy(asc(creativeFeedback.createdAt), asc(creativeFeedback.id))
     : [];
-  const people = await getPeopleByIds(
-    uniqueIds([...rows.map((row) => row.directorId), ...notes.map((row) => row.authorId)]),
-  );
+  const people = await getPeopleByIds([
+    ...rows.map((row) => row.directorId),
+    ...notes.map((row) => row.authorId),
+  ]);
   return {
     canComment,
     pieces: rows.map((row) => ({

@@ -20,13 +20,9 @@ function personLabel(person: { fullName: string; email: string }) {
 
 async function PersonPicker({ termId, filter }: { termId: string; filter: string }) {
   const roster = await listTermRoster(termId);
-  const ids = [
-    ...new Set(
-      roster
-        .filter((row) => row.status === "ACTIVE" && row.leftAt === null)
-        .map((row) => row.personId),
-    ),
-  ];
+  const ids = roster
+    .filter((row) => row.status === "ACTIVE" && row.leftAt === null)
+    .map((row) => row.personId);
   const people = [...(await getPeopleByIds(ids)).values()].sort((a, b) =>
     a.fullName.localeCompare(b.fullName, "es-CO"),
   );

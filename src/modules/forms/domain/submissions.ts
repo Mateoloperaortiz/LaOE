@@ -18,7 +18,6 @@ import {
 import { PrivacyPolicyPendingError, requirePrivacyPolicyVersion } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { logger } from "@/shared/log";
 import { editionRegistration, form, formSubmission } from "../schema";
 import type { FormView, PublicForm } from "./forms";
@@ -422,7 +421,7 @@ const listColumns = {
 async function withPeople(
   rows: Array<Omit<SubmissionListRow, "personName">>,
 ): Promise<SubmissionListRow[]> {
-  const people = await getPeopleByIds(uniqueIds(rows.map((row) => row.personId)));
+  const people = await getPeopleByIds(rows.map((row) => row.personId));
   return rows.map((row) => ({
     ...row,
     personName: row.personId ? (people.get(row.personId)?.fullName ?? null) : null,

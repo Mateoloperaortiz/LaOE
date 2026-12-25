@@ -4,7 +4,6 @@ import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, personContactOf, searchPeople } from "@/modules/people";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { campaign, message, pushDelivery } from "../schema";
 
 // Lo enviado a una persona (pestaña Comunicaciones de la Persona 360 y "mis datos") y el registro
@@ -228,7 +227,7 @@ export async function listMessages(params: MessageListParams): Promise<Page<Mess
       .orderBy(desc(message.createdAt)),
     db.$count(message, where),
   );
-  const people = await getPeopleByIds(uniqueIds(rows.map((row) => row.personId)));
+  const people = await getPeopleByIds(rows.map((row) => row.personId));
   return {
     rows: rows.map((row) => ({
       ...row,

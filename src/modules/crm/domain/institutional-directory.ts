@@ -6,7 +6,6 @@ import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getPeopleByIds, isPresidency } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { uniqueIds } from "@/shared/lib/unique-ids";
 import { institutionalDirectoryEntry, organization, organizationContact } from "../schema";
 import { createExternalContact, createOrganization, externalContactSchema } from "./organizations";
 
@@ -162,7 +161,7 @@ export async function listInstitutionalDirectory(
         options.publishedOnly ? eq(institutionalDirectoryEntry.published, true) : undefined,
       ),
     );
-  const people = await getPeopleByIds(uniqueIds(contacts.map((row) => row.personId)));
+  const people = await getPeopleByIds(contacts.map((row) => row.personId));
   return units
     .map((unit) => ({
       ...unit,

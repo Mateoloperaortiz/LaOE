@@ -434,11 +434,7 @@ export async function reportedConflictsFor(
       ),
     )
     .orderBy(desc(scheduleConflict.requestedAt));
-  const people = await getPeopleByIds([
-    ...new Set(
-      rows.flatMap((r) => (r.resolvedById ? [r.requesterId, r.resolvedById] : [r.requesterId])),
-    ),
-  ]);
+  const people = await getPeopleByIds(rows.flatMap((r) => [r.requesterId, r.resolvedById]));
   return rows.map((r) => ({
     ...r,
     ...visibleTitles(r, scope),

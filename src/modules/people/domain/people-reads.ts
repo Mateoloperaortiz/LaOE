@@ -39,7 +39,7 @@ function named<Row extends { fullName: string | null }>(row: Row): Row & { fullN
 
 /** Las personas de estos ids, que pueden venir repetidos o nulos. */
 export async function getPeopleByIds(
-  ids: Iterable<string | null>,
+  ids: Iterable<string | null | undefined>,
   exec: Executor = getDb(),
 ): Promise<Map<string, PersonRef>> {
   const wanted = uniqueIds(ids);

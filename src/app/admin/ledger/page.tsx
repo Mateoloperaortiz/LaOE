@@ -58,11 +58,8 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
     }),
   ]);
   const people = await getPeopleByIds([
-    ...new Set(
-      [personId, ...ledger.rows.flatMap((row) => [row.personId, row.createdById ?? ""])].filter(
-        Boolean,
-      ),
-    ),
+    personId,
+    ...ledger.rows.flatMap((row) => [row.personId, row.createdById]),
   ]);
   const nameOf = (id: string) => personNameOf(people, id);
   const totalPages = Math.max(1, Math.ceil(ledger.total / PAGE_SIZE));

@@ -55,11 +55,7 @@ export default async function RetoPage({
     requireStepUp(actor, `${back}?accion=anular&participationId=${participationId}`);
   }
   const occasions = await listOccasionsForTerm(challenge.termId, ["DRAFT", "OPEN"]);
-  const deciders = await getPeopleByIds(
-    participants
-      .map((row) => row.participation.decidedById)
-      .filter((id): id is string => id !== null),
-  );
+  const deciders = await getPeopleByIds(participants.map((row) => row.participation.decidedById));
 
   return (
     <div className="flex max-w-4xl flex-col gap-8">
