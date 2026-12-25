@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import type { Actor } from "@/modules/identity";
 import { myPredictions, placePredictionAs, ticketStatusLabel } from "@/modules/predictions";
@@ -14,6 +13,7 @@ import {
   type MobileScreen,
   type MobileSection,
   rowsOr,
+  selectField,
   textRow,
 } from "./model";
 
@@ -43,11 +43,7 @@ function matchSection(match: Predictions["matches"][number], mine: Predictions):
       fields: [...fields, stake],
     });
   if (options.length && cap > 0 && mine.balance > 0) {
-    rows.push(
-      placeRow("single", single, [
-        { name: "pick", label: single, type: "select", required: true, options },
-      ]),
-    );
+    rows.push(placeRow("single", single, [selectField("pick", single, options)]));
     if (markets.length > 1)
       rows.push(
         placeRow(
@@ -113,16 +109,11 @@ export const placePredictionCommand: MobileCommand = {
           .map(([k, v]) => [k.slice(7), v]);
     if ((!values.pick && pieces.length < 2) || pieces.some((p) => p.length !== 2 || !p[0] || !p[1]))
       throw new DomainError(t("T-260"));
-    try {
-      await placePredictionAs(await actorContext(actor), {
-        occasionId: values.occasionId ?? "",
-        stake,
-        picks: pieces.map(([marketId = "", optionId = ""]) => ({ marketId, optionId })),
-      });
-    } catch (error) {
-      if (error instanceof z.ZodError) throw new DomainError(t("T-260"));
-      throw error;
-    }
+    await placePredictionAs(await actorContext(actor), {
+      occasionId: values.occasionId ?? "",
+      stake,
+      picks: pieces.map(([marketId = "", optionId = ""]) => ({ marketId, optionId })),
+    });
     return `${base}?listo=1`;
   },
 };

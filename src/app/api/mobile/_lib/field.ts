@@ -18,10 +18,12 @@ import { deliveryPath } from "./field-operations";
 import {
   actionRow,
   dots,
+  filledSection,
   link,
   type MobileCommand,
   type MobileScreen,
   type MobileSection,
+  rowsOr,
 } from "./model";
 
 const base = "/admin/campo";
@@ -35,30 +37,27 @@ type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 type Roles = Awaited<ReturnType<typeof adminAreaRoles>>;
 
 function excusesSection(rows: FieldDay["excuses"]["rows"]): MobileSection[] {
-  if (!rows.length) return [];
   const [excuses, approve, see] = tList("T-4912");
-  return [
-    {
-      id: "excuses",
-      title: excuses,
-      rows: rows.flatMap((row) => [
-        {
-          ...link(`/admin/solicitudes?solicitud=${row.id}`, row.personName, row.detail),
-          meta: see,
-        },
-        ...(isLate(row.payload)
-          ? []
-          : [
-              {
-                id: `${row.id}-approve`,
-                title: approve,
-                detail: row.personName,
-                action: { id: "field.excuse", label: approve, values: { requestId: row.id } },
-              },
-            ]),
-      ]),
-    },
-  ];
+  return filledSection(
+    "excuses",
+    excuses,
+    rows.flatMap((row) => [
+      {
+        ...link(`/admin/solicitudes?solicitud=${row.id}`, row.personName, row.detail),
+        meta: see,
+      },
+      ...(isLate(row.payload)
+        ? []
+        : [
+            {
+              id: `${row.id}-approve`,
+              title: approve,
+              detail: row.personName,
+              action: { id: "field.excuse", label: approve, values: { requestId: row.id } },
+            },
+          ]),
+    ]),
+  );
 }
 function gamesSection(competitions: Roles["competitions"]): MobileSection[] {
   if (!competitions.length) return [];
@@ -79,22 +78,19 @@ function gamesSection(competitions: Roles["competitions"]): MobileSection[] {
   ];
 }
 function deliveriesSection(reservations: FieldDay["porEntregar"]): MobileSection[] {
-  if (!reservations.length) return [];
   const [inventory, deliver, receive] = tList("T-5070");
-  return [
-    {
-      id: "inventory",
-      title: inventory,
-      rows: reservations.map((row) => ({
-        ...link(`${deliveryPath}?reserva=${row.id}`, row.scopeLabel),
-        detail: [
-          row.collectorName,
-          formatDateRange(row.status === "OUT" ? row.endsAt : row.startsAt, null),
-          row.status === "OUT" ? receive : deliver,
-        ].join(" · "),
-      })),
-    },
-  ];
+  return filledSection(
+    "inventory",
+    inventory,
+    reservations.map((row) => ({
+      ...link(`${deliveryPath}?reserva=${row.id}`, row.scopeLabel),
+      detail: [
+        row.collectorName,
+        formatDateRange(row.status === "OUT" ? row.endsAt : row.startsAt, null),
+        row.status === "OUT" ? receive : deliver,
+      ].join(" · "),
+    })),
+  );
 }
 export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   const host = /^\/admin\/ocasiones\/([a-z0-9-]{1,64})\/anfitrion$/.exec(url.pathname);
@@ -106,12 +102,11 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
   const d = await getFieldDay(roles);
   const [title, subtitle] = tList("T-4909");
   const [occasions, scan, consoleTitle] = tList("T-4910");
-  const sections: MobileSection[] = [];
-  if (d.operable.length)
-    sections.push({
-      id: "occasions",
-      title: occasions,
-      rows: d.operable.flatMap((row, index) => [
+  const sections: MobileSection[] = [
+    ...filledSection(
+      "occasions",
+      occasions,
+      d.operable.flatMap((row, index) => [
         {
           ...link(hostPath(row.id), row.title),
           meta: occasionStatusCell(row.status).text,
@@ -124,12 +119,11 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
         },
         link(`/admin/ocasiones/${row.id}`, consoleTitle, row.title),
       ]),
-    });
-  sections.push(
+    ),
     ...excusesSection(d.excuses.rows),
     ...gamesSection(roles.competitions),
     ...deliveriesSection([...d.porEntregar, ...d.porRecibir]),
-  );
+  ];
   if (d.nothing) sections.push({ id: "empty", rows: [{ id: "today", title: t("T-4914") }] });
   return {
     title,
@@ -157,21 +151,22 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
   if (q && registers)
     sections.push({
       id: "results",
-      rows: results.length
-        ? results.map((p) =>
-            actionRow(p.id, p.fullName.trim(), {
-              id: "field.register",
-              label: tList("T-598")[1],
-              values: { occasionId: id, personId: p.id },
-            }),
-          )
-        : [{ id: "empty", title: t("T-600") }],
+      rows: rowsOr(
+        results.map((p) =>
+          actionRow(p.id, p.fullName.trim(), {
+            id: "field.register",
+            label: tList("T-598")[1],
+            values: { occasionId: id, personId: p.id },
+          }),
+        ),
+        t("T-600"),
+      ),
     });
-  if (pending.length)
-    sections.push({
-      id: "pending",
-      title: `${t("T-591")} · ${pending.length}`,
-      rows: pending.flatMap((c) =>
+  sections.push(
+    ...filledSection(
+      "pending",
+      `${t("T-591")} · ${pending.length}`,
+      pending.flatMap((c) =>
         (["APPROVE", "REJECT"] as const).map((decision) =>
           actionRow(c.id + decision, nameOf(c), {
             id: "field.decide",
@@ -180,7 +175,8 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
           }),
         ),
       ),
-    });
+    ),
+  );
   sections.push({
     id: "recent",
     title: t("T-603"),
@@ -212,47 +208,45 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     sections,
   };
 }
-async function requireFieldOccasion(actor: Actor, values: Record<string, string>) {
-  const id = values.occasionId ?? "";
-  if (!(await fieldOccasion(actor, id))) throw denied();
-  return id;
+/** Un comando sobre una ocasión que la persona opera: vuelve a su pantalla de anfitrión. */
+function hostCommand(
+  run: (actor: Actor, occasionId: string, values: Record<string, string>) => Promise<unknown>,
+): MobileCommand {
+  return {
+    path: base,
+    async run(actor, values) {
+      const id = values.occasionId ?? "";
+      if (!(await fieldOccasion(actor, id))) throw denied();
+      await run(actor, id, values);
+      revalidatePath(hostPath(id));
+      return hostPath(id);
+    },
+  };
 }
 export const fieldActions: Record<string, MobileCommand> = {
-  "field.register": {
-    path: base,
-    async run(actor, v) {
-      const id = await requireFieldOccasion(actor, v);
-      const personId = v.personId ?? "";
-      const person = (await getPeopleByIds([personId])).get(personId);
-      if (!person) throw new DomainError(t("T-032"));
-      await hostCheckInAs(await actorContext(actor), {
-        occasionId: id,
-        personId,
-        personName: person.fullName.trim(),
-        source: actor.isAdmin ? "ADMIN" : "HOST",
-        attendanceExtent: "FULL",
-        attendanceList: null,
-      });
-      revalidatePath(hostPath(id));
-      return hostPath(id);
-    },
-  },
-  "field.decide": {
-    path: base,
-    async run(actor, v) {
-      const id = await requireFieldOccasion(actor, v);
-      if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT")) throw denied();
-      await decideCheckInAs(await actorContext(actor), {
-        occasionId: id,
-        checkInId: v.checkInId ?? "",
-        decision: v.decision,
-        reason: null,
-        seenStatus: "PENDING",
-      });
-      revalidatePath(hostPath(id));
-      return hostPath(id);
-    },
-  },
+  "field.register": hostCommand(async (actor, occasionId, v) => {
+    const personId = v.personId ?? "";
+    const person = (await getPeopleByIds([personId])).get(personId);
+    if (!person) throw new DomainError(t("T-032"));
+    await hostCheckInAs(await actorContext(actor), {
+      occasionId,
+      personId,
+      personName: person.fullName.trim(),
+      source: actor.isAdmin ? "ADMIN" : "HOST",
+      attendanceExtent: "FULL",
+      attendanceList: null,
+    });
+  }),
+  "field.decide": hostCommand(async (actor, occasionId, v) => {
+    if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT")) throw denied();
+    await decideCheckInAs(await actorContext(actor), {
+      occasionId,
+      checkInId: v.checkInId ?? "",
+      decision: v.decision,
+      reason: null,
+      seenStatus: "PENDING",
+    });
+  }),
   "field.excuse": commandAt(base, async (who, v, actor) => {
     if (!(await adminAreaRoles(actor)).isAdmin) throw denied();
     const row = await getRequest(v.requestId ?? "");

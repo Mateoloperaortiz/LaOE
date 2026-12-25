@@ -16,6 +16,7 @@ import { judgeActions, judgeScreen } from "./field-judge";
 import {
   actionRow,
   dots,
+  field,
   link,
   type MobileCommand,
   type MobileRow,
@@ -107,7 +108,7 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
           id: "delivery.incident",
           label: t("T-4381"),
           values: { reservationId: selected.id },
-          fields: [{ name: "note", label: t("T-4380"), type: "multiline", required: true }],
+          fields: [field("note", t("T-4380"), "multiline")],
         }),
       ],
     });

@@ -262,6 +262,23 @@ function refreshReservations() {
   revalidatePath("/admin/calendario");
   revalidatePath("/admin/mesa");
 }
+/** Un comando sobre el material elegido: vuelve a las mismas fechas. */
+function materialCommand(
+  run: (
+    actor: Actor,
+    material: ReturnType<typeof materialInputs>,
+    values: Record<string, string>,
+  ) => Promise<unknown>,
+): MobileCommand {
+  return {
+    path,
+    async run(actor, values) {
+      await run(actor, materialInputs(values), values);
+      refreshReservations();
+      return rangePath(values);
+    },
+  };
+}
 export const inventoryActions: Record<string, MobileCommand> = {
   "inventory.cancel": commandAt(path, async (who, v) => {
     await cancelReservationAs(who, {
@@ -270,41 +287,29 @@ export const inventoryActions: Record<string, MobileCommand> = {
     });
     refreshReservations();
   }),
-  "inventory.reserve": {
-    path,
-    async run(actor, v) {
-      const material = materialInputs(v);
-      await reserveAs(await actorContext(actor), {
-        ...material,
-        approvalId: v.approvalId ?? "",
-        requestKey: v.requestKey ?? "",
-        collectorId: v.collectorId || undefined,
-      });
-      refreshReservations();
-      return rangePath(v);
-    },
-  },
-  "inventory.request": {
-    path,
-    async run(actor, v) {
-      const material = materialInputs(v);
-      const purpose = z.enum(LOAN_PURPOSES).safeParse(v.purpose);
-      if (!purpose.success) throw invalid();
-      await requestLoanApprovalAs(await actorContext(actor), {
-        ...material,
-        id: v.requestKey ?? "",
-        purpose: purpose.data,
-        title: v.title ?? "",
-        returnAt: material.endsAt,
-        eventStartsOn: v.eventStartsOn ?? "",
-        eventEndsOn: v.eventEndsOn ?? "",
-        eventApprovalId: v.eventApprovalId ?? "",
-        minutes: v.minutes ?? "",
-        supportingRecord: v.supportingRecord ?? "",
-        lateReason: v.lateReason ?? "",
-      });
-      refreshReservations();
-      return rangePath(v);
-    },
-  },
+  "inventory.reserve": materialCommand(async (actor, material, v) =>
+    reserveAs(await actorContext(actor), {
+      ...material,
+      approvalId: v.approvalId ?? "",
+      requestKey: v.requestKey ?? "",
+      collectorId: v.collectorId || undefined,
+    }),
+  ),
+  "inventory.request": materialCommand(async (actor, material, v) => {
+    const purpose = z.enum(LOAN_PURPOSES).safeParse(v.purpose);
+    if (!purpose.success) throw invalid();
+    await requestLoanApprovalAs(await actorContext(actor), {
+      ...material,
+      id: v.requestKey ?? "",
+      purpose: purpose.data,
+      title: v.title ?? "",
+      returnAt: material.endsAt,
+      eventStartsOn: v.eventStartsOn ?? "",
+      eventEndsOn: v.eventEndsOn ?? "",
+      eventApprovalId: v.eventApprovalId ?? "",
+      minutes: v.minutes ?? "",
+      supportingRecord: v.supportingRecord ?? "",
+      lateReason: v.lateReason ?? "",
+    });
+  }),
 };

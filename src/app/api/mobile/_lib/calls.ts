@@ -21,6 +21,7 @@ import {
   type MobileCommand,
   type MobileRow,
   type MobileScreen,
+  rowsOr,
   textRow,
 } from "./model";
 
@@ -70,33 +71,35 @@ export async function callsScreen(actor: Actor, url: URL): Promise<MobileScreen>
       {
         id: "open",
         style: "feature",
-        rows: calls.length
-          ? calls.map((call) => {
-              const reason = blockedReason(call);
-              return {
-                id: call.id,
-                title: call.title,
-                meta: groupName(call.groupId),
-                detail: lines(summary(call), reason),
-                href: reason ? undefined : `${base}/${call.id}`,
-              };
-            })
-          : [textRow("empty", t("T-896"))],
+        rows: rowsOr(
+          calls.map((call) => {
+            const reason = blockedReason(call);
+            return {
+              id: call.id,
+              title: call.title,
+              meta: groupName(call.groupId),
+              detail: lines(summary(call), reason),
+              href: reason ? undefined : `${base}/${call.id}`,
+            };
+          }),
+          t("T-896"),
+        ),
       },
       {
         id: "entries",
         title: t("T-902"),
-        rows: mine.length
-          ? mine.map((entry) => ({
-              id: entry.id,
-              title: entry.callTitle,
-              meta: labels[entry.status],
-              detail:
-                entry.status === "REJECTED"
-                  ? t("T-906", { grupo: groupName(entry.groupId) })
-                  : groupName(entry.groupId),
-            }))
-          : [textRow("empty", "—")],
+        rows: rowsOr(
+          mine.map((entry) => ({
+            id: entry.id,
+            title: entry.callTitle,
+            meta: labels[entry.status],
+            detail:
+              entry.status === "REJECTED"
+                ? t("T-906", { grupo: groupName(entry.groupId) })
+                : groupName(entry.groupId),
+          })),
+          "—",
+        ),
       },
     ],
   };

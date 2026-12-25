@@ -9,6 +9,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { nativeFormData } from "./form-fields";
 import {
   actionRow,
+  field,
   lines,
   link,
   type MobileCommand,
@@ -38,10 +39,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
     required: true,
   };
   if (kind === "LEAVE")
-    return [
-      reason,
-      { name: "until", label: t("T-881"), type: "date", required: true, help: t("T-1596") },
-    ];
+    return [reason, { ...field("until", t("T-881"), "date"), help: t("T-1596") }];
   if (kind === "EXCUSE") {
     const [occasion, cause, evidence] = tList("T-2218");
     return [
@@ -90,7 +88,7 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
     reason,
     ...consentFields,
     { name: "personalEmail", label: t("T-889"), type: "email" },
-    { name: "confirm", label: t("T-890"), type: "checkbox", required: true },
+    field("confirm", t("T-890"), "checkbox"),
   ];
 }
 

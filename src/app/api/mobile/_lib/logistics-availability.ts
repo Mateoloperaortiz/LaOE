@@ -142,53 +142,50 @@ function array(value: string | undefined): unknown {
 const revisionOf = (v: Record<string, string>) => (v.revision === "0" ? 0 : v.revision);
 const screenPath = (pollId: string | undefined) => (pollId ? meetingPath + pollId : path);
 
+/** Un comando que vuelve a la reunión que devuelve o, si no hay, a la semana. */
+function command(
+  run: (who: CommandActor, values: Record<string, string>) => Promise<string | undefined>,
+): MobileCommand {
+  return {
+    path,
+    async run(actor, values) {
+      const pollId = await run(await actorContext(actor), values);
+      revalidatePath(path, "layout");
+      return screenPath(pollId);
+    },
+  };
+}
+
 export const availabilityActions: Record<string, MobileCommand> = {
-  "availability.save": {
-    path,
-    async run(actor, v) {
-      const who = await actorContext(actor);
-      const slots = array(v.slots);
-      if (v.pollId)
-        await saveMeetingAvailabilityAs(who, { pollId: v.pollId, slots, revision: revisionOf(v) });
-      else await saveAvailabilityAs(who, { termId: v.termId, slots, revision: revisionOf(v) });
-      revalidatePath(path, "layout");
-      return screenPath(v.pollId);
-    },
-  },
-  "availability.withdraw": {
-    path,
-    async run(actor, v) {
-      await withdrawAvailabilityAs(await actorContext(actor), {
-        termId: v.termId,
-        pollId: v.pollId || undefined,
-        revision: revisionOf(v),
-      });
-      revalidatePath(path, "layout");
-      return screenPath(v.pollId);
-    },
-  },
-  "availability.create": {
-    path,
-    async run(actor, v) {
-      const poll = await createMeetingPollAs(await actorContext(actor), {
-        termId: v.termId,
-        group: { type: v.groupType, id: v.groupId },
-        title: v.title,
-        dates: array(v.dates),
-        startMinute: Number(v.startMinute),
-        endMinute: Number(v.endMinute),
-      });
-      revalidatePath(path, "layout");
-      return meetingPath + poll.id;
-    },
-  },
-  "availability.close": {
-    path,
-    async run(actor, v) {
-      if (!v.pollId || v.pollId.length > 100) throw new DomainError(t("T-4609"));
-      await closeMeetingPollAs(await actorContext(actor), v.pollId);
-      revalidatePath(path, "layout");
-      return meetingPath + v.pollId;
-    },
-  },
+  "availability.save": command(async (who, v) => {
+    const slots = array(v.slots);
+    if (v.pollId)
+      await saveMeetingAvailabilityAs(who, { pollId: v.pollId, slots, revision: revisionOf(v) });
+    else await saveAvailabilityAs(who, { termId: v.termId, slots, revision: revisionOf(v) });
+    return v.pollId;
+  }),
+  "availability.withdraw": command(async (who, v) => {
+    await withdrawAvailabilityAs(who, {
+      termId: v.termId,
+      pollId: v.pollId || undefined,
+      revision: revisionOf(v),
+    });
+    return v.pollId;
+  }),
+  "availability.create": command(async (who, v) => {
+    const poll = await createMeetingPollAs(who, {
+      termId: v.termId,
+      group: { type: v.groupType, id: v.groupId },
+      title: v.title,
+      dates: array(v.dates),
+      startMinute: Number(v.startMinute),
+      endMinute: Number(v.endMinute),
+    });
+    return poll.id;
+  }),
+  "availability.close": command(async (who, v) => {
+    if (!v.pollId || v.pollId.length > 100) throw new DomainError(t("T-4609"));
+    await closeMeetingPollAs(who, v.pollId);
+    return v.pollId;
+  }),
 };

@@ -38,6 +38,7 @@ import { commandAt } from "./commands";
 import {
   dots,
   emblem,
+  filledSection,
   lines,
   link,
   type MobileCommand,
@@ -67,24 +68,21 @@ type Position = Loaded<ReturnType<typeof peopleBoards>["position"]>;
 type Collection = Loaded<typeof collectionFor>;
 
 function unseenSection(items: Loaded<typeof unseenBadgesFor>): MobileSection[] {
-  if (!items.length) return [];
-  return [
-    {
-      id: "new-badges",
-      title: t("T-2471"),
-      rows: items.map(({ achievement, badge }) => ({
-        id: achievement.id,
-        title: badge.name,
-        emblem: emblem(badge, true),
-        detail: t("T-2482", { nivel: badge.level }),
-        action: {
-          id: "rewards.seen",
-          label: tList("T-5058")[2],
-          values: { achievementId: achievement.id },
-        },
-      })),
-    },
-  ];
+  return filledSection(
+    "new-badges",
+    t("T-2471"),
+    items.map(({ achievement, badge }) => ({
+      id: achievement.id,
+      title: badge.name,
+      emblem: emblem(badge, true),
+      detail: t("T-2482", { nivel: badge.level }),
+      action: {
+        id: "rewards.seen",
+        label: tList("T-5058")[2],
+        values: { achievementId: achievement.id },
+      },
+    })),
+  );
 }
 
 function levelText({ index, remaining }: ReturnType<typeof levelFor>): string {
@@ -97,32 +95,29 @@ function levelText({ index, remaining }: ReturnType<typeof levelFor>): string {
 }
 
 function rewardsSection(rewards: Loaded<typeof listRewardsFor>, balance: number): MobileSection[] {
-  if (!rewards.length) return [];
   const [title, claim, claimed, delivered] = tList("T-4978");
-  return [
-    {
-      id: "rewards",
-      title,
-      rows: rewards.map((r) => {
-        const open = !r.claimedAt && !r.deliveredAt,
-          missing = r.points - balance;
-        const settled = r.deliveredAt ? delivered : claimed;
-        return {
-          id: r.id,
-          title: r.title,
-          detail: r.description,
-          meta: dots(
-            t("T-3436", { n: r.points }),
-            open ? missing > 0 && t("T-4979", { n: missing }) : settled,
-          ),
-          action:
-            open && missing <= 0
-              ? { id: "rewards.claim", label: claim, values: { rewardId: r.id } }
-              : undefined,
-        };
-      }),
-    },
-  ];
+  return filledSection(
+    "rewards",
+    title,
+    rewards.map((r) => {
+      const open = !r.claimedAt && !r.deliveredAt,
+        missing = r.points - balance;
+      const settled = r.deliveredAt ? delivered : claimed;
+      return {
+        id: r.id,
+        title: r.title,
+        detail: r.description,
+        meta: dots(
+          t("T-3436", { n: r.points }),
+          open ? missing > 0 && t("T-4979", { n: missing }) : settled,
+        ),
+        action:
+          open && missing <= 0
+            ? { id: "rewards.claim", label: claim, values: { rewardId: r.id } }
+            : undefined,
+      };
+    }),
+  );
 }
 
 const weekStates = {

@@ -56,7 +56,7 @@ function walletRows(
       action: {
         id: "wallet.rotate",
         label: t("T-1193"),
-        fields: [{ name: "confirm", label: t("T-1194"), type: "checkbox", required: true }],
+        fields: [field("confirm", t("T-1194"), "checkbox")],
       },
     });
   return rows;
