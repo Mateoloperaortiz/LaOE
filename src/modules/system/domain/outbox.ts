@@ -1,7 +1,7 @@
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { type Actor, type CommandContext, inQueue, runCommand, type Tx } from "@/db/tx";
 import { OUTBOX_PENDING_KEY_INDEX, outbox } from "../schema";
 
 type OutboxState = "pending" | "dead" | "done";
@@ -10,7 +10,7 @@ export type OutboxRow = typeof outbox.$inferSelect;
 
 export async function listOutbox(state: OutboxState, limit = 50): Promise<OutboxRow[]> {
   const conditions = {
-    pending: and(isNull(outbox.processedAt), isNull(outbox.deadLetterAt)),
+    pending: and(...inQueue),
     dead: isNotNull(outbox.deadLetterAt),
     done: isNotNull(outbox.processedAt),
   };
@@ -88,9 +88,7 @@ async function pendingIdWithKey(tx: Tx, dedupeKey: string): Promise<string | nul
   const [pending] = await tx
     .select({ id: outbox.id })
     .from(outbox)
-    .where(
-      and(eq(outbox.dedupeKey, dedupeKey), isNull(outbox.processedAt), isNull(outbox.deadLetterAt)),
-    );
+    .where(and(eq(outbox.dedupeKey, dedupeKey), ...inQueue));
   return pending?.id ?? null;
 }
 

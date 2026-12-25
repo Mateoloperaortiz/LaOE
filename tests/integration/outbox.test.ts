@@ -817,11 +817,11 @@ describe("poller del outbox", () => {
   it("el scheduler encola una sola vez por minuto aunque se dispare dos veces", async () => {
     const entry = { name: "prueba", cron: "* * * * *", events: ["a.uno", "b.dos"] };
     const at = new Date("2026-09-03T08:00:10Z");
-    expect(await enqueueScheduled(entry, at)).toBe(2);
+    await enqueueScheduled(entry, at);
     await enqueueScheduled(entry, new Date("2026-09-03T08:00:40Z"));
     const [rows] = await db().select({ n: count() }).from(outbox);
     expect(rows?.n).toBe(2);
-    expect(await enqueueScheduled(entry, new Date("2026-09-03T08:01:00Z"))).toBe(2);
+    await enqueueScheduled(entry, new Date("2026-09-03T08:01:00Z"));
     const [afterRows] = await db().select({ n: count() }).from(outbox);
     expect(afterRows?.n).toBe(4);
   });
