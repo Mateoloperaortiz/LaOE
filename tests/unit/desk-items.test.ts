@@ -21,7 +21,7 @@ const item = (id: string): DeskItem => ({
 });
 
 describe("Mesa", () => {
-  it("tiene un título por grupo, en el orden de sus grupos", () => {
+  it("tiene un título por grupo", () => {
     expect(tList("T-5046")).toHaveLength(DESK_SECTIONS.length);
   });
 
