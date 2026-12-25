@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rejectionMessage } from "@/app/_lib/action";
+import { attempt, reject } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formChecked, formRaw, formText } from "@/app/_lib/form";
 import { getEdition } from "@/modules/events";
@@ -14,7 +14,6 @@ import {
   removeAppointmentAs,
   requireEditionTerm,
 } from "@/modules/people";
-import { t } from "@/shared/copy";
 import { recordIdSchema } from "@/shared/lib/record-id";
 
 // El cargo queda en el término que contiene la fecha de la edición; si todavía no existe, no se
@@ -34,10 +33,6 @@ const removeSchema = z.object({
   appointmentId: recordIdSchema,
 });
 
-function fail(back: string, message: string): never {
-  redirect(`${back}?error=${encodeURIComponent(message)}`);
-}
-
 function saved(back: string): never {
   revalidatePath(back);
   redirect(`${back}?guardado=1`);
@@ -47,7 +42,7 @@ function saved(back: string): never {
 async function boardForm(formData: FormData) {
   const eventId = formRaw(formData, "eventId");
   const editionId = formRaw(formData, "editionId");
-  const back = `/admin/eventos/${eventId}/ediciones/${editionId}/mesa`;
+  const back = `/admin/eventos/${encodeURIComponent(eventId)}/ediciones/${encodeURIComponent(editionId)}/mesa`;
   return { eventId, editionId, back, actor: await requireAdminContext(back) };
 }
 
@@ -61,9 +56,9 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
     coDirector: formChecked(formData, "coDirector"),
   });
   const edition = parsed.success ? await getEdition(editionId) : null;
-  if (!parsed.success || edition?.eventId !== eventId) fail(back, t("T-260"));
+  if (!parsed.success || edition?.eventId !== eventId) reject(back);
   const overrideReason = formText(formData, "overrideReason");
-  try {
+  await attempt(back, async () => {
     const term = await requireEditionTerm(edition.startsAt);
     const { personId, roleCode, coDirector } = parsed.data;
     await addMacroeventDirectorAs(
@@ -71,9 +66,7 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
       { editionId, termId: term.id, personId, roleCode, coDirector },
       overrideReason ? { reason: overrideReason } : undefined,
     );
-  } catch (error) {
-    fail(back, rejectionMessage(error));
-  }
+  });
   saved(back);
 }
 
@@ -84,11 +77,7 @@ export async function removeDirectorAction(formData: FormData): Promise<void> {
     editionId,
     appointmentId: formRaw(formData, "appointmentId"),
   });
-  if (!parsed.success) fail(back, t("T-260"));
-  try {
-    await removeAppointmentAs(actor, parsed.data.appointmentId, { editionId });
-  } catch (error) {
-    fail(back, rejectionMessage(error));
-  }
+  if (!parsed.success) reject(back);
+  await attempt(back, () => removeAppointmentAs(actor, parsed.data.appointmentId, { editionId }));
   saved(back);
 }

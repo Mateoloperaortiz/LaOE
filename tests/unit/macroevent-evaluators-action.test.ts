@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { withQuery } from "@/app/_lib/search";
 import { macroeventAction } from "@/app/admin/macroeventos/[slug]/actions";
 import { t } from "@/shared/copy";
 import { formData } from "../helpers/next";
@@ -69,7 +70,7 @@ describe("evaluadores enviados al macroevento", () => {
       return getAll(name);
     });
     await expect(macroeventAction(form)).rejects.toThrow(
-      `redirect:/admin/macroeventos/inventiva?termId=term-sintetico&area=equipo&error=${encodeURIComponent(t("T-260"))}`,
+      `redirect:${withQuery("/admin/macroeventos/inventiva?termId=term-sintetico&area=equipo", { error: t("T-260") })}`,
     );
     expect(state.configure).not.toHaveBeenCalled();
     expect(state.members).not.toHaveBeenCalled();

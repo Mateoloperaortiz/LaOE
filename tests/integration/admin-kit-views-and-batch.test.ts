@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withQuery } from "@/app/_lib/search";
 import { batchRowAction, deleteViewAction, saveViewAction } from "@/app/admin/_kit/actions";
 import { closeDb, getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
@@ -64,7 +65,7 @@ describe("vistas guardadas", () => {
     if (!shared) throw new Error("falta la compartida");
     const data = formData({ __id: shared.id, __returnTo: "/admin/tareas" });
     expect(await settle(deleteViewAction(data))).toBe(
-      `redirect:/admin/tareas?error=${encodeURIComponent(t("T-032"))}`,
+      `redirect:${withQuery("/admin/tareas", { error: t("T-032") })}`,
     );
     expect(await listSavedViews(owner, "/admin/tareas")).toHaveLength(2);
   });
@@ -76,7 +77,7 @@ describe("vistas guardadas", () => {
     const result = await settle(saveViewAction(viewForm("Abiertas", "status=DONE")));
 
     expect(result).toBe(
-      `redirect:/admin/tareas?status=DONE&error=${encodeURIComponent(t("T-4934"))}`,
+      `redirect:${withQuery("/admin/tareas?status=DONE", { error: t("T-4934") })}`,
     );
   });
 
