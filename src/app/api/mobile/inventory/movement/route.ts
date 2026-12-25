@@ -4,7 +4,7 @@ import { actorContext } from "@/app/_lib/actor";
 import { checkoutAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
-import { deliveryPath, mayDeliver, refreshInventory } from "../../_lib/field-operations";
+import { deliveryPath, mayDeliver, refreshDeliveries } from "../../_lib/field-operations";
 
 const id = z.string().min(1).max(160);
 const common = { reservationId: id, requestId: z.string().min(8).max(160) };
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     const context = await actorContext(actor);
     if (data.data.kind === "checkout") await checkoutAs(context, data.data);
     else await returnAs(context, data.data);
-    refreshInventory();
+    refreshDeliveries();
     return mobileJson({ ok: true });
   } catch (e) {
     return mobileJson({ error: rejectionMessage(e, t("T-4357")) }, 422);
