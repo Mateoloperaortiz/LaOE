@@ -1,3 +1,4 @@
+import { SelectField, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import {
   type AnnouncementRow,
   type CompetitionRow,
@@ -15,7 +16,7 @@ import {
   Section,
   Submit,
   TeamChip,
-  TeamOptions,
+  teamOptions,
 } from "./shared";
 
 // Anuncios de la vitrina (ADR-089) y apuestas con puntos virtuales (ADR-091): el operador abre las
@@ -39,25 +40,21 @@ export function Anuncios({
         operation="announce"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_auto]"
       >
-        <Campo id="announce-message" label={tList("T-2805")[8]}>
-          <textarea
-            id="announce-message"
-            name="message"
-            required
-            maxLength={280}
-            rows={2}
-            className={inputClass}
-          />
-        </Campo>
-        <Campo id="announce-level" label="">
-          <select id="announce-level" name="level" className={inputClass} aria-label={levels.INFO}>
-            {ANNOUNCEMENT_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {levels[level]}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        <TextAreaField
+          id="announce-message"
+          label={tList("T-2805")[8]}
+          name="message"
+          required
+          maxLength={280}
+          rows={2}
+        />
+        <SelectField
+          id="announce-level"
+          label=""
+          name="level"
+          aria-label={levels.INFO}
+          options={ANNOUNCEMENT_LEVELS.map((level) => ({ value: level, label: levels[level] }))}
+        />
         <Submit variant="primario">{t("T-2861")}</Submit>
       </OperationForm>
       {announcements.length === 0 ? (
@@ -98,9 +95,7 @@ function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRo
       operation="create-market"
       className="flex max-w-3xl flex-col gap-3"
     >
-      <Campo id="market-title" label={titulo}>
-        <input id="market-title" name="title" required maxLength={120} className={inputClass} />
-      </Campo>
+      <TextField id="market-title" label={titulo} name="title" required maxLength={120} />
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-semibold">{equiposLabel}</legend>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,11 +147,13 @@ function PlaceBet({
       hidden={{ marketId: market.id }}
       className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_10rem_1fr_7rem_auto]"
     >
-      <Campo id={`bet-team-${market.id}`} label={apuesta}>
-        <select id={`bet-team-${market.id}`} name="teamId" required className={inputClass}>
-          <TeamOptions teams={teams} />
-        </select>
-      </Campo>
+      <SelectField
+        id={`bet-team-${market.id}`}
+        label={apuesta}
+        name="teamId"
+        required
+        options={teamOptions(teams)}
+      />
       <Campo id={`bet-code-${market.id}`} label={codigo}>
         <input
           id={`bet-code-${market.id}`}
@@ -168,21 +165,21 @@ function PlaceBet({
           className={`${inputClass} font-mono uppercase`}
         />
       </Campo>
-      <Campo id={`bet-pick-${market.id}`} label={porQuien}>
-        <select id={`bet-pick-${market.id}`} name="pickTeamId" required className={inputClass}>
-          <TeamOptions teams={options} />
-        </select>
-      </Campo>
-      <Campo id={`bet-stake-${market.id}`} label={puntos}>
-        <input
-          id={`bet-stake-${market.id}`}
-          name="stake"
-          type="number"
-          min={1}
-          required
-          className={inputClass}
-        />
-      </Campo>
+      <SelectField
+        id={`bet-pick-${market.id}`}
+        label={porQuien}
+        name="pickTeamId"
+        required
+        options={teamOptions(options)}
+      />
+      <TextField
+        id={`bet-stake-${market.id}`}
+        label={puntos}
+        name="stake"
+        type="number"
+        min={1}
+        required
+      />
       <Submit variant="primario">{t("T-2870")}</Submit>
     </OperationForm>
   );
@@ -249,11 +246,13 @@ function Market({
           hidden={hidden}
           className="flex flex-wrap items-end gap-3"
         >
-          <Campo id={`winner-${market.id}`} label={t("T-2869")}>
-            <select id={`winner-${market.id}`} name="winnerTeamId" required className={inputClass}>
-              <TeamOptions teams={options} />
-            </select>
-          </Campo>
+          <SelectField
+            id={`winner-${market.id}`}
+            label={t("T-2869")}
+            name="winnerTeamId"
+            required
+            options={teamOptions(options)}
+          />
           <Submit>{t("T-2869")}</Submit>
         </OperationForm>
       ) : null}

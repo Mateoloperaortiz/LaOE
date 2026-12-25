@@ -4,6 +4,7 @@ import { Cronometro } from "@/modules/competition/components/Cronometro";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { competitionAction } from "../actions";
 import type { OperationName } from "../operations";
@@ -80,12 +81,18 @@ export function TeamChip({
 /** Los equipos que siguen compitiendo: los que pueden jugar, sumar y apostar. */
 export const activeTeams = (teams: TeamRow[]) => teams.filter((team) => team.status === "ACTIVE");
 
-export function TeamOptions({ teams }: { teams: { id: string; number: number; name: string }[] }) {
-  return teams.map((team) => (
-    <option key={team.id} value={team.id}>
-      {team.number} {team.name}
-    </option>
-  ));
+/** Los equipos como opciones de un selector. */
+export const teamOptions = (teams: { id: string; number: number; name: string }[]) =>
+  teams.map((team) => ({ value: team.id, label: `${team.number} ${team.name}` }));
+
+/** El botón que quita a una persona; el nombre va adentro para el lector de pantalla. */
+export function RemoveSubmit({ name }: { name: string }) {
+  return (
+    <Submit>
+      <span aria-hidden="true">{t("T-2830")}</span>
+      <span className="sr-only">{t("T-3158", { nombre: name })}</span>
+    </Submit>
+  );
 }
 
 /** Lo que le queda a la rotación en juego, contado desde la hora del servidor. */
@@ -150,3 +157,30 @@ export function VisibilityForm({
     </OperationForm>
   );
 }
+
+/** Las vistas de una misma sección, como botones; la abierta va destacada. */
+export function ViewLinks({
+  label,
+  views,
+}: {
+  label: string;
+  views: ReadonlyArray<{ href: string; label: string; current: boolean }>;
+}) {
+  return (
+    <nav className="flex flex-wrap gap-2" aria-label={label}>
+      {views.map((view) => (
+        <Link
+          key={view.href}
+          href={view.href}
+          aria-current={view.current ? "page" : undefined}
+          className={`${view.current ? "boton-primario" : "boton-secundario"} min-h-11`}
+        >
+          {view.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Los puntos como se escriben en Colombia. */
+export const formatPoints = (value: number) => value.toLocaleString("es-CO");

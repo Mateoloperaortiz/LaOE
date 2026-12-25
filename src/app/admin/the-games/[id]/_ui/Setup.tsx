@@ -1,5 +1,6 @@
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { type BaseRow, COMPETITION_STATUSES, type CompetitionRow } from "@/modules/competition";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { OperationForm, type PanelContext, Section, Submit } from "./shared";
@@ -56,52 +57,37 @@ export function Resumen({
         operation="settings"
         className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
       >
-        <Campo id="name" label={nombre}>
-          <input id="name" name="name" className={inputClass} defaultValue={competition.name} />
-        </Campo>
-        <Campo id="registrationFormId" label={formulario}>
-          <select
-            id="registrationFormId"
-            name="registrationFormId"
-            className={inputClass}
-            defaultValue={competition.registrationFormId ?? ""}
-          >
-            <option value="">—</option>
-            {forms.map((form) => (
-              <option key={form.id} value={form.id}>
-                {form.label}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo id="firstDayOn" label={dia1}>
-          <input
-            id="firstDayOn"
-            name="firstDayOn"
-            type="date"
-            className={inputClass}
-            defaultValue={competition.firstDayOn ?? ""}
-          />
-        </Campo>
-        <Campo id="secondDayOn" label={dia2}>
-          <input
-            id="secondDayOn"
-            name="secondDayOn"
-            type="date"
-            className={inputClass}
-            defaultValue={competition.secondDayOn ?? ""}
-          />
-        </Campo>
-        <Campo id="startingCredits" label={puntos}>
-          <input
-            id="startingCredits"
-            name="startingCredits"
-            type="number"
-            min={0}
-            className={inputClass}
-            defaultValue={competition.startingCredits ?? ""}
-          />
-        </Campo>
+        <TextField id="name" label={nombre} name="name" defaultValue={competition.name} />
+        <SelectField
+          id="registrationFormId"
+          label={formulario}
+          name="registrationFormId"
+          defaultValue={competition.registrationFormId ?? ""}
+          blank="—"
+          options={forms.map((form) => ({ value: form.id, label: form.label }))}
+        />
+        <TextField
+          id="firstDayOn"
+          label={dia1}
+          name="firstDayOn"
+          type="date"
+          defaultValue={competition.firstDayOn ?? ""}
+        />
+        <TextField
+          id="secondDayOn"
+          label={dia2}
+          name="secondDayOn"
+          type="date"
+          defaultValue={competition.secondDayOn ?? ""}
+        />
+        <TextField
+          id="startingCredits"
+          label={puntos}
+          name="startingCredits"
+          type="number"
+          min={0}
+          defaultValue={competition.startingCredits ?? ""}
+        />
         <div className="flex flex-col gap-2">
           <Casilla
             id="bettingEnabled"
@@ -147,39 +133,37 @@ function BaseForm({
       hidden={{ ...(base ? { baseId: base.id } : {}), day: String(day) }}
       className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[5rem_1fr_12rem_1fr_auto]"
     >
-      <Campo id={fieldId("order")} label={orden}>
-        <input
-          id={fieldId("order")}
-          name="orderIndex"
-          type="number"
-          min={base ? 0 : 1}
-          className={inputClass}
-          defaultValue={order}
-        />
-      </Campo>
-      <Campo id={fieldId("name")} label={nombre}>
-        <input
-          id={fieldId("name")}
-          name="name"
-          required
-          className={inputClass}
-          defaultValue={base?.name}
-        />
-      </Campo>
-      <Campo id={fieldId("kind")} label={tipo}>
-        <select id={fieldId("kind")} name="kind" className={inputClass} defaultValue={base?.kind}>
-          <option value="NORMAL">{normal}</option>
-          <option value="MACRO">{macro}</option>
-        </select>
-      </Campo>
-      <Campo id={fieldId("location")} label={lugar}>
-        <input
-          id={fieldId("location")}
-          name="location"
-          className={inputClass}
-          defaultValue={base ? (base.location ?? "") : undefined}
-        />
-      </Campo>
+      <TextField
+        id={fieldId("order")}
+        label={orden}
+        name="orderIndex"
+        type="number"
+        min={base ? 0 : 1}
+        defaultValue={order}
+      />
+      <TextField
+        id={fieldId("name")}
+        label={nombre}
+        name="name"
+        required
+        defaultValue={base?.name}
+      />
+      <SelectField
+        id={fieldId("kind")}
+        label={tipo}
+        name="kind"
+        defaultValue={base?.kind}
+        options={[
+          { value: "NORMAL", label: normal },
+          { value: "MACRO", label: macro },
+        ]}
+      />
+      <TextField
+        id={fieldId("location")}
+        label={lugar}
+        name="location"
+        defaultValue={base ? (base.location ?? "") : undefined}
+      />
       <Submit variant={base ? "secundario" : "primario"}>{t(base ? "T-253" : "T-2826")}</Submit>
     </OperationForm>
   );

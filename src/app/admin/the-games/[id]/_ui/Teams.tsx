@@ -1,3 +1,4 @@
+import { TextField } from "@/app/admin/_kit/fields";
 import {
   type CaptainRow,
   hubAddress,
@@ -74,13 +75,7 @@ function TeamTable({
     <table className="admin-data-table w-full text-left text-sm">
       <thead>
         <tr>
-          <HeadCells columns={tList("T-2811")} look="bare" />
-          <th scope="col" className="py-2">
-            {t("T-3015")}
-          </th>
-          <th scope="col" className="py-2">
-            {t("T-3121")}
-          </th>
+          <HeadCells columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]} look="bare" />
           <th scope="col" className="py-2">
             <span className="sr-only">{retirar}</span>
           </th>
@@ -200,16 +195,14 @@ function PendingRegistrations({
             hidden={{ submissionId: candidate.submissionId }}
             className="flex flex-wrap items-end gap-3"
           >
-            <Campo id={`cand-name-${index}`} label={nombre}>
-              <input
-                id={`cand-name-${index}`}
-                name="name"
-                required
-                maxLength={60}
-                className={inputClass}
-                defaultValue={candidate.teamName}
-              />
-            </Campo>
+            <TextField
+              id={`cand-name-${index}`}
+              label={nombre}
+              name="name"
+              required
+              maxLength={60}
+              defaultValue={candidate.teamName}
+            />
             <Campo id={`cand-number-${index}`} label={numero}>
               <input
                 id={`cand-number-${index}`}
@@ -269,21 +262,17 @@ export function Equipos({
         operation="create-team"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[6rem_1fr_8rem_auto]"
       >
-        <Campo id="team-number" label={columns[0]}>
-          <input
-            id="team-number"
-            name="number"
-            type="number"
-            min={1}
-            max={99}
-            required
-            className={inputClass}
-            defaultValue={nextNumber}
-          />
-        </Campo>
-        <Campo id="team-name" label={columns[1]}>
-          <input id="team-name" name="name" required maxLength={60} className={inputClass} />
-        </Campo>
+        <TextField
+          id="team-number"
+          label={columns[0]}
+          name="number"
+          type="number"
+          min={1}
+          max={99}
+          required
+          defaultValue={nextNumber}
+        />
+        <TextField id="team-name" label={columns[1]} name="name" required maxLength={60} />
         <Campo id="team-color" label={columns[2]}>
           <input id="team-color" name="color" type="color" className={`${inputClass} h-11`} />
         </Campo>

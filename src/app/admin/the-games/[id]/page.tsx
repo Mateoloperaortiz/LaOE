@@ -123,7 +123,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listBases(id),
       listActiveMemberRefs(true),
       actor.isAdmin
-        ? Promise.resolve(false)
+        ? false
         : isMacroeventDirector(actor.personId, competition.editionId, THE_GAMES_ROLE_CODE),
     ]);
     // Quién de los líderes todavía no puede entrar: sin contraseña no registra (ADR-051, ADR-101).
@@ -149,7 +149,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       getScheduleForValidation(id),
       listBases(id),
       listTeams(id),
-      rotationId ? getRotation(id, rotationId) : Promise.resolve(null),
+      rotationId ? getRotation(id, rotationId) : null,
     ]);
     return (
       <Rotaciones

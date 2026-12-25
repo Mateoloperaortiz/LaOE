@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
+import { SelectField } from "@/app/admin/_kit/fields";
 import type { BaseRow, StaffRow, SupportRow } from "@/modules/competition";
 import { ImportarPersonal } from "@/modules/competition/components/ImportarPersonal";
-import { Campo, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { importStaffAction } from "../actions";
-import { OperationForm, type PanelContext, Section, Submit } from "./shared";
+import { OperationForm, type PanelContext, RemoveSubmit, Section, Submit } from "./shared";
 
 // El personal de la edición (ADR-089): los operadores y, por jornada, los líderes y el apoyo de cada
 // base, que salen de la hoja del GAP (ADR-101).
@@ -18,8 +18,7 @@ type StaffTables = {
   withPassword: ReadonlySet<string>;
 };
 
-/** Una persona del personal con su botón para quitarla; el nombre va en el botón para el lector de
- *  pantalla. */
+/** Una persona del personal con su botón para quitarla. */
 function RemovablePerson({
   context,
   name,
@@ -42,10 +41,7 @@ function RemovablePerson({
         </span>
       ) : null}
       <OperationForm context={context} operation={operation} hidden={hidden}>
-        <Submit>
-          <span aria-hidden="true">{t("T-2830")}</span>
-          <span className="sr-only">{t("T-3158", { nombre: name })}</span>
-        </Submit>
+        <RemoveSubmit name={name} />
       </OperationForm>
     </li>
   );
@@ -254,32 +250,34 @@ export function Personal({
         operation="assign-staff"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_10rem_1fr_auto]"
       >
-        <Campo id="staff-person" label={persona}>
-          <select id="staff-person" name="personId" required className={inputClass}>
-            <option value="">—</option>
-            {members.map((member) => (
-              <option key={member.personId} value={member.personId}>
-                {member.fullName}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo id="staff-role" label={rol}>
-          <select id="staff-role" name="role" className={inputClass} defaultValue="JUDGE">
-            <option value="JUDGE">{juez}</option>
-            <option value="OPERATOR">{operador}</option>
-          </select>
-        </Campo>
-        <Campo id="staff-base" label={base}>
-          <select id="staff-base" name="baseId" className={inputClass}>
-            <option value="">—</option>
-            {bases.map((item) => (
-              <option key={item.id} value={item.id}>
-                {`${t("T-2825", { dia: item.day })} · ${item.name}`}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        <SelectField
+          id="staff-person"
+          label={persona}
+          name="personId"
+          required
+          blank="—"
+          options={members.map((member) => ({ value: member.personId, label: member.fullName }))}
+        />
+        <SelectField
+          id="staff-role"
+          label={rol}
+          name="role"
+          defaultValue="JUDGE"
+          options={[
+            { value: "JUDGE", label: juez },
+            { value: "OPERATOR", label: operador },
+          ]}
+        />
+        <SelectField
+          id="staff-base"
+          label={base}
+          name="baseId"
+          blank="—"
+          options={bases.map((item) => ({
+            value: item.id,
+            label: `${t("T-2825", { dia: item.day })} · ${item.name}`,
+          }))}
+        />
         <Submit variant="primario">{t("T-2828")}</Submit>
       </OperationForm>
     </Section>

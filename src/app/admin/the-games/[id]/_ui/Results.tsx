@@ -1,6 +1,7 @@
 import type { MatchupView, RotationView } from "@/modules/competition";
 import { t, tList } from "@/shared/copy";
 import {
+  formatPoints,
   OperationForm,
   OUTCOME_BUTTON_ORDER,
   outcomeInline,
@@ -64,12 +65,11 @@ function OfficialResult({ matchup }: { matchup: MatchupView }) {
     cancha: outcomeInline(matchup, detail.sporting),
     oficial: outcomeInline(matchup, detail.official),
   });
-  const points = (value: number) => value.toLocaleString("es-CO");
   return (
     <p className="text-sm">
       {outcomes} ·{" "}
-      {t("T-3114", { equipo: matchup.teamA.name, total: points(detail.teams.A.total) })} ·{" "}
-      {t("T-3114", { equipo: matchup.teamB.name, total: points(detail.teams.B.total) })}
+      {t("T-3114", { equipo: matchup.teamA.name, total: formatPoints(detail.teams.A.total) })} ·{" "}
+      {t("T-3114", { equipo: matchup.teamB.name, total: formatPoints(detail.teams.B.total) })}
     </p>
   );
 }

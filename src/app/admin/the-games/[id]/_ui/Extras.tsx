@@ -1,3 +1,4 @@
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import {
   type ExtraView,
   type listLedger,
@@ -18,10 +19,11 @@ import {
   activeTeams,
   OperationForm,
   type PanelContext,
+  RemoveSubmit,
   Section,
   Submit,
   TeamChip,
-  TeamOptions,
+  teamOptions,
 } from "./shared";
 
 // Las competencias extra, por rúbrica o de puntos directos, y los ajustes de puntos (ADR-089).
@@ -68,24 +70,19 @@ function RubricTeams({
               </span>
               <span className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
                 {rubric.criteria.map((criterion, index) => (
-                  <Campo
+                  <TextField
                     key={criterion.id}
                     id={`rubric-${criterion.id}-${team.id}`}
                     label={t("T-2901", { criterio: criterion.name, peso: criterion.weight })}
-                  >
-                    <input
-                      id={`rubric-${criterion.id}-${team.id}`}
-                      name="scores"
-                      type="number"
-                      min={RUBRIC_MIN_SCORE}
-                      max={RUBRIC_MAX_SCORE}
-                      step={1}
-                      required
-                      inputMode="numeric"
-                      className={inputClass}
-                      defaultValue={own?.scores[index] ?? ""}
-                    />
-                  </Campo>
+                    name="scores"
+                    type="number"
+                    min={RUBRIC_MIN_SCORE}
+                    max={RUBRIC_MAX_SCORE}
+                    step={1}
+                    required
+                    inputMode="numeric"
+                    defaultValue={own?.scores[index] ?? ""}
+                  />
                 ))}
                 <Submit>{t("T-253")}</Submit>
               </span>
@@ -212,10 +209,7 @@ function JuryBlock({
                     operation="remove-jury"
                     hidden={{ extraId: extra.id, judge: judge.name }}
                   >
-                    <Submit>
-                      <span aria-hidden="true">{t("T-2830")}</span>
-                      <span className="sr-only">{t("T-3158", { nombre: judge.name })}</span>
-                    </Submit>
+                    <RemoveSubmit name={judge.name} />
                   </OperationForm>
                 </li>
               ))}
@@ -317,18 +311,19 @@ export function Extras({
         operation="create-extra"
         className="flex flex-wrap items-end gap-3"
       >
-        <Campo id="extra-name" label={nombre}>
-          <input id="extra-name" name="name" required maxLength={80} className={inputClass} />
-        </Campo>
+        <TextField id="extra-name" label={nombre} name="name" required maxLength={80} />
         <Campo id="extra-day" label={jornada}>
           <DaySelect id="extra-day" className={`${inputClass} w-28`} />
         </Campo>
-        <Campo id="extra-kind" label={t("T-2900")}>
-          <select id="extra-kind" name="kind" className={inputClass}>
-            <option value="DIRECT">{tList("T-2894")[0]}</option>
-            <option value="THE_CHALLENGE_RUBRIC">{tList("T-2894")[1]}</option>
-          </select>
-        </Campo>
+        <SelectField
+          id="extra-kind"
+          label={t("T-2900")}
+          name="kind"
+          options={[
+            { value: "DIRECT", label: tList("T-2894")[0] },
+            { value: "THE_CHALLENGE_RUBRIC", label: tList("T-2894")[1] },
+          ]}
+        />
         <Submit variant="primario">{t("T-2854")}</Submit>
       </OperationForm>
 
@@ -338,20 +333,18 @@ export function Extras({
         operation="adjustment"
         className="grid max-w-3xl grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_6rem_8rem_1fr_auto]"
       >
-        <Campo id="adj-team" label={equipo}>
-          <select id="adj-team" name="teamId" required className={inputClass}>
-            <TeamOptions teams={active} />
-          </select>
-        </Campo>
+        <SelectField
+          id="adj-team"
+          label={equipo}
+          name="teamId"
+          required
+          options={teamOptions(active)}
+        />
         <Campo id="adj-day" label={dia}>
           <DaySelect id="adj-day" className={inputClass} />
         </Campo>
-        <Campo id="adj-points" label={puntos}>
-          <input id="adj-points" name="points" type="number" required className={inputClass} />
-        </Campo>
-        <Campo id="adj-reason" label={motivo}>
-          <input id="adj-reason" name="reason" required maxLength={200} className={inputClass} />
-        </Campo>
+        <TextField id="adj-points" label={puntos} name="points" type="number" required />
+        <TextField id="adj-reason" label={motivo} name="reason" required maxLength={200} />
         <Submit variant="primario">{t("T-253")}</Submit>
       </OperationForm>
 

@@ -1,3 +1,4 @@
+import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import {
   dayName,
   POWER_EFFECTS,
@@ -10,7 +11,7 @@ import {
   powerName,
 } from "@/modules/competition";
 import { ImportarPoderes } from "@/modules/competition/components/ImportarPoderes";
-import { Campo, Casilla, inputClass } from "@/shared/admin-kit/AdminFields";
+import { Casilla } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
 import { HeadCells } from "../../../_kit/table";
@@ -26,9 +27,7 @@ const GRANT_STATES = ["ASSIGNED", "DELIVERED", "USED", "EXPIRED", "VOIDED"] as c
 
 function ReasonField({ id }: { id: string }) {
   return (
-    <Campo id={id} label={t("T-3082")}>
-      <input id={id} name="reason" required minLength={2} maxLength={200} className={inputClass} />
-    </Campo>
+    <TextField id={id} label={t("T-3082")} name="reason" required minLength={2} maxLength={200} />
   );
 }
 
@@ -139,7 +138,7 @@ function Distribution({ context, teams }: { context: PanelContext; teams: PowerB
 
 function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoardTeam[] }) {
   const [equipo, poder, jornada] = tList("T-3119");
-  const days = tList("T-3048");
+  const [dayOne, dayTwo] = tList("T-3048");
   return (
     <details className="rounded-xl border border-borde p-4">
       <summary className="cursor-pointer font-semibold">{t("T-3083")}</summary>
@@ -148,33 +147,33 @@ function AddPower({ context, teams }: { context: PanelContext; teams: PowerBoard
         operation="add-power"
         className="mt-3 grid items-end gap-3 sm:grid-cols-3"
       >
-        <Campo id="poder-equipo" label={equipo}>
-          <select id="poder-equipo" name="teamId" required className={inputClass}>
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.number} · {team.name}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo id="poder-tipo" label={poder}>
-          <select id="poder-tipo" name="power" required className={inputClass}>
-            {POWER_TYPES.map((power) => (
-              <option key={power} value={power}>
-                {powerName(power)}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo id="poder-dia" label={jornada}>
-          <select id="poder-dia" name="day" required className={inputClass}>
-            {([1, 2] as const).map((day) => (
-              <option key={day} value={day}>
-                {days[day - 1]}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        <SelectField
+          id="poder-equipo"
+          label={equipo}
+          name="teamId"
+          required
+          options={teams.map((team) => ({
+            value: team.id,
+            label: `${team.number} · ${team.name}`,
+          }))}
+        />
+        <SelectField
+          id="poder-tipo"
+          label={poder}
+          name="power"
+          required
+          options={POWER_TYPES.map((power) => ({ value: power, label: powerName(power) }))}
+        />
+        <SelectField
+          id="poder-dia"
+          label={jornada}
+          name="day"
+          required
+          options={[
+            { value: "1", label: dayOne },
+            { value: "2", label: dayTwo },
+          ]}
+        />
         <Casilla id="poder-entregada" name="delivered" label={t("T-3084")} />
         <Submit variant="primario">{t("T-3085")}</Submit>
       </OperationForm>
