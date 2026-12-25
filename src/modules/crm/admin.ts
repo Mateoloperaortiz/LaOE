@@ -62,7 +62,7 @@ import {
 /** Las opciones de un selector con la etiqueta de cada valor. */
 function optionsOf<Value extends string>(
   values: readonly Value[],
-  labels: Readonly<Partial<Record<Value, string>>>,
+  labels: Readonly<Record<Value, string>>,
 ) {
   return values.map((value) => ({ value, label: labels[value] ?? value }));
 }

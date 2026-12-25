@@ -109,13 +109,13 @@ async function assertInRoster(ctx: CommandContext, input: RecognitionInput): Pro
   }
 }
 
-function recognitionTitle(input: RecognitionInput, nombre: string, mes: string): string {
+function recognitionTitle(input: RecognitionInput, personName: string, monthLabel: string): string {
   if (input.title) {
     return input.title;
   }
   switch (input.kind) {
     case "MEMBER_OF_MONTH":
-      return t("T-783", { mes, nombre });
+      return t("T-783", { mes: monthLabel, nombre: personName });
     case "OE_AWARD":
       return awardLabel(input.award ?? null);
     case "OTHER":
@@ -132,7 +132,7 @@ async function grantRecognition(
   // llama que está en periodo de prueba o con los derechos suspendidos.
   await assertInRoster(ctx, input);
   await assertBenefitsAvailable(ctx.tx, input.personId, input.termId);
-  const ofMonth = input.kind === "MEMBER_OF_MONTH";
+  const isMemberOfMonth = input.kind === "MEMBER_OF_MONTH";
   const mes = monthName(input.month ?? null);
   const title = recognitionTitle(input, context.personName, mes);
   if (!title) {
@@ -142,7 +142,7 @@ async function grantRecognition(
   if (context.publish && input.committeeId) {
     const created = await createAnnouncement(ctx, {
       title,
-      body: ofMonth
+      body: isMemberOfMonth
         ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
         : title,
       audience: "MEMBERS",
@@ -192,7 +192,7 @@ async function grantRecognition(
     actorId: ctx.actor.personId,
     refType: "recognition",
     refId: row.id,
-    summary: ofMonth ? t("T-833", { mes, comité: context.committeeName }) : title,
+    summary: isMemberOfMonth ? t("T-833", { mes, comité: context.committeeName }) : title,
     metadata: { event: recognitionGranted.type, recognitionId: row.id, announcementId },
   });
   // Publicado: comms manda T-192 a los miembros del comité (ADR-038).
