@@ -11,6 +11,7 @@ export {
   getPublicForm,
   listFormOptions,
   listSurveyFormOptions,
+  type PublicForm,
   recentSubmissionCounts,
   setFormActions,
   setFormActionsAs,
@@ -19,9 +20,10 @@ export {
 } from "./domain/forms";
 export { collectOwnFormsData } from "./domain/own-data";
 export {
+  answerFieldName,
   answersFromFormData,
   FIELD_TYPES,
-  FORM_SLUG,
+  type FieldErrors,
   type FormField,
   HONEYPOT_FIELD,
   parseFields,
@@ -41,4 +43,4 @@ export {
   REJECTION_COPY,
   submitFormAs,
 } from "./domain/submissions";
-export { checkInTicketAs, getTicket, ticketCounts } from "./domain/tickets";
+export { checkInTicketAs, getTicket, isTicketCode, ticketCounts } from "./domain/tickets";

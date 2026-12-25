@@ -1,15 +1,16 @@
 import { editionLabel, getEdition } from "@/modules/events";
 import {
-  FORM_SLUG,
   getPublicForm,
   HONEYPOT_FIELD,
+  isTicketCode,
+  type PublicForm,
   REJECTION_COPY,
   submitFormAs,
 } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import { answerSurveyAs, getSurveyInviteForActor } from "@/modules/participation";
 import { getPrivacyPolicyState } from "@/modules/system";
-import { type CopyCode, t, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { nativeAnswers, nativeFields } from "./form-fields";
@@ -62,8 +63,6 @@ export async function surveyScreen(
   };
 }
 
-type PublicForm = NonNullable<Awaited<ReturnType<typeof getPublicForm>>>;
-
 async function thanksRows(form: PublicForm, params: URLSearchParams): Promise<MobileRow[]> {
   const rows: MobileRow[] = [
     { id: "thanks", title: form.thanks ? "" : t("T-859"), markdown: form.thanks || undefined },
@@ -73,7 +72,7 @@ async function thanksRows(form: PublicForm, params: URLSearchParams): Promise<Mo
   if (!edition) return rows;
   rows.push(textRow("registered", t("T-867", { edición: editionLabel(edition) })));
   const ticket = params.get("entrada") ?? "";
-  if (/^[A-Za-z0-9_-]{24}$/.test(ticket)) {
+  if (isTicketCode(ticket)) {
     const [open, save] = tList("T-5032");
     rows.push(link(`/entrada/${ticket}`, open, save));
   }
@@ -144,7 +143,7 @@ export const formCommands: Record<string, MobileCommand> = {
       );
       if (!result.ok) {
         if ("errors" in result)
-          throw new DomainError(t((Object.values(result.errors)[0] ?? "T-866") as CopyCode));
+          throw new DomainError(t(Object.values(result.errors)[0] ?? "T-866"));
         throw new DomainError(t(surveyStateTexts[result.state]));
       }
       return typeof key === "string" ? `/app/encuesta/${key}` : `/app/encuestas/${key.inviteId}`;
@@ -154,7 +153,7 @@ export const formCommands: Record<string, MobileCommand> = {
     path: "/f",
     async run(actor, v) {
       const slug = v.slug ?? "";
-      const form = FORM_SLUG.test(slug) ? await getPublicForm(slug) : null;
+      const form = await getPublicForm(slug);
       if (!form) throw new DomainError(t("T-860"));
       const result = await submitFormAs(actor, form, {
         answers: nativeAnswers(v, form.parsedFields),
@@ -169,11 +168,7 @@ export const formCommands: Record<string, MobileCommand> = {
         userAgent: await userAgent(),
       });
       if (!result.ok) {
-        const message =
-          result.code === "DUPLICATE"
-            ? REJECTION_COPY.DUPLICATE
-            : (Object.values(result.errors)[0] ?? REJECTION_COPY[result.code]);
-        throw new DomainError(t(message as CopyCode));
+        throw new DomainError(t(Object.values(result.errors)[0] ?? REJECTION_COPY[result.code]));
       }
       const query = new URLSearchParams({ ok: "1" });
       if (result.registered) query.set("inscrito", "1");

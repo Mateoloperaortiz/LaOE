@@ -4,7 +4,13 @@ import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { type FormField, getForm, parseFields, validateAnswers } from "@/modules/forms";
+import {
+  type FieldErrors,
+  type FormField,
+  getForm,
+  parseFields,
+  validateAnswers,
+} from "@/modules/forms";
 import { isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
@@ -178,7 +184,7 @@ export async function getSurveyInviteForActor(
 
 type AnswerSurveyResult =
   | { ok: true }
-  | { ok: false; errors: Record<string, string> }
+  | { ok: false; errors: FieldErrors }
   | { ok: false; state: "ANSWERED" | "EXPIRED" | "NOT_FOUND" };
 
 async function answerSurvey(

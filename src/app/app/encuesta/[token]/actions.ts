@@ -32,10 +32,9 @@ export async function answerSurveyAction(
     return { done: true, state: "OPEN", errors: {}, values: {} };
   }
   if ("errors" in result) {
-    const errors: Record<string, string> = {};
-    for (const [field, code] of Object.entries(result.errors)) {
-      errors[field] = t(code as "T-853");
-    }
+    const errors = Object.fromEntries(
+      Object.entries(result.errors).map(([field, code]) => [field, t(code)]),
+    );
     return { done: false, state: "OPEN", errors, values: raw };
   }
   return { done: false, state: result.state, errors: {}, values: {} };

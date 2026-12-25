@@ -117,7 +117,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
         fields={props.fields}
         values={state.values}
         errors={state.errors}
-        labels={{ required: t("T-853"), multiHelp: t("T-870"), dateHelp: t("T-871") }}
+        labels={{ multiHelp: t("T-870"), dateHelp: t("T-871") }}
         inputClass={inputClass}
       />
       {/* Campo trampa: fuera de la vista y del orden de tabulación; un humano no lo llena. */}

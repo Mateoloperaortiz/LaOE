@@ -14,11 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const PUBLIC_ID = /^[A-Za-z0-9_-]{16,64}$/;
-
 export default async function VerifyCredentialPage({ params }: PageProps<"/verificar/[id]">) {
   const { id } = await params;
-  const found = PUBLIC_ID.test(id) ? await getPublicCredential(id) : null;
+  const found = await getPublicCredential(id);
   if (!found) notFound();
   const [title, termLabel, issuedByLabel, publishedOnLabel, verificationNote] = tList("T-4951");
   if (found.revoked) {

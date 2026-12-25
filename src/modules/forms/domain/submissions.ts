@@ -23,6 +23,7 @@ import { editionRegistration, form, formSubmission } from "../schema";
 import type { FormView, PublicForm } from "./forms";
 import {
   type AnswerValue,
+  type FieldErrors,
   FORM_MAX_PER_IP,
   FORM_WINDOW_MS,
   formOpenState,
@@ -200,7 +201,7 @@ export const REJECTION_COPY = {
 interface SubmitRejection {
   ok: false;
   code: keyof typeof REJECTION_COPY;
-  errors: Record<string, string>;
+  errors: FieldErrors;
 }
 
 type SubmitResult =
@@ -214,10 +215,7 @@ type SubmitResult =
     }
   | SubmitRejection;
 
-function rejected(
-  code: SubmitRejection["code"],
-  errors: Record<string, string> = {},
-): SubmitRejection {
+function rejected(code: SubmitRejection["code"], errors: FieldErrors = {}): SubmitRejection {
   return { ok: false, code, errors };
 }
 
@@ -265,7 +263,7 @@ function readIdentity(
   if (parsed.success) {
     return { ok: true, personId: null, ...parsed.data };
   }
-  const errors: Record<string, string> = {};
+  const errors: FieldErrors = {};
   for (const issue of parsed.error.issues) {
     const key = String(issue.path[0] ?? "email");
     errors[key] = key === "email" ? "T-854" : "T-853";

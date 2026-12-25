@@ -151,6 +151,7 @@ function toPublicForm(item: { row: FormRecord; submissionCount: number }, now: D
 /** El formulario por su identificador, con su estado de apertura; nulo si no existe. */
 export const getPublicForm = cache(
   async (slug: string, now = new Date()): Promise<PublicForm | null> => {
+    if (!FORM_SLUG.test(slug)) return null;
     const [row] = await getDb()
       .select({ row: form, submissionCount })
       .from(form)

@@ -67,7 +67,7 @@ export default async function CallPage({
           {form ? (
             <FormFields
               fields={form.parsedFields}
-              labels={{ required: t("T-853"), multiHelp: t("T-870"), dateHelp: t("T-871") }}
+              labels={{ multiHelp: t("T-870"), dateHelp: t("T-871") }}
             />
           ) : null}
           <div className="flex flex-wrap items-center gap-3">

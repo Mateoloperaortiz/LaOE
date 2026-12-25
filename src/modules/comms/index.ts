@@ -52,6 +52,7 @@ export { collectOwnCommsData } from "./domain/own-data";
 export {
   getPreferences,
   type PreferencesView,
+  UNSUBSCRIBE_TOKEN,
   unsubscribeByToken,
   unsubscribeTokenExists,
   updatePreferencesAs,

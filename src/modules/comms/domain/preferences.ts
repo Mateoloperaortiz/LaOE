@@ -123,8 +123,11 @@ export async function updatePreferencesAs(actor: Actor, input: PreferenceFlags):
   });
 }
 
+/** La forma del token de baja que va en el pie de un correo. */
+export const UNSUBSCRIBE_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+
 async function findTokenOwner(token: string): Promise<string | null> {
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+  if (!UNSUBSCRIBE_TOKEN.test(token)) {
     return null;
   }
   const [row] = await getDb()
