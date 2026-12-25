@@ -1,6 +1,6 @@
 "use client";
 
-import { kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import {
@@ -74,7 +74,7 @@ export function ImportDay({ competitionId, day, action, labels }: Props) {
             max={240}
             required
             defaultValue={state.minutes}
-            className={`${kitInputClass} w-28`}
+            className={`${adminFieldClass} w-28`}
           />
         </label>
         <SheetErrors errors={state.errors} labels={labels} />

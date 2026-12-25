@@ -3,7 +3,7 @@ import { answerText } from "@/app/admin/_kit/answers";
 import { SelectField, TaskFields, TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
-import { AdminFact, kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { Insignia } from "@/shared/brand";
@@ -196,7 +196,7 @@ function NoteForm({ ids }: { ids: CardIds }) {
         name="body"
         rows={3}
         required
-        className={kitInputClass}
+        className={adminFieldClass}
         placeholder={t("T-455")}
       />
       <AdminSubmitButton className="boton-secundario self-start">{addNote}</AdminSubmitButton>

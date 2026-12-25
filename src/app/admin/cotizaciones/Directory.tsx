@@ -10,7 +10,7 @@ import {
   SUPPLIER_EXPERIENCES,
   supplierKey,
 } from "@/modules/finance";
-import { kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { optionsOf } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -46,7 +46,7 @@ export function Companions({
               name="personId"
               id={`caf-${c.id}`}
               defaultValue={c.companionId}
-              className={kitInputClass}
+              className={adminFieldClass}
             >
               <option value="">{none}</option>
               {assignments.companions.map((member) => (

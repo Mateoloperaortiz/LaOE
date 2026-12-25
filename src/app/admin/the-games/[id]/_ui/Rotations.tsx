@@ -9,7 +9,7 @@ import {
   type TeamRow,
 } from "@/modules/competition";
 import { ImportDay } from "@/modules/competition/components/ImportDay";
-import { AdminCheckbox, AdminField, kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminCheckbox, AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { namedOptions } from "@/shared/admin-kit/options";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -116,7 +116,7 @@ function EmptyDay({
             min={1}
             max={99}
             required
-            className={`${kitInputClass} w-28`}
+            className={`${adminFieldClass} w-28`}
             defaultValue={baseCount || ""}
           />
         </AdminField>
@@ -128,7 +128,7 @@ function EmptyDay({
             min={1}
             max={240}
             required
-            className={`${kitInputClass} w-28`}
+            className={`${adminFieldClass} w-28`}
           />
         </AdminField>
         <Submit variant="primario">{t("T-2831", { dia: day })}</Submit>

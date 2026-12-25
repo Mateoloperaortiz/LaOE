@@ -3,7 +3,7 @@ import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
-import { AdminFact, AdminField, kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact, AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
@@ -94,7 +94,7 @@ export function RequestPanel({
                     name="reason"
                     rows={3}
                     aria-describedby={`aprobacion-ayuda-${request.id}`}
-                    className={kitInputClass}
+                    className={adminFieldClass}
                   />
                   <p id={`aprobacion-ayuda-${request.id}`} className="text-sm text-tinta-suave">
                     {t("T-3597")}

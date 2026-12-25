@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -57,7 +57,7 @@ export function SheetField({
         autoComplete={autoComplete}
         aria-describedby={`${id}-ayuda`}
         {...rest}
-        className={`${kitInputClass} font-mono text-sm`}
+        className={`${adminFieldClass} font-mono text-sm`}
       />
     </label>
   );

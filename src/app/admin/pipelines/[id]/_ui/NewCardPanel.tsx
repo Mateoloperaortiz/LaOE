@@ -1,7 +1,7 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
-import { kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
@@ -94,7 +94,7 @@ function SubjectPicker({
       ))}
       <label htmlFor="s-org" className="flex flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{tList("T-973")[1]}</span>
-        <select id="s-org" name="subject" defaultValue="" className={kitInputClass}>
+        <select id="s-org" name="subject" defaultValue="" className={adminFieldClass}>
           <option value="">—</option>
           {organizations.map((item) => (
             <option key={item.id} value={`organization:${item.id}`}>

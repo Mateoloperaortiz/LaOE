@@ -1,6 +1,6 @@
 "use client";
 
-import { kitInputClass } from "@/shared/admin-kit/AdminFields";
+import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
@@ -52,7 +52,7 @@ export function ImportJury({ competitionId, extraId, action, labels }: Props) {
           maxLength={60}
           autoComplete="off"
           defaultValue={state.judge}
-          className={kitInputClass}
+          className={adminFieldClass}
         />
       </label>
       <SheetField id={id} label={labels.sheet} autoComplete="off" defaultValue={state.text} />
