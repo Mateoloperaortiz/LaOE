@@ -97,7 +97,7 @@ const assemblyLabels = tLabels("T-565", ASSEMBLY_KINDS);
 const categoryLabels = tLabels("T-566", OCCASION_CATEGORIES);
 const approvalLabels = tLabels("T-567", occasionApproval.enumValues);
 const statusLabels = tLabels("T-568", OCCASION_STATUSES);
-const [abrir, cerrar, consola] = tList("T-569");
+const [openLabel, closeLabel, consoleLabel] = tList("T-569");
 const filterLabels = tList("T-570");
 const columnLabels = tList("T-571");
 const shortCategoryLabels = tLabels("T-521", OCCASION_CATEGORIES);
@@ -314,8 +314,8 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     { key: "approvedCount", label: columnLabels[6], render: (row) => row.approvedCount },
     {
       key: "console",
-      label: consola,
-      render: (row) => ({ text: consola, href: `/admin/ocasiones/${row.id}` }),
+      label: consoleLabel,
+      render: (row) => ({ text: consoleLabel, href: `/admin/ocasiones/${row.id}` }),
     },
   ],
   filters,
@@ -361,8 +361,8 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
       scoreMode: input.scoreMode ?? "points",
     }),
   rowActions: [
-    { key: "open", label: abrir, applies: (row) => row.status === "DRAFT" },
-    { key: "close", label: cerrar, applies: (row) => row.status === "OPEN" },
+    { key: "open", label: openLabel, applies: (row) => row.status === "DRAFT" },
+    { key: "close", label: closeLabel, applies: (row) => row.status === "OPEN" },
   ],
   runRowAction: async (actor, actionKey, id) => {
     if (actionKey === "open") {
@@ -504,7 +504,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
 };
 
 const [rankingsPlural, rankingsSingular] = tList("T-664");
-const [tabNuevos, tabVeteranos] = tList("T-083");
+const [newMembersTab, veteransTab] = tList("T-083");
 
 interface RankingExportRow {
   id: string;
@@ -526,8 +526,8 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
       key: "board",
       label: tList("T-083").join(" · "),
       options: [
-        { value: "NEW", label: tabNuevos },
-        { value: "VETERAN", label: tabVeteranos },
+        { value: "NEW", label: newMembersTab },
+        { value: "VETERAN", label: veteransTab },
       ],
     },
   ],
@@ -562,7 +562,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
   personalData: true,
   exportRow: (row) => ({
     puesto: row.rank,
-    tablero: row.board === "NEW" ? tabNuevos : tabVeteranos,
+    tablero: row.board === "NEW" ? newMembersTab : veteransTab,
     nombre: row.name,
     semestre_de_ingreso: row.firstTermCode,
     puntos: row.total,
@@ -809,8 +809,8 @@ export const aliasesResource: ResourceDefinition<AliasRow, AliasInput> = {
 
 // La capa social en la Operación (ADR-177): metas colectivas, recompensas por umbral y sus entregas.
 
-const [metasPlural, metasSingular] = tList("T-4986");
-const metaCampos = tList("T-4987");
+const [goalsPlural, goalsSingular] = tList("T-4986");
+const goalLabels = tList("T-4987");
 const goalMetricLabels = tLabels("T-4977", COLLECTIVE_GOAL_METRICS);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -827,19 +827,19 @@ export const goalInputSchema = z
 
 export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, GoalInput> = {
   key: "metas-colectivas",
-  names: { plural: metasPlural, singular: metasSingular },
+  names: { plural: goalsPlural, singular: goalsSingular },
   basePath: "/admin/gamificacion/metas",
   columns: [
-    { key: "title", label: metaCampos[0], render: (row) => row.title },
+    { key: "title", label: goalLabels[0], render: (row) => row.title },
     {
       key: "metric",
-      label: metaCampos[1],
+      label: goalLabels[1],
       render: (row) => goalMetricLabels[row.metric] ?? row.metric,
     },
-    { key: "target", label: metaCampos[2], render: (row) => row.target },
+    { key: "target", label: goalLabels[2], render: (row) => row.target },
     {
       key: "dates",
-      label: `${metaCampos[4]} – ${metaCampos[5]}`,
+      label: `${goalLabels[4]} – ${goalLabels[5]}`,
       render: (row) => `${row.startsOn} – ${row.endsOn}`,
     },
   ],
@@ -847,23 +847,23 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
   fields: async () => {
     const committees = await listCommitteesForSelection();
     return [
-      { name: "title", label: metaCampos[0], type: "text", required: true },
+      { name: "title", label: goalLabels[0], type: "text", required: true },
       {
         name: "metric",
-        label: metaCampos[1],
+        label: goalLabels[1],
         type: "select",
         required: true,
         options: optionsOf(COLLECTIVE_GOAL_METRICS, goalMetricLabels),
       },
-      { name: "target", label: metaCampos[2], type: "number", required: true },
+      { name: "target", label: goalLabels[2], type: "number", required: true },
       {
         name: "committeeId",
-        label: metaCampos[3],
+        label: goalLabels[3],
         type: "select",
         options: committees.map(byName),
       },
-      { name: "startsOn", label: metaCampos[4], type: "date", required: true },
-      { name: "endsOn", label: metaCampos[5], type: "date", required: true },
+      { name: "startsOn", label: goalLabels[4], type: "date", required: true },
+      { name: "endsOn", label: goalLabels[5], type: "date", required: true },
     ];
   },
   list: listGoals,
@@ -890,8 +890,8 @@ export const collectiveGoalsResource: ResourceDefinition<CollectiveGoalRow, Goal
   }),
 };
 
-const [recompensasPlural, recompensasSingular] = tList("T-4988");
-const recompensaCampos = tList("T-4989");
+const [rewardsPlural, rewardsSingular] = tList("T-4988");
+const rewardLabels = tList("T-4989");
 
 export const rewardInputSchema = z.object({
   termId: z.string().trim().min(1),
@@ -902,24 +902,24 @@ export const rewardInputSchema = z.object({
 
 export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, RewardInput> = {
   key: "recompensas",
-  names: { plural: recompensasPlural, singular: recompensasSingular },
+  names: { plural: rewardsPlural, singular: rewardsSingular },
   basePath: "/admin/gamificacion/recompensas",
   columns: [
-    { key: "title", label: recompensaCampos[2], render: (row) => row.title },
-    { key: "points", label: recompensaCampos[1], render: (row) => row.points },
+    { key: "title", label: rewardLabels[2], render: (row) => row.title },
+    { key: "points", label: rewardLabels[1], render: (row) => row.points },
   ],
   schema: rewardInputSchema,
   fields: async () => [
     {
       name: "termId",
-      label: recompensaCampos[0],
+      label: rewardLabels[0],
       type: "select",
       required: true,
       options: await termOptions(),
     },
-    { name: "points", label: recompensaCampos[1], type: "number", required: true },
-    { name: "title", label: recompensaCampos[2], type: "text", required: true },
-    { name: "description", label: recompensaCampos[3], type: "textarea" },
+    { name: "points", label: rewardLabels[1], type: "number", required: true },
+    { name: "title", label: rewardLabels[2], type: "text", required: true },
+    { name: "description", label: rewardLabels[3], type: "textarea" },
   ],
   list: listRewards,
   get: getReward,
@@ -937,14 +937,14 @@ export const thresholdRewardsResource: ResourceDefinition<ThresholdRewardRow, Re
 };
 
 const [
-  entregasPlural,
-  entregasSingular,
-  entregaPersona,
-  entregaRecompensa,
-  entregaReclamada,
-  entregaEntregada,
-  marcarEntregada,
-  entregaPendiente,
+  claimsPlural,
+  claimsSingular,
+  claimPersonLabel,
+  claimRewardLabel,
+  claimedLabel,
+  deliveredLabel,
+  markDeliveredLabel,
+  pendingLabel,
 ] = tList("T-4990");
 
 interface RewardClaimView extends RewardClaimRow {
@@ -959,39 +959,37 @@ async function claimViews(rows: RewardClaimRow[]): Promise<RewardClaimView[]> {
   }));
 }
 
-export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Record<string, never>> = {
+export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Empty> = {
   key: "entregas-de-recompensas",
-  names: { plural: entregasPlural, singular: entregasSingular },
+  names: { plural: claimsPlural, singular: claimsSingular },
   basePath: "/admin/gamificacion/entregas",
   columns: [
-    { key: "person", label: entregaPersona, render: (row) => row.personName },
-    { key: "reward", label: entregaRecompensa, render: (row) => row.rewardTitle },
+    { key: "person", label: claimPersonLabel, render: (row) => row.personName },
+    { key: "reward", label: claimRewardLabel, render: (row) => row.rewardTitle },
     {
       key: "claimedAt",
-      label: entregaReclamada,
+      label: claimedLabel,
       render: (row) => formatDateTime(row.claimedAt),
     },
     {
       key: "deliveredAt",
-      label: entregaEntregada,
+      label: deliveredLabel,
       render: (row) =>
         row.deliveredAt
           ? formatDateTime(row.deliveredAt)
-          : { text: entregaPendiente, badge: "naranja" },
+          : { text: pendingLabel, badge: "naranja" },
     },
   ],
   filters: [
     {
       key: "estado",
-      label: entregaEntregada,
+      label: deliveredLabel,
       options: [
-        { value: "pendiente", label: entregaPendiente },
-        { value: "entregada", label: entregaEntregada },
+        { value: "pendiente", label: pendingLabel },
+        { value: "entregada", label: deliveredLabel },
       ],
     },
   ],
-  schema: z.object({}),
-  fields: [],
   list: async (params) => {
     const state = params.filters.estado;
     const result = await listRewardClaims({
@@ -1000,13 +998,13 @@ export const rewardClaimsResource: ResourceDefinition<RewardClaimView, Record<st
     });
     return { total: result.total, rows: await claimViews(result.rows) };
   },
+  ...readOnly,
   get: async (id) => {
     const row = await getRewardClaim(id);
     return row ? ((await claimViews([row]))[0] ?? null) : null;
   },
-  toFormValues: () => ({}),
   rowActions: [
-    { key: "deliver", label: marcarEntregada, applies: (row) => row.deliveredAt === null },
+    { key: "deliver", label: markDeliveredLabel, applies: (row) => row.deliveredAt === null },
   ],
   batchActions: ["deliver"],
   runRowAction: async (actor, actionKey, id) => {
