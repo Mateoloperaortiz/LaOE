@@ -2,7 +2,7 @@ import { and, asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -95,9 +95,9 @@ async function withFormTitles(rows: Omit<CallListRow, "formTitle">[]): Promise<C
 export async function listCalls(params: CallListParams): Promise<Page<CallListRow>> {
   const where = and(
     containsText(params.q, internalCall.title),
-    hasValue(internalCall.termId, params.termId),
-    hasValue(internalCall.groupId, params.groupId),
-    hasValue(internalCall.status, params.status),
+    filterBy(internalCall.termId, params.termId),
+    filterBy(internalCall.groupId, params.groupId),
+    filterBy(internalCall.status, params.status),
   );
   const db = getDb();
   const { rows, total } = await readPage(

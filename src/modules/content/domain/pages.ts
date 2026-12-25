@@ -3,7 +3,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -34,8 +34,8 @@ interface PageListParams extends PageRequest {
 export async function listPages(params: PageListParams): Promise<Page<PageRow>> {
   const where = and(
     containsText(params.q, page.title, page.slug),
-    hasValue(page.status, params.status),
-    hasValue(page.audience, params.audience),
+    filterBy(page.status, params.status),
+    filterBy(page.audience, params.audience),
   );
   const db = getDb();
   return readPage(

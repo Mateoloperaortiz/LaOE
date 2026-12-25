@@ -3,7 +3,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
@@ -91,8 +91,8 @@ const listColumns = { ...getTableColumns(form), submissionCount };
 export async function listForms(params: FormListParams): Promise<Page<FormListRow>> {
   const where = and(
     containsText(params.q, form.title, form.slug),
-    hasValue(form.audience, params.audience),
-    hasValue(form.status, params.status),
+    filterBy(form.audience, params.audience),
+    filterBy(form.status, params.status),
   );
   const db = getDb();
   return readPage(

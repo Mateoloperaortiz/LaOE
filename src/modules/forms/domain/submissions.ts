@@ -1,6 +1,6 @@
 import { and, desc, eq, getTableColumns, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -433,7 +433,7 @@ export async function listSubmissions(
   params: SubmissionListParams,
 ): Promise<Page<SubmissionListRow>> {
   const where = and(
-    hasValue(formSubmission.formId, params.formId),
+    filterBy(formSubmission.formId, params.formId),
     containsText(params.q, formSubmission.email, formSubmission.firstName, formSubmission.lastName),
   );
   const db = getDb();

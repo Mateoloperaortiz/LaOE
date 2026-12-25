@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
@@ -106,9 +106,9 @@ function assignedTo({ assignee, actorId }: TaskListParams): SQL | undefined {
 export async function listTasks(params: TaskListParams): Promise<Page<TaskRow>> {
   const where = and(
     containsText(params.q, task.title),
-    hasValue(task.status, params.status),
-    hasValue(task.personId, params.personId),
-    hasValue(task.organizationId, params.organizationId),
+    filterBy(task.status, params.status),
+    filterBy(task.personId, params.personId),
+    filterBy(task.organizationId, params.organizationId),
     params.overdue ? and(eq(task.status, "OPEN"), lt(task.dueAt, new Date())) : undefined,
     assignedTo(params),
   );

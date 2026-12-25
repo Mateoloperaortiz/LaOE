@@ -4,7 +4,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
@@ -238,7 +238,7 @@ interface MediaListParams extends PageRequest {
 export async function listMedia(params: MediaListParams): Promise<Page<MediaRow>> {
   const where = and(
     containsText(params.q, mediaAsset.originalFilename),
-    hasValue(mediaAsset.status, params.status),
+    filterBy(mediaAsset.status, params.status),
   );
   const db = getDb();
   return readPage(

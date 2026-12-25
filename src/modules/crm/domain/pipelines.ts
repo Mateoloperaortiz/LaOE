@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { t, tList } from "@/shared/copy";
@@ -76,7 +76,7 @@ export async function listPipelineOptions(): Promise<
 export async function listPipelines(params: PipelineListParams): Promise<Page<PipelineListRow>> {
   const where = and(
     containsText(params.q, pipeline.name),
-    hasValue(pipeline.kind, params.kind),
+    filterBy(pipeline.kind, params.kind),
     params.archived === "yes" || params.archived === "no"
       ? eq(pipeline.isArchived, params.archived === "yes")
       : undefined,

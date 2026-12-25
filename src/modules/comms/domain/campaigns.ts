@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -61,7 +61,7 @@ export async function listCampaigns(
 ): Promise<Page<CampaignListRow>> {
   const where = and(
     containsText(params.q, campaign.name),
-    hasValue(campaign.status, params.status),
+    filterBy(campaign.status, params.status),
   );
   const db = getDb();
   const { rows, total } = await readPage(

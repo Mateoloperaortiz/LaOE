@@ -2,7 +2,7 @@ import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "dr
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { onDuplicate } from "@/db/errors";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import {
   type Page,
   type PageRequest,
@@ -121,7 +121,7 @@ export async function listOrganizations(
 ): Promise<Page<OrganizationListRow>> {
   const where = and(
     containsText(params.q, organization.name),
-    hasValue(organization.kind, params.kind),
+    filterBy(organization.kind, params.kind),
     params.tagId
       ? sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`
       : undefined,

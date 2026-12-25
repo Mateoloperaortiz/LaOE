@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { hasValue } from "@/db/filters";
+import { filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
@@ -63,7 +63,7 @@ export async function listPermissions(params: PermissionListParams): Promise<Pag
   }
   const where = and(
     matches && inArray(permission.personId, matches),
-    hasValue(permission.code, params.code),
+    filterBy(permission.code, params.code),
   );
   const db = getDb();
   const [{ rows, total }, committees] = await Promise.all([

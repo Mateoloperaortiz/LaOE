@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { announcementPushRequested } from "@/domain-events/content";
@@ -44,7 +44,7 @@ export async function listAnnouncements(
 ): Promise<Page<AnnouncementRow>> {
   const where = and(
     containsText(params.q, announcement.title),
-    hasValue(announcement.audience, params.audience),
+    filterBy(announcement.audience, params.audience),
     params.publication === "DRAFT" ? isNull(announcement.publishedAt) : undefined,
     params.publication === "PUBLISHED" ? isNotNull(announcement.publishedAt) : undefined,
   );

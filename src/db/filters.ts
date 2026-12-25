@@ -8,8 +8,8 @@ export function containsText(q: string | undefined, ...columns: AnyPgColumn[]): 
   return q ? or(...columns.map((column) => ilike(column, `%${q}%`))) : undefined;
 }
 
-/** La columna vale `value`; en una de enum, un valor que no es suyo tampoco filtra. */
-export function hasValue(column: AnyPgColumn, value: string | undefined): SQL | undefined {
+/** Filtra por `value`; sin valor, o con uno que no es del enum de la columna, no filtra. */
+export function filterBy(column: AnyPgColumn, value: string | undefined): SQL | undefined {
   if (!value || (column.enumValues && !column.enumValues.includes(value))) return undefined;
   return eq(column, value);
 }

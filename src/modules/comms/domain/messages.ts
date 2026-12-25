@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, inArray, isNotNull, notExists, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { containsText, hasValue } from "@/db/filters";
+import { containsText, filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
@@ -207,10 +207,10 @@ export async function listMessages(params: MessageListParams): Promise<Page<Mess
       containsText(params.q, message.subject),
       ids.length > 0 ? inArray(message.personId, ids) : undefined,
     ),
-    hasValue(message.channel, params.channel),
-    hasValue(message.kind, kind),
-    hasValue(message.status, params.status),
-    hasValue(message.campaignId, params.campaignId),
+    filterBy(message.channel, params.channel),
+    filterBy(message.kind, kind),
+    filterBy(message.status, params.status),
+    filterBy(message.campaignId, params.campaignId),
   );
   const db = getDb();
   const { rows, total } = await readPage(

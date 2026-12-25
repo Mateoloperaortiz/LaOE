@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
-import { hasValue } from "@/db/filters";
+import { filterBy } from "@/db/filters";
 import { type Page, type PageRequest, readPage, requireFound, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requestCreated, requestDecided, requestWithdrawn } from "@/domain-events/crm";
@@ -162,9 +162,9 @@ interface RequestListParams extends PageRequest {
 
 export async function listRequests(params: RequestListParams): Promise<Page<RequestView>> {
   const where = and(
-    hasValue(request.status, params.status),
-    hasValue(request.kind, params.kind),
-    hasValue(request.personId, params.personId),
+    filterBy(request.status, params.status),
+    filterBy(request.kind, params.kind),
+    filterBy(request.personId, params.personId),
   );
   const db = getDb();
   const { rows, total } = await readPage(
