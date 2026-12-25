@@ -1,10 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
-import { ApiError, errorMessage, origin, request } from "../api";
+import type { Delivery, DeliveryItem } from "@/shared/lib/mobile-delivery";
+import { errorMessage, isRefusal, origin, request } from "../api";
 import { everyWhileActive } from "../appState";
 import { t } from "../copy";
-import { privateStorage } from "../logistics/privateStorage";
+import { privateStorage } from "../privateStorage";
 import { buildMovement, type Draft, emptyDraft, readDraft, review } from "./delivery";
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;
@@ -41,7 +41,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
     let alive = true;
     mounted.current = true;
     (async () => {
-      const storage = await privateStorage(scope);
+      const storage = await privateStorage(scope, "inventory");
       const value = await storage.read();
       if (!alive) return;
       const saved = readDraft(value);
@@ -115,7 +115,7 @@ export function useDelivery(delivery: Delivery, strict: boolean, refresh: () => 
       }
     } catch (e) {
       if (!mounted.current) return;
-      if (e instanceof ApiError && e.status < 500) {
+      if (isRefusal(e)) {
         const correction = { ...currentDraft, pending: null, requestId: randomUUID() };
         replace(correction);
         await storage.write(correction).catch(() => {});

@@ -1,5 +1,5 @@
+import { privateStorage } from "../privateStorage";
 import { type Entry, looksLikeCarnet, type QueueStore } from "./hostQueue";
-import { privateStorage } from "./privateStorage";
 
 export async function hostStorage(scope: string): Promise<{ id: string; store: QueueStore }> {
   const encrypted = await privateStorage(scope, "field");

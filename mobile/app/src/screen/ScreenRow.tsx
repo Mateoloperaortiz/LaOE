@@ -98,7 +98,7 @@ export function ScreenRow({
           interactive && <Icon name="ChevronRight" color={tones.icon} />
         )}
       </View>
-      <RowExtras row={row} focused={focused} open={actions.activate} />
+      <RowExtras row={row} focused={focused} open={actions.open} />
     </>
   );
   if (!interactive) return <View style={style}>{content}</View>;
@@ -122,7 +122,7 @@ function RowExtras({
 }: {
   row: Row;
   focused: boolean;
-  open: ScreenActions["activate"];
+  open: ScreenActions["open"];
 }) {
   return (
     <>

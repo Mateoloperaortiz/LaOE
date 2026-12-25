@@ -1,4 +1,4 @@
-import type { ConsolePanelData } from "../../../../src/shared/lib/mobile-logistics";
+import type { ConsolePanelData } from "@/shared/lib/mobile-logistics";
 
 function escapeHtml(value: string) {
   return value.replace(

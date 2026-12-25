@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { emblemPaths } from "../../../src/shared/brand/emblem-paths";
+import { emblemPaths } from "@/shared/brand/emblem-paths";
 import type { Row } from "./api";
 import { twoDigits } from "./dates";
 import { brand, Label, useColors } from "./theme";

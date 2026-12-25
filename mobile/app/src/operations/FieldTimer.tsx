@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
-import type { FieldTimer as Timer } from "../../../../src/shared/lib/mobile-delivery";
+import type { FieldTimer as Timer } from "@/shared/lib/mobile-delivery";
 import { twoDigits } from "../dates";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label } from "../theme";

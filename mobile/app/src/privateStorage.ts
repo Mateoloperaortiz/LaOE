@@ -8,7 +8,7 @@ import {
   digestStringAsync,
 } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { changeQueue } from "./hostQueue";
+import { withLock } from "./withLock";
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 function toBytes(value: string) {
@@ -23,10 +23,7 @@ function fromBytes(bytes: Uint8Array) {
     Array.from(bytes, (b) => `%${b.toString(16).padStart(2, "0")}`).join(""),
   );
 }
-export async function privateStorage(
-  scope: string,
-  namespace: "inventory" | "field" = "inventory",
-) {
+export async function privateStorage(scope: string, namespace: "inventory" | "field") {
   const hash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, scope);
   const id = namespace === "field" ? `oe.field.queue.${hash}` : `oe.inventory.draft.${hash}`;
   const keyId = `oe.${namespace}.key.${hash}`;
@@ -42,7 +39,7 @@ export async function privateStorage(
   return {
     id,
     read: () =>
-      changeQueue(lock, async (): Promise<unknown> => {
+      withLock(lock, async (): Promise<unknown> => {
         const raw = await AsyncStorage.getItem(id);
         if (raw === null) return null;
         const data = await aesDecryptAsync(
@@ -52,7 +49,7 @@ export async function privateStorage(
         return JSON.parse(fromBytes(data));
       }),
     write: (value: unknown) =>
-      changeQueue(lock, async () => {
+      withLock(lock, async () => {
         if (value === null) {
           await AsyncStorage.removeItem(id);
           await SecureStore.deleteItemAsync(keyId, options);

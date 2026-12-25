@@ -1,18 +1,9 @@
-import { lazy, Suspense } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  Switch,
-  TextInput,
-  type TextInputProps,
-  View,
-} from "react-native";
+import { Pressable, Switch, TextInput, type TextInputProps, View } from "react-native";
 import type { ScreenField } from "./api";
-import { DateTimeField } from "./logistics/controls";
+import { DateTimeField } from "./controls";
+import { DateField } from "./DateField";
 import { isTabletDevice } from "./tabletDevice";
 import { Label, useColors, useInputStyle } from "./theme";
-
-const DateField = lazy(() => import("./DateField"));
 
 function parseList(value: string): unknown[] {
   try {
@@ -40,22 +31,19 @@ type FieldProps = {
 };
 
 export function NativeField(props: FieldProps) {
-  const c = useColors();
   const { field, value, disabled, onChange } = props;
   const { type, label } = field;
   if (type === "datetime")
     return <DateTimeField time label={label} value={value} change={onChange} />;
   if (type === "date")
     return (
-      <Suspense fallback={<ActivityIndicator color={c.action} />}>
-        <DateField
-          label={label}
-          value={value}
-          required={field.required}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      </Suspense>
+      <DateField
+        label={label}
+        value={value}
+        required={field.required}
+        disabled={disabled}
+        onChange={onChange}
+      />
     );
   if (type === "checkbox")
     return (

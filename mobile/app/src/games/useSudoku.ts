@@ -1,5 +1,8 @@
-import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { looksSolved, SUDOKU_RULES_VERSION } from "@domain/participation/sudoku-engine";
+import { randomUUID } from "expo-crypto";
+import { useState } from "react";
+import { Alert } from "react-native";
+import { SUDOKU_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { looksSolved, SUDOKU_RULES_VERSION } from "@/modules/participation/sudoku-engine";
 import {
   applySudokuAction,
   isSudokuCellLocked,
@@ -7,7 +10,7 @@ import {
   restoreSudokuPlay,
   type SudokuAction,
   sudokuKeptAfter,
-} from "@domain/participation/sudoku-play";
+} from "@/modules/participation/sudoku-play";
 import type {
   SudokuDifficulty,
   SudokuPlay,
@@ -15,13 +18,10 @@ import type {
   SudokuRunView,
   SudokuStartedView,
   SudokuStartResult,
-} from "@domain/participation/sudoku-types";
-import { randomUUID } from "expo-crypto";
-import { useState } from "react";
-import { Alert } from "react-native";
+} from "@/modules/participation/sudoku-types";
 import { t, tList } from "../copy";
-import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
+import { useGame } from "./useGame";
 
 export type SudokuBoard = {
   run: SudokuStartedView;
@@ -37,8 +37,8 @@ function restoreBoard(run: SudokuStartedView, saved: unknown): SudokuBoard {
   return { run, play, history: [], selected: Math.max(play.values.indexOf("0"), 0), pencil: false };
 }
 
-export function useSudoku(onSessionExpired: () => void) {
-  const controller = useGame("sudoku", onSessionExpired);
+export function useSudoku() {
+  const controller = useGame("sudoku");
   const { locked } = controller;
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>("EASY");
   const [assisted, setAssisted] = useState(false);

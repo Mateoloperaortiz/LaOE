@@ -1,15 +1,15 @@
-import { WORDLE_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { typedWordleWord } from "@domain/participation/wordle-rules";
-import type { WordleResult } from "@domain/participation/wordle-types";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
+import { WORDLE_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { typedWordleWord } from "@/modules/participation/wordle-rules";
+import type { WordleResult } from "@/modules/participation/wordle-types";
 import { t } from "../copy";
-import { useGame } from "./game";
+import { useGame } from "./useGame";
 
 export type WordleGame = ReturnType<typeof useWordle>;
 
-export function useWordle(onSessionExpired: () => void) {
-  const controller = useGame("wordle", onSessionExpired);
+export function useWordle() {
+  const controller = useGame("wordle");
   const today = controller.day;
   const game = today?.game;
   const attempts = game?.attempts ?? [];

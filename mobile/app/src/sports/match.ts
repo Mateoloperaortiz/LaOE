@@ -1,4 +1,4 @@
-import type { SportMatch } from "../../../../src/shared/sport-match";
+import type { SportMatch } from "@/shared/sport-match";
 import { t, tList } from "../copy";
 
 export const sides = ["home", "away"] as const;

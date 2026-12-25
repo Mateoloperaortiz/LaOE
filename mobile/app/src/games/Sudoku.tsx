@@ -1,17 +1,18 @@
-import { SUDOKU_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { Switch, View } from "react-native";
+import { SUDOKU_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   looksSolved,
   SUDOKU_DIFFICULTIES,
   SUDOKU_RULES_VERSION,
   sudokuReward,
-} from "@domain/participation/sudoku-engine";
-import { countSudokuEmptyCells } from "@domain/participation/sudoku-play";
-import type { TodaySudoku } from "@domain/participation/sudoku-types";
-import { Switch, View } from "react-native";
+} from "@/modules/participation/sudoku-engine";
+import { countSudokuEmptyCells } from "@/modules/participation/sudoku-play";
+import type { TodaySudoku } from "@/modules/participation/sudoku-types";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Label } from "../theme";
-import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
+import { prizeLabel } from "./prizeLabel";
+import { Button, GameWorkspace, Stage, styles } from "./Stage";
 import { SudokuGrid } from "./SudokuGrid";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
 
@@ -107,7 +108,9 @@ function Options({ game }: { game: SudokuGame }) {
   return (
     <>
       {done && (
-        <Label>{done.points ? t("T-2708", { premio: reward(done.points) }) : t("T-2709")}</Label>
+        <Label>
+          {done.points ? t("T-2708", { premio: prizeLabel(done.points) }) : t("T-2709")}
+        </Label>
       )}
       <Label kind="section">{t("T-2680")}</Label>
       <View style={styles.row}>
@@ -138,7 +141,7 @@ function Start({ game, credited }: { game: SudokuGame; credited: boolean }) {
       <Label>
         {credited
           ? t("T-2710")
-          : t("T-2686", { premio: reward(sudokuReward(difficulty, assisted)) })}
+          : t("T-2686", { premio: prizeLabel(sudokuReward(difficulty, assisted)) })}
       </Label>
       <Button label={t("T-2687")} disabled={game.locked} onPress={game.begin} />
     </>
@@ -184,8 +187,8 @@ function Today({ game, day }: { game: SudokuGame; day: TodaySudoku }) {
   );
 }
 
-export function Sudoku({ onSessionExpired }: GameProps) {
-  const game = useSudoku(onSessionExpired);
+export function Sudoku() {
+  const game = useSudoku();
   const { controller } = game;
   return (
     <Stage title={t("T-2677")} description={t("T-2678")} controller={controller}>

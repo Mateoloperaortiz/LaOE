@@ -1,8 +1,9 @@
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { runCommand, uploadEvidence } from "./api";
+import { runCommand } from "./api";
 import { t, tList } from "./copy";
+import { uploadEvidence } from "./files";
 import { isTabletDevice } from "./tabletDevice";
 import { Button, ErrorText, Label } from "./theme";
 

@@ -1,8 +1,8 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import type { ConsoleLive, ConsolePanelData } from "../../../../src/shared/lib/mobile-logistics";
-import { ApiError, request } from "../api";
+import type { ConsoleLive, ConsolePanelData } from "@/shared/lib/mobile-logistics";
+import { ApiError, lostAccess, request } from "../api";
 
 export type LiveConsole = ReturnType<typeof useLiveConsole>;
 
@@ -62,7 +62,7 @@ export function useLiveConsole(
       } catch (error) {
         if (!run.signal.aborted && error instanceof ApiError) {
           setValid(false);
-          if ([401, 403, 404, 428].includes(error.status)) {
+          if (lostAccess(error)) {
             run.abort();
             notify.current.denied();
           }

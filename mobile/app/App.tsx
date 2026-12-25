@@ -22,7 +22,7 @@ import { useLoanReminderSession } from "./src/logistics/loanReminders";
 import { MemberApp } from "./src/MemberApp";
 import { useNativePush } from "./src/Push";
 import { verifiedDestination } from "./src/routes";
-import { useSportsSession } from "./src/sports/feed";
+import { useSportsSession } from "./src/sports/useSportsSession";
 import { isTabletDevice } from "./src/tabletDevice";
 import { Background, ThemeOverride, useColors } from "./src/theme";
 
@@ -51,12 +51,12 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
     try {
       if (await hasSession()) await refresh();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) clearMember();
-      else setError(errorMessage(e));
+      // Con un 401, `api.ts` ya cerró la sesión y aparece el ingreso.
+      if (!(e instanceof ApiError && e.status === 401)) setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
-  }, [refresh, clearMember]);
+  }, [refresh]);
   useEffect(() => {
     void restore();
     return onSessionExpired(clearMember);
@@ -103,7 +103,7 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
       key={`${member.email}-${member.hasConsent}`}
       member={member}
       refreshMember={refresh}
-      onSessionExpired={clearMember}
+      onSignedOut={clearMember}
       toggleTheme={toggleTheme}
       pendingPath={pending}
       onPendingOpened={clearPending}

@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Modal, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { ConsolePanelData } from "../../../../src/shared/lib/mobile-logistics";
+import type { ConsolePanelData } from "@/shared/lib/mobile-logistics";
 import { errorMessage } from "../api";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";

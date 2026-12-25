@@ -1,5 +1,5 @@
 import { Pressable, View } from "react-native";
-import type { SportMatch } from "../../../../src/shared/sport-match";
+import type { SportMatch } from "@/shared/sport-match";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Card, Label, useColors } from "../theme";

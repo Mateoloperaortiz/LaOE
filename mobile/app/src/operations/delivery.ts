@@ -1,12 +1,11 @@
-import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
+import type { Delivery } from "@/shared/lib/mobile-delivery";
+import {
+  type ReturnDraft,
+  type ReturnLine,
+  returnedAmounts,
+  returnLines,
+} from "../../../../src/shared/lib/return-lines.ts";
 
-type Line = {
-  lineId: string;
-  quantity: number;
-  damagedQuantity: number;
-  unitIds: string[];
-  damagedUnitIds: string[];
-};
 export type Movement =
   | {
       kind: "checkout";
@@ -15,13 +14,10 @@ export type Movement =
       collectorId: string;
       barcodes: string[];
     }
-  | { kind: "return"; reservationId: string; requestId: string; note: string; lines: Line[] };
-export type Draft = {
+  | { kind: "return"; reservationId: string; requestId: string; note: string; lines: ReturnLine[] };
+export type Draft = ReturnDraft & {
   requestId: string;
   scans: string[];
-  damaged: string[];
-  quantities: Record<string, number>;
-  damagedQuantities: Record<string, number>;
   note: string;
   pending: Movement | null;
 };
@@ -56,14 +52,6 @@ export function readDraft(value: unknown): Draft | null {
     isPendingOf(draft.requestId, draft.pending);
   return valid ? (draft as Draft) : null;
 }
-/** Con un material por cantidad, una etiqueta sirve para devolver solo una parte. */
-function returnedAmounts(item: DeliveryItem, draft: Draft) {
-  if (item.unitId) return { amount: 1, damaged: Number(draft.damaged.includes(item.code)) };
-  return {
-    amount: draft.quantities[item.lineId] ?? item.quantity,
-    damaged: draft.damagedQuantities[item.lineId] ?? 0,
-  };
-}
 export function review(draft: Draft, delivery: Delivery) {
   const codes = new Set(draft.scans);
   const items = delivery.items.filter((item) => item.quantity > 0);
@@ -96,36 +84,14 @@ export function buildMovement(draft: Draft, delivery: Delivery): Movement {
       collectorId: delivery.collectorId,
       barcodes: [...new Set(draft.scans)],
     };
-  const lines = new Map<string, Line>();
   const byCode = new Map(
     delivery.items.filter((item) => item.quantity > 0).map((item) => [item.code, item]),
   );
-  for (const code of new Set(draft.scans)) {
-    const item = byCode.get(code);
-    if (!item) continue;
-    let line = lines.get(item.lineId);
-    if (!line) {
-      line = {
-        lineId: item.lineId,
-        quantity: 0,
-        damagedQuantity: 0,
-        unitIds: [],
-        damagedUnitIds: [],
-      };
-      lines.set(item.lineId, line);
-    }
-    const { amount, damaged } = returnedAmounts(item, draft);
-    if (item.unitId) {
-      line.unitIds.push(item.unitId);
-      line.quantity++;
-      if (damaged) {
-        line.damagedUnitIds.push(item.unitId);
-        line.damagedQuantity++;
-      }
-    } else {
-      line.quantity = amount;
-      line.damagedQuantity = damaged;
-    }
-  }
-  return { ...common, kind: "return", note: draft.note.trim(), lines: [...lines.values()] };
+  const scanned = [...new Set(draft.scans)].flatMap((code) => byCode.get(code) ?? []);
+  return {
+    ...common,
+    kind: "return",
+    note: draft.note.trim(),
+    lines: returnLines(scanned, draft),
+  };
 }

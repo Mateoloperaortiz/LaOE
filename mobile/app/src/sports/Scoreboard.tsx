@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import type { SportMatch } from "../../../../src/shared/sport-match";
+import type { SportMatch } from "@/shared/sport-match";
 import { t, tItem, tList } from "../copy";
 import { brand, Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
+import type { Delivery, DeliveryItem } from "@/shared/lib/mobile-delivery";
 import type { Row } from "../api";
 import { t } from "../copy";
 import { QRReader } from "../Scanner";

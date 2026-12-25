@@ -1,33 +1,9 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
-import { errorMessage, runCommand } from "../api";
-import { t } from "../copy";
-import { civilDate, twoDigits } from "../dates";
-import { Button, Label, useColors } from "../theme";
-
-type Values = Record<string, string>;
-export function useSubmit() {
-  const lock = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  async function send(id: string, values: Values, success: (href: string) => void) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setMessage("");
-    try {
-      const { href } = await runCommand(id, values);
-      success(href);
-    } catch (error) {
-      setMessage(errorMessage(error));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  return { send, busy, message, setMessage };
-}
+import { t } from "./copy";
+import { civilDate, twoDigits } from "./dates";
+import { Button, Label, useColors } from "./theme";
 
 export function Choice<T extends string>({
   label,

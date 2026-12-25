@@ -4,7 +4,7 @@ import { AppState, Platform } from "react-native";
 import { ApiError, origin, request } from "../api";
 import { onForeground } from "../appState";
 import { t } from "../copy";
-import { changeQueue } from "./hostQueue";
+import { withLock } from "../withLock";
 import { type ReturnLoan, reminderTime, returnSchedule } from "./returnSchedule";
 
 const storageKey = "oe.return-reminders.v1";
@@ -19,7 +19,7 @@ let refreshSelection: (() => void) | undefined;
 export function refreshLoanReminders() {
   if (selection?.length) refreshSelection?.();
 }
-const atomic = <T>(run: () => Promise<T>) => changeQueue(storageKey, run);
+const atomic = <T>(run: () => Promise<T>) => withLock(storageKey, run);
 function notify(ids: string[]) {
   selection = ids;
   for (const fn of listeners) fn();

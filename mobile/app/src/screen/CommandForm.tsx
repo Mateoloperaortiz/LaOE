@@ -1,10 +1,11 @@
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { type Command, errorMessage, uploadPhoto } from "../api";
+import { type Command, errorMessage } from "../api";
 import { CommandSheet } from "../CommandSheet";
 import { t } from "../copy";
 import { EvidenceField } from "../EvidenceField";
+import { uploadPhoto } from "../files";
 import { PhotoField } from "../Media";
 import { hasAnswer, NativeField } from "../NativeField";
 import { Button, ErrorText, Label } from "../theme";

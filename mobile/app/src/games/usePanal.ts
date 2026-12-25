@@ -1,15 +1,16 @@
-import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { normalizeGameWord } from "@domain/participation/game-word";
+import { useEffect, useState } from "react";
+import { PANAL_DENIAL_COPY } from "@/modules/participation/denial-copy";
+import { normalizeGameWord } from "@/modules/participation/game-word";
 import {
   isPanalPangram,
   PANAL_MAX_WORD_LENGTH,
   panalWordError,
   panalWordScore,
-} from "@domain/participation/panal-engine";
-import type { PanalResult } from "@domain/participation/panal-types";
-import { useEffect, useState } from "react";
+} from "@/modules/participation/panal-engine";
+import type { PanalResult } from "@/modules/participation/panal-types";
 import { t } from "../copy";
-import { reward, useGame } from "./game";
+import { prizeLabel } from "./prizeLabel";
+import { useGame } from "./useGame";
 
 export type PanalGame = ReturnType<typeof usePanal>;
 
@@ -18,8 +19,8 @@ function wordMessage(word: string, added: boolean) {
   return t(isPanalPangram(word) ? "T-2744" : "T-2743", { palabra: word, n: panalWordScore(word) });
 }
 
-export function usePanal(onSessionExpired: () => void) {
-  const controller = useGame("panal", onSessionExpired);
+export function usePanal() {
+  const controller = useGame("panal");
   const today = controller.day;
   const game = today?.game;
   const puzzle = today?.puzzle;
@@ -40,7 +41,7 @@ export function usePanal(onSessionExpired: () => void) {
     }
     setDraft("");
     const gained = result.game.points - (game?.points ?? 0);
-    const gain = gained > 0 ? t("T-3009", { premio: reward(gained) }) : "";
+    const gain = gained > 0 ? t("T-3009", { premio: prizeLabel(gained) }) : "";
     const confirmation = word ? wordMessage(word, result.added) : "";
     controller.setMessage([confirmation, gain].filter(Boolean).join(" "));
   }

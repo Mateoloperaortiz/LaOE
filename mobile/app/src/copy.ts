@@ -1,4 +1,4 @@
-import { type CopyValues, fillCopy, splitCopyList } from "../../../src/shared/copy/format";
+import { type CopyValues, fillCopy, splitCopyList } from "@/shared/copy/format";
 import texts from "./copy.generated.json";
 
 export function t(code: string, values: CopyValues = {}): string {

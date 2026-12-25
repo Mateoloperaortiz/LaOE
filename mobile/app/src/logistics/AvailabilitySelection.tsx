@@ -1,3 +1,4 @@
+import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
 import { t } from "../copy";
 import { Button, Label } from "../theme";
 import {
@@ -7,7 +8,6 @@ import {
   DayChoice,
   Step,
 } from "./availabilityControls";
-import type { AvailabilityPanelData } from "./types";
 
 type Comparison = NonNullable<AvailabilityPanelData["comparison"]>;
 const names = (members: Comparison["members"]) => members.map((m) => m.name).join(" · ");

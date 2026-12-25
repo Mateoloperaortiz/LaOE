@@ -1,11 +1,11 @@
 import { View } from "react-native";
+import type { InventoryPanelData } from "@/shared/lib/mobile-logistics";
+import { Choice, DateTimeField, Field } from "../controls";
 import { t, tItem, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label } from "../theme";
-import { Choice, DateTimeField, Field } from "./controls";
 import { InventoryCatalogue } from "./InventoryCatalogue";
 import { TabletWorkArea } from "./TabletWorkArea";
-import type { InventoryPanelData } from "./types";
 import { type InventoryRequest, purposes, useInventoryRequest } from "./useInventoryRequest";
 
 type Source = InventoryPanelData["sources"][number];

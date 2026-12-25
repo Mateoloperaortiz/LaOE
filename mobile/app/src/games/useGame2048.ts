@@ -1,11 +1,13 @@
-import { game2048Finished } from "@domain/participation/components/game2048-resume";
-import { GAME2048_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { randomUUID } from "expo-crypto";
+import { useState } from "react";
+import { game2048Finished } from "@/modules/participation/components/game2048-resume";
+import { GAME2048_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   applyGame2048Move,
   GAME2048_RULES_VERSION,
   newGame2048,
   replayGame2048,
-} from "@domain/participation/game2048-engine";
+} from "@/modules/participation/game2048-engine";
 import type {
   Game2048Move,
   Game2048Result,
@@ -13,12 +15,10 @@ import type {
   Game2048StartedView,
   Game2048StartResult,
   Game2048State,
-} from "@domain/participation/game2048-types";
-import { randomUUID } from "expo-crypto";
-import { useState } from "react";
+} from "@/modules/participation/game2048-types";
 import { t } from "../copy";
-import { useGame } from "./game";
 import { clearGame, saveGame, useSavedRun } from "./savedGame";
+import { useGame } from "./useGame";
 
 export type LiveTiles = {
   run: Game2048StartedView;
@@ -26,7 +26,7 @@ export type LiveTiles = {
   moves: string;
   resuming: boolean;
 };
-export type TilesGame = ReturnType<typeof useTiles>;
+export type Game2048Play = ReturnType<typeof useGame2048>;
 
 function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   const moves = typeof saved === "string" ? saved : "";
@@ -39,8 +39,8 @@ function restoreTiles(run: Game2048StartedView, saved: unknown): LiveTiles {
   };
 }
 
-export function useTiles(onSessionExpired: () => void) {
-  const controller = useGame("2048", onSessionExpired);
+export function useGame2048() {
+  const controller = useGame("2048");
   const { locked } = controller;
   const [finished, setFinished] = useState<Game2048RunView | null>(null);
   const run = controller.day?.open;

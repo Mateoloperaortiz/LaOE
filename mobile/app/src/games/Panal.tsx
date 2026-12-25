@@ -1,16 +1,21 @@
-import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import Svg, { Polygon } from "react-native-svg";
+import { PANAL_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import {
   panalCheckpoints,
   panalRank,
   reachedPanalCheckpoints,
-} from "@domain/participation/panal-engine";
-import type { PanalGameView, PanalPuzzleView, TodayPanal } from "@domain/participation/panal-types";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Polygon } from "react-native-svg";
+} from "@/modules/participation/panal-engine";
+import type {
+  PanalGameView,
+  PanalPuzzleView,
+  TodayPanal,
+} from "@/modules/participation/panal-types";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { brand, Label, useColors } from "../theme";
-import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
+import { prizeLabel } from "./prizeLabel";
+import { Button, GameWorkspace, Input, Stage, styles } from "./Stage";
 import { type PanalGame, usePanal } from "./usePanal";
 
 const positions = [
@@ -165,7 +170,7 @@ function Checkpoints({
       <Label kind="section">{t("T-3000")}</Label>
       {panalCheckpoints(geniusScore).map((item) => (
         <Label key={item.id}>
-          {item.words ? t("T-3002", { n: item.words }) : t("T-3003")} · {reward(item.points)}{" "}
+          {item.words ? t("T-3002", { n: item.words }) : t("T-3003")} · {prizeLabel(item.points)}{" "}
           {awarded.includes(item.id) ? "✓" : ""}
         </Label>
       ))}
@@ -202,8 +207,8 @@ function Controls({
   );
 }
 
-export function Panal({ onSessionExpired }: GameProps) {
-  const game = usePanal(onSessionExpired);
+export function Panal() {
+  const game = usePanal();
   const today = game.controller.day;
   const puzzle = today?.puzzle;
   return (

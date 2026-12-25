@@ -1,18 +1,18 @@
-import { COLOR_WATCH_MS } from "@domain/participation/color-engine";
+import { useIsFocused } from "@react-navigation/native";
+import { randomUUID } from "expo-crypto";
+import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { COLOR_WATCH_MS } from "@/modules/participation/color-engine";
 import type {
   ColorResult,
   ColorRoundResult,
   ColorRunView,
   HslColor,
-} from "@domain/participation/color-types";
-import { COLOR_DENIAL_COPY } from "@domain/participation/denial-copy";
-import { useIsFocused } from "@react-navigation/native";
-import { randomUUID } from "expo-crypto";
-import { useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+} from "@/modules/participation/color-types";
+import { COLOR_DENIAL_COPY } from "@/modules/participation/denial-copy";
 import { onForeground } from "../appState";
 import { t } from "../copy";
-import { useGame } from "./game";
+import { useGame } from "./useGame";
 import { watchClock } from "./watchClock";
 
 const initialMix: HslColor = { h: 180, s: 50, l: 50 };
@@ -73,8 +73,8 @@ function useWatch(key: string | null) {
   return { seconds, watched: watched === key };
 }
 
-export function useColorGame(onSessionExpired: () => void) {
-  const controller = useGame("color", onSessionExpired);
+export function useColorGame() {
+  const controller = useGame("color");
   const [revealed, setRevealed] = useState<{ key: string; color: HslColor } | null>(null);
   const [done, setDone] = useState<ColorRunView | null>(null);
   const [mix, setMix] = useState<{ round: string | null; color: HslColor }>({

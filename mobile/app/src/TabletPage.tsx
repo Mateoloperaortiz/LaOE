@@ -33,7 +33,7 @@ export function TabletPageHeading({ screen, layout, actions, path, selected }: P
               key={link.id}
               title={link.title}
               selected={link.href === path}
-              onPress={() => actions.activate(link.href)}
+              onPress={() => actions.open(link.href)}
             />
           ))}
         </View>
@@ -42,7 +42,7 @@ export function TabletPageHeading({ screen, layout, actions, path, selected }: P
         <ToolSection key={section.id} section={section} path={path} actions={actions} />
       ))}
       {sidebar && anchors.length > 1 && (
-        <SectionIndex sections={anchors} selected={selected} activate={actions.activate} />
+        <SectionIndex sections={anchors} selected={selected} open={actions.open} />
       )}
     </View>
   );
@@ -93,7 +93,7 @@ function ToolSection({
     <View style={{ gap: 8 }}>
       {title && <Label kind="card">{title}</Label>}
       {description && <Label kind="secondary">{description}</Label>}
-      {link && <Chip title={link.title} onPress={() => actions.activate(link.href)} />}
+      {link && <Chip title={link.title} onPress={() => actions.open(link.href)} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {rows.map((row) => (
           <Chip
@@ -113,11 +113,11 @@ function ToolSection({
 function SectionIndex({
   sections,
   selected,
-  activate,
+  open,
 }: {
   sections: Section[];
   selected: string | undefined;
-  activate: ScreenActions["activate"];
+  open: ScreenActions["open"];
 }) {
   const c = useColors();
   return (
@@ -127,7 +127,7 @@ function SectionIndex({
           key={section.id}
           accessibilityRole="button"
           accessibilityState={{ selected: selected === section.id }}
-          onPress={() => activate(`#${section.id}`)}
+          onPress={() => open(`#${section.id}`)}
           style={({ pressed }) => ({
             minHeight: 44,
             justifyContent: "center",
