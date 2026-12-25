@@ -21,7 +21,7 @@ const [plural, singular] = tList("T-423");
 const [titleField, assigneeField, dueField, statusField, personField, kindField] = tList("T-459");
 const [openLabel, doneLabel] = tList("T-460");
 const [general, deletionRequest, memberRequest, committeeRemoval, leaveExpired] = tList("T-461");
-const taskKindLabels: Record<(typeof TASK_KINDS)[number], string> = {
+export const taskKindLabels: Record<(typeof TASK_KINDS)[number], string> = {
   GENERAL: general,
   DELETION_REQUEST: deletionRequest,
   REQUEST: memberRequest,
