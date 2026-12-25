@@ -1,4 +1,4 @@
-import { sortTodo, type TodoItem } from "@/app/_lib/today-items";
+import { sortTodo, type TodoItem } from "@/app/_lib/todo-items";
 import { hasWeeklyAvailability } from "@/modules/availability";
 import { listMyEntries, listOpenCalls, listRequestsByPerson } from "@/modules/crm";
 import { listMyLiveReservations } from "@/modules/inventory";

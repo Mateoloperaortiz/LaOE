@@ -8,7 +8,7 @@ import { STOP_STATES } from "@/app/_lib/permanence-stops";
 import { BOARDS, HREFS } from "@/app/_lib/point-routes";
 import { SEMESTER_CARDS } from "@/app/_lib/semester-cards";
 import { SETTINGS_SECTIONS } from "@/app/_lib/settings-sections";
-import { TODO_KINDS } from "@/app/_lib/today-items";
+import { TODO_KINDS } from "@/app/_lib/todo-items";
 import { DESK_DATE_KINDS, DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
