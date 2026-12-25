@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs, foldLine, icsDate, icsText } from "@/modules/events/domain/ics-pure";
-import { utcToZonedInput, zonedInputToUtc } from "@/shared/lib/dates";
+import { utcToZonedInput, zonedInputToUtc } from "@/shared/lib/dates-pure";
 
 // DT-129 (#164): RFC 5545 sección 3.3.11 no admite caracteres de control en un valor de texto, y un
 // cliente tolerante parte las líneas también por un retorno de carro o un salto sueltos.

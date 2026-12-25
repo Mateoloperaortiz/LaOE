@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { tList } from "@/shared/copy";
+import { tLabels } from "@/shared/copy";
 
 // El único decodificador de las imágenes que llegan de afuera (ADR-113, ADR-119): el dominio no
 // abre con sharp una imagen ajena por su cuenta. Lee la cabecera antes de tocar un píxel, admite
@@ -26,8 +26,8 @@ const SAMPLE_BYTES: Record<string, number> = { uchar: 1, ushort: 2 };
 const WEBP_QUALITY = 82;
 
 /** Por qué no se procesa una imagen. El orden es el de la lista T-3207. */
-const MOTIVES = { unreadable: 0, format: 1, pixels: 2, encode: 3, memory: 4 } as const;
-type ImageRejection = keyof typeof MOTIVES;
+export const IMAGE_REJECTIONS = ["unreadable", "format", "pixels", "encode", "memory"] as const;
+type ImageRejection = (typeof IMAGE_REJECTIONS)[number];
 
 /**
  * La imagen no pasa y reintentar no cambia nada: quien llama la deja fallida con `message`, que es
@@ -38,7 +38,7 @@ export class ImageRejectedError extends Error {
   readonly detail: string;
 
   constructor(reason: ImageRejection, detail: string, options?: ErrorOptions) {
-    super(tList("T-3207")[MOTIVES[reason]], options);
+    super(tLabels("T-3207", IMAGE_REJECTIONS)[reason], options);
     this.name = "ImageRejectedError";
     this.reason = reason;
     this.detail = detail;

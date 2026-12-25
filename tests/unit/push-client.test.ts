@@ -250,7 +250,7 @@ describe("cerrar sesión en este navegador", () => {
   it("un navegador que no responde no frena la salida más que el plazo", async () => {
     vi.useFakeTimers();
     browser(NEVER);
-    const silent = readPushEndpoint(2000);
+    const silent = readPushEndpoint();
     await vi.advanceTimersByTimeAsync(2000);
     expect(await silent).toBeNull();
   });

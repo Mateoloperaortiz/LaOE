@@ -168,4 +168,5 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/permanence/components/criterion-text.ts": [1, 1, 0, 0],
   "src/modules/permanence/domain/team-areas.ts": [1, 0, 0, 0],
   "src/modules/predictions/domain/predictions.ts": [2, 0, 0, 0],
+  "src/shared/lib/image-decoder.ts": [0, 0, 0, 1],
 };

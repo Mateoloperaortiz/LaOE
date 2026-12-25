@@ -3,7 +3,7 @@ import { BACKOFF_MS, backoffFor, isDeadAfter, MAX_ATTEMPTS } from "@/jobs/backof
 import { campaignCeiling, campaignRoom, chooseRoute, splitPush } from "@/modules/comms/domain/pure";
 import { buildPushPayload, PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/shared/adapters/pusher";
 import { t, tList } from "@/shared/copy";
-import { startOfTodayIn } from "@/shared/lib/dates";
+import { startOfTodayIn } from "@/shared/lib/dates-pure";
 
 describe("backoff del outbox", () => {
   it("sigue la escala 1 min, 5 min, 30 min, 2 h, 12 h y muere al quinto fallo", () => {

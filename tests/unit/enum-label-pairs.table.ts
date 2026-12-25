@@ -143,6 +143,7 @@ import {
 import { IMPORT_JOB_STATUSES } from "@/modules/system";
 import { QUOTA_REASONS } from "@/shared/adapters/mail";
 import { tLabels, type tList } from "@/shared/copy";
+import { IMAGE_REJECTIONS } from "@/shared/lib/image-decoder";
 
 const LABELS = {
   appointment: (value) => appointmentLabel({ kind: value as never, title: null }),
@@ -1218,6 +1219,12 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     copies: ["src/app/admin/sistema/importaciones/page.tsx"],
   },
   {
+    code: "T-3207",
+    order: "IMAGE_REJECTIONS",
+    positions: { unreadable: 0, format: 1, pixels: 2, encode: 3, memory: 4 },
+    canonical: IMAGE_REJECTIONS,
+  },
+  {
     code: "T-493",
     order: "IMPORT_JOB_STATUSES",
     positions: { PREVIEW: 0, APPLIED: 1, DISCARDED: 2, FAILED: 3 },
@@ -1783,16 +1790,6 @@ export const INDEX_PAIRS: readonly IndexPair[] = [
     positions: { PRESENTIAL: 0, TRIVIA: 1, EVIDENCE: 2 },
     pieces: 3,
     reads: ['tList("T-2409")[KIND_INDEX[challenge.kind]]'],
-    literal: true,
-  },
-  // T-3207 tampoco tiene otro par, y su lectura no tiene respaldo.
-  {
-    code: "T-3207",
-    order: "MOTIVES",
-    file: "src/shared/lib/image-decoder.ts",
-    positions: { unreadable: 0, format: 1, pixels: 2, encode: 3, memory: 4 },
-    pieces: 5,
-    reads: ['super(tList("T-3207")[MOTIVES[reason]], options)'],
     literal: true,
   },
 ];

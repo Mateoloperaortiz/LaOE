@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { textos } from "@/shared/copy/textos.generated";
+import { texts } from "@/shared/copy/textos.generated";
 import { HAND_WRITTEN, sourceFiles, type TextFile } from "../helpers/ratchet";
 
 // DT-122: el push de la respuesta a una solicitud salió con el marcador crudo porque el texto y el
@@ -24,7 +24,7 @@ interface Mismatch {
 }
 
 function markersOf(code: string): Set<string> | null {
-  const entry = (textos as Record<string, { text: string } | undefined>)[code];
+  const entry = (texts as Record<string, { text: string } | undefined>)[code];
   if (!entry) {
     return null;
   }

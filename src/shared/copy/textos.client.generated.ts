@@ -1,6 +1,6 @@
 // Generado por scripts/copy-sync.ts: los textos que usan los archivos que importan @/shared/copy/client.
 // No editar a mano: corré npm run copy:sync.
-export const textosCliente = {
+export const clientTexts = {
   "T-004": "Entra a Mi OE",
   "T-033": "Algo se nos dañó de este lado. Ya nos dimos cuenta; intenta otra vez en un ratico.",
   "T-034": "Cambiar a tema oscuro · Cambiar a tema claro",

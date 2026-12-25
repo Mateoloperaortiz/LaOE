@@ -9,7 +9,13 @@ import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
-import { deleteObject, headObject, presignRead, presignUpload } from "@/shared/adapters/storage";
+import {
+  deleteObject,
+  headObject,
+  type PresignUploadInput,
+  presignRead,
+  presignUpload,
+} from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { type MediaVariants, mediaAsset } from "../schema";
@@ -61,7 +67,7 @@ export interface PreparedUpload {
 }
 
 export async function signUpload(
-  input: Omit<Parameters<typeof presignUpload>[0], "expiresInSeconds">,
+  input: Omit<PresignUploadInput, "expiresInSeconds">,
 ): Promise<PreparedUpload> {
   const upload = await presignUpload({ ...input, expiresInSeconds: UPLOAD_EXPIRY_SECONDS });
   return {

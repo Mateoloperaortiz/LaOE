@@ -5,7 +5,7 @@ import {
 } from "@/modules/participation/domain/reminders-pure";
 import { isoWeek, noticePush } from "@/modules/permanence/domain/notices-push-pure";
 import { t } from "@/shared/copy";
-import { hourIn } from "@/shared/lib/dates";
+import { hourIn } from "@/shared/lib/dates-pure";
 
 // Recordatorios (ADR-038) con relojes fijos de Bogotá (UTC-5) y avisos de permanencia.
 

@@ -8,7 +8,7 @@ const ENDPOINT_WAIT_MS = 2000;
  * Lee el endpoint de la suscripción push de este navegador sin soltarla, para que entrar la vuelva
  * a registrar sin gesto. Nunca frena a quien la llama: si no hay, falla o tarda, devuelve `null`.
  */
-export async function readPushEndpoint(waitMs = ENDPOINT_WAIT_MS): Promise<string | null> {
+export async function readPushEndpoint(): Promise<string | null> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return null;
   }
@@ -19,7 +19,7 @@ export async function readPushEndpoint(waitMs = ENDPOINT_WAIT_MS): Promise<strin
   })().catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), waitMs);
+    timer = setTimeout(() => resolve(null), ENDPOINT_WAIT_MS);
   });
   const endpoint = await Promise.race([reading, timeout]);
   clearTimeout(timer);

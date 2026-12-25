@@ -51,7 +51,7 @@ export function renderCopy(entries: Record<string, CopyEntry>): string {
 // Catálogo completo, con sus metadatos editoriales: solo servidor (ADR-081).
 import "server-only";
 
-export const textos = {
+export const texts = {
 ${body}
 } as const;
 `;
@@ -110,18 +110,18 @@ function renderClientCopy(subset: Record<string, string>): string {
     .join("\n");
   return `// Generado por scripts/copy-sync.ts: los textos que usan los archivos que importan @/shared/copy/client.
 // No editar a mano: corré npm run copy:sync.
-export const textosCliente = {
+export const clientTexts = {
 ${body}
 } as const;
 `;
 }
 
-/** El objeto literal que declara `const textos = {…}`, sin el `as const` de encima. */
+/** El objeto literal que declara `const texts = {…}`, sin el `as const` de encima. */
 function catalogIn(statement: ts.Statement): ts.ObjectLiteralExpression | null {
   const [declaration] = ts.isVariableStatement(statement)
     ? statement.declarationList.declarations
     : [];
-  if (!declaration || !ts.isIdentifier(declaration.name) || declaration.name.text !== "textos") {
+  if (!declaration || !ts.isIdentifier(declaration.name) || declaration.name.text !== "texts") {
     return null;
   }
   let catalog = declaration.initializer;
@@ -163,7 +163,7 @@ export function generatedTexts(source: string): Record<string, string> {
       return Object.fromEntries(catalog.properties.map(readEntry));
     }
   }
-  throw new Error(`${COPY_TARGET} no trae el catálogo \`textos\``);
+  throw new Error(`${COPY_TARGET} no trae el catálogo \`texts\``);
 }
 
 /**
