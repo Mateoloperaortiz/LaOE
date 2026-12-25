@@ -34,10 +34,8 @@ export function usePanal(onSessionExpired: () => void) {
   }, [puzzle?.letters, puzzle?.center]);
   const active = !!game && !game.complete && today?.availability === "AVAILABLE" && !c.locked;
   function apply(result: PanalResult, word?: string) {
-    if (result.game) {
-      const next = result.game;
-      c.updateDay((day) => ({ ...day, game: next }));
-    }
+    const { game: next } = result;
+    if (next) c.updateDay((day) => ({ ...day, game: next }));
     if (!result.ok) {
       c.setMessage(t(panalError[result.reason]));
       return;
