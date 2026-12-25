@@ -3,7 +3,7 @@
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
 
-// Cargar datos pegando una hoja, sin más campos. Si la casa encuentra problemas, lo pegado se conserva
+// Cargar datos pegando una hoja, sin más campos: los capitanes (ADR-095) y los poderes (ADR-098). Si la casa encuentra problemas, lo pegado se conserva
 // para corregirlo sin volver a copiarlo; si la carga sale bien, la acción vuelve a la sección con el
 // aviso.
 
@@ -15,7 +15,8 @@ export interface ImportSheetState {
 
 const IDLE: ImportSheetState = { errors: [], text: "", attempt: 0 };
 
-export type ImportSheetProps = {
+type Props = {
+  id: string;
   competitionId: string;
   action: (state: ImportSheetState, form: FormData) => Promise<ImportSheetState>;
   labels: {
@@ -31,13 +32,7 @@ export type ImportSheetProps = {
   open?: boolean;
 };
 
-export function ImportarHoja({
-  id,
-  competitionId,
-  action,
-  labels,
-  open = false,
-}: ImportSheetProps & { id: string }) {
+export function ImportarHoja({ id, competitionId, action, labels, open = false }: Props) {
   const [state, submit, pending] = useSheetAction(action, IDLE);
   return (
     <details className="rounded-xl border border-borde p-4" open={open || state.attempt > 0}>

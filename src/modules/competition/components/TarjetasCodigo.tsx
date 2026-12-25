@@ -12,6 +12,7 @@ interface IssuedCodeView {
   teamId: string;
   number: number;
   name: string;
+  /** Ya con la forma ABCD-EFGH de la tarjeta. */
   code: string;
 }
 
@@ -31,10 +32,6 @@ type Props = {
     hub?: string;
   };
 };
-
-function formatCode(code: string): string {
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
 
 export function TarjetasCodigo({ competitionId, action, labels }: Props) {
   const [state, submit, pending] = useGuardedActionState(
@@ -85,7 +82,7 @@ export function TarjetasCodigo({ competitionId, action, labels }: Props) {
                 <span className="text-sm font-semibold">
                   {labels.card.replace("{n}", String(item.number)).replace("{nombre}", item.name)}
                 </span>
-                <span className="font-mono text-2xl tracking-widest">{formatCode(item.code)}</span>
+                <span className="font-mono text-2xl tracking-widest">{item.code}</span>
                 {labels.hub ? <span className="text-sm">{labels.hub}</span> : null}
               </li>
             ))}
