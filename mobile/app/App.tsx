@@ -51,12 +51,12 @@ function House({ toggleTheme }: { toggleTheme: () => void }) {
     try {
       if (await hasSession()) await refresh();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) clearMember();
-      else setError(errorMessage(e));
+      // Con un 401, `api.ts` ya cerró la sesión y aparece el ingreso.
+      if (!(e instanceof ApiError && e.status === 401)) setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
-  }, [refresh, clearMember]);
+  }, [refresh]);
   useEffect(() => {
     void restore();
     return onSessionExpired(clearMember);
