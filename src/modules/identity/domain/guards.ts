@@ -23,18 +23,24 @@ export function hasPermission(
   );
 }
 
+/** Una concesión de ADMIN guardada no habilita operaciones mientras la persona está en licencia (ADR-082). */
+export function operatesAsAdmin(actor: Actor): boolean {
+  return canParticipate(actor.membershipStatus) && actor.isAdmin;
+}
+
+/** Junta o ADMIN (ADR-036): agregados sin nombres. */
+export function operatesAsBoard(actor: Actor): boolean {
+  return operatesAsAdmin(actor) || hasPermission(actor, "BOARD");
+}
+
 export function assertAdmin(actor: Actor): void {
-  if (!canParticipate(actor.membershipStatus) || !actor.isAdmin) {
+  if (!operatesAsAdmin(actor)) {
     throw new ForbiddenError("Solo ADMIN");
   }
 }
 
-/** Junta o ADMIN (ADR-036): agregados sin nombres. */
 export function assertBoard(actor: Actor): void {
-  if (
-    !canParticipate(actor.membershipStatus) ||
-    (!actor.isAdmin && !hasPermission(actor, "BOARD"))
-  ) {
+  if (!operatesAsBoard(actor)) {
     throw new ForbiddenError("Solo la junta");
   }
 }
