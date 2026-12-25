@@ -1,31 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useRef } from "react";
+import { useDismissibleMenu } from "./use-dismissible-menu";
 
 export function ResourceActionMenu({ label, children }: { label: string; children: ReactNode }) {
   const menu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    function dismiss(event: PointerEvent) {
-      if (event.target instanceof Node && !menu.current?.contains(event.target) && menu.current) {
-        menu.current.open = false;
-      }
-    }
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
+  useDismissibleMenu(menu, { escapeNeedsFocus: true });
   return (
-    <details
-      ref={menu}
-      className="admin-row-actions-menu"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && menu.current?.open) {
-          event.preventDefault();
-          event.stopPropagation();
-          menu.current.open = false;
-          menu.current.querySelector("summary")?.focus();
-        }
-      }}
-    >
+    <details ref={menu} className="admin-row-actions-menu">
       <summary className="boton-secundario min-h-11 cursor-pointer px-4 py-2 text-sm">
         {label}
       </summary>

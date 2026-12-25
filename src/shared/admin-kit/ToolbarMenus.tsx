@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { tList } from "@/shared/copy/client";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LayoutColumnsIcon } from "@/shared/ui/icons/LayoutColumnsIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { COLUMNS_PARAM } from "./table-view";
+import { useDismissibleMenu } from "./use-dismissible-menu";
 
 export type SavedViews = {
   items: {
@@ -23,34 +24,6 @@ export type SavedViews = {
   remove: (formData: FormData) => Promise<void>;
 };
 
-/** Cierra el menú abierto dentro del contenedor al tocar o enfocar afuera, y con Escape. */
-export function useDismissibleMenus() {
-  const tools = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const openMenu = () => tools.current?.querySelector<HTMLDetailsElement>("details[open]");
-    function closeOutside(event: Event) {
-      const menu = openMenu();
-      if (menu && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const menu = openMenu();
-      if (!menu) return;
-      menu.open = false;
-      menu.querySelector("summary")?.focus();
-    }
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("focusin", closeOutside);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("focusin", closeOutside);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-  return tools;
-}
-
 const summaryClass =
   "boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm";
 
@@ -63,10 +36,12 @@ export function SavedViewsMenu({
   basePath: string;
   views: SavedViews;
 }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useDismissibleMenu(menu, { closeOnFocusOut: true });
   const [viewsLabel, saveTitle, nameLabel, shareLabel, saveLabel, deleteLabel, sharedLabel] =
     tList("T-4930");
   return (
-    <details name={id} className="admin-views">
+    <details ref={menu} name={id} className="admin-views">
       <summary className={summaryClass}>
         {viewsLabel}
         {views.items.length ? ` (${views.items.length})` : ""}
@@ -141,9 +116,11 @@ type ColumnsMenuProps = {
 };
 
 export function ColumnsMenu({ id, basePath, query, columns, visibleColumns }: ColumnsMenuProps) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useDismissibleMenu(menu, { closeOnFocusOut: true });
   const [columnsLabel, applyLabel] = tList("T-4905");
   return (
-    <details name={id} className="admin-columns">
+    <details ref={menu} name={id} className="admin-columns">
       <summary className={summaryClass}>
         <LayoutColumnsIcon size={16} />
         {columnsLabel}
