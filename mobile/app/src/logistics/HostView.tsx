@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { HostPanelData } from "@/shared/lib/mobile-logistics";
+import { Field } from "../controls";
 import { t, tItem, tList } from "../copy";
 import { QRReader } from "../Scanner";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label } from "../theme";
-import { Field } from "./controls";
 import { looksLikeCarnet } from "./hostQueue";
 import { TabletWorkArea } from "./TabletWorkArea";
 import { useHostReader } from "./useHostReader";

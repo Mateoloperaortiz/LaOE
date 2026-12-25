@@ -1,8 +1,8 @@
 import { Pressable, View } from "react-native";
+import { Choice } from "../controls";
 import { t } from "../copy";
 import { Button, Label, useColors } from "../theme";
 import { type AvailabilityProps, clock, DayChoice } from "./availabilityControls";
-import { Choice } from "./controls";
 import { halfHours } from "./useAvailability";
 
 function slotContent({ data, state }: AvailabilityProps, slot: number) {

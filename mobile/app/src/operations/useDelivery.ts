@@ -4,7 +4,7 @@ import type { Delivery, DeliveryItem } from "@/shared/lib/mobile-delivery";
 import { errorMessage, isRefusal, origin, request } from "../api";
 import { everyWhileActive } from "../appState";
 import { t } from "../copy";
-import { privateStorage } from "../logistics/privateStorage";
+import { privateStorage } from "../privateStorage";
 import { buildMovement, type Draft, emptyDraft, readDraft, review } from "./delivery";
 
 export type DeliveryTask = ReturnType<typeof useDelivery>;

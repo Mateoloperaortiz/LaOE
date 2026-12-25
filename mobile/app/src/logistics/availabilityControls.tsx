@@ -1,9 +1,9 @@
 import { Alert, View } from "react-native";
 import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
+import { Choice } from "../controls";
 import { t } from "../copy";
 import { twoDigits } from "../dates";
 import { Button, Label } from "../theme";
-import { Choice } from "./controls";
 import type { AvailabilityState } from "./useAvailability";
 
 export type AvailabilityProps = { data: AvailabilityPanelData; state: AvailabilityState };

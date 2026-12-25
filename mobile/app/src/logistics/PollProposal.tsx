@@ -1,7 +1,7 @@
+import { DateTimeField, Field } from "../controls";
 import { t } from "../copy";
 import { Button, Card, Label } from "../theme";
 import { type AvailabilityProps, confirmAction, Step } from "./availabilityControls";
-import { DateTimeField, Field } from "./controls";
 
 function PollForm({ data, state: { poll, busy } }: AvailabilityProps) {
   const { title, date, dates, from, until } = poll;

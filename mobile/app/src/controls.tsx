@@ -1,10 +1,10 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
-import { errorMessage, runCommand } from "../api";
-import { t } from "../copy";
-import { civilDate, twoDigits } from "../dates";
-import { Button, Label, useColors } from "../theme";
+import { errorMessage, runCommand } from "./api";
+import { t } from "./copy";
+import { civilDate, twoDigits } from "./dates";
+import { Button, Label, useColors } from "./theme";
 
 type Values = Record<string, string>;
 export function useSubmit() {

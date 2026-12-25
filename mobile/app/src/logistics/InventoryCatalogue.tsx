@@ -1,9 +1,9 @@
 import { View } from "react-native";
 import type { InventoryPanelData } from "@/shared/lib/mobile-logistics";
+import { Field } from "../controls";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, Label } from "../theme";
-import { Field } from "./controls";
 import type { InventoryRequest } from "./useInventoryRequest";
 
 type Item = InventoryPanelData["items"][number];

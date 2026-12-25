@@ -8,7 +8,7 @@ import {
   digestStringAsync,
 } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { withLock } from "../withLock";
+import { withLock } from "./withLock";
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 function toBytes(value: string) {

@@ -1,13 +1,13 @@
 import { useWindowDimensions, View } from "react-native";
 import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
 import type { Section } from "../api";
+import { Choice } from "../controls";
 import { t } from "../copy";
 import { TabletLinks } from "../TabletPage";
 import { isTabletDevice } from "../tabletDevice";
 import { Card, ErrorText, Label } from "../theme";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { AvailabilitySelection } from "./AvailabilitySelection";
-import { Choice } from "./controls";
 import { PollProposal } from "./PollProposal";
 import { TabletWorkArea } from "./TabletWorkArea";
 import { useAvailability } from "./useAvailability";
