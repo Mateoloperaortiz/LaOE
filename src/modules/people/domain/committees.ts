@@ -161,7 +161,8 @@ export interface PublicCommittee {
   contactUrl: string | null;
 }
 
-const publicColumns = {
+/** Sale en la página pública: un dato solo interno no va acá, se suma en `directory.ts`. */
+export const publicCommitteeColumns = {
   id: committee.id,
   slug: committee.slug,
   name: committee.name,
@@ -177,7 +178,11 @@ const isPublic = and(
 
 export const listPublishedCommittees = cache(
   async (): Promise<PublicCommittee[]> =>
-    getDb().select(publicColumns).from(committee).where(isPublic).orderBy(asc(committee.name)),
+    getDb()
+      .select(publicCommitteeColumns)
+      .from(committee)
+      .where(isPublic)
+      .orderBy(asc(committee.name)),
 );
 
 /** Un comité para nombrarlo en otra pantalla, con su logo; solo los publicados enlazan a su ficha. */
@@ -233,7 +238,7 @@ export const listCommitteesByIds = cache(
 export const getPublishedCommittee = cache(
   async (slug: string): Promise<PublicCommittee | null> => {
     const [row] = await getDb()
-      .select(publicColumns)
+      .select(publicCommitteeColumns)
       .from(committee)
       .where(and(isPublic, eq(committee.slug, slug)))
       .limit(1);

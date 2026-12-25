@@ -21,7 +21,12 @@ import {
 } from "./appointments";
 import type { RoleView } from "./committee-direction-pure";
 import { listLiveCommitteesOf, withRoles } from "./committee-memberships";
-import { LIVE_COMMITTEE_STATUSES, liveCommitteeMembershipIn } from "./committees";
+import {
+  LIVE_COMMITTEE_STATUSES,
+  liveCommitteeMembershipIn,
+  type PublicCommittee,
+  publicCommitteeColumns,
+} from "./committees";
 import { liveConsentExists } from "./consents";
 import { countPeople, inCommittee } from "./persons";
 
@@ -153,22 +158,7 @@ export async function listDirectory(params: DirectoryParams): Promise<DirectoryP
   return { rows: await toDirectoryEntries(rows, term), total, term };
 }
 
-const internalCommitteeColumns = {
-  id: committee.id,
-  slug: committee.slug,
-  name: committee.name,
-  logoKey: committee.logoKey,
-  presentation: committee.presentation,
-  contactUrl: committee.contactUrl,
-};
-
-export interface InternalCommittee {
-  id: string;
-  slug: string;
-  name: string;
-  logoKey: string | null;
-  presentation: string | null;
-  contactUrl: string | null;
+export interface InternalCommittee extends PublicCommittee {
   memberCount: number;
 }
 
@@ -178,7 +168,7 @@ export async function listInternalCommittees(): Promise<InternalCommittee[]> {
   const term = await getCurrentTerm();
   const [rows, counts] = await Promise.all([
     db
-      .select(internalCommitteeColumns)
+      .select(publicCommitteeColumns)
       .from(committee)
       .where(inArray(committee.status, LIVE_COMMITTEE_STATUSES))
       .orderBy(asc(committee.name)),
@@ -217,7 +207,7 @@ export interface InternalRoster {
 export async function listInternalRoster(slug: string): Promise<InternalRoster | null> {
   const db = getDb();
   const [found] = await db
-    .select(internalCommitteeColumns)
+    .select(publicCommitteeColumns)
     .from(committee)
     .where(and(eq(committee.slug, slug), inArray(committee.status, LIVE_COMMITTEE_STATUSES)))
     .limit(1);
