@@ -101,23 +101,28 @@ export async function predictionsScreen(actor: Actor, url: URL): Promise<MobileS
   return { title, subtitle: intro, sections };
 }
 
-export const placePredictionCommand: MobileCommand = {
-  path: base,
-  async run(actor, values) {
-    const stake = Number(values.stake);
-    if (!Number.isSafeInteger(stake) || stake < 1) throw new DomainError(t("T-260"));
-    const pieces = values.pick
-      ? [values.pick.split(":")]
-      : Object.entries(values)
-          .filter(([k, v]) => k.startsWith("market.") && v)
-          .map(([k, v]) => [k.slice(7), v]);
-    if ((!values.pick && pieces.length < 2) || pieces.some((p) => p.length !== 2 || !p[0] || !p[1]))
-      throw new DomainError(t("T-260"));
-    await placePredictionAs(await actorContext(actor), {
-      occasionId: values.occasionId ?? "",
-      stake,
-      picks: pieces.map(([marketId = "", optionId = ""]) => ({ marketId, optionId })),
-    });
-    return `${base}?listo=1`;
+export const predictionCommands: Record<string, MobileCommand> = {
+  "prediction.place": {
+    path: base,
+    async run(actor, values) {
+      const stake = Number(values.stake);
+      if (!Number.isSafeInteger(stake) || stake < 1) throw new DomainError(t("T-260"));
+      const pieces = values.pick
+        ? [values.pick.split(":")]
+        : Object.entries(values)
+            .filter(([k, v]) => k.startsWith("market.") && v)
+            .map(([k, v]) => [k.slice(7), v]);
+      if (
+        (!values.pick && pieces.length < 2) ||
+        pieces.some((p) => p.length !== 2 || !p[0] || !p[1])
+      )
+        throw new DomainError(t("T-260"));
+      await placePredictionAs(await actorContext(actor), {
+        occasionId: values.occasionId ?? "",
+        stake,
+        picks: pieces.map(([marketId = "", optionId = ""]) => ({ marketId, optionId })),
+      });
+      return `${base}?listo=1`;
+    },
   },
 };

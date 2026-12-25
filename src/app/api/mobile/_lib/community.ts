@@ -160,12 +160,14 @@ export async function consentScreen(): Promise<MobileScreen> {
   };
 }
 
-export const consentCommand: MobileCommand = {
-  path: "/autorizacion",
-  async run(actor, values) {
-    const { version, page } = await loadPublishedPolicy();
-    if (!page || !version || values.version !== version) throw new DomainError(t("T-2088"));
-    await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");
-    return actor.access === "ALUMNI" ? "/app/egresados" : "/app";
+export const communityCommands: Record<string, MobileCommand> = {
+  consent: {
+    path: "/autorizacion",
+    async run(actor, values) {
+      const { version, page } = await loadPublishedPolicy();
+      if (!page || !version || values.version !== version) throw new DomainError(t("T-2088"));
+      await recordConsentAs(await actorContext(actor), actor.personId, "MEMBERSHIP", "SELF");
+      return actor.access === "ALUMNI" ? "/app/egresados" : "/app";
+    },
   },
 };

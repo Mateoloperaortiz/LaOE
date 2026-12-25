@@ -178,15 +178,17 @@ export async function checkInScreen(actor: Actor, id: string, url: URL): Promise
   };
 }
 
-export const checkInCommand: MobileCommand = {
-  path: "/app/asistencia",
-  async run(actor, values) {
-    const path = await submitCheckIn(actor, {
-      publicId: values.publicId ?? "",
-      code: values.code,
-      boosterId: values.boosterId,
-    });
-    if (!path) throw invalid();
-    return path;
+export const attendanceCommands: Record<string, MobileCommand> = {
+  checkIn: {
+    path: "/app/asistencia",
+    async run(actor, values) {
+      const path = await submitCheckIn(actor, {
+        publicId: values.publicId ?? "",
+        code: values.code,
+        boosterId: values.boosterId,
+      });
+      if (!path) throw invalid();
+      return path;
+    },
   },
 };

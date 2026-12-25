@@ -55,15 +55,17 @@ export async function assemblyScreen(actor: Actor, id: string): Promise<MobileSc
   return { title, subtitle: occasion.title, sections: [{ id: "polls", rows }] };
 }
 
-export const voteCommand: MobileCommand = {
-  path: base,
-  async run(actor, values) {
-    const { occasionId = "", pollId = "", optionIndex = "" } = values;
-    if (!idPattern.test(occasionId) || !idPattern.test(pollId) || !/^\d{1,3}$/.test(optionIndex))
-      throw new DomainError(t("T-260"));
-    const { present, polls } = await listPollsForMember(actor.personId, occasionId);
-    if (!present || !polls.some((poll) => poll.id === pollId)) throw denied();
-    await votePollAs(await actorContext(actor), pollId, Number(optionIndex));
-    return `${base}/${occasionId}`;
+export const assemblyCommands: Record<string, MobileCommand> = {
+  "assembly.vote": {
+    path: base,
+    async run(actor, values) {
+      const { occasionId = "", pollId = "", optionIndex = "" } = values;
+      if (!idPattern.test(occasionId) || !idPattern.test(pollId) || !/^\d{1,3}$/.test(optionIndex))
+        throw new DomainError(t("T-260"));
+      const { present, polls } = await listPollsForMember(actor.personId, occasionId);
+      if (!present || !polls.some((poll) => poll.id === pollId)) throw denied();
+      await votePollAs(await actorContext(actor), pollId, Number(optionIndex));
+      return `${base}/${occasionId}`;
+    },
   },
 };

@@ -5,11 +5,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
 import { accountCommands } from "../_lib/account-commands";
 import { adminRequestCommands } from "../_lib/admin-requests";
-import { voteCommand } from "../_lib/assembly";
-import { checkInCommand } from "../_lib/attendance";
+import { assemblyCommands } from "../_lib/assembly";
+import { attendanceCommands } from "../_lib/attendance";
 import { availabilityCommands } from "../_lib/availability";
-import { applyCommand } from "../_lib/calls";
-import { consentCommand } from "../_lib/community";
+import { callCommands } from "../_lib/calls";
+import { communityCommands } from "../_lib/community";
 import { coordinationCommands } from "../_lib/coordination";
 import { deliveryCommands } from "../_lib/deliveries";
 import { directoryCommands } from "../_lib/directory";
@@ -22,7 +22,7 @@ import { marketingCommands } from "../_lib/marketing";
 import { memberCommands } from "../_lib/member";
 import type { MobileCommand } from "../_lib/model";
 import { consoleCommands } from "../_lib/occasion-actions";
-import { placePredictionCommand } from "../_lib/predictions";
+import { predictionCommands } from "../_lib/predictions";
 import { requestCommands } from "../_lib/requests";
 import { rewardsCommands } from "../_lib/rewards";
 import { wallCommands } from "../_lib/wall";
@@ -41,14 +41,14 @@ const commands: Record<string, MobileCommand> = {
   ...coordinationCommands,
   ...marketingCommands,
   ...wallCommands,
-  "assembly.vote": voteCommand,
-  "prediction.place": placePredictionCommand,
+  ...assemblyCommands,
+  ...predictionCommands,
   ...requestCommands,
   ...formCommands,
-  "call.apply": applyCommand,
+  ...callCommands,
   ...libraryCommands,
-  consent: consentCommand,
-  checkIn: checkInCommand,
+  ...communityCommands,
+  ...attendanceCommands,
   ...memberCommands,
 };
 const input = z.object({
