@@ -1,5 +1,6 @@
 import { actorContext } from "@/app/_lib/actor";
 import { refreshDeliveries } from "@/app/_lib/inventory-refresh";
+import type { Reservation } from "@/app/_reads/member-inventory";
 import { statusLabel } from "@/app/_ui/reservation-status";
 import { type Actor, canOperate } from "@/modules/identity";
 import {
@@ -30,8 +31,6 @@ const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURICompone
 export async function mayDeliver(actor: Actor) {
   return canOperate(actor) && (await getInventoryContext(actor.personId)).canOperate;
 }
-
-type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
 function deliveryRow(r: Reservation): MobileRow {
   const detail = `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`;

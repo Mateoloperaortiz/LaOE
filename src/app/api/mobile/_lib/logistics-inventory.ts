@@ -6,6 +6,7 @@ import { inventoryRange } from "@/app/_lib/inventory-range";
 import { refreshReservations } from "@/app/_lib/inventory-refresh";
 import {
   getMemberInventory,
+  type MemberInventory,
   type MemberLoan,
   type Reservation,
   withPendingLines,
@@ -51,7 +52,6 @@ function reservationRow(row: Reservation): MobileRow {
     detail,
   };
 }
-type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
 
 function approvalDetail(row: MemberLoan["row"]): string {
   const purposes = tLabels("T-5220", LOAN_PURPOSES);
