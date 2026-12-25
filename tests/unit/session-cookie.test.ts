@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import {
   signOutAction,
 } from "@/modules/identity/actions";
 import { t } from "@/shared/copy";
+import { sourceFiles } from "../helpers/ratchet";
 
 // La cookie de sesión. Se reemplaza la tienda de cookies de Next y el comando del dominio de cada
 // camino; lo que se afirma es lo que la casa le manda a escribir al navegador. El nombre va
@@ -31,11 +32,7 @@ vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ "x-real-ip": "203.0.113.7", "user-agent": "navegador-sintetico" }),
 }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_URL: state.appUrl }) }));
 vi.mock("@/modules/identity/domain/password", async (original) => ({
@@ -225,11 +222,10 @@ describe("dónde se escribe la cookie de sesión", () => {
   });
 
   it("en src los atributos de una cookie se escriben en dos archivos: el de la sesión y el del hub de The Games, que es otra cookie", () => {
-    const withAttributes = readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" })
-      .filter((path) => /\.tsx?$/.test(path))
-      .map((path) => join("src", path))
-      .filter((path) => /\bhttpOnly\b/.test(read(path)))
-      .sort();
-    expect(withAttributes).toEqual(["src/app/api/v1/the-games/hub/shared.ts", WRITER]);
+    const withAttributes = sourceFiles("src").filter(({ text }) => /\bhttpOnly\b/.test(text));
+    expect(withAttributes.map(({ path }) => path)).toEqual([
+      "src/app/api/v1/the-games/hub/shared.ts",
+      WRITER,
+    ]);
   });
 });

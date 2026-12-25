@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { type DomainEventDefinition, defineEvent, eventOf } from "@/domain-events/define";
 import { getHandlers, onEvent, onEvents, resetHandlersForTests } from "@/jobs/registry";
+import { sourceFiles } from "../helpers/ratchet";
 
 const CATALOG_DIR = "src/domain-events";
 
@@ -23,15 +23,6 @@ async function catalog(): Promise<DomainEventDefinition[]> {
   return definitions;
 }
 
-function sourceFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) sourceFiles(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 const log = { info() {}, warn() {}, debug() {}, error() {} } as never;
 const jobContext = { id: "outbox-sintetico", attempt: 1, log, now: new Date(0) };
 
@@ -47,13 +38,11 @@ describe("catálogo de eventos de dominio", () => {
   it("un tipo catalogado no se emite ni se escucha como cadena suelta", async () => {
     const types = (await catalog()).map((definition) => definition.type);
     const loose: string[] = [];
-    for (const file of [...sourceFiles("src"), ...sourceFiles("scripts")]) {
+    for (const { path: file, text } of [...sourceFiles("src"), ...sourceFiles("scripts")]) {
       if (file.startsWith(CATALOG_DIR)) continue;
       // Una acción de auditoría puede llamarse igual que un evento: es otro espacio de nombres. La
       // línea puede traer el valor directo o elegirlo con un condicional (`action: won ? "…" : "…"`).
-      const lines = readFileSync(file, "utf8")
-        .split("\n")
-        .filter((line) => !/\baction:\s/.test(line));
+      const lines = text.split("\n").filter((line) => !/\baction:\s/.test(line));
       for (const type of types) {
         if (lines.some((line) => line.includes(`"${type}"`))) loose.push(`${file}: "${type}"`);
       }

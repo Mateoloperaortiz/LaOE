@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activateSubscription,
@@ -7,6 +5,7 @@ import {
   saveSubscription,
 } from "@/modules/comms/components/push-client";
 import { readPushEndpoint } from "@/shared/ui/push-endpoint";
+import { sourceFiles } from "../helpers/ratchet";
 
 // El navegador se simula con lo mínimo de PushSubscription y ServiceWorkerRegistration: lo que se
 // prueba es qué hace el cliente con cada respuesta de la casa (ADR-113).
@@ -224,16 +223,6 @@ function browser(current: unknown) {
   });
 }
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
-
 describe("cerrar sesión en este navegador", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -267,18 +256,14 @@ describe("cerrar sesión en este navegador", () => {
   });
 
   it("los «Cerrar sesión» de la casa salen todos por el formulario que retira el dispositivo", () => {
-    const callers = sourceFiles("src")
-      .filter((path) => readFileSync(path, "utf8").includes("signOutAction"))
-      .sort();
+    const callers = sourceFiles("src").filter(({ text }) => text.includes("signOutAction"));
 
-    expect(callers).toEqual([
+    expect(callers.map(({ path }) => path)).toEqual([
       "src/modules/identity/actions.ts",
       "src/modules/identity/components/SignOutForm.tsx",
     ]);
-    const forms = sourceFiles("src/app").filter((path) =>
-      readFileSync(path, "utf8").includes("<SignOutForm>"),
-    );
-    expect(forms.sort()).toEqual([
+    const forms = sourceFiles("src/app").filter(({ text }) => text.includes("<SignOutForm>"));
+    expect(forms.map(({ path }) => path)).toEqual([
       "src/app/admin/layout.tsx",
       "src/app/app/yo/page.tsx",
       "src/app/autorizacion/page.tsx",

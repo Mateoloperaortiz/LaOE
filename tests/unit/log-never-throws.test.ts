@@ -7,7 +7,7 @@ import {
   withoutQueryValues,
 } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
-import { QUERY, untyped, VALUE } from "../helpers/log-fixtures";
+import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // DT-390, ADR-128: el registro no lanza por lo que le piden anotar. Lanzaba con un `Error` cuyo
@@ -609,20 +609,14 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   // `onRequestError` registra solo el error de consulta (`src/instrumentation.ts`). Qué más registra es
   // la decisión abierta 42: el error que no se deja leer queda del lado de lo que hoy no se registra.
   it("`carriesQueryError` no lanza con un error que no se deja leer: no cuenta como un error de consulta (decisión abierta 42)", () => {
-    const failedQuery = () =>
-      Object.assign(new Error(`Failed query: ${QUERY}\nparams: ${VALUE}`), {
-        query: QUERY,
-        params: [VALUE],
-      });
-
     expect(carriesQueryError(unreadable())).toBe(false);
     expect(carriesQueryError(new Error("fuera", { cause: unreadable() }))).toBe(false);
     expect(
       carriesQueryError(Object.defineProperty(new Error("falló"), "query", { get: refuse })),
     ).toBe(false);
     // Y el que se deja leer sigue contando, él o su causa.
-    expect(carriesQueryError(failedQuery())).toBe(true);
-    expect(carriesQueryError(new Error("fuera", { cause: failedQuery() }))).toBe(true);
+    expect(carriesQueryError(queryError())).toBe(true);
+    expect(carriesQueryError(new Error("fuera", { cause: queryError() }))).toBe(true);
     expect(carriesQueryError(new Error("otro"))).toBe(false);
   });
 });

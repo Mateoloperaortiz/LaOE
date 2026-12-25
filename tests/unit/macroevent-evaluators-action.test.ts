@@ -4,11 +4,7 @@ import { t } from "@/shared/copy";
 
 const state = vi.hoisted(() => ({ configure: vi.fn(), members: vi.fn(), revalidate: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/modules/identity", () => ({
   requireAdminActor: async () => ({ personId: "admin-sintetico", isAdmin: true }),

@@ -20,3 +20,12 @@ export const untyped = {
   error: logger.error.bind(logger) as (...args: unknown[]) => void,
   info: logger.info.bind(logger) as (...args: unknown[]) => void,
 };
+
+/** El error de Node cuando el nombre del servidor no resuelve. */
+export const hostNotFound = (hostname: string) =>
+  Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), {
+    errno: -3008,
+    code: "ENOTFOUND",
+    syscall: "getaddrinfo",
+    hostname,
+  });

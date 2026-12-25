@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
 import { REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
@@ -22,6 +20,7 @@ import {
   positionalLabelCounts,
   positionalLabelReads,
 } from "../../scripts/lib/label-position-metrics";
+import { sourceFiles } from "../helpers/ratchet";
 import { COMPUTED_INDEX_READS } from "./computed-index-lists.table";
 import { PAIRS, UNSEEN_PAIRS } from "./enum-label-pairs.table";
 import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
@@ -38,8 +37,6 @@ import { FALLBACKS_BY_FILE } from "./label-fallbacks.table";
 // constante de posiciones) y, en un `.tsx`, el recorrido de otra secuencia que la lee con su índice
 // (ADR-128). Qué etiqueta le toca a cada valor lo sigue fijando la tabla de
 // `tests/unit/enum-label-pairs.test.ts`.
-
-const ROOT = process.cwd();
 
 interface Exception {
   path: string;
@@ -193,18 +190,6 @@ const EXCEPTIONS: Exception[] = [
   ...COMPUTED_INDEX_READS.map((read) => ({ ...read, form: "computedIndex" as const })),
 ];
 
-function sourceFiles(dir: string): { path: string; text: string }[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name)
-      ? [{ path: relative(ROOT, path), text: readFileSync(path, "utf8") }]
-      : [];
-  });
-}
-
 const key = (read: { path: string; form: PositionalForm; read: string }) =>
   `${read.path} · ${read.form} · ${read.read}`;
 
@@ -233,7 +218,7 @@ function stale(reads: PositionalRead[]): string[] {
   ).map(key);
 }
 
-const files = sourceFiles(join(ROOT, "src"));
+const files = sourceFiles("src");
 const reads = positionalLabelReads(files);
 // Lo que `src` ya traiga sin excepción: se descuenta de cada sitio sembrado, para que una lectura
 // de más en `src` deje en rojo su caso y no los de todas las formas.
@@ -644,7 +629,7 @@ const TEST_SEARCHES = [
 
 describe("las pruebas no vuelven a calcular una etiqueta con la posición de un valor", () => {
   it("en tests no queda más búsqueda de subíndice que la que no es de etiquetas", () => {
-    const searches = positionalLabelReads(sourceFiles(join(ROOT, "tests")))
+    const searches = positionalLabelReads(sourceFiles("tests"))
       .filter((read) => read.form === "indexOf" || read.form === "storedIndex")
       .map(key);
     expect(searches).toEqual(TEST_SEARCHES);

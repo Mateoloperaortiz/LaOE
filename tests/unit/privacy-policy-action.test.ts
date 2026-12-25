@@ -13,11 +13,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
 vi.mock("@/modules/content", () => ({ findPublicPage: state.page }));
 // Lo que la action toma de `identity` va nombrado, con el código de verdad: un archivo esparcido
 // entero le tapaba a knip los exports sin uso de `guards.ts` y `errors.ts`.

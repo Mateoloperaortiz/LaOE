@@ -17,11 +17,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
-vi.mock("next/navigation", () => ({
-  redirect: (path: string) => {
-    throw new Error(`redirect:${path}`);
-  },
-}));
+vi.mock("next/navigation", () => import("../helpers/next-navigation"));
 // Lo que la action toma de `identity` va nombrado, con el código de verdad: un archivo esparcido
 // entero le tapaba a knip los exports sin uso de `guards.ts`, `errors.ts` y `pure.ts`.
 vi.mock("@/modules/identity", async () => {

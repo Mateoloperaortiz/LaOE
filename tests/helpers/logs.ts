@@ -67,3 +67,9 @@ export function expectNoEmail(lines: LoggedLine[], email: string): void {
     expect(record).not.toHaveProperty("email");
   }
 }
+
+/** Las líneas que deja `run`, que no espera nada. */
+export async function written(run: () => void): Promise<LoggedLine[]> {
+  const { lines } = await captureLogs(async () => run());
+  return lines;
+}

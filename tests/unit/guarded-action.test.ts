@@ -1,9 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { redirect } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "@/shared/copy";
 import { guardAction, submittedText } from "@/shared/ui/use-guarded-action-state";
+import { sourceFiles } from "../helpers/ratchet";
 
 // Los formularios aguantan el rechazo de su acción (ADR-118).
 
@@ -27,16 +26,6 @@ const keepText = ({
   payload: FormData;
   message: string;
 }): State => ({ ...previous, message, text: submittedText(payload, "text") });
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.tsx?$/.test(entry.name) ? [path] : [];
-  });
-}
 
 function count(source: string, needle: string): number {
   return source.split(needle).length - 1;
@@ -113,18 +102,14 @@ describe("el estado de una acción con el rechazo manejado", () => {
 
 describe("la guarda de los formularios que usan el estado de una acción", () => {
   it("ningún componente usa useActionState sin manejar el rechazo de su acción", () => {
-    const sources = sourceFiles("src").map((path) => ({
-      path,
-      source: readFileSync(path, "utf8"),
-    }));
-
+    const sources = sourceFiles("src");
     const unguarded = sources
-      .filter(({ path, source }) => leavesRejectionUnhandled(path, source))
+      .filter(({ path, text }) => leavesRejectionUnhandled(path, text))
       .map(({ path }) => path);
 
     expect(unguarded).toEqual([]);
     const guarded = sources
-      .filter(({ source }) => source.includes("useGuardedActionState"))
+      .filter(({ text }) => text.includes("useGuardedActionState"))
       .map(({ path }) => path);
     expect(guarded).toContain("src/app/(public)/f/[slug]/FormularioPublico.tsx");
     expect(guarded).toContain("src/shared/admin-kit/ResourceForm.tsx");
