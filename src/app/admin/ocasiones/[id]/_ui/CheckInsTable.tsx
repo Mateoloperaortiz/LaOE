@@ -18,11 +18,9 @@ function RowActions({ checkIn }: { checkIn: CheckInRow }) {
   return (
     <div className="flex gap-2">
       {checkIn.status === "PENDING" || checkIn.status === "REJECTED" ? (
-        <DecideCheckIn checkIn={checkIn} decision="APPROVE" className="boton-secundario" />
+        <DecideCheckIn checkIn={checkIn} decision="APPROVE" />
       ) : null}
-      {checkIn.status === "PENDING" ? (
-        <DecideCheckIn checkIn={checkIn} decision="REJECT" className="boton-secundario" />
-      ) : null}
+      {checkIn.status === "PENDING" ? <DecideCheckIn checkIn={checkIn} decision="REJECT" /> : null}
       {checkIn.status === "APPROVED" ? (
         <Link
           href={`/admin/ocasiones/${checkIn.occasionId}?accion=anular&checkIn=${checkIn.id}`}

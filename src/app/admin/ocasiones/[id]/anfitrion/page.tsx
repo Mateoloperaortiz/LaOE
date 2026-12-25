@@ -135,12 +135,7 @@ function PendingList({ pending, people }: { pending: CheckInRow[]; people: Peopl
                 className="boton-primario"
                 back="anfitrion"
               />
-              <DecideCheckIn
-                checkIn={item}
-                decision="REJECT"
-                className="boton-secundario"
-                back="anfitrion"
-              />
+              <DecideCheckIn checkIn={item} decision="REJECT" back="anfitrion" />
             </div>
           </li>
         ))}
