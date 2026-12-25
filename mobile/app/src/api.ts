@@ -1,6 +1,6 @@
 import { fetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
-import type { MobileScreen } from "../../../src/shared/mobile-screen";
+import type { MobileScreen } from "@/shared/mobile-screen";
 import { t } from "./copy";
 import { casaOrigin, isLocalRoute, signedStorageUrl } from "./routes";
 
@@ -206,7 +206,7 @@ export type {
   MobileRow as Row,
   MobileScreen as Screen,
   MobileSection as Section,
-} from "../../../src/shared/mobile-screen";
+} from "@/shared/mobile-screen";
 export async function hasSession() {
   await restore();
   return cookie !== null;

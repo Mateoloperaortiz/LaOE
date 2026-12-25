@@ -1,13 +1,13 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
+import type { HostPanelData } from "@/shared/lib/mobile-logistics";
 import { ApiError, isRefusal, lostAccess, origin, request } from "../api";
 import { onForeground } from "../appState";
 import { t, tItem } from "../copy";
 import { withLock } from "../withLock";
 import { flushQueue, RETRY_DELAYS, type ScanResult, submitHostScan } from "./hostQueue";
 import { hostStorage } from "./hostStorage";
-import type { HostPanelData } from "./types";
 
 type Outcome = Awaited<ReturnType<typeof submitHostScan>>;
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { TextInput, View } from "react-native";
-import type { SportMatch, SportScore } from "../../../../src/shared/sport-match";
+import type { SportMatch, SportScore } from "@/shared/sport-match";
 import { t, tList } from "../copy";
 import { Field } from "../logistics/controls";
 import { isTabletDevice } from "../tabletDevice";

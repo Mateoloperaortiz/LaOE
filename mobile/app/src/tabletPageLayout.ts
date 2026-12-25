@@ -1,4 +1,4 @@
-import type { MobileRow, MobileScreen, MobileSection } from "../../../src/shared/mobile-screen";
+import type { MobileRow, MobileScreen, MobileSection } from "@/shared/mobile-screen";
 
 export function tabletPageMetrics(width: number, fontScale: number) {
   const inset = width >= 720 ? 24 : 16;

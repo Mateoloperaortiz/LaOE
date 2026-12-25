@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
+import type { InventoryPanelData } from "@/shared/lib/mobile-logistics";
 import { useSubmit } from "./controls";
-import type { InventoryPanelData } from "./types";
 
 export const purposes = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
 type Purpose = (typeof purposes)[number];

@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import type {
-  SPORT_MATCH_ACTIONS,
-  SportMatch,
-  SportScore,
-} from "../../../../src/shared/sport-match";
+import type { SPORT_MATCH_ACTIONS, SportMatch, SportScore } from "@/shared/sport-match";
 import { ApiError, errorMessage, request } from "../api";
 import { onForeground } from "../appState";
 import { tList } from "../copy";

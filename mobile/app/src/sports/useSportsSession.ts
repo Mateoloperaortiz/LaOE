@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import type { SportMatch } from "../../../../src/shared/sport-match";
+import type { SportMatch } from "@/shared/sport-match";
 import { ApiError, request } from "../api";
 import { onForeground } from "../appState";
 import { clearSportsSurfaces, syncSportsSurfaces } from "./surfaces";

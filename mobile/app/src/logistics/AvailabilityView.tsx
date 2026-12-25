@@ -1,4 +1,5 @@
 import { useWindowDimensions, View } from "react-native";
+import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
 import type { Section } from "../api";
 import { t } from "../copy";
 import { TabletLinks } from "../TabletPage";
@@ -9,7 +10,6 @@ import { AvailabilitySelection } from "./AvailabilitySelection";
 import { Choice } from "./controls";
 import { PollProposal } from "./PollProposal";
 import { TabletWorkArea } from "./TabletWorkArea";
-import type { AvailabilityPanelData } from "./types";
 import { useAvailability } from "./useAvailability";
 
 function Context({ data, open }: { data: AvailabilityPanelData; open: (path: string) => void }) {

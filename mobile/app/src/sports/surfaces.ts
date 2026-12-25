@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
-import type { SportMatch } from "../../../../src/shared/sport-match";
-import { sportSurfaceState, sportSurfaceTitle } from "../../../../src/shared/sport-surface";
+import type { SportMatch } from "@/shared/sport-match";
+import { sportSurfaceState, sportSurfaceTitle } from "@/shared/sport-surface";
 import { origin, request } from "../api";
 import { t } from "../copy";
 

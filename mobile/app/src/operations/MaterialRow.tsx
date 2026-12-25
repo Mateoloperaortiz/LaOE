@@ -1,5 +1,5 @@
 import { Pressable, Switch, View } from "react-native";
-import type { DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
+import type { DeliveryItem } from "@/shared/lib/mobile-delivery";
 import { t } from "../copy";
 import { Button, Label, useColors } from "../theme";
 import { DeliveryInput } from "./DeliveryInput";

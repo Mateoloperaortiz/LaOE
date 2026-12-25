@@ -26,7 +26,7 @@ export function useSubmit() {
       setBusy(false);
     }
   }
-  return { send, busy, message, setMessage };
+  return { send, busy, message };
 }
 
 export function Choice<T extends string>({

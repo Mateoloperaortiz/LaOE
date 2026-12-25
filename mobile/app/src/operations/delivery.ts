@@ -1,4 +1,4 @@
-import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
+import type { Delivery, DeliveryItem } from "@/shared/lib/mobile-delivery";
 
 type Line = {
   lineId: string;

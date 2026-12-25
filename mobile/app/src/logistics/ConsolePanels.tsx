@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import type { ConsoleLive } from "../../../../src/shared/lib/mobile-logistics";
+import type { ConsoleLive } from "@/shared/lib/mobile-logistics";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { Card, ErrorText, Label, useColors } from "../theme";

@@ -9,8 +9,8 @@ import {
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Path } from "react-native-svg";
-import { emblemPaths } from "../../../src/shared/brand/emblem-paths";
-import { feedVariant } from "../../../src/shared/brand/feed";
+import { emblemPaths } from "@/shared/brand/emblem-paths";
+import { feedVariant } from "@/shared/brand/feed";
 import type { Row, Section } from "./api";
 import { PrivateImage } from "./Media";
 import { Scanner } from "./Scanner";

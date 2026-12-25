@@ -1,7 +1,7 @@
 import { useState } from "react";
+import type { AvailabilityPanelData } from "@/shared/lib/mobile-logistics";
 import { isTabletDevice } from "../tabletDevice";
 import { useSubmit } from "./controls";
-import type { AvailabilityPanelData } from "./types";
 
 export type AvailabilityState = ReturnType<typeof useAvailability>;
 type Send = ReturnType<typeof useSubmit>["send"];

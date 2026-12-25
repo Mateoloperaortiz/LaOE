@@ -1,6 +1,6 @@
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
+import type { Delivery, DeliveryItem } from "@/shared/lib/mobile-delivery";
 import { errorMessage, isRefusal, origin, request } from "../api";
 import { everyWhileActive } from "../appState";
 import { t } from "../copy";

@@ -1,7 +1,7 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import type { ConsoleLive, ConsolePanelData } from "../../../../src/shared/lib/mobile-logistics";
+import type { ConsoleLive, ConsolePanelData } from "@/shared/lib/mobile-logistics";
 import { ApiError, lostAccess, request } from "../api";
 
 export type LiveConsole = ReturnType<typeof useLiveConsole>;

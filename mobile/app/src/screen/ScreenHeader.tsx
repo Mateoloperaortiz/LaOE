@@ -46,7 +46,7 @@ export function ScreenHeader({
       {screen?.logistics &&
         (focused || ["availability", "inventory"].includes(screen.logistics.kind)) && (
           <LogisticsPanel
-            screen={screen}
+            data={screen.logistics}
             polls={layout.polls}
             open={actions.open}
             reload={refresh}
