@@ -22,7 +22,7 @@ export async function listCommitteeIdsForPersonInTerm(
   return rows.map((row) => row.committeeId);
 }
 
-interface TermCommitteeMember {
+export interface TermCommitteeMember {
   personId: string;
   committeeId: string;
   status: MembershipStatus;

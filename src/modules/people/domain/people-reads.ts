@@ -81,7 +81,7 @@ export async function searchPeople(q: string, limit = 8): Promise<PersonRef[]> {
   return rows.map(named);
 }
 
-interface MembershipRef {
+export interface MembershipRef {
   status: MembershipStatus;
   firstTermId: string;
 }

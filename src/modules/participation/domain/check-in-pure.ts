@@ -1,4 +1,4 @@
-import type { MembershipStatus } from "@/modules/people";
+import type { MembershipRef, MembershipStatus } from "@/modules/people";
 import { type OccasionStatus, windowState } from "./occasion-pure";
 
 // Estados del check-in (ADR-035): reaprobar un rechazo es válido porque nunca tuvo crédito; anular
@@ -100,14 +100,8 @@ export function outcomeFor(status: CheckInStatus, points: number): CheckInOutcom
 // Registro propio (ADR-120): el orden de rechazos vive acá y en ningún otro lado. Lo usan
 // `checkInSelf` y la pantalla de `/a/[publicId]`; el código rotativo y el booster son del comando.
 
-/** Lo que el check-in mira de la membresía de una persona. */
-export interface MembershipRef {
-  status: MembershipStatus;
-  firstTermId: string;
-}
-
 /** Quien participa, como `canParticipate` de people, que un archivo puro no puede importar. */
-export const ELIGIBLE_STATUSES: readonly MembershipRef["status"][] = ["ACTIVE", "HONORARY"];
+export const ELIGIBLE_STATUSES: readonly MembershipStatus[] = ["ACTIVE", "HONORARY"];
 
 export type SelfCheckInEligibilityDenial =
   | "DRAFT"

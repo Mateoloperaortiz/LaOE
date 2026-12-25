@@ -1,3 +1,4 @@
+import type { MembershipRef } from "@/modules/people";
 import {
   APP_TIME_ZONE,
   addDays,
@@ -21,7 +22,7 @@ import type {
   RewardBreakdown,
   RewardCaps,
 } from "../gamification-types";
-import { ELIGIBLE_STATUSES, type MembershipRef } from "./check-in-pure";
+import { ELIGIBLE_STATUSES } from "./check-in-pure";
 import type { OccasionCategory, OccasionKind } from "./occasion-pure";
 
 // Reglas puras de la gamificación (ADR-067): sin I/O. Las claves de día y semana usan el día civil

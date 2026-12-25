@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
-import { canParticipate, lockPersonAnonymization } from "@/modules/people";
+import { canParticipate, lockPersonAnonymization, type MembershipRef } from "@/modules/people";
 import { lockOpenTermPoints, lockTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -19,7 +19,6 @@ import {
   canTransitionCheckIn,
   closedToSelf,
   initialStatus,
-  type MembershipRef,
   outcomeFor,
   type SelfCheckInEligibilityDenial,
   selfCheckInEligibilityDenial,

@@ -1,9 +1,12 @@
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import { getMembershipRef, listCommitteeIdsForPersonInTerm } from "@/modules/people";
+import {
+  getMembershipRef,
+  listCommitteeIdsForPersonInTerm,
+  type MembershipRef,
+} from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import type { RewardCaps } from "../gamification-types";
-import type { MembershipRef } from "./check-in-pure";
 
 // Contexto del miembro para la gamificación (ADR-067): estado de la membresía, primer término
 // (nuevo o veterano) y comités vigentes del término; lo resuelve el wrapper fuera del comando o
@@ -24,7 +27,7 @@ export async function resolveMemberContext(
     return null;
   }
   const committeeIds = await listCommitteeIdsForPersonInTerm(personId, termId, exec);
-  return { status: ref.status, firstTermId: ref.firstTermId, committeeIds };
+  return { ...ref, committeeIds };
 }
 
 export interface GamificationSettings {

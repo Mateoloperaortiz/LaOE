@@ -257,6 +257,7 @@ export {
   listMemberRefsByStatus,
   listMembershipPersonIds,
   listMembershipStatuses,
+  type MembershipRef,
   searchMembersByName,
   searchPeople,
 } from "./domain/people-reads";
@@ -340,6 +341,7 @@ export {
   listCommitteeIdsForPersonInTerm,
   listTermCommitteeMembers,
   listTermRoster,
+  type TermCommitteeMember,
   type TermRosterRow,
 } from "./domain/term-members";
 export { probationInputSchema } from "./domain/term-outcomes";
