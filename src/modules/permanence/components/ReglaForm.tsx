@@ -1,6 +1,7 @@
 "use client";
 
 import { type ComponentProps, type ReactNode, useState } from "react";
+import type { Computation } from "@/modules/permanence";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { ActionForm } from "@/shared/ui/ActionForm";
@@ -10,15 +11,6 @@ import { ErrorNotice } from "@/shared/ui/Notice";
 
 // Formulario de un criterio (ADR-036): los campos de parámetros cambian con el cálculo. Recibe
 // todos los textos por props para no cargar el diccionario en el cliente.
-
-type Computation =
-  | "CHECKIN_COUNT"
-  | "CHECKIN_THRESHOLD"
-  | "CHECKIN_RATE"
-  | "GROUP_EVALUATED"
-  | "COMPOSITE"
-  | "LEADER_SCORE"
-  | "MANUAL";
 
 const OCCASION_COMPUTATIONS: readonly Computation[] = [
   "CHECKIN_COUNT",
@@ -40,19 +32,21 @@ export interface ReglaFormValues {
   params: Record<string, string>;
 }
 
+type Option = { value: string; label: string };
+
 export interface ReglaFormLabels {
   fields: string[]; // T-716: clave, nombre, descripción, peso, aplica a, cálculo, orden
-  appliesTo: Array<{ value: string; label: string }>;
-  computations: Array<{ value: Computation; label: string; help: string }>;
+  appliesTo: Option[];
+  computations: Array<Option & { value: Computation; help: string }>;
   occasionParams: string[]; // T-720
-  newMembersFilters: Array<{ value: string; label: string }>;
-  committeeFilters: Array<{ value: string; label: string }>;
-  categories: Array<{ value: string; label: string }>;
-  kinds: Array<{ value: string; label: string }>;
+  newMembersFilters: Option[];
+  committeeFilters: Option[];
+  categories: Option[];
+  kinds: Option[];
   any: string;
   groupParams: string[]; // T-723
-  groupModes: Array<{ value: string; label: string }>;
-  groupKinds: Array<{ value: string; label: string }>;
+  groupModes: Option[];
+  groupKinds: Option[];
   eitherEvidence: string;
   alsoCounts: string; // T-2615
   alsoCountsHelp: string; // T-2616
@@ -73,10 +67,9 @@ type Props = {
   error: string | null;
 };
 
-type Option = { value: string; label: string };
 type Params = ReglaFormValues["params"];
 
-function Campo({
+function FieldShell({
   id,
   label,
   help,
@@ -112,9 +105,9 @@ function InputField({
 }: FieldTexts & { name: string } & ComponentProps<"input">) {
   const id = `campo-${name}`;
   return (
-    <Campo id={id} label={label} help={help}>
+    <FieldShell id={id} label={label} help={help}>
       <input id={id} name={name} {...input} className={inputClass} />
-    </Campo>
+    </FieldShell>
   );
 }
 
@@ -132,7 +125,7 @@ function SelectField({
 } & ComponentProps<"select">) {
   const id = `campo-${name}`;
   return (
-    <Campo id={id} label={label} help={help}>
+    <FieldShell id={id} label={label} help={help}>
       <select id={id} name={name} {...select} className={inputClass}>
         {empty !== undefined ? <option value="">{empty}</option> : null}
         {options.map((option) => (
@@ -141,7 +134,7 @@ function SelectField({
           </option>
         ))}
       </select>
-    </Campo>
+    </FieldShell>
   );
 }
 
@@ -272,7 +265,7 @@ function GroupModeFields({
         />
       ) : null}
       {mode === "TIERS" ? (
-        <Campo id="campo-tiers" label={tramos} help={labels.tiersHelp}>
+        <FieldShell id="campo-tiers" label={tramos} help={labels.tiersHelp}>
           <textarea
             id="campo-tiers"
             name="tiers"
@@ -281,7 +274,7 @@ function GroupModeFields({
             required
             className={`${inputClass} font-mono text-sm`}
           />
-        </Campo>
+        </FieldShell>
       ) : null}
     </>
   );
@@ -355,7 +348,7 @@ export function ReglaForm({
           pattern="[a-z0-9-]{2,40}"
         />
         <InputField name="label" label={nombre} defaultValue={values.label} required />
-        <Campo id="campo-description" label={descripcion}>
+        <FieldShell id="campo-description" label={descripcion}>
           <textarea
             id="campo-description"
             name="description"
@@ -363,7 +356,7 @@ export function ReglaForm({
             rows={2}
             className={inputClass}
           />
-        </Campo>
+        </FieldShell>
         <div className="grid grid-cols-2 gap-4">
           <InputField
             name="weight"

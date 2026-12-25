@@ -116,6 +116,7 @@ export {
 export type {
   CommitteeResult,
   CriterionResult,
+  GroupStanding,
   MandatoryView,
   PersonPermanence,
 } from "./domain/permanence-types";
