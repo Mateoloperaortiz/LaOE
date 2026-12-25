@@ -296,7 +296,7 @@ export {
 } from "./domain/wordle";
 export { runWordleReminder } from "./domain/wordle-reminder";
 export type { Game2048Result, Game2048StartResult } from "./game2048-types";
-export type { GamerProfile, GamerStanding } from "./gamer-types";
+export type { GamerGame, GamerProfile, GamerStanding } from "./gamer-types";
 export type {
   BoosterState,
   ChallengeState,

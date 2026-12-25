@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
 import { GAME_CATALOGUE, gameStatus, loadGames } from "@/app/_reads/games";
 import { requireActor } from "@/modules/identity";
-import { dayKeyFor, gameEditionFor, type TodayGame } from "@/modules/participation";
+import { dayKeyFor, type GamerGame, gameEditionFor, type TodayGame } from "@/modules/participation";
 import { GamePreview } from "@/modules/participation/components/GamePreview";
 import {
   GamerLeaderboard,
@@ -27,7 +27,7 @@ function TodayStatus({ game }: { game: TodayGame }) {
   return <Insignia background={backgrounds[status]}>{tList("T-2623")[status]}</Insignia>;
 }
 
-function Catalogue({ games }: { games: Awaited<ReturnType<typeof loadGames>>["games"] }) {
+function Catalogue({ games }: { games: Record<GamerGame, TodayGame> }) {
   return (
     <section aria-labelledby="games-catalogue-title">
       <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
