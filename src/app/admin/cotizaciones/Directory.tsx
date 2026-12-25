@@ -20,14 +20,18 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { QUOTES_PATH } from "./access";
 import { assignCompanionAction, supplierNoteAction } from "./actions";
 
-export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]> }) {
+export function Companions({
+  assignments,
+}: {
+  assignments: NonNullable<QuoteWorkspace["assignments"]>;
+}) {
   const [label, none, save] = tList("T-5694");
   return (
     <section className="grid min-w-0 gap-4">
-      <h2>{t("T-5709", { semestre: team.term })}</h2>
-      {!team.companions.length ? <p>{t("T-5703")}</p> : null}
+      <h2>{t("T-5709", { semestre: assignments.term })}</h2>
+      {!assignments.companions.length ? <p>{t("T-5703")}</p> : null}
       <div className="divide-y divide-borde">
-        {team.committees.map((c) => (
+        {assignments.committees.map((c) => (
           <RecordForm
             key={c.id}
             action={assignCompanionAction}
@@ -45,7 +49,7 @@ export function Companions({ team }: { team: NonNullable<QuoteWorkspace["team"]>
               className={kitInputClass}
             >
               <option value="">{none}</option>
-              {team.companions.map((member) => (
+              {assignments.companions.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.fullName}
                 </option>

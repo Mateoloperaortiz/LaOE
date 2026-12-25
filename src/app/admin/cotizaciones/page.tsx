@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   if (!data) redirect("/admin");
   const [title, suppliers, companions] = tList("T-5662");
   const tabs = [
-    { label: title, href: QUOTES_PATH, active: !data.team && view !== "proveedores" },
+    { label: title, href: QUOTES_PATH, active: !data.assignments && view !== "proveedores" },
     {
       label: suppliers,
       href: withQuery(QUOTES_PATH, { vista: "proveedores" }),
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           {
             label: companions,
             href: withQuery(QUOTES_PATH, { vista: "caf" }),
-            active: Boolean(data.team),
+            active: Boolean(data.assignments),
           },
         ]
       : []),
@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
       <ScreenHeader
         title={tabs.find((tab) => tab.active)?.label}
-        description={t(data.team ? "T-5693" : view === "proveedores" ? "T-5687" : "T-5661")}
+        description={t(data.assignments ? "T-5693" : view === "proveedores" ? "T-5687" : "T-5661")}
       />
       <nav className="flex flex-wrap gap-x-5 border-b border-borde" aria-label={t("T-5660")}>
         {tabs.map((tab) => (
@@ -69,8 +69,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       ) : saved ? (
         <Banner tone="exito" title={saved} />
       ) : null}
-      {data.team ? (
-        <Companions team={data.team} />
+      {data.assignments ? (
+        <Companions assignments={data.assignments} />
       ) : view === "proveedores" ? (
         <Suppliers
           data={data}

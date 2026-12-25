@@ -152,7 +152,7 @@ export async function getQuoteWorkspace(
   const companions = view === "caf" && access.vp;
   const showQuotes = !suppliers && !companions;
   const db = getDb();
-  const [quotes, options, team, notes, source] = await Promise.all([
+  const [quotes, options, assignments, notes, source] = await Promise.all([
     showQuotes ? currentQuotes(access, committeeIdOrSlug) : [],
     showQuotes ? quotableEvents(access) : [],
     companions ? companionAssignments(access) : null,
@@ -187,7 +187,7 @@ export async function getQuoteWorkspace(
           )
       : [],
   ]);
-  return { access, quotes, options, team, notes, supplier: source[0]?.supplier ?? "" };
+  return { access, quotes, options, assignments, notes, supplier: source[0]?.supplier ?? "" };
 }
 
 export type QuoteWorkspace = NonNullable<Awaited<ReturnType<typeof getQuoteWorkspace>>>;

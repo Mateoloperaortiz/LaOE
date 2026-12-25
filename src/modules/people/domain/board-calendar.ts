@@ -44,7 +44,8 @@ const PULL_AHEAD_DAYS = 400;
 /** Un margen por si los relojes de Google y de la casa no coinciden del todo. */
 const PULL_OVERLAP_MS = 2 * 60 * 1000;
 
-const guardMessage = (index: number) => tList("T-5120")[index] ?? "";
+/** Por qué no se agenda o no se edita una fecha. */
+const [seatRequired, areaNotOwn, editedInGoogle, notEditor, endsBeforeStart] = tList("T-5120");
 
 const boardEventInputSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -67,7 +68,7 @@ function parseBoardEvent(raw: BoardEventInput) {
   const startsAt = bogotaInputToUtc(input.startsAt);
   const endsAt = bogotaInputToUtc(input.endsAt);
   if (endsAt <= startsAt) {
-    throw new DomainError(guardMessage(4), "endsAt");
+    throw new DomainError(endsBeforeStart, "endsAt");
   }
   return { ...input, startsAt, endsAt };
 }
@@ -95,10 +96,10 @@ async function createBoardEvent(
   const input = parseBoardEvent(raw);
   const seats = await actorSeats(ctx);
   if (seats.length === 0) {
-    throw new DomainError(guardMessage(0));
+    throw new DomainError(seatRequired);
   }
   if (input.area !== "BOARD" && !seats.some((item) => item.seat === input.area)) {
-    throw new DomainError(guardMessage(1), "area");
+    throw new DomainError(areaNotOwn, "area");
   }
   const values = {
     ...input,
@@ -130,7 +131,7 @@ async function requireEditableEvent(ctx: CommandContext, id: string): Promise<Bo
     throw new DomainError(t("T-032"));
   }
   if (row.origin !== "CASA") {
-    throw new DomainError(guardMessage(2));
+    throw new DomainError(editedInGoogle);
   }
   const personId = ctx.actor.personId;
   const mayEdit =
@@ -138,7 +139,7 @@ async function requireEditableEvent(ctx: CommandContext, id: string): Promise<Bo
     (row.createdById === personId ||
       (await currentSeatAuthority(personId, calendarAreaSeat(row.area), ctx.tx)) !== null);
   if (!mayEdit) {
-    throw new DomainError(guardMessage(3));
+    throw new DomainError(notEditor);
   }
   return row;
 }
@@ -153,7 +154,7 @@ async function updateBoardEvent(
   if (input.area !== row.area && input.area !== "BOARD") {
     const seats = await actorSeats(ctx);
     if (!seats.some((item) => item.seat === input.area)) {
-      throw new DomainError(guardMessage(1), "area");
+      throw new DomainError(areaNotOwn, "area");
     }
   }
   const values = { ...input, updatedById: ctx.actor.personId };
