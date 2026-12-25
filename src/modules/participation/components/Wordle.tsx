@@ -138,7 +138,7 @@ function Keyboard({ attempts, disabled, onLetter }: KeyboardProps) {
                 disabled={disabled}
                 aria-label={state ? t("T-1242", { letra: letter, estado: LABELS[state] }) : letter}
                 onClick={() => onLetter(letter)}
-                className={`relative flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md border text-sm font-bold disabled:opacity-60 ${state ? COLORS[state] : UNMARKED}`}
+                className={`relative flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md border text-sm font-bold ${state ? COLORS[state] : UNMARKED}`}
               >
                 <span>{letter}</span>
                 {Mark ? (
@@ -200,17 +200,13 @@ function GuessForm({ attempts, draft, onDraft, pending, retrying, onSubmit }: Gu
         onLetter={(letter) => onDraft((value) => typedWordleWord(value + letter))}
       />
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="boton-primario flex-1 disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className="boton-primario flex-1">
           {retrying ? t("T-1268") : t("T-1237")}
         </button>
         <button
           type="button"
           disabled={!editable}
-          className="boton-secundario disabled:opacity-60"
+          className="boton-secundario"
           onClick={() => onDraft((value) => value.slice(0, -1))}
         >
           {t("T-1238")}
@@ -318,7 +314,7 @@ function Actions({ play, availability }: ActionsProps) {
       {!game && play.canPlay ? (
         <button
           type="button"
-          className="boton-primario self-center disabled:opacity-60"
+          className="boton-primario self-center"
           disabled={pending}
           onClick={() => act()}
         >

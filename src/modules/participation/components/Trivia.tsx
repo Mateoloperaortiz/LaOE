@@ -87,11 +87,7 @@ export function Trivia({ questions, passPercent, ...submission }: Props) {
         </fieldset>
       ))}
       <SubmissionStatus pending={pending} message={message} />
-      <button
-        type="submit"
-        disabled={!ready}
-        className="boton-primario self-start disabled:opacity-60"
-      >
+      <button type="submit" disabled={!ready} className="boton-primario self-start">
         {tList("T-2420")[1]}
       </button>
     </ActionForm>

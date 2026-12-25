@@ -31,7 +31,7 @@ export function StepUpForm({ initialState }: { initialState: StepUpState }) {
         ) : (
           <CodeField id="stepup-code" errorId="stepup-error" error={state.error} />
         )}
-        <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
+        <button type="submit" disabled={pending} className="boton-calido">
           {t(byPassword ? "T-2095" : "T-046")}
         </button>
       </ActionForm>

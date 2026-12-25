@@ -27,7 +27,7 @@ export function CodeLoginForm({ initialState }: { initialState: CodeLoginState }
         <p className="sign-in-notice">{t("T-2100")}</p>
         <HiddenFields values={{ intent: "request", next: state.next }} />
         <EmailField error={state.fieldError} defaultValue={state.email} autoComplete="email" />
-        <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
+        <button type="submit" disabled={pending} className="boton-calido">
           {t("T-043")}
         </button>
       </ActionForm>
@@ -49,7 +49,7 @@ export function CodeLoginForm({ initialState }: { initialState: CodeLoginState }
           <input type="checkbox" name="remember" className="size-5 accent-oe-navy" />
           <span>{t("T-047")}</span>
         </label>
-        <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
+        <button type="submit" disabled={pending} className="boton-calido">
           {t("T-046")}
         </button>
       </ActionForm>

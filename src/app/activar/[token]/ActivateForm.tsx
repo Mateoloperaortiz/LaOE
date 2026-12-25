@@ -61,7 +61,7 @@ export function ActivateForm({ token }: { token: string }) {
           {state.error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
+      <button type="submit" disabled={pending} className="boton-calido">
         {t("T-2106")}
       </button>
     </ActionForm>
