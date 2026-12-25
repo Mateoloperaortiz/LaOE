@@ -300,11 +300,11 @@ describe("los pares de largo distinto que la migración deshizo", () => {
 });
 
 describe("las constantes que guardan la posición de cada valor", () => {
-  it("son diez en seis archivos, con diez lecturas, y en siete la tupla de la lista no cuida el largo", () => {
-    expect(INDEX_PAIRS).toHaveLength(10);
-    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(6);
-    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(10);
-    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(7);
+  it("son cinco en cinco archivos, con cinco lecturas, y en dos la tupla de la lista no cuida el largo", () => {
+    expect(INDEX_PAIRS).toHaveLength(5);
+    expect(new Set(INDEX_PAIRS.map((pair) => pair.file)).size).toBe(5);
+    expect(INDEX_PAIRS.flatMap((pair) => pair.reads)).toHaveLength(5);
+    expect(INDEX_PAIRS.filter((pair) => !pair.literal)).toHaveLength(2);
   });
 
   it.each(
