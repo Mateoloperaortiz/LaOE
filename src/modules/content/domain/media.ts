@@ -16,7 +16,7 @@ import {
   presignRead,
   presignUpload,
 } from "@/shared/adapters/storage";
-import { t } from "@/shared/copy";
+import { type CopyCode, t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { type MediaVariants, mediaAsset } from "../schema";
 import {
@@ -35,6 +35,7 @@ import {
   pickVariant,
   UPLOAD_EXPIRY_SECONDS,
   UPLOAD_KEY_PATTERN,
+  UPLOAD_PURPOSES,
   type UploadPurpose,
   type UploadScope,
   uploadKey,
@@ -45,7 +46,7 @@ import {
 export type MediaRow = typeof mediaAsset.$inferSelect;
 
 const visibilitySchema = z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC");
-const purposeSchema = z.enum(["media", "photo"]).default("media");
+const purposeSchema = z.enum(UPLOAD_PURPOSES).default("media");
 
 export const prepareUploadSchema = z.object({
   filename: z.string().trim().min(1).max(200),
@@ -79,19 +80,25 @@ export async function signUpload(
   };
 }
 
-const MAX_BYTES: Record<UploadPurpose, number> = { media: MEDIA_MAX_BYTES, photo: PHOTO_MAX_BYTES };
+const UPLOAD_RULES = {
+  media: { maxBytes: MEDIA_MAX_BYTES, typeError: "T-361", sizeError: "T-362" },
+  photo: { maxBytes: PHOTO_MAX_BYTES, typeError: "T-419", sizeError: "T-419" },
+} as const satisfies Record<
+  UploadPurpose,
+  { maxBytes: number; typeError: CopyCode; sizeError: CopyCode }
+>;
 
 function uploadRejection(
   contentType: string,
   byteSize: number,
   purpose: UploadPurpose,
 ): DomainError | null {
-  const photo = purpose === "photo";
+  const { maxBytes, typeError, sizeError } = UPLOAD_RULES[purpose];
   if (!isAllowedType(contentType)) {
-    return new DomainError(t(photo ? "T-419" : "T-361"), "file");
+    return new DomainError(t(typeError), "file");
   }
-  if (!isAllowedSize(byteSize, MAX_BYTES[purpose])) {
-    return new DomainError(t(photo ? "T-419" : "T-362"), "file");
+  if (!isAllowedSize(byteSize, maxBytes)) {
+    return new DomainError(t(sizeError), "file");
   }
   return null;
 }
@@ -121,7 +128,7 @@ export async function prepareUpload(
     key,
     contentType,
     minBytes: MEDIA_MIN_BYTES,
-    maxBytes: MAX_BYTES[purpose],
+    maxBytes: UPLOAD_RULES[purpose].maxBytes,
   });
 }
 
