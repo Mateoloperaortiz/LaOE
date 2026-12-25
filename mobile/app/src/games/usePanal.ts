@@ -5,6 +5,7 @@ import {
   PANAL_MAX_WORD_LENGTH,
   panalWordError,
   panalWordScore,
+  shufflePanalLetters,
 } from "@domain/participation/panal-engine";
 import type { PanalResult } from "@domain/participation/panal-types";
 import { useEffect, useState } from "react";
@@ -60,15 +61,6 @@ export function usePanal(onSessionExpired: () => void) {
       apply(result, word),
     );
   }
-  function shuffle() {
-    const next = [...outer];
-    for (let i = next.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [next[i], next[j]] = [next[j], next[i]];
-    }
-    if (next.join("") === outer.join("") && next.length) next.push(...next.splice(0, 1));
-    setOuter(next);
-  }
   return {
     controller,
     locked: controller.locked,
@@ -78,7 +70,7 @@ export function usePanal(onSessionExpired: () => void) {
     add: (letter: string) => setDraft((value) => (value + letter).slice(0, PANAL_MAX_WORD_LENGTH)),
     erase: () => setDraft(draft.slice(0, -1)),
     outer,
-    shuffle,
+    shuffle: () => setOuter(shufflePanalLetters(outer)),
     submit,
     start: () => controller.send("start", { day: today?.day }, apply),
   };

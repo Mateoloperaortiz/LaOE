@@ -10,13 +10,14 @@ import { PANAL_DENIAL_COPY } from "../denial-copy";
 import { normalizeGameWord } from "../game-word";
 import {
   isPanalPangram,
+  owedPanalCheckpoints,
   PANAL_MAX_WORD_LENGTH,
   PANAL_REWARD,
   panalCheckpoints,
   panalRank,
   panalWordError,
   panalWordScore,
-  reachedPanalCheckpoints,
+  shufflePanalLetters,
 } from "../panal-engine";
 import type {
   PanalDenial,
@@ -47,16 +48,6 @@ function wordMessage(word: string, added: boolean): string {
     palabra: word,
     n: panalWordScore(word),
   });
-}
-
-function shuffled(letters: string[]): string[] {
-  const next = [...letters];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [next[i], next[j]] = [next[j] ?? "", next[i] ?? ""];
-  }
-  if (next.join("") === letters.join("")) next.push(next.shift() ?? "");
-  return next;
 }
 
 /** Un refresh desde otra pestaña puede traer más palabras, jamás retroceder el progreso. */
@@ -197,9 +188,7 @@ function Rewards({ puzzle, game, checkpointsEnabled, canClaim, pending, onClaim 
   const owed =
     checkpointsEnabled &&
     game !== null &&
-    reachedPanalCheckpoints(game.words.length, game.score, puzzle.geniusScore).some(
-      (checkpoint) => !awarded.includes(checkpoint.id),
-    );
+    owedPanalCheckpoints(game, puzzle.geniusScore).length > 0;
   return (
     <div>
       <h2 className="mb-3 text-titulo-md">{t("T-3000")}</h2>
@@ -377,7 +366,7 @@ function WordForm({ play, puzzle }: WordFormProps) {
           canSubmit={!pending && (active || retry !== null)}
           submitLabel={t(retry ? "T-2757" : "T-2727")}
           onErase={() => setDraft((value) => value.slice(0, -1))}
-          onShuffle={() => setOuter(shuffled(outer))}
+          onShuffle={() => setOuter(shufflePanalLetters(outer))}
         />
       ) : canPlay ? (
         <button

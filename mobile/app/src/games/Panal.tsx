@@ -1,8 +1,8 @@
 import { PANAL_DENIAL_COPY } from "@domain/participation/denial-copy";
 import {
+  owedPanalCheckpoints,
   panalCheckpoints,
   panalRank,
-  reachedPanalCheckpoints,
 } from "@domain/participation/panal-engine";
 import type { PanalGameView, PanalPuzzleView, TodayPanal } from "@domain/participation/panal-types";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
@@ -155,11 +155,7 @@ function Checkpoints({
   game: PanalGame;
 }) {
   const awarded = played?.awardedCheckpoints ?? [];
-  const claimable =
-    !!played &&
-    reachedPanalCheckpoints(played.words.length, played.score, geniusScore).some(
-      (checkpoint) => !awarded.includes(checkpoint.id),
-    );
+  const claimable = !!played && owedPanalCheckpoints(played, geniusScore).length > 0;
   return (
     <View style={{ gap: 6 }}>
       <Label kind="section">{t("T-3000")}</Label>
