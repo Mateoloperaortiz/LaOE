@@ -2,14 +2,14 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
-import { actorContext } from "@/app/_lib/actor";
-import { manualAttendance } from "@/app/_lib/manual-check-in";
+import { actorContext, type CommandActor } from "@/app/_lib/actor";
+import { registerByHandAs } from "@/app/_lib/manual-check-in";
 import { type FieldDay, getFieldDay, isLate } from "@/app/_reads/field-day";
 import { loadHostMode } from "@/app/_reads/occasion-console";
 import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import type { InventoryReservationView } from "@/modules/inventory";
-import { decideCheckInAs, getOccasion, hostCheckInAs } from "@/modules/participation";
+import { decideCheckInAs, getOccasion } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { getPeopleByIds, personNameOf } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
@@ -204,34 +204,39 @@ export async function hostScreen(actor: Actor, id: string, url: URL): Promise<Mo
 }
 /** Un comando sobre una ocasión que la persona opera: vuelve a su pantalla de anfitrión. */
 function hostCommand(
-  run: (actor: Actor, occasionId: string, values: Record<string, string>) => Promise<unknown>,
+  run: (
+    who: CommandActor,
+    occasionId: string,
+    values: Record<string, string>,
+    actor: Actor,
+  ) => Promise<unknown>,
 ): MobileCommand {
   return {
     path: fieldPath,
     async run(actor, values) {
       const id = values.occasionId ?? "";
       if (!(await fieldOccasion(actor, id))) throw denied();
-      await run(actor, id, values);
+      await run(await actorContext(actor), id, values, actor);
       revalidatePath(hostPath(id));
       return hostPath(id);
     },
   };
 }
 export const fieldCommands: Record<string, MobileCommand> = {
-  "field.register": hostCommand(async (actor, occasionId, v) => {
+  "field.register": hostCommand(async (who, occasionId, v, actor) => {
     const personId = v.personId ?? "";
     const person = (await getPeopleByIds([personId])).get(personId);
     if (!person) throw new DomainError(t("T-032"));
-    await hostCheckInAs(await actorContext(actor), {
+    await registerByHandAs(who, actor, {
       occasionId,
       personId,
       personName: person.fullName.trim(),
-      ...manualAttendance(actor, "FULL"),
+      choice: "FULL",
     });
   }),
-  "field.decide": hostCommand(async (actor, occasionId, v) => {
+  "field.decide": hostCommand(async (who, occasionId, v, actor) => {
     if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT")) throw denied();
-    await decideCheckInAs(await actorContext(actor), {
+    await decideCheckInAs(who, {
       occasionId,
       checkInId: v.checkInId ?? "",
       decision: v.decision,

@@ -10,7 +10,7 @@ import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { approvePendingAs } from "@/app/_lib/approve-pending";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
 import { recordHostScan } from "@/app/_lib/host-scan";
-import { attendanceChoiceSchema, manualAttendance } from "@/app/_lib/manual-check-in";
+import { attendanceChoiceSchema, registerByHandAs } from "@/app/_lib/manual-check-in";
 import { withQuery } from "@/app/_lib/search";
 import {
   CHECK_IN_DECISIONS,
@@ -21,7 +21,6 @@ import {
   closeOccasionAs,
   createPollAs,
   decideCheckInAs,
-  hostCheckInAs,
   openOccasionAs,
   pollOccasionId,
   rotateSecretAs,
@@ -136,21 +135,13 @@ export async function registerAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const personId = idSchema.parse(formData.get("personId"));
   const screen = screenOf(id, formText(formData, "back"));
-  const attendanceChoice = attendanceChoiceSchema.parse(
-    formText(formData, "attendanceChoice") || "FULL",
-  );
+  const choice = attendanceChoiceSchema.parse(formText(formData, "attendanceChoice") || "FULL");
   const { actor, context } = await operator(id, screen);
   const people = await getPeopleByIds([personId]);
   const personName = personNameOf(people, personId);
   await run(
     screen,
-    () =>
-      hostCheckInAs(context, {
-        occasionId: id,
-        personId,
-        personName,
-        ...manualAttendance(actor, attendanceChoice),
-      }),
+    () => registerByHandAs(context, actor, { occasionId: id, personId, personName, choice }),
     { done: { nombre: personName } },
   );
 }
