@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
-import { legacyAlias } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
@@ -18,7 +17,6 @@ const PUBLIC_ID = "e2eqr00001";
 const LEGACY_ID = "e2elegacy1";
 
 test.beforeEach(async () => {
-  const db = getDb();
   const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
@@ -32,7 +30,6 @@ test.beforeEach(async () => {
     checkInOpensAt: new Date(now - 3_600_000),
     checkInClosesAt: new Date(now + 3_600_000),
   });
-  await db.delete(legacyAlias).where(eq(legacyAlias.path, `/asamblea/${LEGACY_ID}`));
   await seedAlias(`/asamblea/${LEGACY_ID}`, row.id);
 });
 

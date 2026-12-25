@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
 import { processMedia } from "@/modules/content/domain/media-process";
-import { document as documentTable, mediaAsset } from "@/modules/content/schema";
+import { mediaAsset } from "@/modules/content/schema";
 import { onboardingProgress } from "@/modules/crm/schema";
 import { person } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
@@ -188,7 +188,6 @@ test.describe("como admin", () => {
   });
 
   test("sube un PDF, carga los artículos desde el JSON y lo publica", async ({ page }) => {
-    await getDb().delete(documentTable).where(eq(documentTable.title, titulo));
     await page.goto("/admin/documentos");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(tList("T-425")[0]);
     await sinViolaciones(page);
@@ -262,7 +261,6 @@ test.describe("como admin", () => {
     browser,
   }) => {
     test.setTimeout(120_000);
-    await getDb().delete(documentTable).where(eq(documentTable.title, tituloV2));
     await page.goto("/admin/medios");
     await page.getByRole("link", { name: t("T-356"), exact: true }).click();
     await page.getByLabel(t("T-365")).selectOption("PRIVATE");

@@ -1,64 +1,32 @@
 import { expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { committeeMembership, membership, person } from "@/modules/people/schema";
 import { applyDecisions, recomputeSnapshots } from "@/modules/permanence";
-import { permanenceDecision, permanenceSnapshot } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
+import { permanenceDecision } from "@/modules/permanence/schema";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./identities";
+import {
+  E2E_CLOSING_EMAIL,
+  E2E_CLOSING_TERM,
+  E2E_PERMANENCE_TERM,
+  personByEmail,
+  termByCode,
+} from "./identities";
 
 // Cierre de permanencia como ADMIN (ADR-036) sobre el término 2019-1 que el global-setup deja con
 // los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE. El job no
 // corre en el e2e (JOBS_ENABLED=false): la prueba llama `applyDecisions` como en medios.spec.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-let termId = "";
-let nextTermId = "";
-let personId = "";
-
-test.beforeEach(async () => {
-  const db = getDb();
-  const [row] = await db
-    .select({ id: term.id })
-    .from(term)
-    .where(eq(term.code, E2E_PERMANENCE_TERM));
-  const [next] = await db.select({ id: term.id }).from(term).where(eq(term.code, "2019-2"));
-  const [disposable] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_CLOSING_EMAIL));
-  if (!row || !next || !disposable) throw new Error("sin término o persona de pruebas");
-  termId = row.id;
-  nextTermId = next.id;
-  personId = disposable.id;
-  // Un retry empieza con el término y la persona sintéticos abiertos, aunque el intento previo
-  // haya alcanzado a aplicar la baja antes de fallar una aserción posterior.
-  await db.transaction(async (tx) => {
-    await tx.update(term).set({ permanenceClosedAt: null }).where(eq(term.id, termId));
-    await tx.delete(permanenceDecision).where(eq(permanenceDecision.termId, termId));
-    await tx.delete(permanenceSnapshot).where(eq(permanenceSnapshot.termId, termId));
-    await tx.update(person).set({ stage: "MEMBER" }).where(eq(person.id, personId));
-    await tx
-      .update(membership)
-      .set({ status: "ACTIVE", endedAt: null, endReason: null, lastTermId: null })
-      .where(eq(membership.personId, personId));
-    await tx
-      .update(committeeMembership)
-      .set({ leftAt: null })
-      .where(
-        and(eq(committeeMembership.personId, personId), eq(committeeMembership.termId, termId)),
-      );
-  });
-  await recomputeSnapshots(termId);
-});
-
 test("GH cambia una propuesta con motivo, aplica el cierre con step-up y la decisión llega a la persona", async ({
   page,
 }) => {
+  const { id: termId } = await termByCode(E2E_PERMANENCE_TERM);
+  const { id: nextTermId } = await termByCode(E2E_CLOSING_TERM);
+  const { id: personId } = await personByEmail(E2E_CLOSING_EMAIL);
+  await recomputeSnapshots(termId);
   await page.goto(`/admin/permanencia/cierre?termId=${termId}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-798"));
   const fila = page.getByRole("listitem").filter({ hasText: "Cierre E2E" }).first();

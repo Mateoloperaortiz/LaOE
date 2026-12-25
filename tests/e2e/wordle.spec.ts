@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { pointEntry, wordleGame } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
@@ -19,15 +19,6 @@ async function savedGame() {
   if (!game) throw new Error("Falta la partida sintética del Wordle");
   return game;
 }
-
-test.beforeEach(async () => {
-  const id = (await memberPerson()).id;
-  // Solo la identidad sintética: la FK conserva los premios de cualquier otra persona.
-  await getDb()
-    .delete(pointEntry)
-    .where(and(eq(pointEntry.personId, id), eq(pointEntry.kind, "WORDLE")));
-  await getDb().delete(wordleGame).where(eq(wordleGame.personId, id));
-});
 
 test("inicia sin filtrar la respuesta, rechaza palabras ausentes y acredita una sola victoria", async ({
   page,
