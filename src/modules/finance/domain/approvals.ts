@@ -17,7 +17,7 @@ import { formatDate, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { committeeBudget, eventApproval, eventApprovalEntry } from "../schema";
 import { APPROVAL_STATUSES, RISK_LEVELS, type RiskLevel } from "./budget-pure";
-import { withCommittees } from "./with-committees";
+import { committeeFinanceUrl, withCommittees } from "./committees";
 
 // Aval de evento (Regl. art. 36 par. 1; Est. art. 23.11 y 36.3; ADR-060, ADR-195, ADR-197): el comité
 // lo pide y lo corrige, y la Presidencia lo decide por su cargo, no quien tenga ADMIN.
@@ -183,13 +183,13 @@ async function notifyCommittee(
     .limit(1);
   const personIds = new Set([row.requestedById, last?.authorId].filter((id) => id != null));
   if (personIds.size === 0) return;
-  const [committee] = await listCommitteesByIds([row.committeeId]);
+  const url = await committeeFinanceUrl(row.committeeId);
   await ctx.emit(
     eventOf(notificationRequested, {
       kind: "TRANSACTIONAL",
       recipients: [...personIds].map((personId) => ({ personId })),
       ...message,
-      url: committee ? `/admin/comites/${committee.slug}?area=finanzas` : "/admin",
+      url,
       tag: `aval-${row.id}`,
     }),
   );

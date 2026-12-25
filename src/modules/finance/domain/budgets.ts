@@ -31,7 +31,7 @@ import {
   summarizeLines,
   totalsOf,
 } from "./budget-pure";
-import { withCommittees } from "./with-committees";
+import { withCommittees } from "./committees";
 
 // Presupuestos (ADR-059, ADR-060): los lleva ADMIN, salvo la aprobación de la VP Financiera, que se
 // pide como aval y la decide el cargo (ADR-208). Cada comando audita `budget.*`; no emite eventos.

@@ -24,6 +24,7 @@ import {
   committeeBudget,
 } from "../schema";
 import { lockBudget, lockCommitteeBudget } from "./budget-lock";
+import { committeeFinanceUrl } from "./committees";
 import {
   type MovementScope,
   type TransferInput,
@@ -32,11 +33,11 @@ import {
 } from "./movements";
 
 type Budget = typeof committeeBudget.$inferSelect;
-/**
- * Una solicitud de aval financiero, con el nombre de quien la decidió y, si se anuló una compra, de
- * quien la anuló, para el expediente (ADR-195, ADR-207).
- */
-export type FinancialApproval = typeof budgetApproval.$inferSelect & {
+type Approval = typeof budgetApproval.$inferSelect;
+type TransferProposal = Extract<BudgetProposal, { kind: "TRANSFER" }>;
+
+/** Una solicitud de aval financiero con los nombres que lleva su expediente (ADR-195, ADR-207). */
+export type FinancialApproval = Approval & {
   decidedByName: string | undefined;
   cancelledByName: string | undefined;
 };
@@ -49,14 +50,19 @@ function isBudgetDraftProposal(p: BudgetProposal): p is BudgetDraftProposal {
 }
 
 export function proposalTitle(p: BudgetProposal) {
-  if (p.kind === "PURCHASE") return `${p.description} · ${formatExactMoney(p.amount)}`;
-  if (p.kind === "ORDINARY") return t("T-5216", { año: p.year });
-  return p.kind === "EXTRAORDINARY"
-    ? p.title
-    : `${p.fromName} → ${p.toName} · ${formatExactMoney(p.amount)}`;
+  switch (p.kind) {
+    case "PURCHASE":
+      return `${p.description} · ${formatExactMoney(p.amount)}`;
+    case "TRANSFER":
+      return `${p.fromName} → ${p.toName} · ${formatExactMoney(p.amount)}`;
+    case "ORDINARY":
+      return t("T-5216", { año: p.year });
+    case "EXTRAORDINARY":
+      return p.title;
+  }
 }
 
-async function withCommitteeNames(rows: (typeof budgetApproval.$inferSelect)[]) {
+async function withCommitteeNames(rows: Approval[]) {
   const refs = await listCommitteesByIds([...new Set(rows.map((r) => r.committeeId))]);
   const names = new Map(refs.map((r) => [r.id, r.name]));
   return rows.map((r) => ({ ...r, committeeName: names.get(r.committeeId) ?? "" }));
@@ -164,16 +170,23 @@ export async function submitFinancialApproval(
     entityId: row.id,
     after: { budgetId: budget.id, proposal },
   });
-  const term = await getCurrentTerm(now, ctx.tx);
-  const [title] = tList("T-5162");
-  if (term)
-    await notifyApproval(ctx, await seatDeciders("VP_FINANCE", term.id, ctx.tx), {
-      title,
-      body: proposalTitle(proposal),
-      url: `/admin/avales?finanzas=${row.id}`,
-      dedupeKey: `aval-financiero-pedido:${row.id}`,
-    });
+  await notifyVpFinance(ctx, now, {
+    title: tList("T-5162")[0],
+    body: proposalTitle(proposal),
+    url: `/admin/avales?finanzas=${row.id}`,
+    dedupeKey: `aval-financiero-pedido:${row.id}`,
+  });
   return row;
+}
+
+/** El aviso a quien decide por la VP Financiera; sin semestre no hay a quién. */
+export async function notifyVpFinance(
+  ctx: CommandContext,
+  now: Date,
+  message: Parameters<typeof notifyApproval>[2],
+): Promise<void> {
+  const term = await getCurrentTerm(now, ctx.tx);
+  if (term) await notifyApproval(ctx, await seatDeciders("VP_FINANCE", term.id, ctx.tx), message);
 }
 
 export function requestTransferAs(
@@ -188,11 +201,7 @@ export function requestTransferAs(
   });
 }
 
-/**
- * Pide el aval de la VP Financiera para un presupuesto en borrador, ordinario o extraordinario: la
- * misma acción desde el detalle del presupuesto y desde el área del comité. El borrador necesita
- * fecha de presentación y rubros, y la solicitud guarda lo que se presentó.
- */
+/** Pide el aval de un presupuesto en borrador. La solicitud guarda lo que se presentó. */
 export function requestBudgetApprovalAs(
   actor: Actor,
   id: string,
@@ -231,6 +240,96 @@ export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: str
     throw new DomainError(t("T-5161"));
 }
 
+/** La solicitud y su presupuesto, tomado antes que ella. */
+export async function lockFinancialApproval(ctx: CommandContext, id: string) {
+  const [hint] = await ctx.tx
+    .select({ budgetId: budgetApproval.budgetId })
+    .from(budgetApproval)
+    .where(eq(budgetApproval.id, id));
+  if (!hint) throw new DomainError(t("T-032"));
+  const budget = await lockBudget(ctx, hint.budgetId);
+  const [row] = await ctx.tx
+    .select()
+    .from(budgetApproval)
+    .where(eq(budgetApproval.id, id))
+    .for("update");
+  if (!row) throw new DomainError(t("T-032"));
+  return { budget, row };
+}
+
+async function postTransfer(
+  ctx: CommandContext,
+  budget: Budget,
+  row: Approval,
+  p: TransferProposal,
+  now: Date,
+): Promise<string> {
+  await validateTransfer(ctx, { budgetId: budget.id, ...p }, { committeeId: row.committeeId }, now);
+  const values = {
+    budgetId: budget.id,
+    fromLineId: p.fromLineId,
+    toLineId: p.toLineId,
+    approvalId: p.approvalId,
+    amount: p.amount,
+    reason: p.reason,
+    registeredById: ctx.actor.personId,
+    createdAt: now,
+  };
+  const [posted] = await ctx.tx
+    .insert(budgetTransfer)
+    .values(values)
+    .returning({ id: budgetTransfer.id });
+  if (!posted) throw new Error("No se pudo registrar el traslado aprobado");
+  await ctx.audit({
+    action: "budget.transfer",
+    entityType: "committee_budget",
+    entityId: budget.id,
+    after: { ...values, transferId: posted.id, approvalRequestId: row.id },
+  });
+  return posted.id;
+}
+
+/** Registra la fecha de la VP en el borrador que se le presentó. */
+async function approveDraft(
+  ctx: CommandContext,
+  budget: Budget,
+  row: Approval,
+  now: Date,
+): Promise<void> {
+  if (
+    budget.status !== "DRAFT" ||
+    budget.kind !== row.proposal.kind ||
+    budget.committeeId !== row.committeeId ||
+    budget.vpFinanceApprovedOn
+  )
+    throw new DomainError(t("T-5160"));
+  const on = todayKey(now);
+  await ctx.tx
+    .update(committeeBudget)
+    .set({ vpFinanceApprovedOn: on })
+    .where(eq(committeeBudget.id, budget.id));
+  await ctx.audit({
+    action: "budget.approved",
+    entityType: "committee_budget",
+    entityId: budget.id,
+    after: { approver: "VP_FINANCE", on, approvalRequestId: row.id },
+  });
+}
+
+/** Vuelve a comprobar lo aprobado y lo registra; devuelve el traslado, si lo era. */
+async function applyApproval(
+  ctx: CommandContext,
+  budget: Budget,
+  row: Approval,
+  now: Date,
+): Promise<string | null> {
+  const p = row.proposal;
+  if (p.kind === "TRANSFER") return postTransfer(ctx, budget, row, p, now);
+  if (p.kind === "PURCHASE") await validatePurchase(ctx, budget, p);
+  else await approveDraft(ctx, budget, row, now);
+  return null;
+}
+
 export function decideFinancialApprovalAs(
   actor: Actor,
   id: string,
@@ -240,76 +339,11 @@ export function decideFinancialApprovalAs(
   return runCommand(actor, async (ctx) => {
     const input = readBoardDecision(raw);
     const authority = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const [hint] = await ctx.tx
-      .select({ budgetId: budgetApproval.budgetId })
-      .from(budgetApproval)
-      .where(eq(budgetApproval.id, id));
-    if (!hint) throw new DomainError(t("T-032"));
-    const budget = await lockBudget(ctx, hint.budgetId);
-    const [row] = await ctx.tx
-      .select()
-      .from(budgetApproval)
-      .where(eq(budgetApproval.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    const { budget, row } = await lockFinancialApproval(ctx, id);
     if (row.cancellation) throw new DomainError(tList("T-5214")[3]);
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
-    const p = row.proposal;
-    let transferId: string | null = null;
-    if (input.decision === "APPROVED") {
-      if (p.kind === "PURCHASE") {
-        await validatePurchase(ctx, budget, p);
-      } else if (p.kind === "TRANSFER") {
-        await validateTransfer(
-          ctx,
-          { budgetId: budget.id, ...p },
-          { committeeId: row.committeeId },
-          now,
-        );
-        const values = {
-          budgetId: budget.id,
-          fromLineId: p.fromLineId,
-          toLineId: p.toLineId,
-          approvalId: p.approvalId,
-          amount: p.amount,
-          reason: p.reason,
-          registeredById: actor.personId,
-          createdAt: now,
-        };
-        const [posted] = await ctx.tx
-          .insert(budgetTransfer)
-          .values(values)
-          .returning({ id: budgetTransfer.id });
-        if (!posted) throw new Error("No se pudo registrar el traslado aprobado");
-        transferId = posted.id;
-        await ctx.audit({
-          action: "budget.transfer",
-          entityType: "committee_budget",
-          entityId: budget.id,
-          after: { ...values, transferId, approvalRequestId: id },
-        });
-      } else {
-        // El aval de un borrador, ordinario o extraordinario: registra la fecha de la VP.
-        if (
-          budget.status !== "DRAFT" ||
-          budget.kind !== p.kind ||
-          budget.committeeId !== row.committeeId ||
-          budget.vpFinanceApprovedOn
-        )
-          throw new DomainError(t("T-5160"));
-        const on = todayKey(now);
-        await ctx.tx
-          .update(committeeBudget)
-          .set({ vpFinanceApprovedOn: on })
-          .where(eq(committeeBudget.id, budget.id));
-        await ctx.audit({
-          action: "budget.approved",
-          entityType: "committee_budget",
-          entityId: budget.id,
-          after: { approver: "VP_FINANCE", on, approvalRequestId: id },
-        });
-      }
-    }
+    const transferId =
+      input.decision === "APPROVED" ? await applyApproval(ctx, budget, row, now) : null;
     const decision = {
       status: input.decision,
       decidedAt: now,
@@ -327,12 +361,11 @@ export function decideFinancialApprovalAs(
       after: decision,
     });
     if (row.requestedById) {
-      const [committee] = await listCommitteesByIds([row.committeeId]);
-      const [, title] = tList("T-5162");
+      const url = await committeeFinanceUrl(row.committeeId);
       await notifyApproval(ctx, [row.requestedById], {
-        title,
-        body: `${proposalTitle(p)} · ${boardApprovalLabel(input.decision)}${input.note ? ` · ${input.note}` : ""}`,
-        url: committee ? `/admin/comites/${committee.slug}?area=finanzas` : "/admin",
+        title: tList("T-5162")[1],
+        body: `${proposalTitle(row.proposal)} · ${boardApprovalLabel(input.decision)}${input.note ? ` · ${input.note}` : ""}`,
+        url,
         dedupeKey: `aval-financiero-decidido:${id}`,
       });
     }

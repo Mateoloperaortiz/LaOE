@@ -1,25 +1,41 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import {
-  listCommitteesByIds,
-  notifyApproval,
-  requireApprovalAuthority,
-  seatDeciders,
-} from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
+import { notifyApproval, requireApprovalAuthority } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { budgetApproval, budgetApprovalCancellation, budgetExpense } from "../schema";
-import { proposalTitle, submitFinancialApproval } from "./budget-approvals";
-import { lockBudget, lockCommitteeBudget } from "./budget-lock";
+import {
+  lockFinancialApproval,
+  notifyVpFinance,
+  proposalTitle,
+  submitFinancialApproval,
+} from "./budget-approvals";
+import { lockCommitteeBudget } from "./budget-lock";
+import { committeeFinanceUrl } from "./committees";
 import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./movements";
 
-// Compras (ADR-200, ADR-207): el comité pide el aval de cada compra, la VP Financiera lo decide y
-// el comité registra el pago. La compra aprobada aparta su saldo hasta el pago, y se puede anular:
-// el comité retira la pendiente o desiste de la aprobada sin pago, y quien decide por la VP la
-// anula. Una compra pagada no se anula.
+// Compras (ADR-200, ADR-207): el comité pide el aval, la VP Financiera lo decide y el comité registra
+// el pago. La aprobada aparta su saldo hasta el pago; mientras no se pague, se puede anular.
+
+type Approval = typeof budgetApproval.$inferSelect;
+
+const PURCHASE_FIELDS = [
+  "lineId",
+  "plannedOn",
+  "amount",
+  "supplier",
+  "description",
+  "approvalId",
+] as const;
+
+function samePurchase(
+  p: Approval["proposal"],
+  input: z.output<typeof purchaseRequestSchema>,
+): boolean {
+  return p.kind === "PURCHASE" && PURCHASE_FIELDS.every((field) => p[field] === input[field]);
+}
 
 export function requestPurchaseAs(
   actor: Actor,
@@ -36,18 +52,11 @@ export function requestPurchaseAs(
       .from(budgetApproval)
       .where(eq(budgetApproval.id, input.requestId));
     if (existing) {
-      const p = existing.proposal;
       if (
         existing.budgetId !== budget.id ||
         existing.committeeId !== budget.committeeId ||
         existing.requestedById !== actor.personId ||
-        p.kind !== "PURCHASE" ||
-        p.lineId !== input.lineId ||
-        p.plannedOn !== input.plannedOn ||
-        p.amount !== input.amount ||
-        p.supplier !== input.supplier ||
-        p.description !== input.description ||
-        p.approvalId !== input.approvalId
+        !samePurchase(existing.proposal, input)
       )
         throw new DomainError(t("T-5169"));
       return { id: existing.id };
@@ -63,6 +72,24 @@ export const purchasePaymentSchema = z.object({
   paidOn: z.iso.date(),
 });
 
+/** La compra de un presupuesto ya tomado, solo si es de su comité. */
+function purchaseOf(
+  ctx: CommandContext,
+  budget: { id: string; committeeId: string },
+  purchaseId: string,
+) {
+  return ctx.tx
+    .select()
+    .from(budgetApproval)
+    .where(
+      and(
+        eq(budgetApproval.id, purchaseId),
+        eq(budgetApproval.budgetId, budget.id),
+        eq(budgetApproval.committeeId, budget.committeeId),
+      ),
+    );
+}
+
 /** El comité registra el pago efectivo con los datos que aprobó la VP. */
 export function recordPurchasePaymentAs(
   actor: Actor,
@@ -73,16 +100,7 @@ export function recordPurchasePaymentAs(
   return runCommand(actor, async (ctx) => {
     const input = purchasePaymentSchema.parse(raw);
     const budget = await lockCommitteeBudget(ctx, input.budgetId, scope);
-    const [row] = await ctx.tx
-      .select()
-      .from(budgetApproval)
-      .where(
-        and(
-          eq(budgetApproval.id, input.purchaseId),
-          eq(budgetApproval.budgetId, budget.id),
-          eq(budgetApproval.committeeId, budget.committeeId),
-        ),
-      );
+    const [row] = await purchaseOf(ctx, budget, input.purchaseId);
     if (!row || row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
     if (row.cancellation) throw new DomainError(tList("T-5214")[3]);
     if (row.status !== "APPROVED" || !row.decidedAt) throw new DomainError(t("T-5167"));
@@ -137,9 +155,6 @@ export const purchaseCancellationSchema = z.object({
   note: z.string().trim().max(500).default(""),
 });
 
-type Cancellation = NonNullable<(typeof budgetApproval.$inferSelect)["cancellation"]>;
-type Purchase = typeof budgetApproval.$inferSelect;
-
 function readNote(note: string): string {
   if (note.length < 2) throw new DomainError(tList("T-5214")[1], "note");
   return note;
@@ -151,8 +166,13 @@ function readNote(note: string): string {
  */
 async function cancelPurchase(
   ctx: CommandContext,
-  row: Purchase,
-  change: { kind: Cancellation; as: "HOLDER" | "PRESIDENCY" | null; note: string; now: Date },
+  row: Approval,
+  change: {
+    kind: NonNullable<Approval["cancellation"]>;
+    as: "HOLDER" | "PRESIDENCY" | null;
+    note: string;
+    now: Date;
+  },
 ) {
   const after = {
     cancellation: change.kind,
@@ -173,18 +193,16 @@ async function cancelPurchase(
   const body = `${proposalTitle(row.proposal)} · ${change.note}`;
   if (change.kind === "REVOKED") {
     if (!row.requestedById) return;
-    const [committee] = await listCommitteesByIds([row.committeeId]);
+    const url = await committeeFinanceUrl(row.committeeId);
     await notifyApproval(ctx, [row.requestedById], {
       title: revoked,
       body,
-      url: committee ? `/admin/comites/${committee.slug}?area=finanzas` : "/admin",
+      url,
       dedupeKey: `compra-anulada:${row.id}`,
     });
     return;
   }
-  const term = await getCurrentTerm(change.now, ctx.tx);
-  if (!term) return;
-  await notifyApproval(ctx, await seatDeciders("VP_FINANCE", term.id, ctx.tx), {
+  await notifyVpFinance(ctx, change.now, {
     title: change.kind === "WITHDRAWN" ? withdrawn : cancelled,
     body,
     url: "/admin/avales",
@@ -199,17 +217,7 @@ async function committeePurchase(
   scope: MovementScope,
 ) {
   const budget = await lockCommitteeBudget(ctx, input.budgetId, scope);
-  const [row] = await ctx.tx
-    .select()
-    .from(budgetApproval)
-    .where(
-      and(
-        eq(budgetApproval.id, input.purchaseId),
-        eq(budgetApproval.budgetId, budget.id),
-        eq(budgetApproval.committeeId, budget.committeeId),
-      ),
-    )
-    .for("update");
+  const [row] = await purchaseOf(ctx, budget, input.purchaseId).for("update");
   if (!row || row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
   return row;
 }
@@ -237,10 +245,7 @@ function cancelAsCommittee(
   });
 }
 
-/**
- * El comité, con su capacidad de Finanzas, retira la solicitud de compra pendiente, con motivo:
- * sale de la Mesa y ya no se decide. Repetirlo no cambia nada.
- */
+/** El comité retira la solicitud pendiente, que ya no se decide. Repetirlo no cambia nada. */
 export function withdrawPurchaseAs(
   actor: Actor,
   raw: z.input<typeof purchaseCancellationSchema>,
@@ -250,10 +255,7 @@ export function withdrawPurchaseAs(
   return cancelAsCommittee(actor, raw, scope, "WITHDRAWN", now);
 }
 
-/**
- * El comité desiste de una compra aprobada sin pago, con motivo: lo que apartaba vuelve al rubro y
- * la decisión de la VP se conserva. Repetirlo no cambia nada.
- */
+/** El comité desiste de una aprobada sin pago y su saldo vuelve al rubro. Repetirlo no cambia nada. */
 export function desistPurchaseAs(
   actor: Actor,
   raw: z.input<typeof purchaseCancellationSchema>,
@@ -264,9 +266,8 @@ export function desistPurchaseAs(
 }
 
 /**
- * Quien decide por la VP Financiera (la titular o la Presidencia supliendo, ADR-195) anula una
- * compra aprobada sin pago, con motivo. ADMIN no decide por la junta. Repetirla con el mismo motivo
- * no cambia nada.
+ * Quien decide por la VP Financiera, y no ADMIN (ADR-195), anula una aprobada sin pago. Repetirla con
+ * el mismo motivo no cambia nada.
  */
 export function revokePurchaseAs(
   actor: Actor,
@@ -278,18 +279,8 @@ export function revokePurchaseAs(
     const [stale, , alreadyPaid] = tList("T-5214");
     const note = readNote(z.string().trim().max(500).parse(raw.note));
     const as = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
-    const [hint] = await ctx.tx
-      .select({ budgetId: budgetApproval.budgetId })
-      .from(budgetApproval)
-      .where(eq(budgetApproval.id, id));
-    if (!hint) throw new DomainError(t("T-032"));
-    await lockBudget(ctx, hint.budgetId);
-    const [row] = await ctx.tx
-      .select()
-      .from(budgetApproval)
-      .where(eq(budgetApproval.id, id))
-      .for("update");
-    if (!row || row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
+    const { row } = await lockFinancialApproval(ctx, id);
+    if (row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
     if (row.cancellation) {
       if (
         row.cancellation === "REVOKED" &&

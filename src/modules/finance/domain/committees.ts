@@ -12,3 +12,9 @@ export async function withCommittees<Row extends { committeeId: string }>(
     committeeSlug: byId.get(row.committeeId)?.slug ?? "",
   }));
 }
+
+/** El área de Finanzas del comité, a donde lo lleva la respuesta de un aval. */
+export async function committeeFinanceUrl(committeeId: string): Promise<string> {
+  const [committee] = await listCommitteesByIds([committeeId]);
+  return committee ? `/admin/comites/${committee.slug}?area=finanzas` : "/admin";
+}
