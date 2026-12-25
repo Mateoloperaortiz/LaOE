@@ -1,4 +1,5 @@
 import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
+import { parseStoredList } from "@/shared/lib/stored-list";
 import { type ScanResult, type ScanState, sendScan } from "./scan-loop";
 
 // La cola del registro sin señal (ADR-182): lo que el modo anfitrión escaneó sin red, guardado en el
@@ -71,23 +72,11 @@ export interface OfflineQueueRunner {
   stop(): void;
 }
 
-/** Lee la cola guardada; lo que no tenga la forma esperada se descarta. */
 export function parseQueue(raw: string | null): QueuedScan[] {
-  if (!raw) return [];
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value)) return [];
-    return value.filter(
-      (item): item is QueuedScan =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as QueuedScan).token === "string" &&
-        (item as QueuedScan).token.length > 0 &&
-        typeof (item as QueuedScan).at === "number",
-    );
-  } catch {
-    return [];
-  }
+  return parseStoredList<QueuedScan>(
+    raw,
+    ({ token, at }) => typeof token === "string" && token.length > 0 && typeof at === "number",
+  );
 }
 
 /** Suma un escaneo: el mismo carnet dos veces cuenta una, y la cola no pasa del tope. */
