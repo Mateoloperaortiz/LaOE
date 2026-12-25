@@ -13,7 +13,7 @@ export const FALLBACKS_BY_FILE: Record<
 > = {
   "src/app/a/[publicId]/view.ts": [1, 0, 0, 1],
   "src/app/admin/inventario/_ui/Marco.tsx": [0, 0, 0, 2],
-  "src/app/admin/inventario/novedades/page.tsx": [0, 0, 0, 2],
+  "src/app/admin/inventario/novedades/page.tsx": [0, 0, 0, 1],
   "src/app/admin/junta/composicion/page.tsx": [0, 0, 0, 2],
   "src/app/admin/avales/page.tsx": [0, 0, 0, 2],
   "src/app/admin/faltas/page.tsx": [0, 0, 0, 1],

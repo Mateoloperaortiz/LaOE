@@ -41,64 +41,7 @@ export default async function InventarioLogisticaPage({
   );
   return (
     <InventarioMarco active="logistica" managerRole={context.managerRole} query={query}>
-      <Surface as="section" aria-labelledby="directores" className="flex flex-col gap-4 p-5">
-        <h2 id="directores" className="titulo-seccion">
-          {t("T-4346")}
-        </h2>
-        <form action={directorAction} className="grid gap-3 md:grid-cols-2">
-          <Field id="director-frente" label={t("T-4348")}>
-            <Select id="director-frente" name="scope" required defaultValue="">
-              <option value="" disabled>
-                {t("T-4348")}
-              </option>
-              {committees
-                .filter((committee) => committee.status !== "INACTIVE")
-                .map((committee) => (
-                  <option key={committee.id} value={`COMMITTEE:${committee.id}`}>
-                    {committee.name}
-                  </option>
-                ))}
-              {eligibleEditions.map((edition) => (
-                <option key={edition.id} value={`MACROEVENT:${edition.id}`}>
-                  {edition.eventName} · {edition.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field id="director-persona" label={t("T-4347")}>
-            <Select id="director-persona" name="personId" required defaultValue="">
-              <option value="" disabled>
-                {t("T-4347")}
-              </option>
-              {members
-                .filter((member) => !member.anonymized)
-                .map((member) => (
-                  <option key={member.personId} value={member.personId}>
-                    {member.fullName}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          <label className="flex items-center gap-2 text-sm md:col-span-2">
-            <input name="coDirector" type="checkbox" />
-            {t("T-4349")}
-          </label>
-          <div className="flex flex-wrap gap-2 md:col-span-2">
-            <Button type="submit" name="assigned" value="true" area="operacion">
-              {t("T-4395")}
-            </Button>
-            <Button
-              type="submit"
-              name="assigned"
-              value="false"
-              variant="secundaria"
-              area="operacion"
-            >
-              {t("T-4396")}
-            </Button>
-          </div>
-        </form>
-      </Surface>
+      <DirectorForm committees={committees} editions={eligibleEditions} members={members} />
       <section aria-labelledby="permisos" className="flex flex-col gap-3">
         <h2 id="permisos" className="titulo-seccion">
           {t("T-4343")}
@@ -122,20 +65,10 @@ export default async function InventarioLogisticaPage({
                 </Badge>
               ),
               accion: (
-                <form action={grantAction}>
-                  <input type="hidden" name="sourceKind" value={source.kind} />
-                  <input type="hidden" name="sourceId" value={source.id} />
-                  <input type="hidden" name="enabled" value={String(!source.granted)} />
-                  <Button
-                    type="submit"
-                    variant={source.granted ? "secundaria" : "principal"}
-                    area="operacion"
-                    size="compacto"
-                    aria-label={`${t(source.granted ? "T-4345" : "T-4344")} · ${people.get(source.personId)?.fullName ?? ""} · ${source.label}`}
-                  >
-                    {t(source.granted ? "T-4345" : "T-4344")}
-                  </Button>
-                </form>
+                <GrantForm
+                  source={source}
+                  personName={people.get(source.personId)?.fullName ?? ""}
+                />
               ),
             },
           }))}
@@ -143,5 +76,92 @@ export default async function InventarioLogisticaPage({
         />
       </section>
     </InventarioMarco>
+  );
+}
+
+type Source = Awaited<ReturnType<typeof requireInventoryAccess>>["context"]["sources"][number];
+
+function GrantForm({ source, personName }: { source: Source; personName: string }) {
+  const label = t(source.granted ? "T-4345" : "T-4344");
+  return (
+    <form action={grantAction}>
+      <input type="hidden" name="sourceKind" value={source.kind} />
+      <input type="hidden" name="sourceId" value={source.id} />
+      <input type="hidden" name="enabled" value={String(!source.granted)} />
+      <Button
+        type="submit"
+        variant={source.granted ? "secundaria" : "principal"}
+        area="operacion"
+        size="compacto"
+        aria-label={`${label} · ${personName} · ${source.label}`}
+      >
+        {label}
+      </Button>
+    </form>
+  );
+}
+
+function DirectorForm({
+  committees,
+  editions,
+  members,
+}: {
+  committees: Awaited<ReturnType<typeof listAllCommittees>>;
+  editions: Awaited<ReturnType<typeof listEditions>>["rows"];
+  members: Awaited<ReturnType<typeof listActiveMemberRefs>>;
+}) {
+  return (
+    <Surface as="section" aria-labelledby="directores" className="flex flex-col gap-4 p-5">
+      <h2 id="directores" className="titulo-seccion">
+        {t("T-4346")}
+      </h2>
+      <form action={directorAction} className="grid gap-3 md:grid-cols-2">
+        <Field id="director-frente" label={t("T-4348")}>
+          <Select id="director-frente" name="scope" required defaultValue="">
+            <option value="" disabled>
+              {t("T-4348")}
+            </option>
+            {committees
+              .filter((committee) => committee.status !== "INACTIVE")
+              .map((committee) => (
+                <option key={committee.id} value={`COMMITTEE:${committee.id}`}>
+                  {committee.name}
+                </option>
+              ))}
+            {editions.map((edition) => (
+              <option key={edition.id} value={`MACROEVENT:${edition.id}`}>
+                {edition.eventName} · {edition.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="director-persona" label={t("T-4347")}>
+          <Select id="director-persona" name="personId" required defaultValue="">
+            <option value="" disabled>
+              {t("T-4347")}
+            </option>
+            {members
+              .filter((member) => !member.anonymized)
+              .map((member) => (
+                <option key={member.personId} value={member.personId}>
+                  {member.fullName}
+                </option>
+              ))}
+          </Select>
+        </Field>
+        <label className="flex items-center gap-2 text-sm md:col-span-2">
+          <input name="coDirector" type="checkbox" />
+          {t("T-4349")}
+        </label>
+        <div className="flex flex-wrap gap-2 md:col-span-2">
+          <Button type="submit" name="assigned" value="true" area="operacion">
+            {t("T-4395")}
+          </Button>
+          <Button type="submit" name="assigned" value="false" variant="secundaria" area="operacion">
+            {t("T-4396")}
+          </Button>
+        </div>
+      </form>
+    </Surface>
   );
 }

@@ -49,21 +49,7 @@ export default async function EntregasPage({
       ) : null}
       {selected ? (
         <>
-          <section className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 className="text-lg font-semibold">{selected.scopeLabel}</h2>
-              <Badge tone={reservationTone(selected)}>{statusLabel(selected)}</Badge>
-            </div>
-            <p className="text-sm text-tinta-secundaria">
-              {formatDateTime(selected.startsAt)} · {formatDateTime(selected.endsAt)}
-            </p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-              <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
-              <dd>{selected.requesterName}</dd>
-              <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
-              <dd className="font-semibold">{selected.collectorName}</dd>
-            </dl>
-          </section>
+          <ReservationSummary reservation={selected} />
           {selected.status === "CONFIRMED" || selected.status === "OUT" ? (
             <ConsolaEntrega
               reservation={{
@@ -78,54 +64,88 @@ export default async function EntregasPage({
             />
           ) : null}
           {selected.status === "OUT" || selected.status === "RETURNED" ? (
-            <details className="rounded-tarjeta bg-superficie p-4 sombra-flota">
-              <summary className="cursor-pointer font-semibold">{t("T-4381")}</summary>
-              <form action={recordIncidentAction} className="mt-3 flex flex-col gap-3">
-                <input type="hidden" name="reservationId" value={selected.id} />
-                <label className="flex flex-col gap-1">
-                  <span>{t("T-4380")}</span>
-                  <textarea
-                    name="note"
-                    minLength={5}
-                    maxLength={2000}
-                    required
-                    rows={3}
-                    className="campo"
-                  />
-                </label>
-                <button type="submit" className="boton-secundario self-start">
-                  {t("T-4381")}
-                </button>
-              </form>
-            </details>
+            <IncidentForm reservationId={selected.id} />
           ) : null}
         </>
       ) : operable.length === 0 ? (
         <EmptyState title={t("T-4321")} />
       ) : (
-        <ul className="flex list-none flex-col gap-3 p-0">
-          {operable.map((row) => (
-            <li
-              key={row.id}
-              className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="font-semibold">{row.scopeLabel}</p>
-                <Badge tone={reservationTone(row)}>{statusLabel(row)}</Badge>
-              </div>
-              <p className="text-sm text-tinta-secundaria">
-                {t("T-4324")}: {row.collectorName} · {formatDateTime(row.startsAt)}
-              </p>
-              <Link
-                href={withQuery("/admin/inventario/entregas", { reserva: row.id })}
-                className={buttonClass({ area: "operacion", className: "self-start" })}
-              >
-                {t(row.status === "CONFIRMED" ? "T-4375" : "T-4376")}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <OperableList reservations={operable} />
       )}
     </div>
+  );
+}
+
+type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
+
+function ReservationSummary({ reservation }: { reservation: Reservation }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="text-lg font-semibold">{reservation.scopeLabel}</h2>
+        <Badge tone={reservationTone(reservation)}>{statusLabel(reservation)}</Badge>
+      </div>
+      <p className="text-sm text-tinta-secundaria">
+        {formatDateTime(reservation.startsAt)} · {formatDateTime(reservation.endsAt)}
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
+        <dd>{reservation.requesterName}</dd>
+        <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
+        <dd className="font-semibold">{reservation.collectorName}</dd>
+      </dl>
+    </section>
+  );
+}
+
+function IncidentForm({ reservationId }: { reservationId: string }) {
+  return (
+    <details className="rounded-tarjeta bg-superficie p-4 sombra-flota">
+      <summary className="cursor-pointer font-semibold">{t("T-4381")}</summary>
+      <form action={recordIncidentAction} className="mt-3 flex flex-col gap-3">
+        <input type="hidden" name="reservationId" value={reservationId} />
+        <label className="flex flex-col gap-1">
+          <span>{t("T-4380")}</span>
+          <textarea
+            name="note"
+            minLength={5}
+            maxLength={2000}
+            required
+            rows={3}
+            className="campo"
+          />
+        </label>
+        <button type="submit" className="boton-secundario self-start">
+          {t("T-4381")}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function OperableList({ reservations }: { reservations: Reservation[] }) {
+  return (
+    <ul className="flex list-none flex-col gap-3 p-0">
+      {reservations.map((row) => (
+        <li
+          key={row.id}
+          className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="font-semibold">{row.scopeLabel}</p>
+            <Badge tone={reservationTone(row)}>{statusLabel(row)}</Badge>
+          </div>
+          <p className="text-sm text-tinta-secundaria">
+            {t("T-4324")}: {row.collectorName} · {formatDateTime(row.startsAt)}
+          </p>
+          <Link
+            href={withQuery("/admin/inventario/entregas", { reserva: row.id })}
+            className={buttonClass({ area: "operacion", className: "self-start" })}
+          >
+            {t(row.status === "CONFIRMED" ? "T-4375" : "T-4376")}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,15 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single, withQuery } from "@/app/_lib/search";
-import { LoanDetails } from "@/app/app/inventario/_ui/LoanDetails";
 import { listLoanApprovals, listReservations, readCatalog } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, formatDateTime, todayKey } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
-import { DetailPanel } from "@/shared/ui/DetailPanel";
-import { Field, TextInput } from "@/shared/ui/Field";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
@@ -17,7 +12,8 @@ import { reservationTone, statusLabel } from "../_ui/estado";
 import { LineaDeTiempo } from "../_ui/LineaDeTiempo";
 import { InventarioMarco } from "../_ui/Marco";
 import { buildTimeline, timelineDays } from "../_ui/timeline";
-import { cancelReservationAction, decideLoanAction, writeOffAction } from "../actions";
+import { LoanRequest } from "./_ui/LoanRequest";
+import { ReservationPanel } from "./_ui/ReservationPanel";
 
 // Las reservas y los préstamos de toda la OE (ADR-150): quién reservó, quién recoge, el estado y lo
 // que falta por devolver. La VP cancela una reserva con su motivo y declara una pérdida con su
@@ -47,135 +43,12 @@ export default async function InventarioPrestamosPage({
   const selected = reservations.find((row) => row.id === single(query.reserva));
   const close = "/admin/inventario/prestamos";
 
-  const detail = selected ? (
-    <DetailPanel
-      title={selected.scopeLabel}
-      eyebrow={
-        <Badge tone={reservationTone(selected)} className="whitespace-nowrap">
-          {statusLabel(selected)}
-        </Badge>
-      }
-      closeHref={close}
-      closeLabel={t("T-4407")}
-    >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
-        <dd>{selected.requesterName}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
-        <dd>{selected.collectorName}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4305")}</dt>
-        <dd>{formatDateTime(selected.startsAt)}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4306")}</dt>
-        <dd>{formatDateTime(selected.endsAt)}</dd>
-      </dl>
-      <ul className="flex list-none flex-col gap-1 p-0 text-sm">
-        {selected.lines.map((line) => (
-          <li key={line.id}>
-            {line.quantity} × {line.itemName}
-            {selected.status === "OUT" && line.outstanding > 0
-              ? ` · ${t("T-4377")}: ${line.outstanding}`
-              : ""}
-          </li>
-        ))}
-      </ul>
-      {selected.conflicted ? <p className="text-sm text-error">{t("T-4502")}</p> : null}
-      {selected.canCancel ? (
-        <form action={cancelReservationAction} className="flex flex-col gap-3">
-          <input type="hidden" name="reservationId" value={selected.id} />
-          <Field id="cancelar-motivo" label={t("T-4326")}>
-            <TextInput id="cancelar-motivo" name="reason" minLength={5} maxLength={1000} required />
-          </Field>
-          <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-            {t("T-4325")}
-          </Button>
-        </form>
-      ) : null}
-      {selected.status === "OUT"
-        ? selected.lines
-            .filter((line) => line.outstanding > 0)
-            .map((line) => (
-              <form key={line.id} action={writeOffAction} className="flex flex-col gap-3">
-                <input type="hidden" name="reservationId" value={selected.id} />
-                <input type="hidden" name="requestId" value={randomUUID()} />
-                <input type="hidden" name="lineId" value={line.id} />
-                <input type="hidden" name="mode" value={line.mode} />
-                <fieldset className="flex flex-col gap-1">
-                  <legend className="mb-1 font-semibold">
-                    {t("T-4401")} · {line.itemName}
-                  </legend>
-                  {line.mode === "UNIT" ? (
-                    line.units.map((unit) => (
-                      <label key={unit.id} className="flex items-center gap-2 text-sm">
-                        <input name="unitId" type="checkbox" value={unit.id} />
-                        <code>{unit.barcode}</code>
-                      </label>
-                    ))
-                  ) : (
-                    <Field id={`perdida-${line.id}`} label={t("T-4313")}>
-                      <TextInput
-                        id={`perdida-${line.id}`}
-                        name="quantity"
-                        type="number"
-                        min="1"
-                        max={line.outstanding}
-                        step="1"
-                        required
-                      />
-                    </Field>
-                  )}
-                </fieldset>
-                <Field id={`perdida-${line.id}-motivo`} label={t("T-4326")}>
-                  <TextInput
-                    id={`perdida-${line.id}-motivo`}
-                    name="reason"
-                    minLength={5}
-                    maxLength={1000}
-                    required
-                  />
-                </Field>
-                <Button type="submit" variant="secundaria" area="operacion" className="self-start">
-                  {t("T-4401")}
-                </Button>
-              </form>
-            ))
-        : null}
-    </DetailPanel>
-  ) : null;
-
   return (
     <InventarioMarco active="prestamos" managerRole={context.managerRole} query={query}>
       <section className="grid gap-3">
         <h2>{tList("T-5189")[0]}</h2>
         {(await listLoanApprovals({ pendingOnly: false })).map((row) => (
-          <article
-            key={row.id}
-            id={row.id}
-            className="grid gap-3 rounded-tarjeta border border-borde p-4"
-          >
-            <LoanDetails row={row} />
-            {row.status === "PENDING" && (
-              <form action={decideLoanAction} className="grid gap-2">
-                <input type="hidden" name="id" value={row.id} />
-                <label>
-                  {tList("T-5154")[6]}
-                  <textarea className="campo w-full" name="note" maxLength={500} />
-                </label>
-                <div className="flex gap-2">
-                  <button type="submit" className="boton-primario" name="decision" value="APPROVED">
-                    {tList("T-5086")[0]}
-                  </button>
-                  <button
-                    type="submit"
-                    className="boton-secundario"
-                    name="decision"
-                    value="REJECTED"
-                  >
-                    {tList("T-5086")[1]}
-                  </button>
-                </div>
-              </form>
-            )}
-          </article>
+          <LoanRequest key={row.id} row={row} />
         ))}
       </section>
       <LineaDeTiempo
@@ -224,7 +97,7 @@ export default async function InventarioPrestamosPage({
             empty={<EmptyState title={t("T-4321")} />}
           />
         }
-        detail={detail}
+        detail={selected ? <ReservationPanel reservation={selected} /> : null}
       />
     </InventarioMarco>
   );
