@@ -102,6 +102,13 @@ export function zonedInputToUtc(value: string, timeZone: string): Date {
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Un día "AAAA-MM-DD" que existe en el calendario, o `null`: el 30 de febrero no pasa. */
+export function parseDayKey(raw: string | undefined | null): string | null {
+  if (!raw || !DAY_KEY.test(raw)) return null;
+  const date = new Date(`${raw}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw ? null : raw;
+}
+
 /** El instante en que dan las `hour` en punto de ese día ("AAAA-MM-DD") en la zona dada. */
 export function atHourIn(timeZone: string, dayKey: string, hour: number): Date {
   if (!DAY_KEY.test(dayKey) || !Number.isInteger(hour) || hour < 0 || hour > 23) {

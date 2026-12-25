@@ -1,5 +1,5 @@
 import type { PublicEdition } from "@/modules/events";
-import { dateKeyIn } from "@/shared/lib/dates-pure";
+import { dateKeyIn, daysBetween } from "@/shared/lib/dates-pure";
 import type { Admission } from "./open-admission";
 
 /** El momento del titular de la portada (ADR-189). */
@@ -13,8 +13,7 @@ const EVENT_WEEK_DAYS = 7;
 
 /** Días civiles, en la zona de la app, entre hoy y un instante: 0 es hoy y un negativo ya pasó. */
 export function daysUntil(instant: Date, now: Date, timeZone: string): number {
-  const dayStart = (date: Date) => Date.parse(`${dateKeyIn(timeZone, date)}T00:00:00Z`);
-  return Math.round((dayStart(instant) - dayStart(now)) / 86_400_000);
+  return daysBetween(dateKeyIn(timeZone, now), dateKeyIn(timeZone, instant));
 }
 
 // La convocatoria manda: la edición sigue en «Próximo encuentro», debajo del titular.

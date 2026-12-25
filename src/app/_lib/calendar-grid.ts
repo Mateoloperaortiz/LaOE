@@ -1,7 +1,7 @@
 // La cuadrícula del Calendario de la Operación (ADR-169): semanas de lunes a domingo y meses de
 // seis semanas, en días "AAAA-MM-DD" de la hora de la OE. Lógica pura, para probarla sin base.
 
-import { addDays, calendarOverlap, mondayOf } from "@/shared/lib/dates-pure";
+import { addDays, addMonths, calendarOverlap, mondayOf } from "@/shared/lib/dates-pure";
 
 export type CalendarView = "semana" | "mes";
 
@@ -14,23 +14,6 @@ export const CALENDAR_LAYERS = [
   "BOARD",
 ] as const;
 export type CalendarLayer = (typeof CALENDAR_LAYERS)[number];
-
-const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-
-function toUtc(day: string): number {
-  return Date.parse(`${day}T00:00:00Z`);
-}
-
-function fromUtc(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** Un día válido "AAAA-MM-DD" o `null`. */
-export function parseDayKey(raw: string | undefined | null): string | null {
-  if (!raw || !DAY_KEY.test(raw)) return null;
-  const ms = toUtc(raw);
-  return Number.isNaN(ms) || fromUtc(ms) !== raw ? null : raw;
-}
 
 /** Los 7 días de la semana del día, de lunes a domingo. */
 export function weekDays(day: string): string[] {
@@ -46,9 +29,7 @@ export function monthDays(day: string): string[] {
 
 /** El primer día del mes anterior o siguiente, para moverse por meses. */
 export function shiftMonth(day: string, months: number): string {
-  const [year, month] = day.split("-").map(Number) as [number, number];
-  const date = new Date(Date.UTC(year, month - 1 + months, 1));
-  return fromUtc(date.getTime());
+  return addMonths(`${day.slice(0, 7)}-01`, months);
 }
 
 /** Los días visibles de una vista: la semana o la cuadrícula del mes. */

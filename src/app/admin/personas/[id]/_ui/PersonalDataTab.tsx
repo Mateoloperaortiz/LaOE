@@ -1,11 +1,11 @@
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import { consentText, formatBirthDate, type Person360 } from "@/modules/people";
+import { consentText, type Person360 } from "@/modules/people";
 import { getConfig } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { AdminBlock, AdminFact } from "@/shared/admin-kit/AdminFields";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { addBusinessDays, formatDate } from "@/shared/lib/dates";
+import { addBusinessDays, formatDate, formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { consentAction } from "../actions";
@@ -60,7 +60,7 @@ function PersonalData({ person }: { person: Person }) {
         <AdminFact label={t("T-2012")} value={person.epikId} />
         <AdminFact
           label={t("T-2013")}
-          value={person.birthDate ? formatBirthDate(person.birthDate) : null}
+          value={person.birthDate ? formatDay(person.birthDate) : null}
         />
         <AdminFact label={labels[7]} value={person.kind === "STUDENT" ? student : external} />
       </dl>

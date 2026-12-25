@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { civilNoon, dayKeyFor } from "@/shared/lib/dates-pure";
+import { dayKeyFor } from "@/shared/lib/dates-pure";
 
 // Reglas puras sobre datos de la persona (sin I/O).
 
@@ -40,13 +40,6 @@ export const birthDateSchema = z
   .string()
   .trim()
   .refine((value) => parseBirthDate(value) !== null);
-
-/** Presenta el mismo día del calendario guardado, sin el desplazamiento UTC → Bogotá. */
-export function formatBirthDate(value: string): string {
-  return new Intl.DateTimeFormat("es-CO", { timeZone: "UTC", dateStyle: "long" }).format(
-    civilNoon(value),
-  );
-}
 
 interface NormalizedPhone {
   value: string;

@@ -13,7 +13,6 @@ import {
   CONSENT_PURPOSES,
   canParticipate,
   consentText,
-  formatBirthDate,
   getPersonRecord,
   getSocialVisible,
   isSelfManagedPurpose,
@@ -21,7 +20,7 @@ import {
 } from "@/modules/people";
 import { getPrivacyPolicyState, requireConfig } from "@/modules/system";
 import { t, tLabels, tList } from "@/shared/copy";
-import { formatDate, formatDateTime } from "@/shared/lib/dates";
+import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
 import { mediaUrl } from "@/shared/lib/media";
 import { preferenceNames } from "./account-commands";
 import {
@@ -116,11 +115,7 @@ export async function ownDataScreen(actor: Actor): Promise<MobileScreen> {
           textRow("type", t("T-2010"), person?.documentType ?? "—"),
           textRow("document", t("T-2011"), person?.documentNumber ?? "—"),
           textRow("epik", t("T-2012"), person?.epikId ?? "—"),
-          textRow(
-            "birth",
-            t("T-2013"),
-            person?.birthDate ? formatBirthDate(person.birthDate) : "—",
-          ),
+          textRow("birth", t("T-2013"), person?.birthDate ? formatDay(person.birthDate) : "—"),
         ],
       },
     ],

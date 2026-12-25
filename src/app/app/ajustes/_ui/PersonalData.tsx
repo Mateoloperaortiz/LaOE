@@ -1,8 +1,9 @@
 import { MEDIA_LIMITS, PHOTO_MAX_BYTES } from "@/modules/content";
 import type { Actor } from "@/modules/identity";
-import { formatBirthDate, type getPersonRecord } from "@/modules/people";
+import type { getPersonRecord } from "@/modules/people";
 import { PhotoUploader } from "@/modules/people/components/PhotoUploader";
 import { t } from "@/shared/copy";
+import { formatDay } from "@/shared/lib/dates";
 import { setPhotoAction } from "../actions";
 import { ContactForm } from "../SettingsForms";
 
@@ -53,7 +54,7 @@ export function PersonalData({ actor, who }: { actor: Actor; who: PersonRecord }
             [t("T-2010"), who?.documentType],
             [t("T-2011"), who?.documentNumber],
             [t("T-2012"), who?.epikId],
-            [t("T-2013"), who?.birthDate ? formatBirthDate(who.birthDate) : null],
+            [t("T-2013"), who?.birthDate ? formatDay(who.birthDate) : null],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-sm text-tinta-suave">{label}</dt>
