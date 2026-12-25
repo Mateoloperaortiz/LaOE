@@ -8,7 +8,7 @@ import {
   digestStringAsync,
 } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { changeQueue } from "./hostQueue";
+import { withLock } from "../withLock";
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 function toBytes(value: string) {
@@ -42,7 +42,7 @@ export async function privateStorage(
   return {
     id,
     read: () =>
-      changeQueue(lock, async (): Promise<unknown> => {
+      withLock(lock, async (): Promise<unknown> => {
         const raw = await AsyncStorage.getItem(id);
         if (raw === null) return null;
         const data = await aesDecryptAsync(
@@ -52,7 +52,7 @@ export async function privateStorage(
         return JSON.parse(fromBytes(data));
       }),
     write: (value: unknown) =>
-      changeQueue(lock, async () => {
+      withLock(lock, async () => {
         if (value === null) {
           await AsyncStorage.removeItem(id);
           await SecureStore.deleteItemAsync(keyId, options);

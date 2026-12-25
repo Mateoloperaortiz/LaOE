@@ -1,3 +1,5 @@
+import { withLock } from "../withLock.ts";
+
 export type Entry = { token: string; at: number };
 export type ScanResult = { ok: boolean; message: string };
 export type QueueStore = {
@@ -12,20 +14,11 @@ export function looksLikeCarnet(value: string) {
     /^oe2\.[A-Za-z0-9_-]{32,64}$/.test(value)
   );
 }
+
 // Cada cambio lee la última lista guardada. Otro componente puede reabrir la ocasión mientras termina
-// una escritura anterior, así que el candado es por cuenta y ocasión, no por componente.
-const locks = new Map<string, Promise<unknown>>();
-export function changeQueue<T>(id: string, operation: () => Promise<T>): Promise<T> {
-  const next = (locks.get(id) ?? Promise.resolve()).catch(() => undefined).then(operation);
-  locks.set(id, next);
-  const release = () => {
-    if (locks.get(id) === next) locks.delete(id);
-  };
-  void next.then(release, release);
-  return next;
-}
+// una escritura anterior, así que el candado es por cuenta y ocasión (`id`), no por componente.
 export function enqueue(id: string, store: QueueStore, token: string, at: number) {
-  return changeQueue(id, async () => {
+  return withLock(id, async () => {
     const list = await store.read();
     if (list.some((e) => e.token === token))
       return { count: list.length, full: false, existing: true };
@@ -45,7 +38,7 @@ export async function submitHostScan(
 ) {
   const staged = await enqueue(id, store, token, at);
   if (staged.full) return { kind: "full" as const, count: staged.count };
-  return changeQueue(id, async () => {
+  return withLock(id, async () => {
     const list = await store.read();
     if (!list.some((e) => e.token === token))
       return { kind: "flushed" as const, count: list.length };
@@ -71,7 +64,7 @@ export async function flushQueue(
   let count = 0;
   while (!signal.aborted) {
     // El envío va dentro del candado: dos pantallas montadas no mandan la misma lectura.
-    const didSend = await changeQueue(id, async () => {
+    const didSend = await withLock(id, async () => {
       const list = await store.read();
       const entry = list[0];
       if (signal.aborted || !entry) return false;

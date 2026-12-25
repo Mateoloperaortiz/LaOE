@@ -4,13 +4,8 @@ import { AppState } from "react-native";
 import { ApiError, origin, request } from "../api";
 import { onForeground } from "../appState";
 import { t, tItem } from "../copy";
-import {
-  changeQueue,
-  flushQueue,
-  RETRY_DELAYS,
-  type ScanResult,
-  submitHostScan,
-} from "./hostQueue";
+import { withLock } from "../withLock";
+import { flushQueue, RETRY_DELAYS, type ScanResult, submitHostScan } from "./hostQueue";
 import { hostStorage } from "./hostStorage";
 import type { HostPanelData } from "./types";
 
@@ -120,7 +115,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
       flushing = true;
       retry.cancel();
       try {
-        const list = await changeQueue(storage.id, storage.store.read);
+        const list = await withLock(storage.id, storage.store.read);
         if (!active() || !list.length) return;
         setWorking(true);
         await sendPending();
@@ -168,7 +163,7 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
     async function initialize() {
       try {
         storage = await hostStorage(JSON.stringify([origin, operatorId, occasionId]));
-        const list = await changeQueue(storage.id, storage.store.read);
+        const list = await withLock(storage.id, storage.store.read);
         if (!active()) return;
         activeReader.current = { scan, flush };
         setReady(true);
