@@ -53,7 +53,6 @@ vi.mock("@/shared/admin-kit", async () => {
     Pagination: () => null,
     ResourceForm: () => null,
     ResourcePanel: () => null,
-    ResourceSubmitButton: () => null,
     ResourceTable: () => null,
     ResourceToolbar: () => null,
   };

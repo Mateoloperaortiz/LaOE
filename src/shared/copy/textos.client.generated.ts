@@ -81,7 +81,6 @@ export const clientCopyCatalog = {
   "T-1428": "Busca una opción",
   "T-1429": "Seleccionadas: {n}",
   "T-1430": "Obligatorio",
-  "T-1431": "Procesando…",
   "T-1433": "No hay opciones para esa búsqueda.",
   "T-1434": "Todos",
   "T-1435": "Todavía no hay opciones disponibles.",
