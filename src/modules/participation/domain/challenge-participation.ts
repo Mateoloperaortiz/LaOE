@@ -70,12 +70,16 @@ export type SubmitResult =
     }
   | { ok: false; reason: SubmitDenial };
 
-/** Lo que el wrapper resuelve antes de la transacción: contexto del miembro, bandera y premios. */
-interface SubmitContext {
-  member: MemberContext | null;
-  settings: GamificationSettings;
+/** Lo apuntado al reto. */
+interface RewardBoosts {
   booster: { id: string; kind: BoosterKind } | null;
   campaign: { id: string; percent: CampaignPercent } | null;
+}
+
+/** Lo que el wrapper resuelve antes de la transacción: contexto del miembro, bandera y premios. */
+interface SubmitContext extends RewardBoosts {
+  member: MemberContext | null;
+  settings: GamificationSettings;
 }
 
 /**
@@ -157,40 +161,87 @@ function breakdownOf(row: RewardRow): RewardBreakdown {
   };
 }
 
-function rewardReasons(row: ChallengeRow, percent: number): { base: string; extra: string } {
+function rewardReasons(
+  row: ChallengeRow,
+  percents: { personalPercent: number; campaignPercent: number },
+): { base: string; extra: string } {
   return {
     base: t("T-2469", { reto: row.title }),
-    extra: t("T-2470", { porcentaje: Math.min(percent, 100), origen: row.title }),
+    extra: t("T-2470", {
+      porcentaje: Math.min(percents.personalPercent + percents.campaignPercent, 100),
+      origen: row.title,
+    }),
   };
-}
-
-/** Porcentaje del motivo: el pedido al reservar o el snapshot guardado al confirmar después. */
-function contextPercent(context: SubmitContext): number {
-  return (
-    (context.booster ? boosterPercent(context.booster.kind) : 0) + (context.campaign?.percent ?? 0)
-  );
 }
 
 function rewardInput(
   row: ChallengeRow,
-  personId: string,
-  context: SubmitContext,
-  extra: { participationId?: string; now?: Date },
+  participation: ParticipationRow,
+  { booster, campaign }: RewardBoosts,
+  now: Date,
 ): ReserveRewardInput {
   return {
-    personId,
+    personId: participation.personId,
     termId: row.termId,
     source: "CHALLENGE",
-    participationId: extra.participationId ?? null,
-    checkInId: null,
+    participationId: participation.id,
     base: row.basePoints,
-    boosterItemId: context.booster?.id ?? null,
+    boosterItemId: booster?.id ?? null,
     expectedTarget: { challengeId: row.id },
-    personalPercent: context.booster ? boosterPercent(context.booster.kind) : 0,
-    campaignId: context.campaign?.id ?? null,
-    campaignPercent: context.campaign?.percent ?? 0,
-    now: extra.now,
+    personalPercent: booster ? boosterPercent(booster.kind) : 0,
+    campaignId: campaign?.id ?? null,
+    campaignPercent: campaign?.percent ?? 0,
+    now,
   };
+}
+
+/** Entrega una reserva anterior: el motivo lleva los porcentajes guardados al reservar. */
+async function grantReserved(
+  ctx: CommandContext,
+  row: ChallengeRow,
+  rewardId: string,
+  now: Date,
+): Promise<RewardRow> {
+  const reserved = await rewardOf(ctx, rewardId);
+  const reasons = rewardReasons(row, reserved ?? { personalPercent: 0, campaignPercent: 0 });
+  return grantReward(ctx, rewardId, reasons, now);
+}
+
+async function updateParticipation(
+  ctx: CommandContext,
+  id: string,
+  values: Partial<typeof challengeParticipation.$inferInsert>,
+  now: Date,
+): Promise<ParticipationRow> {
+  const [updated] = await ctx.tx
+    .update(challengeParticipation)
+    .set({ ...values, updatedAt: now })
+    .where(eq(challengeParticipation.id, id))
+    .returning();
+  if (!updated) {
+    throw new Error("No se pudo actualizar la participación");
+  }
+  return updated;
+}
+
+/** Cierra la participación a nombre de quien ejecuta el comando. */
+function decideParticipation(
+  ctx: CommandContext,
+  id: string,
+  values: {
+    status: ParticipationStatus;
+    reason?: string | null;
+    checkInId?: string;
+    rewardId?: string;
+  },
+  now: Date,
+): Promise<ParticipationRow> {
+  return updateParticipation(
+    ctx,
+    id,
+    { ...values, decidedAt: now, decidedById: ctx.actor.personId },
+    now,
+  );
 }
 
 async function emitCompleted(
@@ -273,9 +324,8 @@ async function replayResult(
 }
 
 /**
- * El identificador de una entrega lleva a la persona. El `requestId` lo elige el navegador y lo
- * guarda por pestaña, no por sesión, y el índice único es (reto, requestId): guardado tal como
- * llega, el de una persona le cerraba el reto a la siguiente en la misma pestaña.
+ * Lleva a la persona porque el navegador guarda el `requestId` por pestaña y el índice único es
+ * (reto, requestId): sin ella, una entrega le cerraría el reto a la siguiente en la misma pestaña.
  */
 function submissionRequestId(personId: string, requestId: string): string {
   return `${personId}:${requestId}`;
@@ -314,8 +364,7 @@ export async function replaySubmission(
       JSON.stringify(files.map((file) => file.key)) ===
         JSON.stringify([...new Set(input.keys ?? [])]);
   }
-  // Con otro contenido se rechaza diciendo que es eso, no que el envío vino mal armado: la pantalla
-  // pide recargar, no volver a responder (ADR-122).
+  // REQUEST_CONFLICT y no INVALID_INPUT: la pantalla pide recargar, no volver a responder (ADR-122).
   return matches ? replayResult(ctx, existing) : { ok: false, reason: "REQUEST_CONFLICT" };
 }
 
@@ -326,6 +375,53 @@ async function lockSubmission(
 ): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`submission:${challengeId}:${personId}`}, 0))`,
+  );
+}
+
+/** El duplicado aborta la transacción: el wrapper lee la fila y devuelve ALREADY. */
+async function insertSubmission(
+  ctx: CommandContext,
+  input: { challengeId: string; personId: string; requestId: string },
+  values: Omit<
+    typeof challengeParticipation.$inferInsert,
+    "challengeId" | "personId" | "requestId"
+  >,
+): Promise<ParticipationRow> {
+  try {
+    const [created] = await ctx.tx
+      .insert(challengeParticipation)
+      .values({
+        ...values,
+        challengeId: input.challengeId,
+        personId: input.personId,
+        requestId: submissionRequestId(input.personId, input.requestId),
+      })
+      .returning();
+    if (!created) {
+      throw new Error("No se pudo guardar la entrega");
+    }
+    return created;
+  } catch (error) {
+    if (
+      isUniqueViolation(error, "challenge_participation_unique") ||
+      isUniqueViolation(error, "challenge_participation_request_unique")
+    ) {
+      throw new ChallengeAlreadySubmitted();
+    }
+    throw error;
+  }
+}
+
+function answersEveryQuestion(
+  answers: number[],
+  questions: Array<{ options: readonly unknown[] }>,
+): boolean {
+  return (
+    answers.length === questions.length &&
+    questions.every(({ options }, index) => {
+      const answer = answers[index] ?? -1;
+      return Number.isInteger(answer) && answer >= 0 && answer < options.length;
+    })
   );
 }
 
@@ -356,15 +452,7 @@ export async function submitTrivia(
     .from(challengeQuestion)
     .where(eq(challengeQuestion.challengeId, row.id))
     .orderBy(asc(challengeQuestion.ordinal));
-  const valid =
-    input.answers.length === questions.length &&
-    questions.every(
-      (question, index) =>
-        Number.isInteger(input.answers[index]) &&
-        (input.answers[index] ?? -1) >= 0 &&
-        (input.answers[index] ?? -1) < question.options.length,
-    );
-  if (!valid) {
+  if (!answersEveryQuestion(input.answers, questions)) {
     return { ok: false, reason: "INCOMPLETE" };
   }
   const passPercent = row.passPercent ?? 100;
@@ -373,37 +461,17 @@ export async function submitTrivia(
     questions.map((question) => question.correctIndex),
     passPercent,
   );
-  let created: ParticipationRow | undefined;
-  try {
-    [created] = await ctx.tx
-      .insert(challengeParticipation)
-      .values({
-        challengeId: row.id,
-        personId: input.personId,
-        requestId: submissionRequestId(input.personId, input.requestId),
-        status: passed ? "COMPLETED" : "REJECTED",
-        submittedAt: now,
-        answers: input.answers,
-        score,
-        passed,
-        reason: passed ? null : t("T-2423", { porcentaje: passPercent, aciertos: score, total }),
-        decidedAt: now,
-        decidedById: ctx.actor.personId,
-      })
-      .returning();
-  } catch (error) {
-    if (
-      isUniqueViolation(error, "challenge_participation_unique") ||
-      isUniqueViolation(error, "challenge_participation_request_unique")
-    ) {
-      // La transacción quedó abortada: el wrapper lee la fila y devuelve ALREADY.
-      throw new ChallengeAlreadySubmitted();
-    }
-    throw error;
-  }
-  if (!created) {
-    throw new Error("No se pudo guardar la entrega");
-  }
+  const reason = passed ? null : t("T-2423", { porcentaje: passPercent, aciertos: score, total });
+  const created = await insertSubmission(ctx, input, {
+    status: passed ? "COMPLETED" : "REJECTED",
+    submittedAt: now,
+    answers: input.answers,
+    score,
+    passed,
+    reason,
+    decidedAt: now,
+    decidedById: ctx.actor.personId,
+  });
   await ctx.audit({
     action: "challenge.submitted",
     entityType: "challenge_participation",
@@ -417,23 +485,18 @@ export async function submitTrivia(
       passed,
     },
   });
-  if (!passed) {
-    const reason = created.reason ?? "";
+  if (reason !== null) {
     await emitRejected(ctx, row, created, reason);
     return { ok: true, participation: created, reward: null, breakdown: null };
   }
+  const request = rewardInput(row, created, context, now);
   const { reward: granted, breakdown } = await reserveAndGrantReward(
     ctx,
-    rewardInput(row, input.personId, context, { participationId: created.id, now }),
+    request,
     context.settings.caps,
-    rewardReasons(row, contextPercent(context)),
+    rewardReasons(row, request),
   );
-  const [updated] = await ctx.tx
-    .update(challengeParticipation)
-    .set({ rewardId: granted.id, updatedAt: now })
-    .where(eq(challengeParticipation.id, created.id))
-    .returning();
-  const participation = updated ?? { ...created, rewardId: granted.id };
+  const participation = await updateParticipation(ctx, created.id, { rewardId: granted.id }, now);
   await emitCompleted(ctx, row, participation, granted);
   return { ok: true, participation, reward: granted, breakdown };
 }
@@ -476,31 +539,11 @@ export async function submitEvidence(
   ) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
-  let created: ParticipationRow | undefined;
-  try {
-    [created] = await ctx.tx
-      .insert(challengeParticipation)
-      .values({
-        challengeId: row.id,
-        personId: input.personId,
-        requestId: submissionRequestId(input.personId, input.requestId),
-        status: "PENDING",
-        submittedAt: now,
-        evidenceText: text,
-      })
-      .returning();
-  } catch (error) {
-    if (
-      isUniqueViolation(error, "challenge_participation_unique") ||
-      isUniqueViolation(error, "challenge_participation_request_unique")
-    ) {
-      throw new ChallengeAlreadySubmitted();
-    }
-    throw error;
-  }
-  if (!created) {
-    throw new Error("No se pudo guardar la entrega");
-  }
+  const created = await insertSubmission(ctx, input, {
+    status: "PENDING",
+    submittedAt: now,
+    evidenceText: text,
+  });
   if (input.files.length > 0) {
     const files = await ctx.tx
       .insert(challengeEvidenceFile)
@@ -522,15 +565,10 @@ export async function submitEvidence(
   }
   const { reward: reserved, breakdown } = await reserveReward(
     ctx,
-    rewardInput(row, input.personId, context, { participationId: created.id, now }),
+    rewardInput(row, created, context, now),
     context.settings.caps,
   );
-  const [updated] = await ctx.tx
-    .update(challengeParticipation)
-    .set({ rewardId: reserved.id, updatedAt: now })
-    .where(eq(challengeParticipation.id, created.id))
-    .returning();
-  const participation = updated ?? { ...created, rewardId: reserved.id };
+  const participation = await updateParticipation(ctx, created.id, { rewardId: reserved.id }, now);
   await ctx.audit({
     action: "challenge.submitted",
     entityType: "challenge_participation",
@@ -545,28 +583,31 @@ export async function submitEvidence(
   return { ok: true, participation, reward: reserved, breakdown };
 }
 
+interface PresentialInput {
+  checkIn: CheckInRow;
+  occasion: OccasionRow;
+  outcome: "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED";
+  reason?: string | null;
+  /**
+   * Motivo con el que se cierra la entrega pendiente en un rechazo. Sin él vale el automático de
+   * una asistencia no aprobada (T-2579); la excusa trae el suyo (T-3205, ADR-111).
+   */
+  rejectionReason?: string | undefined;
+  now?: Date | undefined;
+}
+
 /**
- * Gancho del check-in: la ocasión vinculada a un reto presencial abierto al momento del registro
- * completa, reserva o anula la participación según el desenlace del check-in. Las reservas previas
- * se deciden aunque cambien la bandera, el reto o la membresía.
+ * Gancho del check-in: el reto presencial de la ocasión completa, reserva o anula la participación
+ * según el desenlace del registro. Lo ya reservado o completado se decide aunque hayan cambiado la
+ * bandera, el reto o la membresía.
  */
 export async function applyPresentialCheckIn(
   ctx: CommandContext,
-  input: {
-    checkIn: CheckInRow;
-    occasion: OccasionRow;
-    outcome: "APPROVED" | "PENDING" | "REJECTED" | "CANCELLED";
-    reason?: string | null;
-    /**
-     * Motivo con el que se cierra la entrega pendiente en un rechazo. Sin él vale el automático de
-     * una asistencia no aprobada (T-2579); la excusa trae el suyo (T-3205, ADR-111).
-     */
-    rejectionReason?: string | undefined;
-    now?: Date | undefined;
-  },
-  context: { settings: GamificationSettings },
+  input: PresentialInput,
+  { settings }: { settings: GamificationSettings },
 ): Promise<void> {
   const now = input.now ?? new Date();
+  const actividad = input.occasion.title;
   const rows = await ctx.tx
     .select()
     .from(challenge)
@@ -574,200 +615,186 @@ export async function applyPresentialCheckIn(
     .for("share");
   for (const row of rows) {
     const existing = await existingParticipation(ctx, row.id, input.checkIn.personId);
-    const correcting = input.outcome === "REJECTED" || input.outcome === "CANCELLED";
-    const confirming = input.outcome === "APPROVED" && existing?.status === "PENDING";
-    if (correcting && !existing) continue;
-    if (!correcting && !confirming) {
-      if (existing?.status === "COMPLETED" || existing?.status === "ANNULLED") continue;
-      // Una reserva nueva requiere activación y un reto publicado cuya ventana incluya el registro.
-      if (!context.settings.enabled || challengeState(row, input.checkIn.at) !== "OPEN") continue;
-      if (!existing) {
-        const member = await resolveMemberContext(input.checkIn.personId, row.termId, ctx.tx);
-        if (!audienceIncludes(row, member)) continue;
-      }
-    }
-    // Solo lo apuntado al reto: un booster o campaña sobre la ocasión potencia el premio de la
-    // asistencia (reward CHECKIN, G-T4), no el del reto.
-    const subContext: SubmitContext = {
-      member: null,
-      settings: context.settings,
-      booster:
-        correcting || confirming
-          ? null
-          : await findTargetedBooster(ctx.tx, input.checkIn.personId, { challengeId: row.id }, now),
-      campaign:
-        correcting || confirming
-          ? null
-          : await activeCampaignFor(ctx.tx, { challengeId: row.id }, now),
-    };
-    if (input.outcome === "APPROVED") {
-      if (existing?.status === "COMPLETED") {
-        continue;
-      }
-      if (existing?.status === "PENDING") {
-        if (existing.rewardId) {
-          const reserved = await rewardOf(ctx, existing.rewardId);
-          const granted = await grantReward(
-            ctx,
-            existing.rewardId,
-            rewardReasons(row, reserved ? reserved.personalPercent + reserved.campaignPercent : 0),
-            now,
-          );
-          await ctx.tx
-            .update(challengeParticipation)
-            .set({
-              status: "COMPLETED",
-              checkInId: input.checkIn.id,
-              decidedAt: now,
-              decidedById: ctx.actor.personId,
-              updatedAt: now,
-            })
-            .where(eq(challengeParticipation.id, existing.id));
-          await auditParticipation(ctx, row, existing, "COMPLETED");
-          await emitCompleted(ctx, row, existing, granted);
+    const entry: PresentialEntry = { row, checkIn: input.checkIn, settings, now };
+    switch (input.outcome) {
+      case "REJECTED":
+        if (existing?.status === "PENDING") {
+          const reason = input.rejectionReason ?? t("T-2579", { actividad });
+          await rejectPending(ctx, row, existing, reason, now);
         }
-        continue;
+        break;
+      case "CANCELLED": {
+        const reason = t("T-2580", { actividad, motivo: input.reason ?? "" });
+        if (existing?.status === "COMPLETED") {
+          await annulCompleted(ctx, row, existing, reason, now);
+        } else if (existing?.status === "PENDING") {
+          await rejectPending(ctx, row, existing, reason, now);
+        }
+        break;
       }
-      const [created] = existing
-        ? [existing]
-        : await ctx.tx
-            .insert(challengeParticipation)
-            .values({
-              challengeId: row.id,
-              personId: input.checkIn.personId,
-              requestId: `checkin:${input.checkIn.id}`,
-              status: "COMPLETED",
-              submittedAt: now,
-              checkInId: input.checkIn.id,
-              decidedAt: now,
-              decidedById: ctx.actor.personId,
-            })
-            .returning();
-      if (!created) {
-        throw new Error("No se pudo registrar la participación");
-      }
-      const reserveInput = rewardInput(row, input.checkIn.personId, subContext, {
-        participationId: created.id,
-        now,
-      });
-      const reasons = rewardReasons(row, contextPercent(subContext));
-      let granted: RewardRow;
-      if (existing?.rewardId) {
-        await rereserveReward(ctx, existing.rewardId, reserveInput, context.settings.caps, now);
-        granted = await grantReward(ctx, existing.rewardId, reasons, now);
-      } else {
-        granted = (await reserveAndGrantReward(ctx, reserveInput, context.settings.caps, reasons))
-          .reward;
-      }
-      const [updated] = await ctx.tx
-        .update(challengeParticipation)
-        .set({
-          rewardId: granted.id,
-          status: "COMPLETED",
-          reason: null,
-          decidedAt: now,
-          decidedById: ctx.actor.personId,
-          updatedAt: now,
-        })
-        .where(eq(challengeParticipation.id, created.id))
-        .returning();
-      await auditParticipation(ctx, row, updated ?? created, "COMPLETED");
-      await emitCompleted(ctx, row, updated ?? created, granted);
-      continue;
-    }
-    if (input.outcome === "PENDING") {
-      if (existing) {
-        continue;
-      }
-      const [created] = await ctx.tx
-        .insert(challengeParticipation)
-        .values({
-          challengeId: row.id,
-          personId: input.checkIn.personId,
-          requestId: `checkin:${input.checkIn.id}`,
-          status: "PENDING",
-          submittedAt: now,
-          checkInId: input.checkIn.id,
-        })
-        .returning();
-      if (!created) {
-        throw new Error("No se pudo registrar la participación");
-      }
-      const { reward: reserved } = await reserveReward(
-        ctx,
-        rewardInput(row, input.checkIn.personId, subContext, {
-          participationId: created.id,
-          now,
-        }),
-        context.settings.caps,
-      );
-      await ctx.tx
-        .update(challengeParticipation)
-        .set({ rewardId: reserved.id, updatedAt: now })
-        .where(eq(challengeParticipation.id, created.id));
-      await auditParticipation(ctx, row, created, "PENDING");
-      continue;
-    }
-    if (input.outcome === "REJECTED") {
-      if (existing?.status !== "PENDING") {
-        continue;
-      }
-      const reason = input.rejectionReason ?? t("T-2579", { actividad: input.occasion.title });
-      if (existing.rewardId) {
-        await releaseReward(ctx, existing.rewardId, reason);
-      }
-      await ctx.tx
-        .update(challengeParticipation)
-        .set({
-          status: "REJECTED",
-          reason,
-          decidedAt: now,
-          decidedById: ctx.actor.personId,
-          updatedAt: now,
-        })
-        .where(eq(challengeParticipation.id, existing.id));
-      await auditParticipation(ctx, row, existing, "REJECTED");
-      await emitRejected(ctx, row, existing, reason);
-      continue;
-    }
-    // CANCELLED: la aprobada se anula con reversión; la pendiente se libera y rechaza.
-    const reason = t("T-2580", {
-      actividad: input.occasion.title,
-      motivo: input.reason ?? "",
-    });
-    if (existing?.status === "COMPLETED") {
-      if (existing.rewardId) {
-        await reverseReward(ctx, existing.rewardId, reason, now);
-      }
-      await ctx.tx
-        .update(challengeParticipation)
-        .set({
-          status: "ANNULLED",
-          reason,
-          decidedAt: now,
-          decidedById: ctx.actor.personId,
-          updatedAt: now,
-        })
-        .where(eq(challengeParticipation.id, existing.id));
-      await auditParticipation(ctx, row, existing, "ANNULLED");
-    } else if (existing?.status === "PENDING") {
-      if (existing.rewardId) {
-        await releaseReward(ctx, existing.rewardId, reason);
-      }
-      await ctx.tx
-        .update(challengeParticipation)
-        .set({
-          status: "REJECTED",
-          reason,
-          decidedAt: now,
-          decidedById: ctx.actor.personId,
-          updatedAt: now,
-        })
-        .where(eq(challengeParticipation.id, existing.id));
-      await auditParticipation(ctx, row, existing, "REJECTED");
-      await emitRejected(ctx, row, existing, reason);
+      case "PENDING":
+        if (!existing && (await admitsCheckIn(ctx, entry, null))) {
+          await reserveFromCheckIn(ctx, entry);
+        }
+        break;
+      case "APPROVED":
+        if (existing?.status === "PENDING") {
+          await confirmPending(ctx, row, existing, input.checkIn.id, now);
+        } else if (
+          (!existing || existing.status === "REJECTED") &&
+          (await admitsCheckIn(ctx, entry, existing))
+        ) {
+          await completeFromCheckIn(ctx, entry, existing);
+        }
+        break;
     }
   }
+}
+
+interface PresentialEntry {
+  row: ChallengeRow;
+  checkIn: CheckInRow;
+  settings: GamificationSettings;
+  now: Date;
+}
+
+/** Una participación nueva pide bandera, reto abierto al momento del registro y público. */
+async function admitsCheckIn(
+  ctx: CommandContext,
+  { row, checkIn: entry, settings }: PresentialEntry,
+  existing: ParticipationRow | null,
+): Promise<boolean> {
+  if (!settings.enabled || challengeState(row, entry.at) !== "OPEN") {
+    return false;
+  }
+  return (
+    existing !== null ||
+    audienceIncludes(row, await resolveMemberContext(entry.personId, row.termId, ctx.tx))
+  );
+}
+
+// Solo lo apuntado al reto: un booster o campaña sobre la ocasión potencia el premio de la
+// asistencia (reward CHECKIN, G-T4), no el del reto.
+async function challengeBoosts(
+  ctx: CommandContext,
+  { row, checkIn: entry, now }: PresentialEntry,
+): Promise<RewardBoosts> {
+  const target = { challengeId: row.id };
+  return {
+    booster: await findTargetedBooster(ctx.tx, entry.personId, target, now),
+    campaign: await activeCampaignFor(ctx.tx, target, now),
+  };
+}
+
+async function insertFromCheckIn(
+  ctx: CommandContext,
+  { row, checkIn: entry, now }: PresentialEntry,
+  values: { status: ParticipationStatus; decidedAt?: Date; decidedById?: string | null },
+): Promise<ParticipationRow> {
+  const [created] = await ctx.tx
+    .insert(challengeParticipation)
+    .values({
+      ...values,
+      challengeId: row.id,
+      personId: entry.personId,
+      requestId: `checkin:${entry.id}`,
+      submittedAt: now,
+      checkInId: entry.id,
+    })
+    .returning();
+  if (!created) {
+    throw new Error("No se pudo registrar la participación");
+  }
+  return created;
+}
+
+async function reserveFromCheckIn(ctx: CommandContext, entry: PresentialEntry): Promise<void> {
+  const { row, settings, now } = entry;
+  const boosts = await challengeBoosts(ctx, entry);
+  const created = await insertFromCheckIn(ctx, entry, { status: "PENDING" });
+  const request = rewardInput(row, created, boosts, now);
+  const { reward: reserved } = await reserveReward(ctx, request, settings.caps);
+  await updateParticipation(ctx, created.id, { rewardId: reserved.id }, now);
+  await auditParticipation(ctx, row, created, "PENDING");
+}
+
+/** Asistencia aprobada sin reserva pendiente: crea la participación o revive la rechazada. */
+async function completeFromCheckIn(
+  ctx: CommandContext,
+  entry: PresentialEntry,
+  rejected: ParticipationRow | null,
+): Promise<void> {
+  const { row, settings, now } = entry;
+  const boosts = await challengeBoosts(ctx, entry);
+  const participation =
+    rejected ??
+    (await insertFromCheckIn(ctx, entry, {
+      status: "COMPLETED",
+      decidedAt: now,
+      decidedById: ctx.actor.personId,
+    }));
+  const request = rewardInput(row, participation, boosts, now);
+  const reasons = rewardReasons(row, request);
+  let granted: RewardRow;
+  if (rejected?.rewardId) {
+    await rereserveReward(ctx, rejected.rewardId, request, settings.caps, now);
+    granted = await grantReward(ctx, rejected.rewardId, reasons, now);
+  } else {
+    granted = (await reserveAndGrantReward(ctx, request, settings.caps, reasons)).reward;
+  }
+  const completed = await decideParticipation(
+    ctx,
+    participation.id,
+    { status: "COMPLETED", reason: null, rewardId: granted.id },
+    now,
+  );
+  await auditParticipation(ctx, row, completed, "COMPLETED");
+  await emitCompleted(ctx, row, completed, granted);
+}
+
+async function confirmPending(
+  ctx: CommandContext,
+  row: ChallengeRow,
+  pending: ParticipationRow,
+  checkInId: string,
+  now: Date,
+): Promise<void> {
+  if (!pending.rewardId) {
+    return;
+  }
+  const granted = await grantReserved(ctx, row, pending.rewardId, now);
+  await decideParticipation(ctx, pending.id, { status: "COMPLETED", checkInId }, now);
+  await auditParticipation(ctx, row, pending, "COMPLETED");
+  await emitCompleted(ctx, row, pending, granted);
+}
+
+async function rejectPending(
+  ctx: CommandContext,
+  row: ChallengeRow,
+  pending: ParticipationRow,
+  reason: string,
+  now: Date,
+): Promise<void> {
+  if (pending.rewardId) {
+    await releaseReward(ctx, pending.rewardId, reason);
+  }
+  await decideParticipation(ctx, pending.id, { status: "REJECTED", reason }, now);
+  await auditParticipation(ctx, row, pending, "REJECTED");
+  await emitRejected(ctx, row, pending, reason);
+}
+
+async function annulCompleted(
+  ctx: CommandContext,
+  row: ChallengeRow,
+  completed: ParticipationRow,
+  reason: string,
+  now: Date,
+): Promise<void> {
+  if (completed.rewardId) {
+    await reverseReward(ctx, completed.rewardId, reason, now);
+  }
+  await decideParticipation(ctx, completed.id, { status: "ANNULLED", reason }, now);
+  await auditParticipation(ctx, row, completed, "ANNULLED");
 }
 
 async function auditParticipation(
@@ -785,13 +812,35 @@ async function auditParticipation(
   });
 }
 
-/**
- * El estado de una entrega con la palabra del catálogo (T-3266, en el orden del enum), como
- * `checkInStatusLabel` con las asistencias: es lo que nombra el error de una decisión que ya no
- * aplica (ADR-123).
- */
-function participationStatusLabel(status: ParticipationStatus): string {
-  return tLabels("T-3266", challengeParticipationStatus.enumValues)[status] ?? status;
+/** Bloquea la participación que se va a decidir; T-676 nombra el estado en que ya está. */
+async function lockForDecision(
+  ctx: CommandContext,
+  id: string,
+  expected: ParticipationStatus,
+): Promise<ParticipationRow> {
+  const [participation] = await ctx.tx
+    .select()
+    .from(challengeParticipation)
+    .where(eq(challengeParticipation.id, id))
+    .for("update")
+    .limit(1);
+  if (!participation) {
+    throw new DomainError(t("T-032"));
+  }
+  const { status } = participation;
+  if (status !== expected) {
+    const label = tLabels("T-3266", challengeParticipationStatus.enumValues)[status] ?? status;
+    throw new DomainError(t("T-676", { estado: label.toLowerCase() }));
+  }
+  return participation;
+}
+
+function requireReason(reason: string | null | undefined): string {
+  const clean = reason?.trim();
+  if (!clean) {
+    throw new DomainError(t("T-2564"), "reason");
+  }
+  return clean;
 }
 
 /** Revisión de GH sobre una entrega pendiente: aprobar entrega el premio; rechazar lo libera. */
@@ -806,54 +855,18 @@ export async function reviewParticipation(
   _context: { settings: GamificationSettings },
 ): Promise<void> {
   const now = input.now ?? new Date();
-  const [participation] = await ctx.tx
-    .select()
-    .from(challengeParticipation)
-    .where(eq(challengeParticipation.id, input.participationId))
-    .for("update")
-    .limit(1);
-  if (!participation) {
-    throw new DomainError(t("T-032"));
-  }
-  if (participation.status !== "PENDING") {
-    throw new DomainError(
-      t("T-676", { estado: participationStatusLabel(participation.status).toLowerCase() }),
-    );
-  }
-  const [row] = await ctx.tx
-    .select()
-    .from(challenge)
-    .where(eq(challenge.id, participation.challengeId))
-    .for("share")
-    .limit(1);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const participation = await lockForDecision(ctx, input.participationId, "PENDING");
+  const row = await challengeForShare(ctx, participation.challengeId);
   // La revisión decide entregas de evidencia, las de su bandeja: la guarda del envío. La presencial
   // pendiente la decide su asistencia; acá se trata como inexistente.
-  if (row.kind !== "EVIDENCE") {
+  if (row?.kind !== "EVIDENCE") {
     throw new DomainError(t("T-032"));
   }
   if (input.decision === "APPROVE") {
-    let granted: RewardRow | null = null;
-    if (participation.rewardId) {
-      const reserved = await rewardOf(ctx, participation.rewardId);
-      granted = await grantReward(
-        ctx,
-        participation.rewardId,
-        rewardReasons(row, reserved ? reserved.personalPercent + reserved.campaignPercent : 0),
-        now,
-      );
-    }
-    await ctx.tx
-      .update(challengeParticipation)
-      .set({
-        status: "COMPLETED",
-        decidedAt: now,
-        decidedById: ctx.actor.personId,
-        updatedAt: now,
-      })
-      .where(eq(challengeParticipation.id, participation.id));
+    const granted = participation.rewardId
+      ? await grantReserved(ctx, row, participation.rewardId, now)
+      : null;
+    await decideParticipation(ctx, participation.id, { status: "COMPLETED" }, now);
     await ctx.audit({
       action: "challenge.reviewed",
       entityType: "challenge_participation",
@@ -866,31 +879,19 @@ export async function reviewParticipation(
     }
     return;
   }
-  const cleanReason = input.reason?.trim() ?? "";
-  if (!cleanReason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const reason = requireReason(input.reason);
   if (participation.rewardId) {
-    await releaseReward(ctx, participation.rewardId, cleanReason);
+    await releaseReward(ctx, participation.rewardId, reason);
   }
-  await ctx.tx
-    .update(challengeParticipation)
-    .set({
-      status: "REJECTED",
-      reason: cleanReason,
-      decidedAt: now,
-      decidedById: ctx.actor.personId,
-      updatedAt: now,
-    })
-    .where(eq(challengeParticipation.id, participation.id));
+  await decideParticipation(ctx, participation.id, { status: "REJECTED", reason }, now);
   await ctx.audit({
     action: "challenge.reviewed",
     entityType: "challenge_participation",
     entityId: participation.id,
     before: { status: "PENDING" },
-    after: { status: "REJECTED", challengeId: row.id, reason: cleanReason },
+    after: { status: "REJECTED", challengeId: row.id, reason },
   });
-  await emitRejected(ctx, row, participation, cleanReason);
+  await emitRejected(ctx, row, participation, reason);
 }
 
 /** Anula un premio entregado: reversión con motivo; el step-up lo exige la acción (T-2586). */
@@ -900,37 +901,17 @@ export async function annulParticipation(
   reason: string,
   now = new Date(),
 ): Promise<void> {
-  const [participation] = await ctx.tx
-    .select()
-    .from(challengeParticipation)
-    .where(eq(challengeParticipation.id, participationId))
-    .for("update")
-    .limit(1);
-  if (!participation) {
-    throw new DomainError(t("T-032"));
-  }
-  if (participation.status !== "COMPLETED") {
-    throw new DomainError(
-      t("T-676", { estado: participationStatusLabel(participation.status).toLowerCase() }),
-    );
-  }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new DomainError(t("T-2564"), "reason");
-  }
+  const participation = await lockForDecision(ctx, participationId, "COMPLETED");
+  const cleanReason = requireReason(reason);
   if (participation.rewardId) {
     await reverseReward(ctx, participation.rewardId, cleanReason, now);
   }
-  await ctx.tx
-    .update(challengeParticipation)
-    .set({
-      status: "ANNULLED",
-      reason: cleanReason,
-      decidedAt: now,
-      decidedById: ctx.actor.personId,
-      updatedAt: now,
-    })
-    .where(eq(challengeParticipation.id, participation.id));
+  await decideParticipation(
+    ctx,
+    participation.id,
+    { status: "ANNULLED", reason: cleanReason },
+    now,
+  );
   await ctx.audit({
     action: "challenge.annulled",
     entityType: "challenge_participation",
