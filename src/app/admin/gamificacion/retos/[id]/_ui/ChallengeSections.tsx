@@ -8,8 +8,10 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { AnnulPanel, ReasonPanel } from "../../../_ui/ReasonPanel";
 import { reviewAction } from "../../../revision/actions";
 import {
+  cancelChallengeAction,
   duplicateChallengeAction,
   publishChallengeAction,
   saveChallengeAction,
@@ -202,4 +204,48 @@ export function ParticipantActions({
       ) : null}
     </div>
   );
+}
+
+/** El panel que la dirección pide con `?accion=`: cancelar el reto, o rechazar o anular una entrega. */
+export function ActionPanel({
+  action,
+  challenge,
+  participationId,
+  granted,
+  back,
+}: {
+  action: string | undefined;
+  challenge: Challenge;
+  participationId: string | undefined;
+  granted: boolean;
+  back: string;
+}) {
+  if (action === "cancelar" && challenge.status !== "CANCELLED") {
+    return (
+      <ReasonPanel
+        title={tList("T-2510")[2]}
+        label={t("T-2514")}
+        action={cancelChallengeAction}
+        back={back}
+      >
+        <input type="hidden" name="id" value={challenge.id} />
+        <input type="hidden" name="back" value={back} />
+        {granted ? (
+          <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
+        ) : null}
+      </ReasonPanel>
+    );
+  }
+  if (action === "rechazar" && participationId) {
+    return (
+      <ReasonPanel title={t("T-2526")} submit={t("T-253")} action={reviewAction} back={back}>
+        <input type="hidden" name="participationId" value={participationId} />
+        <input type="hidden" name="decision" value="REJECT" />
+        <input type="hidden" name="back" value={back} />
+      </ReasonPanel>
+    );
+  }
+  return action === "anular" && participationId ? (
+    <AnnulPanel participationId={participationId} back={back} />
+  ) : null;
 }

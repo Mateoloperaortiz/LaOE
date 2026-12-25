@@ -172,9 +172,6 @@ export function excuseCell(
   return tLabels("T-3582", EXCUSE_DISPLAY_STATES)[state];
 }
 
-/** Los últimos registros también nombran la excusa aceptada, conservando la cobertura parcial. */
-const CONSOLE_STATUSES = CHECK_IN_STATUSES;
-
 /**
  * Las etiquetas de fuente (T-596) y de estado (T-597) que la consola en vivo recibe por props, por
  * valor. Son objetos llanos: React no deja pasar a un componente de cliente el `Record` sin
@@ -184,10 +181,9 @@ export function liveConsoleLabels(): {
   sources: Record<string, string>;
   statuses: Record<string, string>;
 } {
-  const statuses = tLabels("T-597", CHECK_IN_STATUSES);
   return {
     sources: { ...tLabels("T-596", CHECK_IN_SOURCES) },
-    statuses: Object.fromEntries(CONSOLE_STATUSES.map((status) => [status, statuses[status]])),
+    statuses: { ...tLabels("T-597", CHECK_IN_STATUSES) },
   };
 }
 
@@ -372,7 +368,7 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
     editionId: row.editionId ?? "",
     surveyFormId: row.surveyFormId ?? "",
   }),
-  create: (actor, input) => createOccasionAs(actor, input),
+  create: createOccasionAs,
   update: (actor, id, input) =>
     updateOccasionAs(actor, id, {
       ...input,
@@ -416,6 +412,21 @@ export const occasionsResource: ResourceDefinition<OccasionListRow, OccasionInpu
 const emptySchema = z.object({});
 type Empty = z.infer<typeof emptySchema>;
 
+/** Lo que un recurso sin formulario responde siempre igual. */
+const readOnly = {
+  schema: emptySchema,
+  fields: [],
+  get: () => Promise.resolve(null),
+  toFormValues: () => ({}),
+};
+
+/** El semestre pedido; si no viene, el vigente, y a falta de los dos el primero de la lista. */
+async function exportTerm(termId: string | undefined) {
+  const terms = await listAllTerms();
+  const term = terms.find((item) => item.id === termId) ?? (await getCurrentTerm()) ?? terms[0];
+  return { term, terms };
+}
+
 async function termFilter(label: string): Promise<FilterDefinition> {
   const terms = await listAllTerms();
   return {
@@ -436,8 +447,6 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
     await termFilter(filterLabels[0]),
     { key: "occasionId", label: singular, options: [] },
   ],
-  schema: emptySchema,
-  fields: [],
   list: (params) =>
     listCheckInsForExport({
       q: params.q,
@@ -446,8 +455,7 @@ export const checkInsResource: ResourceDefinition<CheckInExportRow, Empty> = {
       page: params.page,
       pageSize: params.pageSize,
     }),
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     nombre: row.personName,
@@ -489,8 +497,6 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       })),
     },
   ],
-  schema: emptySchema,
-  fields: [],
   list: async (params) => {
     const [result, terms] = await Promise.all([
       listLedger({
@@ -514,8 +520,7 @@ export const ledgerResource: ResourceDefinition<LedgerExportRow, Empty> = {
       })),
     };
   },
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     fecha: row.createdAt.toISOString(),
@@ -558,14 +563,8 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
       ],
     },
   ],
-  schema: emptySchema,
-  fields: [],
   list: async (params) => {
-    const terms = await listAllTerms();
-    const term =
-      terms.find((item) => item.id === params.filters.termId) ??
-      (await getCurrentTerm()) ??
-      terms[0];
+    const { term, terms } = await exportTerm(params.filters.termId);
     if (!term) {
       return { rows: [], total: 0 };
     }
@@ -591,8 +590,7 @@ export const rankingsResource: ResourceDefinition<RankingExportRow, Empty> = {
     }
     return { rows, total: rows.length };
   },
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     puesto: row.rank,
@@ -619,16 +617,10 @@ export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Em
   key: "gamer-rankings",
   names: { plural: t("T-3425"), singular: t("T-3400") },
   basePath: "/admin/gamer-rankings",
-  schema: emptySchema,
-  fields: [],
   columns: [{ key: "name", label: t("T-3428"), render: (row) => row.name }],
   filters: async () => [await termFilter(filterLabels[0])],
   list: async (params) => {
-    const terms = await listAllTerms();
-    const term =
-      terms.find((item) => item.id === params.filters.termId) ??
-      (await getCurrentTerm()) ??
-      terms[0];
+    const { term } = await exportTerm(params.filters.termId);
     if (!term) return { rows: [], total: 0 };
     const standing = term.pointsClosedAt ? await getTermStanding(term.id) : null;
     const ranking = term.pointsClosedAt
@@ -648,8 +640,7 @@ export const gamerRankingsResource: ResourceDefinition<GamerRankingExportRow, Em
     }));
     return { rows, total: rows.length };
   },
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     semestre: row.termCode,
@@ -672,22 +663,15 @@ export const assembliesResource: ResourceDefinition<AssemblyExportRow, Empty> = 
   basePath: "/admin/asambleas",
   columns: [{ key: "name", label: tList("T-638")[0], render: (row) => row.name }],
   filters: async () => [await termFilter(filterLabels[0])],
-  schema: emptySchema,
-  fields: [],
   list: async (params) => {
-    const terms = await listAllTerms();
-    const term =
-      terms.find((item) => item.id === params.filters.termId) ??
-      (await getCurrentTerm()) ??
-      terms[0];
+    const { term } = await exportTerm(params.filters.termId);
     if (!term) {
       return { rows: [], total: 0 };
     }
     const rows = (await assemblyOverview(term)).map((row) => ({ ...row, id: row.personId }));
     return { rows, total: rows.length };
   },
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     nombre: row.anonymized ? t("T-223") : row.name,
@@ -719,8 +703,6 @@ export const challengeParticipationsResource: ResourceDefinition<
     { key: "challengeTitle", label: tList("T-2570")[0], render: (row) => row.challengeTitle },
   ],
   filters: async () => [await termFilter(tList("T-2565")[0])],
-  schema: emptySchema,
-  fields: [],
   list: (params) =>
     listParticipationsForExport({
       termId: params.filters.termId,
@@ -728,8 +710,7 @@ export const challengeParticipationsResource: ResourceDefinition<
       page: params.page,
       pageSize: params.pageSize,
     }),
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     reto: row.challengeTitle,
@@ -765,16 +746,13 @@ export const achievementsResource: ResourceDefinition<AchievementExportRow, Empt
     },
   ],
   filters: async () => [await termFilter(tList("T-2565")[0])],
-  schema: emptySchema,
-  fields: [],
   list: (params) =>
     listAchievementsForExport({
       termId: params.filters.termId,
       page: params.page,
       pageSize: params.pageSize,
     }),
-  get: () => Promise.resolve(null),
-  toFormValues: () => ({}),
+  ...readOnly,
   personalData: true,
   exportRow: (row) => ({
     persona: row.personName,

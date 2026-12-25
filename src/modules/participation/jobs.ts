@@ -51,40 +51,46 @@ import { recomputeOccasionScore } from "./domain/scores";
 import { createSurveyInvites, deleteSurveyInvitesFor } from "./domain/surveys";
 import { runWordleReminder } from "./domain/wordle-reminder";
 
+/**
+ * La hora del tick viaja en `at` (la pone el scheduler) y así una prueba puede fijarla; si falta o
+ * no se lee, vale la de reserva.
+ */
+function tickTime(at: unknown, fallback: Date): Date {
+  const parsed = typeof at === "string" ? new Date(at) : fallback;
+  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+}
+
+/** Corre un comando y se calla si el semestre se cerró entre la lectura y el candado compartido. */
+async function unlessTermClosed(run: Parameters<typeof runCommand<void>>[1]): Promise<void> {
+  try {
+    await runCommand(SYSTEM_ACTOR, run);
+  } catch (error) {
+    if (!(error instanceof DomainError) || error.message !== t("T-629")) throw error;
+  }
+}
+
 onEvent(gamerStreakReminder, async ({ at }, ctx) => {
-  const parsed = at ? new Date(at) : ctx.now;
-  const result = await runGamerStreakReminder(Number.isNaN(parsed.getTime()) ? ctx.now : parsed);
+  const result = await runGamerStreakReminder(tickTime(at, ctx.now));
   if (result.enqueued > 0) ctx.log.info(result, "recordatorio de racha gamer encolado");
 });
 
 onEvent(presenceStreakReconcile, async ({ at }, ctx) => {
-  const parsed = at ? new Date(at) : ctx.now;
-  const now = Number.isNaN(parsed.getTime()) ? ctx.now : parsed;
+  const now = tickTime(at, ctx.now);
   const term = await getCurrentTerm(now);
   if (!term || term.pointsClosedAt) return;
-  try {
-    await runCommand(SYSTEM_ACTOR, async (command) => {
-      // Un cierre concurrente simplemente deja de tener trabajo pendiente para este término.
-      const current = await getCurrentTerm(now, command.tx);
-      if (!current || current.pointsClosedAt) return;
-      await reconcileTermPresenceBonuses(command, current.id, now);
-    });
-  } catch (error) {
-    if (!(error instanceof DomainError) || error.message !== t("T-629")) throw error;
-  }
+  await unlessTermClosed(async (command) => {
+    const current = await getCurrentTerm(now, command.tx);
+    if (!current || current.pointsClosedAt) return;
+    await reconcileTermPresenceBonuses(command, current.id, now);
+  });
 });
 
 onEvent(checkinExcused, async ({ personId, termId }, ctx) => {
-  try {
-    await runCommand(SYSTEM_ACTOR, async (command) => {
-      const term = await getTerm(termId, command.tx);
-      if (!term || term.pointsClosedAt) return;
-      await reconcilePresenceBonuses(command, personId, termId, ctx.now);
-    });
-  } catch (error) {
-    // El cierre pudo ganar entre la lectura y el candado compartido; nunca se reabre el semestre.
-    if (!(error instanceof DomainError) || error.message !== t("T-629")) throw error;
-  }
+  await unlessTermClosed(async (command) => {
+    const term = await getTerm(termId, command.tx);
+    if (!term || term.pointsClosedAt) return;
+    await reconcilePresenceBonuses(command, personId, termId, ctx.now);
+  });
 });
 
 // Handlers del outbox de participación (ADR-012, ADR-035): el recompute del score corre fuera del
@@ -131,21 +137,18 @@ registerHandler("participation.auto-close", async (_payload, ctx) => {
 });
 
 // Recordatorios a personas (ADR-038): actividades de hoy, reuniones y asambleas de mañana, asamblea
-// en dos horas. La hora del tick viaja en `at` (el scheduler la pone); así una prueba puede
-// fijarla. Si falta o no se lee vale la del poller (`ctx.now`, ADR-118), no la del proceso.
+// en dos horas. Sin hora del tick vale la del poller (`ctx.now`, ADR-118), no la del proceso.
 registerHandler("participation.reminders", async (payload, ctx) => {
-  const at = typeof payload.at === "string" ? new Date(payload.at) : ctx.now;
-  const result = await runReminders(Number.isNaN(at.getTime()) ? ctx.now : at);
+  const result = await runReminders(tickTime(payload.at, ctx.now));
   if (result.due > 0) {
     ctx.log.info(result, "recordatorios encolados");
   }
 });
 
 // Aviso diario del Wordle (ADR-074): a las 9:00 de Bogotá, a quien todavía no abrió la partida del
-// día. La hora del tick viaja en `at`, como en los recordatorios.
+// día.
 registerHandler("participation.wordle-reminder", async (payload, ctx) => {
-  const at = typeof payload.at === "string" ? new Date(payload.at) : new Date();
-  const result = await runWordleReminder(Number.isNaN(at.getTime()) ? new Date() : at);
+  const result = await runWordleReminder(tickTime(payload.at, new Date()));
   if (result.enqueued > 0) {
     ctx.log.info(result, "aviso del Wordle encolado");
   }
@@ -181,9 +184,8 @@ registerHandler("participation.term-check", async (_payload, ctx) => {
   ctx.log.info({ next, daysLeft }, "falta crear el término siguiente");
 });
 
-// Insignias (ADR-067): cada hecho que sostiene una familia dispara el recompute de la persona —
-// desbloqueo idempotente con su booster y revocación si el hecho desaparece — y el cierre de una
-// ocasión o un reto completado otorgan las ediciones especiales vinculadas.
+// Insignias (ADR-067): cada hecho que sostiene una familia recalcula las de la persona, con
+// desbloqueo idempotente y revocación si el hecho desaparece.
 async function recomputeBadges(personId: string, event: string, ctx: JobContext): Promise<void> {
   const delta = await recomputeBadgesFor(personId, { historical: false });
   if (delta.unlocked.length > 0 || delta.revoked.length > 0) {
@@ -240,10 +242,9 @@ onEvents(
   },
 );
 
-// Al anonimizar, el nombre congelado en los standings pasa a T-223 (ADR-030): people no toca tablas
-// de participation. Las invitaciones de encuesta tampoco son historia, y el motivo de una
-// asistencia excusada es texto de la persona y puede decir de su salud (ADR-114): se vacía antes de
-// las evidencias, que dependen del bucket y pueden dejar el handler a medias.
+// Al anonimizar, el nombre congelado en los standings pasa a T-223 (ADR-030). El motivo de una
+// excusa puede decir de la salud (ADR-114): se vacía antes de las evidencias, que dependen del
+// bucket y pueden dejar el handler a medias.
 onEvent(personAnonymized, async ({ personId }, ctx) => {
   const changed = await scrubStandingName(personId);
   const invites = await deleteSurveyInvitesFor(getDb(), personId);

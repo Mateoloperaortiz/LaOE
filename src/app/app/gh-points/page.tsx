@@ -52,6 +52,12 @@ async function loadCommitteeEntries(termId: string): Promise<CommitteePodiumEntr
   return committeeEntries(ranked, new Map(committees.map((item) => [item.id, item.name])));
 }
 
+/** Los diez primeros con puntos. */
+async function topPeople(boards: ReturnType<typeof peopleBoards>, board: "nuevos" | "veteranos") {
+  const ranked = await boards.rank(board === "nuevos" ? "NEW" : "VETERAN");
+  return ranked.filter((item) => item.total > 0).slice(0, 10);
+}
+
 export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-points">) {
   const actor = await requireActor("/app/gh-points");
   const search = await searchParams;
@@ -95,13 +101,7 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
     : null;
   const unseen = gamification.enabled ? await unseenBadgesFor(actor.personId) : [];
   const committees = tablero === "comites" ? await loadCommitteeEntries(term.id) : [];
-  // Los diez primeros con puntos.
-  const people =
-    tablero === "comites"
-      ? []
-      : (await boards.rank(tablero === "nuevos" ? "NEW" : "VETERAN"))
-          .filter((item) => item.total > 0)
-          .slice(0, 10);
+  const people = tablero === "comites" ? [] : await topPeople(boards, tablero);
 
   return (
     <div className="flex flex-col gap-10">

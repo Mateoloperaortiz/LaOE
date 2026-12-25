@@ -26,8 +26,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
 import styles from "./Juegos.module.css";
 
-// Catálogo A (ADR-134): Color protagonista, cuatro juegos conservados y clasificación real.
-// Cada juego vive en su ruta: las lecturas del catálogo no inician partidas.
+// Biblioteca de juegos (ADR-134). Cada juego vive en su ruta: las lecturas de aquí no inician
+// partidas.
 
 export const metadata: Metadata = { title: t("T-2621") };
 
@@ -41,6 +41,40 @@ function estadoDe(hoy: { availability: string }, sumado: unknown): Estado {
 function EstadoDeHoy({ estado }: { estado: Estado }) {
   const fondos = ["sky", "amarillo", "paper"] as const;
   return <Insignia fondo={fondos[estado]}>{tList("T-2623")[estado]}</Insignia>;
+}
+
+function SemesterForm({
+  terms,
+  selected,
+}: {
+  terms: Awaited<ReturnType<typeof listAllTerms>>;
+  selected: string | undefined;
+}) {
+  return (
+    <ActionForm
+      key={JSON.stringify([selected])}
+      action="/app/juegos#mas-gamer"
+      method="get"
+      className={styles.semester}
+    >
+      <label htmlFor="gamer-semestre">{t("T-550")}</label>
+      <select
+        id="gamer-semestre"
+        name="semestre"
+        defaultValue={selected}
+        className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
+      >
+        {terms.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.code}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="boton-secundario px-3 py-2 text-sm">
+        {t("T-250")}
+      </button>
+    </ActionForm>
+  );
 }
 
 export default async function JuegosPage({ searchParams }: PageProps<"/app/juegos">) {
@@ -157,31 +191,7 @@ export default async function JuegosPage({ searchParams }: PageProps<"/app/juego
       </section>
 
       <div id="mas-gamer" className={styles.gamer}>
-        {terms.length > 1 ? (
-          <ActionForm
-            key={JSON.stringify([term?.id])}
-            action="/app/juegos#mas-gamer"
-            method="get"
-            className={styles.semester}
-          >
-            <label htmlFor="gamer-semestre">{t("T-550")}</label>
-            <select
-              id="gamer-semestre"
-              name="semestre"
-              defaultValue={term?.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="boton-secundario px-3 py-2 text-sm">
-              {t("T-250")}
-            </button>
-          </ActionForm>
-        ) : null}
+        {terms.length > 1 ? <SemesterForm terms={terms} selected={term?.id} /> : null}
         {term && profile ? (
           <>
             <GamerSeason profile={profile} termCode={term.code} closed={closed} />

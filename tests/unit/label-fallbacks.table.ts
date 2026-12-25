@@ -127,7 +127,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/finance/domain/approvals.ts": [2, 0, 0, 0],
   "src/modules/finance/domain/contracts.ts": [0, 0, 0, 1],
   "src/modules/finance/domain/budgets.ts": [2, 0, 0, 0],
-  "src/modules/participation/admin.ts": [10, 2, 0, 5],
+  "src/modules/participation/admin.ts": [10, 2, 0, 4],
   "src/modules/participation/components/BadgeUnlock.tsx": [1, 0, 0, 0],
   "src/modules/participation/components/ChallengeEditor.tsx": [2, 0, 0, 0],
   "src/modules/participation/components/ConsolaEnVivo.tsx": [3, 0, 0, 2],

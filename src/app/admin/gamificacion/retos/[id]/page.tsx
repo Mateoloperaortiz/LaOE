@@ -18,10 +18,8 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { evidenceState } from "../../_ui/evidence-state";
 import { HeaderCells } from "../../_ui/HeaderCells";
-import { AnnulPanel, ReasonPanel } from "../../_ui/ReasonPanel";
-import { reviewAction } from "../../revision/actions";
-import { cancelChallengeAction } from "../actions";
 import {
+  ActionPanel,
   ChallengeActions,
   ChallengeForm,
   ChallengePreview,
@@ -169,32 +167,13 @@ export default async function RetoPage({
         )}
       </section>
 
-      {accion === "cancelar" && challenge.status !== "CANCELLED" ? (
-        <ReasonPanel
-          title={tList("T-2510")[2]}
-          label={t("T-2514")}
-          action={cancelChallengeAction}
-          back={back}
-        >
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="back" value={back} />
-          {granted ? (
-            <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 text-oe-navy">{t("T-2515")}</p>
-          ) : null}
-        </ReasonPanel>
-      ) : null}
-
-      {accion === "rechazar" && participationId ? (
-        <ReasonPanel title={t("T-2526")} submit={t("T-253")} action={reviewAction} back={back}>
-          <input type="hidden" name="participationId" value={participationId} />
-          <input type="hidden" name="decision" value="REJECT" />
-          <input type="hidden" name="back" value={back} />
-        </ReasonPanel>
-      ) : null}
-
-      {accion === "anular" && participationId ? (
-        <AnnulPanel participationId={participationId} back={back} />
-      ) : null}
+      <ActionPanel
+        action={accion}
+        challenge={challenge}
+        participationId={participationId}
+        granted={granted}
+        back={back}
+      />
     </div>
   );
 }
