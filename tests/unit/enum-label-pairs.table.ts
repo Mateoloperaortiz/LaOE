@@ -1430,25 +1430,6 @@ export const PAIRS: readonly LabelPair[] = [
   },
 ];
 
-export type UnevenPair = {
-  code: ListCode;
-  order: string;
-  /** El archivo que escribe el orden y lee la lista. */
-  file: string;
-  /** El orden, como está escrito en el archivo. */
-  tuple: readonly string[];
-  /** Cuántas piezas trae hoy la lista. */
-  pieces: number;
-  /** La posición que lee hoy cada valor que se lee por su posición en el orden. */
-  positions: Record<string, number>;
-  /** Cómo empieza la lectura en el archivo, sin espacios. */
-  read: string;
-};
-
-/** Los pares que no son uno a uno: la lista y el orden tienen distinto largo. Quedan fuera de
- * `tLabels` (ADR-126 regla 2): ninguno se recorta ni se alarga. */
-export const UNEVEN_PAIRS: readonly UnevenPair[] = [];
-
 /**
  * Los seis motivos automáticos del cierre (T-801) y las cuatro decisiones no son un par: el motivo es
  * un número que calcula el dominio (ADR-126 regla 13), y la pestaña de permanencia de la Persona 360

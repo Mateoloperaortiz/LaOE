@@ -12,6 +12,7 @@ import {
   saveBaseAs,
   startMatchupAs,
 } from "@/modules/competition";
+import { t } from "@/shared/copy";
 import { seedCompetitionSupport, seedMember, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { gamesAdmin, gamesMember, seedTeams, seedTheGames } from "../factories/competition";
@@ -84,10 +85,12 @@ describe("seguimiento del registro", () => {
     ]);
     const command = judgeCommands["judge.result"];
     if (!command || !resultAction) throw new Error("Falta el resultado de la base asignada");
-    await expect(command.run(judge, resultAction.values ?? {})).rejects.toThrow();
-    await expect(
-      command.run(outsider, { ...resultAction.values, confirm: "on" }),
-    ).rejects.toThrow();
+    const confirmed = { ...resultAction.values, confirm: "on" };
+    await expect(command.run(judge, resultAction.values ?? {})).rejects.toThrow(t("T-412"));
+    await expect(command.run(outsider, confirmed)).rejects.toThrow(t("T-412"));
+    expect((await currentMatchup(id, baseA)).outcome).toBeNull();
+    await command.run(judge, confirmed);
+    expect((await currentMatchup(id, baseA)).outcome).toBe(resultAction.values?.outcome);
   });
 
   it("la lista, el aviso, las deudas y quién se demora más", async () => {

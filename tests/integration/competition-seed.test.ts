@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
@@ -13,6 +12,7 @@ import {
   listStaff,
   listTeams,
 } from "@/modules/competition";
+import { competition } from "@/modules/competition/schema";
 import { eventEdition } from "@/modules/events/schema";
 import { person } from "@/modules/people/schema";
 import { seedTheGames, THE_GAMES_REHEARSAL_SLUG } from "../../scripts/lib/seed-the-games";
@@ -22,12 +22,18 @@ import { truncateAll } from "./db";
 
 // El ensayo sintético de The Games que siembra `npm run db:seed` (desarrollo y staging).
 
-async function seedTestEvent(): Promise<void> {
+const DEMO_ADMIN = "oe.demo.admin@eafit.edu.co";
+
+async function seedTestEdition(): Promise<void> {
   const eventId = await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
   await seedEdition(eventId, "prueba", "Edición de prueba", {
     startsAt: new Date("2026-10-01T18:00:00Z"),
   });
-  await seedMember("oe.demo.admin@eafit.edu.co");
+}
+
+async function seedTestEvent(): Promise<void> {
+  await seedTestEdition();
+  await seedMember(DEMO_ADMIN);
   for (const index of ["01", "02", "03"]) {
     await seedMember(`oe.demo.${index}@eafit.edu.co`, { source: "SEED" });
   }
@@ -78,13 +84,15 @@ describe("ensayo sintético de The Games", () => {
     expect(await listTeams(id)).toHaveLength(30);
   });
 
-  it("sin la edición «prueba» o sin el ADMIN demo no siembra nada", async () => {
+  it.each([
+    ["la edición «prueba»", () => seedMember(DEMO_ADMIN)],
+    ["el ADMIN demo", seedTestEdition],
+  ])("sin %s no siembra nada", async (_missing, seedTheOther) => {
+    await seedTheOther();
+    const people = await getDb().$count(person);
     expect(await seedTheGames(getDb())).toBeNull();
-    const [admin] = await getDb()
-      .select()
-      .from(person)
-      .where(eq(person.email, "oe.demo.admin@eafit.edu.co"));
-    expect(admin).toBeUndefined();
+    expect(await getDb().$count(competition)).toBe(0);
+    expect(await getDb().$count(person)).toBe(people);
   });
 
   it("en producción: crea la edición 2026 en borrador y el ensayo, con el ADMIN como juez", async () => {

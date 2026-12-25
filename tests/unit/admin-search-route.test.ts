@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/admin/buscar/route";
 import { tList } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
 
 // La paleta ⌘K por rol (ADR-190, que enmienda ADR-072): ADMIN busca en toda la casa; la dirección
 // de un comité, solo a la gente de sus comités, por nombre y sin correo; los demás roles no buscan
@@ -161,8 +162,24 @@ describe("buscador de la paleta ⌘K", () => {
     expectNoSearch();
   });
 
-  it("ADMIN recibe personas con correo y organizaciones, sin caché", async () => {
+  it("ADMIN recibe personas con correo, comités, ocasiones y organizaciones, cada una con su enlace y sin caché", async () => {
     identity.getActor.mockResolvedValue({ isAdmin: true, permissions: [{ code: "ADMIN" }] });
+    people.searchCommittees.mockResolvedValue([{ id: "comitea3", slug: "a3", name: "A3" }]);
+    participation.searchOccasions.mockResolvedValue([
+      {
+        id: "ocasionsintetica",
+        title: "Ocasión sintética",
+        startsAt: new Date("2026-09-10T23:00:00Z"),
+      },
+    ]);
+    crm.searchOrganizations.mockResolvedValue([
+      {
+        id: "organizacionsintetica",
+        name: "Organización sintética",
+        kind: "COMPANY",
+        contactCount: 2,
+      },
+    ]);
     const response = await GET(search("persona"));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -173,6 +190,27 @@ describe("buscador de la paleta ⌘K", () => {
         title: "Persona Sintética",
         subtitle: "persona@oe-sintetica.example",
         href: "/admin/personas/personasintetica",
+      },
+      {
+        type: "committee",
+        id: "comitea3",
+        title: "A3",
+        subtitle: "a3",
+        href: "/admin/comites?editar=comitea3",
+      },
+      {
+        type: "occasion",
+        id: "ocasionsintetica",
+        title: "Ocasión sintética",
+        subtitle: formatDateTime(new Date("2026-09-10T23:00:00Z")),
+        href: "/admin/ocasiones/ocasionsintetica",
+      },
+      {
+        type: "organization",
+        id: "organizacionsintetica",
+        title: "Organización sintética",
+        subtitle: `${tList("T-949")[0]} · 2`,
+        href: "/admin/organizaciones/organizacionsintetica",
       },
     ]);
     expect(crm.searchOrganizations).toHaveBeenCalledWith("persona");

@@ -238,8 +238,16 @@ describe("elegibilidad al enviar (ADR-115 regla 7)", () => {
     });
   });
 
-  it("sin ningún correo no hay a dónde escribirle", () => {
+  it("a quien sigue en el roster sin correo institucional no se le escribe al personal", () => {
     expect(sendEligibility({ ...member, email: null })).toEqual({ ok: false, reason: "NO_EMAIL" });
+  });
+
+  it("sin ninguno de los dos correos no hay a dónde escribirle, aunque haya consentimiento", () => {
+    const left = { ...member, membershipStatus: "INACTIVE", hasCommunicationsConsent: true };
+    expect(sendEligibility({ ...left, email: null, personalEmail: null })).toEqual({
+      ok: false,
+      reason: "NO_EMAIL",
+    });
   });
 });
 

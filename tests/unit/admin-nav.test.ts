@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { AdminAreaRoles } from "@/app/_authz/admin-area";
 import { adminNavGroups } from "@/app/admin/_kit/nav";
+import { operationNavigation } from "@/app/admin/_kit/role-navigation";
+import { memberActor } from "../factories/actor";
+
+vi.mock("@/app/admin/_kit/nav", { spy: true });
 
 const groups = adminNavGroups();
 const items = groups.flatMap((group) => group.items);
@@ -37,18 +42,60 @@ describe("navegación del área de administración", () => {
     ]);
   });
 
-  it("los destinos propios de los roles que no son ADMIN caen en algún grupo", () => {
-    // `operationNavigation` ubica un destino propio por prefijo de un destino del menú.
-    const prefixes = items.map((item) => item.href);
-    for (const own of [
-      "/admin/comites/un-comite",
-      "/admin/comites/un-comite/permanencia",
-      "/admin/permanencia/grupos/un-grupo",
-      "/admin/permanencia/evaluaciones",
-      "/admin/junta",
-      "/admin/personas/activacion",
-    ]) {
-      expect(prefixes.some((href) => own === href || own.startsWith(`${href}/`))).toBe(true);
-    }
+  it("los destinos propios de los roles que no son ADMIN caen en algún grupo, menos los tres que hoy se pierden", () => {
+    const roles: AdminAreaRoles = {
+      actor: memberActor("persona"),
+      isAdmin: false,
+      isBoard: true,
+      managesInventory: true,
+      boardSeats: (["PRESIDENT", "VP_FINANCE", "VP_GH"] as const).map((seat) => ({
+        seat,
+        as: "HOLDER",
+      })),
+      operatesInventory: true,
+      readsCapLog: true,
+      isCafMember: true,
+      leadsAthletic: true,
+      currentTermId: "termino",
+      ledCommittees: [],
+      committees: [
+        {
+          committee: {
+            id: "comite",
+            slug: "un-comite",
+            name: "Un comité",
+            logoKey: null,
+            isPublished: true,
+            live: true,
+          },
+          capabilities: ["PERMANENCE"],
+          isLeader: false,
+        },
+      ],
+      ledGroups: [{ id: "un-grupo", name: "Un grupo", kind: "GAP", code: null }],
+      evaluatedGroups: [{ id: "otro-grupo", name: "Otro grupo", kind: "GAP", code: null }],
+      competitions: [true, false].map((operator) => ({
+        competitionId: operator ? "operada" : "juzgada",
+        slug: "the-games",
+        name: "The Games",
+        operator,
+        judgeBaseIds: [],
+      })),
+      any: true,
+    };
+    const hrefs = () =>
+      operationNavigation(roles).flatMap((group) => group.items.map((item) => item.href));
+    const placed = hrefs();
+    // Con un solo grupo que recibe todo `/admin` salen los destinos propios completos.
+    vi.mocked(adminNavGroups).mockReturnValueOnce([
+      { label: "Todo", icon: "system", items: [{ href: "/admin", label: "Todo" }] },
+    ]);
+    const own = hrefs();
+    // Ningún grupo del menú los cubre: quien los tiene no los ve. Al ubicarlos, salen de esta lista.
+    expect(own.filter((href) => !placed.includes(href))).toEqual([
+      "/admin/directorio-institucional",
+      "/admin/pronosticos",
+      "/admin/cap",
+    ]);
   });
 });

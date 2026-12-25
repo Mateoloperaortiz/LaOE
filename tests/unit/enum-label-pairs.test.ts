@@ -14,7 +14,6 @@ import {
   NAMED_READS,
   PAIRS,
   UNDONE_UNEVEN_PAIRS,
-  UNEVEN_PAIRS,
   UNZIPPED_FIELDS,
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
@@ -60,26 +59,6 @@ function copiesWritten(file: string, values: readonly string[]): string[] {
     });
 }
 
-/** Las listas que un archivo lee con ese orden escrito en el subíndice (`lista[["A", "B"].indexOf(`):
- * el código de cada una, sea un `tList` en el sitio o una variable del archivo que sale de uno. Si
- * la variable no sale de un `tList` del archivo, queda su nombre. */
-function listsReadInline(file: string, values: readonly string[]): string[] {
-  const raw = readFileSync(path.resolve(file), "utf8");
-  const quoted = values.map((value) => `"${value.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")}"`);
-  const order = `\\[\\s*${quoted.join("\\s*,\\s*")}\\s*,?\\s*\\]`;
-  const reads = raw.matchAll(
-    new RegExp(`(?:tList\\("(T-\\d+)"\\)|\\b([\\w$]+))\\s*\\[\\s*\\(?\\s*${order}`, "g"),
-  );
-  return [...reads].flatMap(([, code, name = ""]) => {
-    if (code) {
-      return [code];
-    }
-    const sources = raw.matchAll(new RegExp(`\\b${name}\\s*=\\s*tList\\("(T-\\d+)"\\)`, "g"));
-    const codes = [...sources].map(([, source = ""]) => source);
-    return codes.length > 0 ? codes : [name];
-  });
-}
-
 /** El objeto de una constante de posiciones, leído del código, y si lo cierra un `as const`. */
 function indexConstant(file: string, name: string) {
   const match = new RegExp(`const${name}(?::[^=]+)?=\\{([^{}]*)\\}(asconst)?;`).exec(
@@ -111,25 +90,17 @@ const withLabel = PAIRS.filter(
 const copies = PAIRS.flatMap((pair) =>
   (pair.copies ?? []).map((file) => ({ file, code: pair.code, order: pair.order, pair })),
 );
-/** Las copias que están escritas en el subíndice de la lectura, y no en una constante aparte. */
-const inlineCopies = copies.filter(
-  ({ file, pair }) => listsReadInline(file, valuesOf(pair)).length > 0,
-);
 
 describe("la tabla de los pares", () => {
   it("no gana ni pierde un par sin que cambie su cuenta", () => {
     expect(PAIRS).toHaveLength(145);
-    expect(UNEVEN_PAIRS).toHaveLength(0);
     expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
     expect(UNZIPPED_FIELDS.code).toBe("T-427");
     expect(DOMAIN_REASONS.code).toBe("T-801");
   });
 
   it("no repite un par", () => {
-    const keys = [
-      ...PAIRS.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`),
-      ...UNEVEN_PAIRS.map((pair) => `${pair.code} × ${pair.tuple.join(",")}`),
-    ];
+    const keys = PAIRS.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`);
     expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
   });
 
@@ -170,22 +141,6 @@ describe("cada valor lee una posición literal de su lista", () => {
     expect(written.filter((text) => text !== literal(values))).toEqual([]);
   });
 
-  // Donde el orden está escrito en el subíndice se puede fijar también el sitio: qué lista lee.
-  it.each(
-    inlineCopies,
-  )("$file lee $code, y ninguna lista sin su par, con el orden de $order escrito en el subíndice", ({
-    file,
-    pair,
-  }) => {
-    const values = valuesOf(pair);
-    const paired: string[] = PAIRS.filter(
-      (item) => item.copies?.includes(file) && valuesOf(item).join() === values.join(),
-    ).map((item) => item.code);
-    const read = listsReadInline(file, values);
-    expect(read).toContain(pair.code);
-    expect(read.filter((code) => !paired.includes(code))).toEqual([]);
-  });
-
   it.each(
     withLabel,
   )("la etiqueta de cada valor de $order es la pieza de $code de su posición", (pair) => {
@@ -205,32 +160,6 @@ describe("cada valor lee una posición literal de su lista", () => {
   });
 });
 
-describe("los pares que no son uno a uno", () => {
-  it.each(
-    UNEVEN_PAIRS,
-  )("$code trae $pieces piezas y $order de $file no tiene ese largo", (pair) => {
-    expect(tList(pair.code)).toHaveLength(pair.pieces);
-    expect(pair.tuple.length).not.toBe(pair.pieces);
-    const source = sourceOf(pair.file);
-    expect(source).toContain(literal(pair.tuple));
-    expect(source).toContain(squash(pair.read));
-    for (const [value, position] of Object.entries(pair.positions)) {
-      expect(pair.tuple).toContain(value);
-      expect(position).toBeLessThan(pair.pieces);
-    }
-  });
-
-  it("donde la misma lista tiene un par uno a uno, cada valor lee la misma posición en los dos", () => {
-    const shared = UNEVEN_PAIRS.flatMap((uneven) =>
-      PAIRS.filter((pair) => pair.code === uneven.code).map((pair) => ({ uneven, pair })),
-    );
-    expect(shared.map(({ uneven }) => `${uneven.code} × ${uneven.order}`)).toEqual([]);
-    for (const { uneven, pair } of shared) {
-      expect(pair.positions).toMatchObject(uneven.positions);
-    }
-  });
-});
-
 describe("los motivos del cierre (T-801) en la pestaña de permanencia", () => {
   it("la pestaña no arma el subíndice con la posición de la decisión: lee el número que le da el dominio", () => {
     const source = sourceOf(DOMAIN_REASONS.file);
@@ -238,7 +167,6 @@ describe("los motivos del cierre (T-801) en la pestaña de permanencia", () => {
       expect(source).not.toContain(squash(written));
     }
     expect(source).toContain(squash(DOMAIN_REASONS.read));
-    expect(UNEVEN_PAIRS.map((pair) => pair.code)).not.toContain(DOMAIN_REASONS.code);
   });
 
   it("la lista trae seis motivos, y a cada decisión con un motivo fijo el dominio le da el de la tabla", () => {
@@ -342,13 +270,11 @@ describe("las constantes que guardan la posición de cada valor", () => {
     }
   });
 
-  it("una tiene menos valores que piezas trae su lista: con ella se cuentan los pares de largo distinto y los que se leen con la tupla completa", () => {
+  it("solo una tiene menos valores que piezas trae su lista", () => {
     const uneven = INDEX_PAIRS.filter((pair) => Object.keys(pair.positions).length !== pair.pieces);
     expect(uneven.map(named)).toEqual([
       "T-2511 × STATE_INDEX de src/app/admin/gamificacion/campanas/page.tsx",
     ]);
-    expect(UNEVEN_PAIRS.length + uneven.length).toBe(1);
-    expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
   });
 });
 

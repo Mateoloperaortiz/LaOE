@@ -70,7 +70,8 @@ describe("Comunicación del comité sin verificación histórica de piezas (ADR-
         error: "",
       }),
     );
-    expect(html).not.toContain('name="director"');
+    expect(html).toContain("Afiche publicado");
+    expect(html).not.toContain("<form");
     expect(html).not.toContain("Confirmar que se publicó en el feed");
     expect(tList("T-5186")).not.toContain("Confirmar que se publicó en el feed");
   });

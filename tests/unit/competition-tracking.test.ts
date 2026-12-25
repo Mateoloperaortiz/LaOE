@@ -131,7 +131,7 @@ describe("seguimiento del registro", () => {
     expect([...lastToRecord([])]).toEqual([]);
   });
 
-  it("ordena por deudas, por lo que le dejó a la operación, por la mediana y por las veces última", () => {
+  it("ordena por deudas y por lo que le dejó a la operación, y cuenta la mediana y las veces última", () => {
     const rotations = [
       rotation("r16", 16, "CLOSED", 0),
       rotation("r17", 17, "CLOSED", 30),
@@ -164,6 +164,27 @@ describe("seguimiento del registro", () => {
       lastCount: 0,
     });
     expect(ranking[2]).toMatchObject({ byJudge: 3, medianMinutes: 15, lastCount: 1 });
+  });
+
+  it("sin deudas ni registros de la operación desempata la mediana y, si es igual, las veces última", () => {
+    const ranking = delayRanking(
+      2,
+      [rotation("r16", 16, "CLOSED", 0), rotation("r17", 17, "CLOSED", 30)],
+      [
+        matchup("a1", "r16", "b1", { minute: 10, by: "juez-b1" }),
+        matchup("a2", "r16", "b2", { minute: 2, by: "juez-b2" }),
+        matchup("a3", "r16", "b3", { minute: 17, by: "juez-b3" }),
+        matchup("b1", "r17", "b1", { minute: 40, by: "juez-b1" }),
+        matchup("b2", "r17", "b2", { minute: 48, by: "juez-b2" }),
+        matchup("b3", "r17", "b3", { minute: 47, by: "juez-b3" }),
+      ],
+      bases,
+    );
+    expect(ranking.map((row) => [row.baseId, row.medianMinutes, row.lastCount])).toEqual([
+      ["b3", 17, 1],
+      ["b2", 10, 1],
+      ["b1", 10, 0],
+    ]);
   });
 
   it("la tabla de una jornada sin rotaciones jugadas trae sus bases en cero", () => {
