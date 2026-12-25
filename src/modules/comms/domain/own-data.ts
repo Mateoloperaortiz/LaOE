@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { OWN_DATA_QUERY_LIMIT, ownDataCollections } from "@/shared/lib/own-data";
 import { campaignRecipient, inboxItem, message, pushDelivery } from "../schema";
+import { inboxColumns } from "./inbox";
 import { messageViewColumns } from "./messages";
 
 /** El historial propio usa su tope declarado, independiente de la pestaña de cien mensajes. */
@@ -43,15 +44,7 @@ export async function collectOwnCommsData(personId: string) {
       .limit(OWN_DATA_QUERY_LIMIT),
     // El centro de avisos de Mi OE (ADR-166).
     db
-      .select({
-        id: inboxItem.id,
-        kind: inboxItem.kind,
-        title: inboxItem.title,
-        body: inboxItem.body,
-        href: inboxItem.href,
-        readAt: inboxItem.readAt,
-        createdAt: inboxItem.createdAt,
-      })
+      .select(inboxColumns)
       .from(inboxItem)
       .where(eq(inboxItem.personId, personId))
       .orderBy(desc(inboxItem.createdAt), desc(inboxItem.id))

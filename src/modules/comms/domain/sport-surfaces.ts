@@ -47,91 +47,106 @@ export const sportDeviceInput = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 type Input = z.infer<typeof sportDeviceInput>;
+type Device = typeof device.$inferSelect;
+type Snapshot = Awaited<ReturnType<typeof getSportMatchDelivery>>;
+type Owner = { personId: string; sessionId: string };
 
 function unavailable() {
   return new DomainError(t("T-5236"));
 }
-async function catchUp(ctx: CommandContext, id: string, matchId: string) {
-  await ctx.emit(eventOf(sportSurfaceRegistered, { matchId, deviceId: id }));
+
+/** La sesión que recibió esta clave de ActivityKit, mientras siga vigente. */
+async function findOwnerByKey(matchId: string, key: string): Promise<Owner | undefined> {
+  const [owner] = await getDb()
+    .select({ personId: device.personId, sessionId: device.sessionId })
+    .from(device)
+    .innerJoin(validity, eq(validity.deviceId, device.id))
+    .where(
+      and(
+        eq(device.matchId, matchId),
+        eq(device.registrationKey, key),
+        gt(validity.expiresAt, new Date()),
+      ),
+    );
+  return owner;
+}
+
+/** `current` es el dispositivo que ya tiene la sesión; `holder`, el que ya tiene ese token. */
+function mayRegister(
+  input: Input,
+  owner: Owner,
+  match: Snapshot["match"],
+  current: Device | undefined,
+  holder: Device | undefined,
+): boolean {
+  const key = input.kind === "ios-update" ? input.registrationKey : undefined;
+  if (key && current?.registrationKey !== key) return false;
+  if (holder && holder.personId !== owner.personId) return false;
+  if (!match) return current !== undefined && input.kind === "ios-update";
+  return match.status !== "final" || current !== undefined;
+}
+
+async function saveDevice(
+  ctx: CommandContext,
+  input: Input,
+  owner: Owner,
+  match: Snapshot["match"],
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`sport-token:${owner.personId}:${input.matchId}`},0))`,
+  );
+  const rows = await ctx.tx
+    .select()
+    .from(device)
+    .where(
+      and(
+        eq(device.matchId, input.matchId),
+        or(eq(device.sessionId, owner.sessionId), eq(device.token, input.token)),
+      ),
+    )
+    .for("update");
+  const current = rows.find((row) => row.sessionId === owner.sessionId);
+  const holder = rows.find((row) => row.token === input.token);
+  if (!mayRegister(input, owner, match, current, holder)) throw unavailable();
+  if (current?.kind === "ios-update" && input.kind === "ios-start") return;
+  if (current?.token === input.token && current.kind === input.kind) return;
+  if (holder && holder.sessionId !== owner.sessionId)
+    await ctx.tx.delete(device).where(eq(device.id, holder.id));
+  const newKey = input.kind === "ios-start" ? randomBytes(32).toString("base64url") : null;
+  const fields = {
+    token: input.token,
+    kind: input.kind,
+    registrationKey: current?.registrationKey ?? newKey,
+    deliveredVersion: current?.kind === input.kind ? current.deliveredVersion : -1,
+  };
+  const [saved] = current
+    ? await ctx.tx
+        .update(device)
+        .set(fields)
+        .where(eq(device.id, current.id))
+        .returning({ id: device.id })
+    : await ctx.tx
+        .insert(device)
+        .values({
+          ...fields,
+          personId: owner.personId,
+          sessionId: owner.sessionId,
+          matchId: input.matchId,
+        })
+        .returning({ id: device.id });
+  if (saved)
+    await ctx.emit(eventOf(sportSurfaceRegistered, { matchId: input.matchId, deviceId: saved.id }));
 }
 
 /** La clave que recibe ActivityKit solo puede registrar el token de actualización de esa actividad. */
-export async function registerSportSurface(
-  actor: (Actor & { sessionId: string; personId: string }) | null,
-  input: Input,
-) {
+export async function registerSportSurface(actor: (Actor & Owner) | null, input: Input) {
   const key = input.kind === "ios-update" ? input.registrationKey : undefined;
-  if (!actor && !key) throw unavailable();
-  const db = getDb();
-  const target = key
-    ? (
-        await db
-          .select({ personId: device.personId, sessionId: device.sessionId })
-          .from(device)
-          .innerJoin(validity, eq(validity.deviceId, device.id))
-          .where(
-            and(
-              eq(device.matchId, input.matchId),
-              eq(device.registrationKey, key),
-              gt(validity.expiresAt, new Date()),
-            ),
-          )
-      )[0]
-    : actor;
-  if (!target) throw unavailable();
+  const owner = key ? await findOwnerByKey(input.matchId, key) : actor;
+  if (!owner) throw unavailable();
   const { match, followerIds } = await getSportMatchDelivery(input.matchId);
-  if (!followerIds.includes(target.personId)) throw unavailable();
+  if (!followerIds.includes(owner.personId)) throw unavailable();
   try {
-    await runCommand(actor ?? SYSTEM_ACTOR, async (ctx) => {
-      await ctx.tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${"sport-token:" + target.personId + ":" + input.matchId},0))`,
-      );
-      const rows = await ctx.tx
-        .select()
-        .from(device)
-        .where(
-          and(
-            eq(device.matchId, input.matchId),
-            or(eq(device.sessionId, target.sessionId), eq(device.token, input.token)),
-          ),
-        )
-        .for("update");
-      const old = rows.find((r) => r.sessionId === target.sessionId);
-      const existingToken = rows.find((r) => r.token === input.token);
-      if (key && (!old || old.registrationKey !== key)) throw unavailable();
-      if (existingToken && existingToken.personId !== target.personId) throw unavailable();
-      if (!match && (!old || input.kind !== "ios-update")) throw unavailable();
-      if (match?.status === "final" && !old) throw unavailable();
-      if (old?.kind === "ios-update" && input.kind === "ios-start") return;
-      if (old?.token === input.token && old.kind === input.kind) return;
-      if (existingToken && existingToken.sessionId !== target.sessionId)
-        await ctx.tx.delete(device).where(eq(device.id, existingToken.id));
-      const fields = {
-        token: input.token,
-        kind: input.kind,
-        registrationKey:
-          input.kind === "ios-start"
-            ? (old?.registrationKey ?? randomBytes(32).toString("base64url"))
-            : (old?.registrationKey ?? null),
-        deliveredVersion: old?.kind === input.kind ? old.deliveredVersion : -1,
-      };
-      const [saved] = old
-        ? await ctx.tx
-            .update(device)
-            .set(fields)
-            .where(eq(device.id, old.id))
-            .returning({ id: device.id })
-        : await ctx.tx
-            .insert(device)
-            .values({
-              ...fields,
-              personId: target.personId,
-              sessionId: target.sessionId,
-              matchId: input.matchId,
-            })
-            .returning({ id: device.id });
-      if (saved) await catchUp(ctx, saved.id, input.matchId);
-    });
+    await runCommand(actor ?? SYSTEM_ACTOR, (ctx) => saveDevice(ctx, input, owner, match));
   } catch (e) {
     if (isUniqueViolation(e) || (e instanceof Error && errorCode(e) === "23503"))
       throw unavailable();
@@ -145,7 +160,6 @@ export async function removeSportSurface(sessionId: string, matchId: string) {
     .where(and(eq(device.sessionId, sessionId), eq(device.matchId, matchId)));
 }
 
-type Snapshot = Awaited<ReturnType<typeof getSportMatchDelivery>>;
 function display(match: Snapshot["match"], version: number) {
   return (
     (match && sportSurfaceState(match, t)) ?? {
@@ -155,6 +169,17 @@ function display(match: Snapshot["match"], version: number) {
       version,
     }
   );
+}
+
+/** Si a este dispositivo le toca esta versión del marcador. */
+function awaitsVersion(row: Device, status: string, version: number): boolean {
+  if (version <= row.deliveredVersion) return false;
+  const started = row.deliveredVersion >= 0;
+  // El token de inicio solo acepta un start. El teléfono entrega su token de actividad tras despertar.
+  if (row.kind === "ios-start") return status === "live" && !started;
+  // Un resultado cargado después del encuentro no abre una transmisión en Android.
+  if (row.kind === "android") return status === "live" || started;
+  return true;
 }
 
 async function deliverTo(id: string, snapshot: Snapshot, now: Date) {
@@ -169,11 +194,7 @@ async function deliverTo(id: string, snapshot: Snapshot, now: Date) {
     if (!current) return;
     const status = match?.status ?? "ended";
     const version = match?.version ?? row.deliveredVersion + 1;
-    if (status === "scheduled" || version <= row.deliveredVersion) return;
-    // El token de inicio solo acepta un start. El teléfono entrega su token de actividad tras despertar.
-    if (row.kind === "ios-start" && (status !== "live" || row.deliveredVersion >= 0)) return;
-    // Un resultado cargado después del encuentro no abre una transmisión en Android.
-    if (row.kind === "android" && status !== "live" && row.deliveredVersion < 0) return;
+    if (status === "scheduled" || !awaitsVersion(row, status, version)) return;
     const timestamp = Math.max(
       Math.floor(Date.now() / 1000),
       Math.floor((row.pushedAt?.getTime() ?? 0) / 1000) + 1,
@@ -185,15 +206,16 @@ async function deliverTo(id: string, snapshot: Snapshot, now: Date) {
       status,
       timestamp,
     );
-    if (outcome.ok) {
-      if (status !== "live") await tx.delete(device).where(eq(device.id, id));
-      else
-        await tx
-          .update(device)
-          .set({ deliveredVersion: version, pushedAt: new Date(timestamp * 1000) })
-          .where(eq(device.id, id));
-    } else if (outcome.gone) await tx.delete(device).where(eq(device.id, id));
-    else throw new Error("No se pudo entregar el marcador al dispositivo");
+    if (!outcome.ok && !outcome.gone)
+      throw new Error("No se pudo entregar el marcador al dispositivo");
+    if (!outcome.ok || status !== "live") {
+      await tx.delete(device).where(eq(device.id, id));
+      return;
+    }
+    await tx
+      .update(device)
+      .set({ deliveredVersion: version, pushedAt: new Date(timestamp * 1000) })
+      .where(eq(device.id, id));
   });
 }
 

@@ -28,9 +28,15 @@ async function scope(personId: string, now: Date, exec: Executor) {
   };
 }
 
+async function managedScope(actor: Actor, now: Date, exec: Executor) {
+  const access = actor.personId && (await scope(actor.personId, now, exec));
+  if (!access || !access.manages) throw new DomainError(t("T-032"));
+  return access;
+}
+
 export async function communicationsTrainingFor(personId: string, now = new Date()) {
-  const db = getDb(),
-    access = await scope(personId, now, db);
+  const db = getDb();
+  const access = await scope(personId, now, db);
   if (!access) return null;
   const { ids, term, year, manages } = access;
   const [names, workshops, meetings] = await Promise.all([
@@ -88,9 +94,8 @@ export async function recordTrainingAs(
 ) {
   const input = attendance.parse(raw);
   return runCommand(actor, async (ctx) => {
-    const access = actor.personId && (await scope(actor.personId, now, ctx.tx));
-    if (!access || !access.manages || !access.ids.includes(input.personId))
-      throw new DomainError(t("T-032"));
+    const access = await managedScope(actor, now, ctx.tx);
+    if (!access.ids.includes(input.personId)) throw new DomainError(t("T-032"));
     if (input.day > todayKey(now) || Number(input.day.slice(0, 4)) !== access.year)
       throw new DomainError(t("T-5868"));
     const [saved] = await ctx.tx
@@ -137,9 +142,8 @@ export async function recordMarketingCheckinAs(
 ) {
   const input = checkin.parse(raw);
   return runCommand(actor, async (ctx) => {
-    const access = actor.personId && (await scope(actor.personId, now, ctx.tx));
-    if (!access || !access.manages || !access.macro.includes(input.personId))
-      throw new DomainError(t("T-032"));
+    const access = await managedScope(actor, now, ctx.tx);
+    if (!access.macro.includes(input.personId)) throw new DomainError(t("T-032"));
     if (input.day > todayKey(now) || input.day < access.term.startsOn)
       throw new DomainError(t("T-5868"));
     const [saved] = await ctx.tx
