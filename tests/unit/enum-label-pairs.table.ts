@@ -466,7 +466,6 @@ export const PAIRS: readonly LabelPair[] = [
     copies: [
       "src/modules/permanence/components/Desglose.tsx",
       "src/modules/permanence/admin.ts",
-      "src/app/admin/permanencia/cumplimiento/page.tsx",
       "src/app/admin/permanencia/_ui/compliance.ts",
     ],
   },

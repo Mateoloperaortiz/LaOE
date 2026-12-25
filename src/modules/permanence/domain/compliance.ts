@@ -16,7 +16,7 @@ export const COMPLIANCE_FILTERS = [
   "nuevos",
   "exentos",
 ] as const;
-export type ComplianceFilter = (typeof COMPLIANCE_FILTERS)[number];
+type ComplianceFilter = (typeof COMPLIANCE_FILTERS)[number];
 
 export interface ComplianceRow {
   id: string;

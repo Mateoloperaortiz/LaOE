@@ -5,10 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
-import { actorContext } from "@/app/_lib/actor";
+import { actorContext, requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
-import { assertAdmin, ForbiddenError, getActor, requireAdminActor } from "@/modules/identity";
+import { requireAdminActor } from "@/modules/identity";
 import {
   grantPermanenceBonusAs,
   permanenceBonusInputSchema,
@@ -55,19 +55,8 @@ export async function grantBonusAction(
 export async function recomputeAction(formData: FormData): Promise<void> {
   const termId = idSchema.parse(formData.get("termId"));
   const back = `/admin/permanencia/cumplimiento?termId=${termId}`;
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(back)}`);
-  }
-  try {
-    assertAdmin(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      redirect("/app");
-    }
-    throw error;
-  }
-  await requestRecomputeAs(await actorContext(actor), termId);
+  const actor = await requireAdminContext(back);
+  await requestRecomputeAs(actor, termId);
   revalidatePath("/admin/permanencia/cumplimiento");
   redirect(`${back}&recalculando=1`);
 }

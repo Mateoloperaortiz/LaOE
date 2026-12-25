@@ -23,7 +23,6 @@ export {
 } from "./domain/closing";
 export {
   COMPLIANCE_FILTERS,
-  type ComplianceFilter,
   complianceSummary,
   listCompliance,
 } from "./domain/compliance";
