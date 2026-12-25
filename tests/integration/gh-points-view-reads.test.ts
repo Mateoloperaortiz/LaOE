@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { resolveRewardsScreen } from "@/app/api/mobile/_lib/rewards";
 import { HREFS } from "@/app/app/gh-points/point-routes";
 import { closeDb } from "@/db/client";
@@ -19,27 +19,17 @@ import { memberActor } from "../factories/actor";
 import { enableGamification } from "../helpers/gamification";
 import { type CountedQuery, countQueries } from "../helpers/queries";
 import { type AnyElement, elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // La pestaña GH Points de Mi OE (ADR-035, ADR-067): el puesto propio, el top 10 del tablero elegido
 // y el diálogo de las insignias sin ver. Lo que la vista muestra se fija primero, y después cuánto
 // lee para armarlo.
 
-let currentPerson = "";
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => memberActor(currentPerson),
-}));
-
 const { default: GhPointsPage } = await import("@/app/app/gh-points/page");
 
 async function render(personId: string, search: Record<string, string> = {}) {
-  currentPerson = personId;
+  session.actor = memberActor(personId);
   return GhPointsPage({ params: Promise.resolve({}), searchParams: Promise.resolve(search) });
 }
 

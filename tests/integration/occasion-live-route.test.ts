@@ -26,8 +26,6 @@ import { truncateAll } from "./db";
 
 let signedIn: Actor | null = null;
 
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/modules/identity/current", () => ({ getActor: async () => signedIn }));
 
 const { GET } = await import("@/app/api/ocasiones/[id]/live/route");

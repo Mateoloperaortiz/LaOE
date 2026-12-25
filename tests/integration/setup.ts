@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import walletCredentials from "../fixtures/wallet/toy-credentials.json";
 import { integrationPoolId, testDatabaseUrl } from "./test-database";
 
@@ -41,3 +42,10 @@ process.env.GOOGLE_WALLET_ISSUER_ID = "1234567890";
 process.env.GOOGLE_WALLET_SA_EMAIL = "wallet@test-project.iam.gserviceaccount.com";
 process.env.GOOGLE_WALLET_SA_KEY_BASE64 = walletCredentials.googleKey;
 process.env.GOOGLE_WALLET_CLASS_SUFFIX = "carnet-oe-test";
+
+// Una pantalla o una action se llaman como funciones, sin servidor: lo que piden de Next sale de
+// `helpers/next`. La prueba que necesita otra cosa la reemplaza con su propio `vi.mock`.
+vi.mock("next/font/local", () => import("../helpers/next"));
+vi.mock("next/headers", () => import("../helpers/next"));
+vi.mock("next/cache", () => import("../helpers/next"));
+vi.mock("next/navigation", () => import("../helpers/next"));

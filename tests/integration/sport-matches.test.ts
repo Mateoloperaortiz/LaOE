@@ -33,7 +33,6 @@ vi.mock("@/modules/identity/current", () => ({
   getActor: async () =>
     auth.member ? { personId: auth.member, access: "MEMBER", sessionId: auth.sessionId } : null,
 }));
-vi.mock("next/headers", () => import("../helpers/next"));
 
 const url = "http://localhost/api/mobile/sports";
 const score: SportScore = { home: 21, away: 15, period: "Set 3", homeSets: 2, awaySets: 1 };

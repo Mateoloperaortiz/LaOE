@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { ReactNode } from "react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
@@ -15,6 +15,7 @@ import {
 } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { db, truncateAll } from "./db";
 
 // El `r` de la dirección de `/a/[publicId]` (ADR-120): la action redirige con él recién escrita la
@@ -23,17 +24,6 @@ import { db, truncateAll } from "./db";
 // matriz dice, por cada resultado de éxito y cada estado de la asistencia, qué texto sale, con qué
 // marca y si lleva el sello. La pantalla se monta entera contra Postgres; solo se reemplaza quién
 // tiene la sesión.
-
-let signedIn = "";
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => memberActor(signedIn),
-}));
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -78,7 +68,7 @@ async function seedClaim(existing: Existing): Promise<string> {
   if (existing) {
     await seedCheckIn(row.id, personId, existing, { source: "SELF_QR" });
   }
-  signedIn = personId;
+  session.actor = memberActor(personId);
   return row.publicId;
 }
 
@@ -116,7 +106,7 @@ describe("el resultado que trae la dirección de un check-in", () => {
       .update(checkIn)
       .set({ status, attendanceExtent, attendanceList })
       .where(eq(checkIn.id, checkInId));
-    signedIn = personId;
+    session.actor = memberActor(personId);
     const tree = await CheckInPage({
       params: Promise.resolve({ publicId: assembly.publicId }),
       searchParams: Promise.resolve({ r: "registrado" }),

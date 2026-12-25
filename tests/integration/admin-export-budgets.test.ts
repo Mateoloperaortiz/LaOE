@@ -18,7 +18,6 @@ import { truncateAll } from "./db";
 
 const session = vi.hoisted(() => ({ getActor: vi.fn() }));
 
-vi.mock("next/headers", () => import("../helpers/next"));
 vi.mock("@/shared/admin-kit", async () => (await import("../helpers/admin-kit")).adminKit);
 vi.mock("@/modules/identity/current", () => ({ getActor: session.getActor }));
 

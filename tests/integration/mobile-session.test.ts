@@ -19,7 +19,6 @@ import { truncateAll } from "./db";
 
 // Se sustituye solo la tienda HTTP de Next. El dominio comprueba la contraseña, abre la sesión en
 // PostgreSQL, lee la membresía y revoca la misma sesión que usaría un navegador.
-vi.mock("next/font/local", () => import("../helpers/next"));
 const jar = vi.hoisted(() => new Map<string, { value: string; expires?: Date }>());
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),

@@ -12,8 +12,6 @@ import { truncateAll } from "./db";
 // 9). Acá van enteras, contra la base, las actions de las dos pantallas que la nombran:
 // `/admin/eventos/[id]/ediciones/[edicionId]/mesa` y `/admin/macroeventos/[slug]`.
 
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
 vi.mock("@/app/_lib/actor", () => ({
   requireAdminContext: async () => ({ personId: null, ip: null }),
   actorContext: async () => ({ personId: null, ip: null }),

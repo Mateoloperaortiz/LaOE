@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { getPersonPermanence } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -7,6 +7,7 @@ import { term } from "@/modules/terms/schema";
 import { seedConsent, seedMember } from "../factories";
 import { memberActor } from "../factories/actor";
 import { type CountedQuery, countQueries } from "../helpers/queries";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // Cuántas veces leen el término el inicio de Mi OE y Mi permanencia (ADR-121). El layout y cada
@@ -14,18 +15,6 @@ import { truncateAll } from "./db";
 // quién tiene la sesión. No es la cuenta de un request entero: los componentes async que devuelven
 // no corren acá, ni lo que React comparte en un render (`cache`), que cuenta
 // `render-shared-reads.test.ts`.
-
-const session = vi.hoisted(() => ({ actor: null as unknown }));
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => session.actor,
-  requireSignedIn: async () => session.actor,
-}));
 
 const { default: AppLayout } = await import("@/app/app/layout");
 const { default: AppHome } = await import("@/app/app/page");

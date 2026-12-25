@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { adjustRequirementAs } from "@/modules/participation";
 import {
@@ -21,6 +21,7 @@ import { adminActor, memberActor } from "../factories/actor";
 import { type ClosingWorld, closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // Cuántas asambleas obligatorias lleva firmadas una persona y de cuántas, como lo muestra
@@ -32,18 +33,6 @@ import { truncateAll } from "./db";
 // La fuente no es la misma en las cuatro, y eso también queda fijado (ADR-036): con el término
 // abierto el Desglose calcula en vivo, y la mesa y su CSV leen el último snapshot guardado; con el
 // término cerrado las cuatro leen el snapshot congelado.
-
-const session = vi.hoisted(() => ({ member: "", admin: "" }));
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => memberActor(session.member),
-  requireAdminActor: async () => adminActor(session.admin),
-}));
 
 const { default: PermanenciaPage } = await import("@/app/app/permanencia/page");
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
@@ -73,13 +62,12 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
   beforeEach(async () => {
     await truncateAll();
     w = await closingWorld();
-    session.admin = w.actor.personId;
   });
   afterAll(closeDb);
 
   /** Lo que lee el miembro en `/app/permanencia`. */
   async function memberReads(personId: string): Promise<string | null> {
-    session.member = personId;
+    session.actor = memberActor(personId);
     const page = await PermanenciaPage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ semestre: w.termId }),
@@ -89,6 +77,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
 
   /** Lo que lee GH en la pestaña Permanencia de la Persona 360. */
   async function ghReadsInTab(personId: string): Promise<string | null> {
+    session.actor = adminActor(w.actor.personId);
     const page = await PersonaPage({
       params: Promise.resolve({ id: personId }),
       searchParams: Promise.resolve({ pestana: "permanencia", semestre: w.termId }),
@@ -103,6 +92,7 @@ describe("las asambleas obligatorias que muestra permanencia: cuántas lleva fir
 
   /** La última celda de la fila de la persona en la mesa de cumplimiento. */
   async function ghReadsInTable(personId: string): Promise<unknown> {
+    session.actor = adminActor(w.actor.personId);
     const page = await CumplimientoPage({
       params: Promise.resolve({}),
       searchParams: Promise.resolve({ termId: w.termId }),

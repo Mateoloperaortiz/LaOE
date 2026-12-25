@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { ReactNode } from "react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { checkInSelfAs } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
@@ -11,6 +11,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { currentTermCode, seedMembership, seedOccasion, seedPerson, seedTerm } from "../factories";
 import { memberActor } from "../factories/actor";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { db, truncateAll } from "./db";
 
 // El registro propio (ADR-035) responde dos veces a la misma pregunta: el comando decide si la
@@ -20,17 +21,6 @@ import { db, truncateAll } from "./db";
 // tiene la sesión.
 
 type Status = "ACTIVE" | "ON_LEAVE" | "HONORARY" | "INACTIVE";
-
-let session: { personId: string; status: Status } = { personId: "", status: "ACTIVE" };
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireActor: async () => memberActor(session.personId, { membershipStatus: session.status }),
-}));
 
 const { default: CheckInPage } = await import("@/app/a/[publicId]/page");
 
@@ -118,7 +108,7 @@ async function seedCase(item: Case) {
   }
   const [row] = await db().select().from(occasion).where(eq(occasion.id, seeded.id));
   if (!row) throw new Error("seed case");
-  session = { personId, status: item.persona.estado ?? "INACTIVE" };
+  session.actor = memberActor(personId, { membershipStatus: item.persona.estado ?? "INACTIVE" });
   return { personId, row };
 }
 
@@ -302,7 +292,7 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
     const termId = await seedTerm(currentTermCode());
     const personId = await seedPerson("quien.registra@eafit.edu.co");
     await seedMembership(personId, termId);
-    session = { personId, status: "ACTIVE" };
+    session.actor = memberActor(personId);
 
     expect(await shown("zzzzzzzzzz")).toBe(t("T-527"));
     expect(await checkInSelfAs({ personId, ip: null }, { publicId: "zzzzzzzzzz" })).toEqual({

@@ -1,5 +1,5 @@
 import { isValidElement, type ReactNode } from "react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import {
   closeTermPermanenceAs,
@@ -8,10 +8,12 @@ import {
   recomputeSnapshots,
 } from "@/modules/permanence";
 import { tLabels, tList } from "@/shared/copy";
+import { adminActor } from "../factories/actor";
 import { closingWorld } from "../helpers/closing-world";
 import { copyPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // El motivo que la pestaña de permanencia de la Persona 360 le muestra a GH junto a cada decisión
@@ -21,17 +23,6 @@ import { truncateAll } from "./db";
 // de verdad: el cierre propone, GH confirma con los comandos del módulo y la pantalla se monta
 // entera contra Postgres; solo se reemplaza quién tiene la sesión.
 // El motivo lo resuelve el dominio, con la misma regla con la que el cierre propone (ADR-128).
-
-const session = vi.hoisted(() => ({ personId: "" }));
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireAdminActor: async () => ({ personId: session.personId, ip: null }),
-}));
 
 const { default: PersonaPage } = await import("@/app/admin/personas/[id]/page");
 const { TabPermanencia } = await import("@/app/admin/personas/[id]/_ui/TabPermanencia");
@@ -87,7 +78,7 @@ function line(committee: string | null, decision: Decision, reason: string | und
 /** El mundo del cierre, con quien decide por GH en la sesión. */
 async function setup() {
   const world = await closingWorld();
-  session.personId = world.actor.personId;
+  session.actor = adminActor(world.actor.personId);
   return world;
 }
 

@@ -23,7 +23,6 @@ import { db, truncateAll } from "./db";
 
 let currentPerson = "";
 
-vi.mock("next/headers", () => import("../helpers/next"));
 vi.mock("@/modules/identity/current", () => ({ getActor: async () => memberActor(currentPerson) }));
 
 const { GET } = await import("@/app/api/mis-datos/route");

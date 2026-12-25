@@ -7,8 +7,10 @@ import type { MailProvider } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { seedMember, seedSentEmails } from "../factories";
+import { adminActor } from "../factories/actor";
 import { mailInto } from "../helpers/comms";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // La pantalla del cupo de correo (`/admin/campanas/cupo`) dice a qué hora vuelve a empezar la
@@ -24,15 +26,7 @@ const PAST_LOCAL_MIDNIGHT = new Date("2031-03-10T05:05:00.000Z");
 /** Las 7:00 p. m. del 10 en Colombia: empieza el día 11 del proveedor. */
 const NEXT_PROVIDER_DAY = new Date("2031-03-11T00:00:00.000Z");
 
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireAdminActor: async () => ({ personId: "admin-de-prueba", ip: null }),
-}));
-
+const { CampaignFact } = await import("@/app/admin/campanas/_ui/CampaignCard");
 const { default: QuotaPage } = await import("@/app/admin/campanas/cupo/page");
 
 function useProvider(name: MailProvider): void {
@@ -55,10 +49,9 @@ async function shownAt(now: Date): Promise<Shown> {
     searchParams: Promise.resolve({}),
   });
   const all = elements(tree);
-  const labels = all.filter((item) => item.type === "dt").map((item) => item.props.children);
-  const values = all.filter((item) => item.type === "dd").map((item) => item.props.children);
+  const facts = all.filter((item) => item.type === CampaignFact);
   return {
-    data: new Map(labels.map((label, index) => [label, values[index]])),
+    data: new Map(facts.map(({ props }) => [props.label, props.children])),
     texts: all
       .filter((item) => item.type === "p")
       .map((item) => item.props.children)
@@ -68,6 +61,7 @@ async function shownAt(now: Date): Promise<Shown> {
 
 beforeEach(async () => {
   await truncateAll();
+  session.actor = adminActor("admin-de-prueba");
 });
 afterEach(() => {
   vi.useRealTimers();

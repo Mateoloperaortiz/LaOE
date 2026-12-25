@@ -38,8 +38,6 @@ vi.mock("next/headers", () => ({
       "user-agent": "Chrome/140 Android",
     }),
 }));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
 // `after` solo existe dentro de un request de Next: acá guarda lo que la puerta agenda, y lo corre a
 // mano la prueba que lo mira.
 const scheduled = vi.hoisted(() => ({ tasks: [] as Array<() => unknown> }));

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { isValidElement, type ReactNode } from "react";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
 import { rankingsResource } from "@/modules/participation/admin";
@@ -11,6 +11,7 @@ import { currentTermCode, seedMember, seedTerm, seedVeteran } from "../factories
 import { adminActor } from "../factories/actor";
 import { countQueries } from "../helpers/queries";
 import { elements } from "../helpers/react-tree";
+import { session } from "../helpers/session";
 import { truncateAll } from "./db";
 
 // Los rankings del término para GH (ADR-008, ADR-024): la pantalla del admin con los tableros de
@@ -18,15 +19,6 @@ import { truncateAll } from "./db";
 // traen se fija primero, y después cuánto leen para armarlo.
 
 let adminId = "";
-
-vi.mock("next/font/local", () => import("../helpers/next"));
-vi.mock("next/headers", () => import("../helpers/next"));
-vi.mock("next/cache", () => import("../helpers/next"));
-vi.mock("next/navigation", () => import("../helpers/next"));
-vi.mock("@/modules/identity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/identity")>()),
-  requireAdminActor: async () => adminActor(adminId),
-}));
 
 const { default: RankingsPage } = await import("@/app/admin/rankings/page");
 
@@ -83,6 +75,7 @@ interface Cast {
 async function seedBoards(): Promise<Cast> {
   const termId = await seedTerm(currentTermCode());
   adminId = await seedVeteran("admin@test.dev", { firstName: "Admin", lastName: "Veterano" });
+  session.actor = adminActor(adminId);
   const give = (personId: string, points: number) =>
     adjustPointsAs(
       { personId: adminId, ip: null },
