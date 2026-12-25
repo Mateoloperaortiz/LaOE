@@ -1,17 +1,6 @@
 // API pública del módulo finance (ADR-059, ADR-060).
 
 export {
-  approvalRequestSchema,
-  approvalStatusLabel,
-  approvalVersionSchema,
-  approvedEventForCommittee,
-  type EventApprovalDetail,
-  type EventApprovalListRow,
-  getEventApprovalDetail,
-  listEventApprovals,
-  riskLevelLabel,
-} from "./domain/approvals";
-export {
   decideFinancialApprovalAs,
   type FinancialApprovalView,
   pendingFinancialApprovals,
@@ -75,6 +64,17 @@ export {
   proposeEditionBudgetAs,
   requestEditionPurchaseAs,
 } from "./domain/edition-budgets";
+export {
+  approvedEventForCommittee,
+  type EventApprovalDetail,
+  type EventApprovalListRow,
+  eventApprovalRequestSchema,
+  eventApprovalStatusLabel,
+  eventApprovalVersionSchema,
+  getEventApprovalDetail,
+  listEventApprovals,
+  riskLevelLabel,
+} from "./domain/event-approvals";
 export {
   prerequestInputSchema,
   purchaseRequestSchema,

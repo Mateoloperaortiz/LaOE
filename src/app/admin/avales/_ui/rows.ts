@@ -1,9 +1,9 @@
 import type { CreativeApprovalView } from "@/modules/comms";
 import {
-  approvalStatusLabel,
   type ContractView,
   contractStatusLabel,
   type EventApprovalListRow,
+  eventApprovalStatusLabel,
   type FinancialApprovalView,
   proposalTitle,
   type RiskLevel,
@@ -36,7 +36,7 @@ export const eventRow = (row: EventApprovalListRow): ApprovalRow => ({
   committee: row.committeeName,
   date: row.eventOn,
   status: row.status,
-  statusLabel: approvalStatusLabel(row.status),
+  statusLabel: eventApprovalStatusLabel(row.status),
   risk: row.riskLevel,
 });
 

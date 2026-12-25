@@ -5,7 +5,7 @@ import { decidesAs } from "@/app/_authz/seats";
 import { personNames } from "@/app/_lib/person-names";
 import { EventApprovalHistory, RedRiskNotice } from "@/app/_ui/event-approval";
 import { findPublishedCrisisProtocol } from "@/modules/content";
-import { approvalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
+import { eventApprovalStatusLabel, getEventApprovalDetail } from "@/modules/finance";
 import { tList } from "@/shared/copy";
 import { formatDateTime, formatDay } from "@/shared/lib/dates";
 import { isRecordId } from "@/shared/lib/record-id";
@@ -69,7 +69,7 @@ export default async function Page({ params }: PageProps<"/admin/avales/[id]/imp
           <Fact label={eventOn}>{formatDay(approval.eventOn)}</Fact>
           <Fact label={requestedBy}>{name(approval.requestedById)}</Fact>
           <Fact label={requestedAt}>{formatDateTime(approval.requestedAt)}</Fact>
-          <Fact label={status}>{approvalStatusLabel(approval.status)}</Fact>
+          <Fact label={status}>{eventApprovalStatusLabel(approval.status)}</Fact>
           {approval.decidedAt ? (
             <>
               <Fact label={decidedBy}>{name(approval.decidedById)}</Fact>

@@ -125,7 +125,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/crm/admin/pipelines.ts": [1, 0, 0, 0],
   "src/modules/crm/domain/recognitions.ts": [1, 0, 0, 0],
   "src/modules/crm/domain/request-reads.ts": [3, 0, 0, 0],
-  "src/modules/finance/domain/approvals.ts": [2, 0, 0, 0],
+  "src/modules/finance/domain/event-approvals.ts": [2, 0, 0, 0],
   "src/modules/finance/domain/budget-reads.ts": [2, 0, 0, 0],
   "src/modules/finance/domain/contracts.ts": [0, 0, 0, 1],
   "src/modules/identity/admin.ts": [0, 0, 0, 1],

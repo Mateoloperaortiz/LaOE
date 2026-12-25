@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { EventApprovalHistory, RedRiskNotice } from "@/app/_ui/event-approval";
 import {
-  approvalStatusLabel,
   type EventApprovalDetail,
+  eventApprovalStatusLabel,
   RISK_LEVELS,
   riskLevelLabel,
 } from "@/modules/finance";
@@ -86,7 +86,7 @@ export function EventDetail({
         <Fact label={requestedBy}>{names.get(approval.requestedById ?? "") ?? "—"}</Fact>
         <Fact label={requestedAt}>{formatDateTime(approval.requestedAt)}</Fact>
         <Fact label={status}>
-          <StatusBadge status={approval.status} label={approvalStatusLabel(approval.status)} />
+          <StatusBadge status={approval.status} label={eventApprovalStatusLabel(approval.status)} />
         </Fact>
         <DecisionFacts approval={approval} />
       </FactList>

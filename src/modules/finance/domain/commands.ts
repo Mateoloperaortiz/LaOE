@@ -1,18 +1,6 @@
 import { type Actor, runCommand } from "@/db/tx";
 import type { BoardDecision } from "@/modules/people";
 import {
-  type ApprovalRequestInput,
-  type ApprovalReturnInput,
-  type ApprovalRiskInput,
-  type ApprovalScope,
-  type ApprovalVersionInput,
-  changeEventApprovalRisk,
-  decideEventApproval,
-  requestEventApproval,
-  resubmitEventApproval,
-  returnEventApproval,
-} from "./approvals";
-import {
   type ApproveBudgetInput,
   approveBudget,
   type BudgetInput,
@@ -25,6 +13,18 @@ import {
   setBudgetLines,
   updateBudget,
 } from "./budgets";
+import {
+  type ApprovalRequestInput,
+  type ApprovalReturnInput,
+  type ApprovalRiskInput,
+  type ApprovalScope,
+  type ApprovalVersionInput,
+  changeEventApprovalRisk,
+  decideEventApproval,
+  requestEventApproval,
+  resubmitEventApproval,
+  returnEventApproval,
+} from "./event-approvals";
 import { type MovementScope, type PrerequestInput, submitPrerequest } from "./movements";
 
 // Comandos del módulo (ADR-003): cada uno corre en runCommand con auditoría. src/app exige ADMIN para

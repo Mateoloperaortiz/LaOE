@@ -33,19 +33,19 @@ const versionFields = {
   riskJustification: z.string().trim().max(1000).default(""),
 };
 
-export const approvalRequestSchema = z.object({
+export const eventApprovalRequestSchema = z.object({
   committeeId: z.string().trim().min(1),
   budgetId: z.string().trim().min(1).optional(),
   editionId: z.string().trim().min(1).optional(),
   ...versionFields,
 });
 
-export type ApprovalRequestInput = z.input<typeof approvalRequestSchema>;
+export type ApprovalRequestInput = z.input<typeof eventApprovalRequestSchema>;
 
 /** Lo que el comité corrige al enviar una versión nueva de un aval devuelto. */
-export const approvalVersionSchema = z.object(versionFields);
+export const eventApprovalVersionSchema = z.object(versionFields);
 
-export type ApprovalVersionInput = z.input<typeof approvalVersionSchema>;
+export type ApprovalVersionInput = z.input<typeof eventApprovalVersionSchema>;
 
 const approvalReturnSchema = z.object({
   note: z.string().trim().max(1000).default(""),
@@ -139,7 +139,7 @@ async function recordSubmission(
   ctx: CommandContext,
   approvalId: string,
   version: number,
-  input: z.output<typeof approvalVersionSchema>,
+  input: z.output<typeof eventApprovalVersionSchema>,
 ): Promise<void> {
   await ctx.tx.insert(eventApprovalEntry).values({
     approvalId,
@@ -200,7 +200,7 @@ export async function requestEventApproval(
   ctx: CommandContext,
   raw: ApprovalRequestInput,
 ): Promise<{ id: string }> {
-  const input = approvalRequestSchema.parse(raw);
+  const input = eventApprovalRequestSchema.parse(raw);
   assertJustified(input);
   // La prueba no impide pedirlo; una suspensión vigente sí.
   if (ctx.actor.personId) {
@@ -273,7 +273,7 @@ export async function resubmitEventApproval(
   raw: ApprovalVersionInput,
   scope: ApprovalScope,
 ): Promise<void> {
-  const input = approvalVersionSchema.parse(raw);
+  const input = eventApprovalVersionSchema.parse(raw);
   assertJustified(input);
   if (ctx.actor.personId) {
     await assertNotSuspended(ctx.tx, ctx.actor.personId);
@@ -437,7 +437,7 @@ export async function getEventApprovalDetail(id: string): Promise<EventApprovalD
   return listed ? { ...listed, entries } : null;
 }
 
-export function approvalStatusLabel(status: EventApprovalRow["status"]): string {
+export function eventApprovalStatusLabel(status: EventApprovalRow["status"]): string {
   return tLabels("T-2300", APPROVAL_STATUSES)[status] ?? status;
 }
 

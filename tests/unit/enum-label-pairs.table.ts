@@ -67,7 +67,6 @@ import {
   REQUEST_STATUSES_AND_ALL,
 } from "@/modules/crm/domain/requests-pure";
 import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
-import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/approvals";
 import {
   APPROVAL_STATUSES,
   APPROVERS,
@@ -76,6 +75,7 @@ import {
   RISK_LEVELS,
 } from "@/modules/finance/domain/budget-pure";
 import { budgetKindLabel, budgetStatusLabel } from "@/modules/finance/domain/budget-reads";
+import { eventApprovalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/event-approvals";
 import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
@@ -181,7 +181,7 @@ import { IMAGE_REJECTIONS } from "@/shared/lib/image-decoder";
 const LABELS = {
   appointment: (value) => appointmentLabel({ kind: value as never, title: null }),
   area: (value) => areaLabel(value as never),
-  approvalStatus: (value) => approvalStatusLabel(value as never),
+  approvalStatus: (value) => eventApprovalStatusLabel(value as never),
   riskLevel: (value) => riskLevelLabel(value as never),
   predictionMarketStatus: (value) => marketStatusLabel(value as never),
   predictionTicketStatus: (value) => ticketStatusLabel(value as never),

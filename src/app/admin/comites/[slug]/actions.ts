@@ -12,10 +12,10 @@ import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_l
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
-  approvalRequestSchema,
-  approvalVersionSchema,
   contractRequestSchema,
   desistPurchaseAs,
+  eventApprovalRequestSchema,
+  eventApprovalVersionSchema,
   getBudget,
   prerequestInputSchema,
   purchaseCancellationSchema,
@@ -484,7 +484,7 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
   const input = validInput(
     origin.back,
-    approvalRequestSchema.safeParse({
+    eventApprovalRequestSchema.safeParse({
       ...scope,
       budgetId: budgetId || undefined,
       editionId: formOptional(formData, "editionId"),
@@ -497,7 +497,10 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
 /** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
 export async function resubmitApprovalAction(formData: FormData): Promise<void> {
   const { origin, actor, scope } = await financeOf(formData.get("slug"));
-  const input = validInput(origin.back, approvalVersionSchema.safeParse(eventFields(formData)));
+  const input = validInput(
+    origin.back,
+    eventApprovalVersionSchema.safeParse(eventFields(formData)),
+  );
   const approvalId = validInput(
     origin.back,
     recordIdSchema.safeParse(formText(formData, "approvalId")),

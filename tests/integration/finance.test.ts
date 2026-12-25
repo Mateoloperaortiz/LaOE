@@ -8,7 +8,6 @@ import {
   requestPurchaseAs,
   requestTransferAs,
 } from "@/modules/finance";
-import { decideEventApproval, listEventApprovals } from "@/modules/finance/domain/approvals";
 import { getBudgetSummary, listCommitteeBudgets } from "@/modules/finance/domain/budget-reads";
 import {
   approveBudgetAs,
@@ -21,6 +20,7 @@ import {
   setBudgetLinesAs,
   submitPrerequestAs,
 } from "@/modules/finance/domain/commands";
+import { decideEventApproval, listEventApprovals } from "@/modules/finance/domain/event-approvals";
 import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
