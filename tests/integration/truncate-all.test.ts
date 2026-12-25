@@ -5,7 +5,7 @@ import { closeDb, getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { getConfig } from "@/modules/system";
 import { deferred, heldThenSettled, holdTransaction, waitingOn } from "../helpers/locks";
-import { warmPool } from "../helpers/pool";
+import { onConnections, warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // Lo que el vaciado de la base de pruebas deja entre una prueba y la siguiente (ADR-124): cada
@@ -290,20 +290,9 @@ async function unchecked(...statements: string[]): Promise<void> {
   });
 }
 
-/**
- * Corre `work` en cada conexión que el pool tiene abierta. Las pide todas antes de devolver ninguna:
- * así entra también la que corrió el último vaciado.
- */
-async function onEveryConnection<T>(work: (client: PoolClient) => Promise<T>): Promise<T[]> {
-  const pool = getDb().$client;
-  const clients = await Promise.all(Array.from({ length: pool.totalCount }, () => pool.connect()));
-  try {
-    return await Promise.all(clients.map((client) => work(client)));
-  } finally {
-    for (const client of clients) {
-      client.release();
-    }
-  }
+/** Corre `work` en cada conexión que el pool tiene abierta: entra también la que corrió el último vaciado. */
+function onEveryConnection<T>(work: (client: PoolClient) => Promise<T>): Promise<T[]> {
+  return onConnections(getDb().$client.totalCount, work);
 }
 
 /** Cuánto vale un parámetro en cada conexión abierta y cuánto valía al abrirla. */
