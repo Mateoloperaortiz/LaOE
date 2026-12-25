@@ -10,7 +10,21 @@ import { placeParlayAction, placeSingleAction } from "./actions";
 // Los pronósticos del Athletic en Mi OE (ADR-197): quien registró su asistencia a un partido
 // pronostica con sus GH Points hasta que empieza, dentro del tope por partido. Se paga por bolsa.
 
-const [titulo] = tList("T-5150");
+const [
+  titulo,
+  intro,
+  saldo,
+  teQuedan,
+  sencillo,
+  parley,
+  cuanto,
+  pronosticar,
+  tuyos,
+  vacio,
+  sinPartidos,
+  ninguna,
+  listo,
+] = tList("T-5150");
 export const metadata: Metadata = { title: titulo };
 
 const CONTROL = "min-h-11 rounded-xl border border-borde bg-fondo px-3";
@@ -21,7 +35,7 @@ type PickFormProps = { match: Match; markets: Match["markets"]; remaining: numbe
 function StakeField({ id, max }: { id: string; max: number }) {
   return (
     <label className="flex flex-col gap-1" htmlFor={id}>
-      <span>{tList("T-5150")[6]}</span>
+      <span>{cuanto}</span>
       <input
         id={id}
         name="stake"
@@ -36,7 +50,6 @@ function StakeField({ id, max }: { id: string; max: number }) {
 }
 
 function SingleForm({ match, markets, remaining }: PickFormProps) {
-  const [, , , , sencillo, , , pronosticar] = tList("T-5150");
   return (
     <form action={placeSingleAction} className="flex flex-col gap-2">
       <h3 className="font-semibold">{sencillo}</h3>
@@ -64,7 +77,6 @@ function SingleForm({ match, markets, remaining }: PickFormProps) {
 }
 
 function ParlayForm({ match, markets, remaining }: PickFormProps) {
-  const [, , , , , parley, , pronosticar, , , , ninguna] = tList("T-5150");
   return (
     <form action={placeParlayAction} className="flex flex-col gap-2">
       <h3 className="font-semibold">{parley}</h3>
@@ -108,7 +120,7 @@ function MatchCard({ match, cap }: { match: Match; cap: number }) {
           {match.title}
         </h2>
         <p className="m-0 text-sm text-tinta-secundaria">
-          {formatDateTime(match.startsAt)} · {tList("T-5150")[3].replace("{n}", String(remaining))}
+          {formatDateTime(match.startsAt)} · {teQuedan.replace("{n}", String(remaining))}
         </p>
       </div>
       <SingleForm match={match} markets={markets} remaining={remaining} />
@@ -123,13 +135,12 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
   const actor = await requireActor("/app/pronosticos");
   const query = await searchParams;
   const mine = await myPredictions(actor.personId);
-  const [heading, intro, saldo, , , , , , tuyos, vacio, sinPartidos, , listo] = tList("T-5150");
   const error = single(query.error);
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="titulo-pantalla">{heading}</h1>
+        <h1 className="titulo-pantalla">{titulo}</h1>
         <p className="text-secundario text-tinta-secundaria">{intro}</p>
         <p className="font-semibold">{saldo.replace("{n}", String(mine.balance))}</p>
       </header>

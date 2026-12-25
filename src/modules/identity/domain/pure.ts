@@ -39,9 +39,8 @@ export function normalizeEmail(raw: string): string {
 }
 
 /**
- * Clave del contador de contraseñas equivocadas de quien tiene sesión. Se guarda donde el ingreso
- * sin sesión guarda el correo y no puede ser uno: `normalizeEmail` nunca devuelve una mayúscula,
- * así que nadie sin sesión escribe ni cuenta esta clave.
+ * Clave del contador de contraseñas equivocadas de quien tiene sesión. Se guarda en la columna del
+ * correo y no puede ser uno: `normalizeEmail` nunca devuelve una mayúscula.
  */
 export function personAttemptKey(personId: string): string {
   return `PERSON:${personId}`;
@@ -50,10 +49,9 @@ export function personAttemptKey(personId: string): string {
 const EMAIL_LOG_DIGEST_LENGTH = 16;
 
 /**
- * Resumen del correo para los registros: lo que se escribe en lugar del correo que alguien tecleó
- * sin sesión. Es el mismo para el mismo correo, así que los intentos se siguen correlacionando, y
- * es un HMAC con la clave del servidor y un separador propio: sin la clave no se recalcula, ni
- * probando uno por uno los correos del roster. Sin clave no hay resumen.
+ * Lo que se escribe en los registros en lugar del correo que alguien tecleó sin sesión. Es estable,
+ * para correlacionar intentos, y un HMAC con la clave del servidor: sin ella no se recalcula ni
+ * probando los correos del roster.
  */
 export function emailLogDigest(secret: string, email: string): string {
   if (!secret) {
@@ -86,9 +84,8 @@ export function codeMatches(
 }
 
 /**
- * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113): los de
- * siempre o, si son menos, los que le quedan al correo en la ventana. Cero es no emitir, y una
- * cuenta que no es un número no da intentos: el tope falla cerrado.
+ * Intentos que trae un código nuevo sin pasar el tope acumulado del correo (ADR-113). Cero es no
+ * emitir, y una cuenta que no es un número no da intentos: falla cerrado.
  */
 export function otpAttemptBudget(failedInWindow: number): number {
   const left = OTP_MAX_FAILED_PER_EMAIL - failedInWindow;

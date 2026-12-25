@@ -4,10 +4,9 @@ import type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-cale
 
 export type { GoogleCalendarEvent, GoogleCalendarEventBody } from "./google-calendar-types";
 
-// Google Calendar de la junta (ADR-197): la casa escribe y lee eventos con la cuenta de servicio
-// que ya usa Google Wallet, sobre un calendario compartido con ella. Sin el identificador del
-// calendario o sin la cuenta de servicio, la sincronización queda apagada y el calendario vive solo
-// en la casa.
+// Google Calendar de la junta (ADR-197): usa la cuenta de servicio de Google Wallet sobre un
+// calendario compartido con ella. Sin ese calendario o sin la cuenta, la sincronización queda
+// apagada.
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API_URL = "https://www.googleapis.com/calendar/v3/calendars/";

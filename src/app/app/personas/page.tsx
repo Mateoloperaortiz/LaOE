@@ -6,8 +6,8 @@ import { t } from "@/shared/copy";
 import { cargoEnComite, cargoEtiqueta, PersonaTarjeta } from "../_ui/PersonaTarjeta";
 import { Vacio } from "../_ui/Vacio";
 import { DirectoryFilter } from "./_ui/DirectoryFilter";
+import { loadCardDetails } from "./_ui/load-card-details";
 import { Pagination } from "./_ui/Pagination";
-import { personDetails } from "./_ui/person-details";
 
 // Directorio de Mi OE: la foto va solo con consentimiento, y nunca salen correos.
 
@@ -41,7 +41,7 @@ export default async function PersonasPage({ searchParams }: PageProps<"/app/per
   ]);
   const pages = Math.max(1, Math.ceil(directory.total / PAGE_SIZE));
   if (page > pages) redirect(link(pages));
-  const details = await personDetails(
+  const detailsOf = await loadCardDetails(
     directory.rows.map((entry) => entry.personId),
     directory.term?.id ?? null,
   );
@@ -66,7 +66,7 @@ export default async function PersonasPage({ searchParams }: PageProps<"/app/per
                 estado={entry.status}
                 comites={entry.committees.map((item) => cargoEnComite(item, item.name))}
                 cargos={entry.appointments.map(cargoEtiqueta)}
-                {...details(entry.personId)}
+                {...detailsOf(entry.personId)}
               />
             </li>
           ))}

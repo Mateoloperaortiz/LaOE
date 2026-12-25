@@ -33,7 +33,7 @@ export function useSudoku(onSessionExpired: () => void) {
   const [pencil, setPencil] = useState(false);
   const [board, setBoard] = useState<SudokuBoard | null>(null);
   const [selected, setSelected] = useState(0);
-  const [finishedRun, setDone] = useState<SudokuRunView | null>(null);
+  const [finished, setFinished] = useState<SudokuRunView | null>(null);
   const run = c.day?.open;
   const adopted = board?.run.id;
   useEffect(() => {
@@ -59,20 +59,21 @@ export function useSudoku(onSessionExpired: () => void) {
       c.setMessage(t(sudokuError[result.reason]));
       if (["INVALID_INPUT", "NOT_SOLVED", "REQUEST_CONFLICT"].includes(result.reason)) return;
     }
+    const solved = result.ok && result.run.status === "SOLVED" ? result.run : null;
     clearGame("sudoku");
     setBoard(null);
+    if (solved) setFinished(solved);
     c.setDay((day) => {
       if (!day) return day;
-      if (!result.ok || result.run.status !== "SOLVED") return { ...day, open: null };
-      const d = result.run.difficulty;
+      const closed = { ...day, open: null };
+      if (!solved) return closed;
+      const d = solved.difficulty;
       return {
-        ...day,
-        open: null,
-        credited: result.run.points > 0 ? result.run : day.credited,
+        ...closed,
+        credited: solved.points > 0 ? solved : day.credited,
         solved: { ...day.solved, [d]: day.solved[d] + 1 },
       };
     });
-    if (result.ok && result.run.status === "SOLVED") setDone(result.run);
   }
   function submit(current: SudokuBoard) {
     c.send<SudokuResult>(
@@ -118,7 +119,7 @@ export function useSudoku(onSessionExpired: () => void) {
           c.setMessage(t(sudokuError[result.reason]));
           return;
         }
-        setDone(null);
+        setFinished(null);
         c.setDay((day) => day && { ...day, open: result.run });
       },
     );
@@ -128,7 +129,7 @@ export function useSudoku(onSessionExpired: () => void) {
     locked,
     run,
     board,
-    done: finishedRun?.day === c.day?.day ? finishedRun : null,
+    done: finished?.day === c.day?.day ? finished : null,
     difficulty,
     setDifficulty,
     assisted,

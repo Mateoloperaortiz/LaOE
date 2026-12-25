@@ -7,10 +7,9 @@ type DatabaseStatus =
   | { ok: false; error: "database_unavailable" };
 
 /**
- * Comprueba la base de datos con una consulta trivial y devuelve su versión. Si la base no
- * responde, lo que vuelve es un valor fijo: esto lo lee cualquiera por `/api/health`, y el texto de
- * un error de conexión nombra el host, el puerto, el usuario o la base. El error va al registro,
- * cuyo serializador le quita esos datos y le deja el código (ADR-121).
+ * Comprueba la base con una consulta trivial y devuelve su versión. Si no responde, vuelve un valor
+ * fijo: esto lo lee cualquiera por `/api/health`, y el error de conexión nombra el host o el
+ * usuario. El detalle va al registro, que se lo quita (ADR-121).
  */
 export async function checkDatabase(): Promise<DatabaseStatus> {
   const startedAt = performance.now();

@@ -33,9 +33,8 @@ export async function countDeadLetters(): Promise<number> {
 }
 
 /**
- * Vuelve a poner en cola una fila en dead letter; auditado. Si su clave de deduplicación ya la
- * ocupa otro pendiente, no la reencola: la da por atendida, porque ese pendiente hace el mismo
- * trabajo, y la auditoría del reintento lo nombra (ADR-113).
+ * Vuelve a poner en cola una fila en dead letter; auditado. Si otro pendiente ya ocupa su clave, la
+ * da por atendida, porque ese hace el mismo trabajo (ADR-113).
  */
 export async function retryDeadLetter(
   ctx: CommandContext,
@@ -69,9 +68,8 @@ export async function retryDeadLetter(
 }
 
 /**
- * Reencola la fila, o devuelve `false` si su clave ya la ocupa otro pendiente. Lo decide el índice único
- * y no una lectura previa: el mismo trabajo se puede encolar mientras corre el reintento. Va en un
- * savepoint para que el rechazo del índice no deje abortada la transacción del comando.
+ * Reencola la fila, o devuelve `false` si otro pendiente ya ocupa su clave. Lo decide el índice
+ * único, en un savepoint para que su rechazo no aborte la transacción del comando.
  */
 async function requeue(tx: Tx, id: string, now: Date): Promise<boolean> {
   try {

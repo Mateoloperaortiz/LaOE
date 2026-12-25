@@ -1,6 +1,6 @@
 // Apuestas de The Games sin I/O (ADR-091): estado de una apuesta según la hora, reparto por bolsa
-// que conserva el total y saldo de un equipo. Los puntos de apuestas no son dinero, no son GH Points
-// y no cuentan para el ganador.
+// que conserva el total y saldo de un equipo. Los puntos de apuestas no son dinero ni GH Points;
+// suman a la tabla general (ADR-104).
 
 export const MARKET_STATUSES = ["DRAFT", "OPEN", "CLOSED", "RESOLVED", "CANCELLED"] as const;
 export type MarketStatus = (typeof MARKET_STATUSES)[number];

@@ -1,6 +1,12 @@
 import { t } from "../copy";
 import { Button, Label } from "../theme";
-import { type AvailabilityProps, clock, confirmed, DayChoice, Step } from "./availabilityControls";
+import {
+  type AvailabilityProps,
+  clock,
+  confirmAction,
+  DayChoice,
+  Step,
+} from "./availabilityControls";
 import type { AvailabilityPanelData } from "./types";
 
 type Comparison = NonNullable<AvailabilityPanelData["comparison"]>;
@@ -97,7 +103,7 @@ function OwnSelection({ data, state }: AvailabilityProps) {
           label={t("T-4642")}
           disabled={busy}
           onPress={() =>
-            confirmed(t("T-4665"), t("T-4642"), () => own.save("availability.withdraw"))
+            confirmAction(t("T-4665"), t("T-4642"), () => own.save("availability.withdraw"))
           }
         />
       )}

@@ -5,9 +5,14 @@ import { isTabletDevice } from "../tabletDevice";
 import { Card, Label, useColors } from "../theme";
 import { dateTime, matchTally } from "./match";
 
-const group = (m: SportMatch) =>
-  m.status === "live" ? 0 : m.status === "final" ? 2 : Date.parse(m.startsAt) > Date.now() ? 1 : 3;
-const groupRank = [0, 1, 3, 2];
+/** Posición del título de cada sección en T-5226. */
+const sections = { live: 0, upcoming: 1, final: 2, pending: 3 } as const;
+const sectionOrder = [sections.live, sections.upcoming, sections.pending, sections.final];
+
+function sectionOf({ status, startsAt }: SportMatch) {
+  if (status !== "scheduled") return sections[status];
+  return Date.parse(startsAt) > Date.now() ? sections.upcoming : sections.pending;
+}
 
 function TabletFixture({
   match,
@@ -106,12 +111,11 @@ export function MatchList({
     <>
       <Label kind="title">{t("T-5225")}</Label>
       {!matches.length && <Label kind="secondary">{labels[4]}</Label>}
-      {groupRank.map((section) => {
+      {sectionOrder.map((section) => {
+        const direction = section === sections.upcoming ? 1 : -1;
         const items = matches
-          .filter((m) => group(m) === section)
-          .sort(
-            (a, b) => (Date.parse(a.startsAt) - Date.parse(b.startsAt)) * (section === 1 ? 1 : -1),
-          );
+          .filter((m) => sectionOf(m) === section)
+          .sort((a, b) => (Date.parse(a.startsAt) - Date.parse(b.startsAt)) * direction);
         return (
           items.length > 0 && (
             <Card key={section}>

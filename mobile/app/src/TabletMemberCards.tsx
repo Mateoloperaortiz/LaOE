@@ -14,11 +14,10 @@ import { feedVariant } from "../../../src/shared/brand/feed";
 import type { Row, Section } from "./api";
 import { PrivateImage } from "./Media";
 import { Scanner } from "./Scanner";
-import { type Button, Card, Label, useColors } from "./theme";
+import { type Button, brand, Card, Label, useColors } from "./theme";
 
-const navy = "#001f3e";
-const paper = "#f6f6f6";
-const posterColors = { azul: "#94b6f0", amarillo: "#ffd84b", naranja: "#ff881b", navy };
+const { navy, blue, yellow, orange, paper } = brand;
+const posterColors = { azul: blue, amarillo: yellow, naranja: orange, navy };
 const isotipo = require("../assets/isotipo.png");
 
 function TabletButton({
@@ -66,7 +65,7 @@ function PosterMark({ color, large = false }: { color: string; large?: boolean }
   );
 }
 
-function Carnet({ section, row }: { section: Section; row: Row & { qr: string } }) {
+function Carnet({ section, row, qr }: { section: Section; row: Row; qr: string }) {
   return (
     <View style={[styles.poster, styles.carnet]}>
       <PosterMark large color={paper} />
@@ -85,14 +84,7 @@ function Carnet({ section, row }: { section: Section; row: Row & { qr: string } 
       )}
       <View style={styles.figure}>
         <View accessible accessibilityRole="image" accessibilityLabel={row.title}>
-          <QRCode
-            value={row.qr}
-            size={224}
-            ecl="M"
-            quietZone={4}
-            color="#000"
-            backgroundColor="#fff"
-          />
+          <QRCode value={qr} size={224} ecl="M" quietZone={4} color="#000" backgroundColor="#fff" />
         </View>
         {row.meta && (
           <Label color={navy} style={styles.caption}>
@@ -203,12 +195,12 @@ export function TabletMemberCard({
         )}
       </Card>
     );
-  if (row?.qr) return <Carnet section={section} row={{ ...row, qr: row.qr }} />;
+  if (row?.qr) return <Carnet section={section} row={row} qr={row.qr} />;
   if (section.id === "empty")
     return (
       <Card style={[styles.empty, { backgroundColor: c.panel, borderColor: c.line }]}>
         <Svg width={48} height={48} viewBox="0 0 100 100" accessible={false}>
-          <Path d={emblemPaths.estrella.d} fill="#ffd84b" />
+          <Path d={emblemPaths.estrella.d} fill={yellow} />
         </Svg>
         <Label style={styles.emptyText}>{row.title}</Label>
       </Card>

@@ -103,11 +103,12 @@ async function saveDevice(
   if (current?.token === input.token && current.kind === input.kind) return;
   if (holder && holder.sessionId !== owner.sessionId)
     await ctx.tx.delete(device).where(eq(device.id, holder.id));
-  const newKey = input.kind === "ios-start" ? randomBytes(32).toString("base64url") : null;
   const fields = {
     token: input.token,
     kind: input.kind,
-    registrationKey: current?.registrationKey ?? newKey,
+    registrationKey:
+      current?.registrationKey ??
+      (input.kind === "ios-start" ? randomBytes(32).toString("base64url") : null),
     deliveredVersion: current?.kind === input.kind ? current.deliveredVersion : -1,
   };
   const [saved] = current

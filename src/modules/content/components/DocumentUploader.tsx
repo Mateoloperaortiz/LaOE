@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { labelsFromProps } from "@/shared/copy/client";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { FilePicker } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
-import { UploadForm, type UploadLabels, useUpload } from "./UploadForm";
+import { UploadField, UploadForm, type UploadLabels, useUpload } from "./UploadForm";
 
 type Labels = UploadLabels & {
   /** Título · Tipo · Versión · Audiencia · Archivo PDF (T-494). */
@@ -25,19 +25,6 @@ type Props = {
   labels: Labels;
 };
 
-type FieldProps = { id: string; label: string | undefined; children: ReactNode };
-
-function Field({ id, label, children }: FieldProps) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="eyebrow text-xs">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
 // Subida de un PDF de normativa (ADR-034).
 export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Props) {
   const router = useRouter();
@@ -46,7 +33,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
   const [kind, setKind] = useState(kindCodes[0] ?? "OTRO");
   const [version, setVersion] = useState("");
   const [audience, setAudience] = useState<"PUBLIC" | "MEMBERS">("MEMBERS");
-  const [tituloL, tipoL, versionL, audienciaL, archivoL] = labels.fields;
+  const [titleLabel, kindLabel, versionLabel, audienceLabel, fileLabel] = labels.fields;
   const kindLabels = labelsFromProps(labels.kinds);
 
   const upload = useUpload({
@@ -87,7 +74,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
       helpId={`${base}-help`}
       fieldsClass="grid min-w-0 gap-4 sm:grid-cols-2"
     >
-      <Field id={`${base}-title`} label={tituloL}>
+      <UploadField id={`${base}-title`} label={titleLabel}>
         <input
           id={`${base}-title`}
           value={title}
@@ -97,8 +84,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setTitle(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </Field>
-      <Field id={`${base}-kind`} label={tipoL}>
+      </UploadField>
+      <UploadField id={`${base}-kind`} label={kindLabel}>
         <select
           id={`${base}-kind`}
           value={kind}
@@ -111,8 +98,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             </option>
           ))}
         </select>
-      </Field>
-      <Field id={`${base}-version`} label={versionL}>
+      </UploadField>
+      <UploadField id={`${base}-version`} label={versionLabel}>
         <input
           id={`${base}-version`}
           value={version}
@@ -121,8 +108,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setVersion(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </Field>
-      <Field id={`${base}-audience`} label={audienciaL}>
+      </UploadField>
+      <UploadField id={`${base}-audience`} label={audienceLabel}>
         <select
           id={`${base}-audience`}
           value={audience}
@@ -132,11 +119,11 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           <option value="PUBLIC">{labels.audiences[0]}</option>
           <option value="MEMBERS">{labels.audiences[1]}</option>
         </select>
-      </Field>
+      </UploadField>
       <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
         <FilePicker
           id={`${base}-file`}
-          label={archivoL}
+          label={fileLabel}
           labels={labels}
           file={upload.file}
           onChange={upload.choose}

@@ -33,7 +33,7 @@ export function useTiles(onSessionExpired: () => void) {
   const c = useGame("2048", onSessionExpired);
   const { locked } = c;
   const [live, setLive] = useState<LiveTiles | null>(null);
-  const [finishedRun, setDone] = useState<Game2048RunView | null>(null);
+  const [finished, setFinished] = useState<Game2048RunView | null>(null);
   const run = c.day?.open;
   const adopted = live?.run.id;
   useEffect(() => {
@@ -78,7 +78,7 @@ export function useTiles(onSessionExpired: () => void) {
               credited: result.ok && result.run.points > 0 ? result.run : day.credited,
             },
         );
-        if (result.ok) setDone(result.run);
+        if (result.ok) setFinished(result.run);
         else c.setMessage(t(tilesError[result.reason]));
       },
     );
@@ -89,7 +89,7 @@ export function useTiles(onSessionExpired: () => void) {
         c.setMessage(t(tilesError[result.reason]));
         return;
       }
-      setDone(null);
+      setFinished(null);
       c.setDay((day) => day && { ...day, open: result.run });
       if (result.run.rulesVersion === GAME2048_RULES_VERSION) {
         setLive({
@@ -120,7 +120,7 @@ export function useTiles(onSessionExpired: () => void) {
     locked,
     run,
     live,
-    done: finishedRun?.day === c.day?.day ? finishedRun : null,
+    done: finished?.day === c.day?.day ? finished : null,
     playing: !!live && !live.resuming && !locked,
     begin,
     resume,

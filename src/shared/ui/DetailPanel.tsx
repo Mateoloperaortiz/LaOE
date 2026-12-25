@@ -5,12 +5,10 @@ import { XIcon } from "@/shared/ui/icons/XIcon";
 import { isTextEntry } from "@/shared/ui/list-navigation";
 import { useCloseTo, useFocusOnOpen, useModalDialog, useWideLayout } from "@/shared/ui/use-overlay";
 
-// Detalle de la vista dividida (ADR-159). Desde 1280 px es un panel junto a la lista, que no la
-// tapa; por debajo es un diálogo, como el `ResourcePanel` de ADR-043. La URL lleva el registro
-// abierto y cerrar vuelve a `closeHref`. Esc cierra, salvo mientras se escribe en un campo, para no
-// perder lo escrito. El panel no es modal: el foco se queda en la lista, para seguir con J, K y
-// Enter mientras el detalle cambia al lado. El diálogo sí es modal, y al abrirse lleva el foco a su
-// título.
+// Detalle de la vista dividida (ADR-159): desde 1280 px, un panel junto a la lista; por debajo, un
+// diálogo. La URL lleva el registro abierto y cerrar vuelve a `closeHref`. Esc no cierra mientras
+// se escribe, para no perder lo escrito. El panel no es modal y deja el foco en la lista, para
+// seguir con J, K y Enter; el diálogo sí, y lo lleva a su título.
 
 const CLOSE_BUTTON =
   "flex size-10 shrink-0 items-center justify-center rounded-control bg-relleno text-tinta-secundaria hover:text-titulo disabled:opacity-60";

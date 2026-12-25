@@ -9,11 +9,9 @@ import { tLabels } from "@/shared/copy";
 import { stripAccents } from "@/shared/lib/accents";
 import { formatDateTime } from "@/shared/lib/dates";
 
-// Paleta ⌘K (ADR-190, que enmienda ADR-072): responde a todos los roles de la Operación, cada uno
-// dentro de su alcance. ADMIN busca como siempre: personas también por correo, comités, ocasiones y
-// organizaciones. La dirección de un comité busca a la gente de los comités donde ve «Personas»,
-// solo por nombre y sin correo, y sus propios comités. La junta, los grupos y The Games no buscan
-// aquí: sus destinos los busca la paleta en el navegador.
+// Paleta ⌘K (ADR-190): cada rol busca dentro de su alcance. ADMIN encuentra personas (también por
+// correo), comités, ocasiones y organizaciones; la dirección de un comité, a su gente solo por
+// nombre y sin correo, y sus comités. Los destinos del menú los busca la paleta en el navegador.
 
 export const dynamic = "force-dynamic";
 

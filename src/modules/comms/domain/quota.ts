@@ -1,8 +1,7 @@
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Actor } from "@/db/tx";
-import { getEnv } from "@/env";
-import { readConfigNow, resetConfig, reviseConfig, writeConfig } from "@/modules/system";
+import { readConfigNow, resetConfig, writeConfig } from "@/modules/system";
 import type { QuotaReason } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -11,19 +10,15 @@ import { countClaimed } from "./campaign-batch";
 import {
   campaignCeiling,
   campaignRoom,
-  latestQuotaCut,
   providerDayEnd,
   type QuotaCut,
   quotaCutInEffect,
-  readQuotaCut,
-  storeQuotaCut,
   transactionalReserve,
 } from "./pure";
 import {
   campaignDailyLimit,
   campaignProvider,
-  LEGACY_QUOTA_CUT_KEY,
-  QUOTA_CUT_KEY,
+  reviseQuotaCut,
   sentTodayVia,
   storedQuotaCut,
 } from "./send";
@@ -205,23 +200,15 @@ export async function liftCampaignQuotaCutAs(
   now = new Date(),
 ): Promise<boolean> {
   assertQuotaScope(actor, scope);
-  const timeZone = getEnv().APP_TIMEZONE;
   const provider = campaignProvider();
   let lifted = false;
-  // Fuera del candado: esta versión no lo escribe. Si es el que rige, lo levanta el corte que queda en
-  // la clave de hoy con su misma hora.
-  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
-  await reviseConfig(actor, QUOTA_CUT_KEY, (current) => {
-    const cut = quotaCutInEffect(
-      latestQuotaCut(readQuotaCut(current, timeZone), legacy),
-      provider,
-      now,
-    );
+  await reviseQuotaCut(actor, (current) => {
+    const cut = quotaCutInEffect(current, provider, now);
     if (cut === null) {
       return undefined;
     }
     lifted = true;
-    return storeQuotaCut({ ...cut, until: now });
+    return { ...cut, until: now };
   });
   return lifted;
 }

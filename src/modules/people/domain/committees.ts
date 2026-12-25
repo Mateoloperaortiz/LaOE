@@ -196,30 +196,39 @@ export interface CommitteeRef {
   live: boolean;
 }
 
+export const committeeRefColumns = {
+  id: committee.id,
+  slug: committee.slug,
+  name: committee.name,
+  logoKey: committee.logoKey,
+  status: committee.status,
+  publicationStatus: committee.publicationStatus,
+};
+
+export function toCommitteeRef(
+  row: Pick<CommitteeRow, keyof typeof committeeRefColumns>,
+): CommitteeRef {
+  const live = row.status !== "INACTIVE";
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    logoKey: row.logoKey,
+    isPublished: live && row.publicationStatus === "PUBLISHED",
+    live,
+  };
+}
+
 export const listCommitteesByIds = cache(async (ids: string[]): Promise<CommitteeRef[]> => {
   if (ids.length === 0) {
     return [];
   }
   const rows = await getDb()
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      logoKey: committee.logoKey,
-      status: committee.status,
-      publicationStatus: committee.publicationStatus,
-    })
+    .select(committeeRefColumns)
     .from(committee)
     .where(inArray(committee.id, ids))
     .orderBy(asc(committee.name));
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    logoKey: row.logoKey,
-    isPublished: row.status !== "INACTIVE" && row.publicationStatus === "PUBLISHED",
-    live: row.status !== "INACTIVE",
-  }));
+  return rows.map(toCommitteeRef);
 });
 
 export const getPublishedCommittee = cache(

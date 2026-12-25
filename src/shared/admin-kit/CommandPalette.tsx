@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
@@ -19,8 +19,8 @@ export interface PaletteResult {
 type Props = {
   endpoint: string;
   /**
-   * Los destinos de la barra lateral del actor (ADR-190): se buscan aquí, por su etiqueta, sin
-   * preguntarle a la casa, y salen antes que lo que responde el servidor.
+   * Los destinos de la barra lateral del actor (ADR-190): se buscan aquí por su etiqueta y salen
+   * antes que lo que responde el servidor.
    */
   destinations?: PaletteResult[];
   labels: {
@@ -32,6 +32,8 @@ type Props = {
   };
 };
 
+const MIN_QUERY = 2;
+
 function folded(value: string): string {
   return stripAccents(value).toLowerCase();
 }
@@ -39,41 +41,26 @@ function folded(value: string): string {
 /** Los destinos cuya etiqueta contiene lo escrito, sin mirar acentos ni mayúsculas. */
 export function matchDestinations(destinations: PaletteResult[], query: string): PaletteResult[] {
   const wanted = folded(query.trim());
-  if (wanted.length < 2) {
+  if (wanted.length < MIN_QUERY) {
     return [];
   }
   return destinations.filter((item) => folded(item.title).includes(wanted)).slice(0, 6);
 }
 
-// Paleta ⌘K (ADR-017, con el alcance de ADR-190): busca los destinos del actor en el navegador y lo
-// demás en el servidor con pg_trgm, y navega con el teclado.
-export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
-  const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const base = useId();
+/**
+ * Busca en el servidor 150 ms después de la última tecla y descarta la respuesta de una búsqueda
+ * vieja. Una lista nueva vuelve a marcar su primer resultado.
+ */
+function usePaletteSearch(endpoint: string, query: string) {
+  const [active, setActive] = useState(0);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [query, setQuery] = useState("");
   const [results, setResults] = useState<PaletteResult[]>([]);
-  const [active, setActive] = useState(0);
   const [searching, setSearching] = useState(false);
-  const local = useMemo(() => matchDestinations(destinations, query), [destinations, query]);
-  const shown = [...local, ...results];
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        dialog.current?.showModal();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry vuelve a ejecutar una búsqueda idéntica por pedido explícito.
   useEffect(() => {
-    if (query.trim().length < 2) {
+    if (query.trim().length < MIN_QUERY) {
       setResults([]);
       setSearching(false);
       setFailed(false);
@@ -108,6 +95,65 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
     };
   }, [query, endpoint, retry]);
 
+  return { results, searching, failed, retry: () => setRetry(retry + 1), active, setActive };
+}
+
+function PaletteItem({
+  result,
+  typeLabel,
+  active,
+  onNavigate,
+  onHover,
+}: {
+  result: PaletteResult;
+  typeLabel: string;
+  active: boolean;
+  onNavigate(): void;
+  onHover(): void;
+}) {
+  return (
+    <AppLink
+      href={result.href}
+      className={`flex items-center justify-between gap-3 rounded-control px-3 py-2 no-underline ${active ? "bg-relleno" : ""}`}
+      onNavigate={onNavigate}
+      onMouseEnter={onHover}
+      aria-current={active ? "true" : undefined}
+    >
+      <span className="flex flex-col">
+        <span className="font-semibold text-titulo">{result.title}</span>
+        {result.subtitle ? (
+          <span className="text-xs text-tinta-suave">{result.subtitle}</span>
+        ) : null}
+      </span>
+      <span className="etiqueta-corta text-tinta-secundaria">{typeLabel}</span>
+    </AppLink>
+  );
+}
+
+// Paleta ⌘K (ADR-017, con el alcance de ADR-190): busca los destinos del actor en el navegador y lo
+// demás en el servidor con pg_trgm, y navega con el teclado.
+export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const base = useId();
+  const [query, setQuery] = useState("");
+  const { results, searching, failed, retry, active, setActive } = usePaletteSearch(
+    endpoint,
+    query,
+  );
+  const shown = [...matchDestinations(destinations, query), ...results];
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        dialog.current?.showModal();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function onInputKey(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -130,6 +176,11 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
       }
     }
   }
+
+  let status = shown[active]?.title ?? labels.empty;
+  if (searching) status = t("T-1406");
+  else if (failed) status = t("T-1407");
+  else if (query.trim().length < MIN_QUERY) status = t("T-1408");
 
   return (
     <>
@@ -173,16 +224,10 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
             </button>
           </div>
           <output id={`${base}-status`} className="text-sm text-tinta-suave">
-            {searching
-              ? t("T-1406")
-              : failed
-                ? t("T-1407")
-                : query.trim().length < 2
-                  ? t("T-1408")
-                  : (shown[active]?.title ?? labels.empty)}
+            {status}
           </output>
           {failed ? (
-            <button type="button" className="boton-secundario" onClick={() => setRetry(retry + 1)}>
+            <button type="button" className="boton-secundario" onClick={retry}>
               {t("T-1409")}
             </button>
           ) : null}
@@ -192,23 +237,13 @@ export function CommandPalette({ endpoint, labels, destinations = [] }: Props) {
           >
             {shown.map((result, index) => (
               <li key={`${result.type}-${result.id}`}>
-                <AppLink
-                  href={result.href}
-                  className={`flex items-center justify-between gap-3 rounded-control px-3 py-2 no-underline ${index === active ? "bg-relleno" : ""}`}
+                <PaletteItem
+                  result={result}
+                  typeLabel={labels.types[result.type] ?? result.type}
+                  active={index === active}
                   onNavigate={() => dialog.current?.close()}
-                  onMouseEnter={() => setActive(index)}
-                  aria-current={index === active ? "true" : undefined}
-                >
-                  <span className="flex flex-col">
-                    <span className="font-semibold text-titulo">{result.title}</span>
-                    {result.subtitle ? (
-                      <span className="text-xs text-tinta-suave">{result.subtitle}</span>
-                    ) : null}
-                  </span>
-                  <span className="etiqueta-corta text-tinta-secundaria">
-                    {labels.types[result.type] ?? result.type}
-                  </span>
-                </AppLink>
+                  onHover={() => setActive(index)}
+                />
               </li>
             ))}
           </ul>

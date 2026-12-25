@@ -1,7 +1,6 @@
-// La forma del identificador público de una ocasión (ADR-035), sin nada de servidor: la usan el
-// dominio de participación y el lector de «Asistencia» en el navegador (ADR-160), que como
-// componente no puede importar del dominio. La validación acepta cualquier [0-9a-z] de diez para
-// que los publicId heredados de GHPOINTS sigan resolviendo tal cual.
+// La forma del identificador público de una ocasión (ADR-035), sin nada de servidor: también la usa
+// el lector de «Asistencia» en el navegador. Acepta cualquier [0-9a-z] de diez para que los
+// heredados de GHPOINTS sigan resolviendo.
 
 const PUBLIC_ID = /^[0-9a-z]{10}$/;
 
@@ -10,9 +9,8 @@ export function isPublicId(value: string): boolean {
 }
 
 /**
- * El camino de registro que trae el QR de una ocasión (`…/a/<id público>`), o `null` si el QR no es
- * de una ocasión. Solo se queda con el camino: el registro se abre en la casa donde se leyó, nunca en
- * el dominio que diga el QR.
+ * El camino de registro que trae el QR de una ocasión (`…/a/<id público>`), o `null` si no es de
+ * una. Descarta el dominio del QR: el registro se abre en la casa donde se leyó.
  */
 export function checkInPathFrom(value: string, origin: string): string | null {
   let url: URL;

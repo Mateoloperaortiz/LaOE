@@ -160,13 +160,7 @@ function TabletMatch({ match, feed, wide }: Props & { wide: boolean }) {
       }}
     >
       <View style={wide ? { flex: editing ? 0.85 : 1.7, minWidth: 0 } : undefined}>
-        <TabletScoreboard
-          match={match}
-          busy={feed.busy}
-          editing={editing}
-          wide={wide}
-          send={feed.send}
-        />
+        <TabletScoreboard match={match} feed={feed} wide={wide} />
       </View>
       <View style={[{ gap: 12 }, wide && { flex: 1, minWidth: 0 }]}>
         <Card>

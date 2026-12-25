@@ -6,9 +6,10 @@ import { t, tList } from "@/shared/copy";
 import { Vacio } from "../_ui/Vacio";
 import { RequestCard } from "./_ui/RequestCard";
 import { RequestMenu } from "./_ui/RequestMenu";
+import { RequestResult } from "./_ui/RequestResult";
 import { requestTypes } from "./form-state";
 import { requestOptions } from "./options";
-import { RequestForm, RequestResult } from "./RequestForm";
+import { RequestForm } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };
 
@@ -112,6 +113,7 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
               .map((committee) => ({ id: committee.id, name: committee.name })),
           }}
           excuse={{ occasions: occasionOptions, initialOccasionId, causes: causeOptions }}
+          policyReady={policy.ready}
           policyNotice={policy.ready ? null : <PrivacyPolicyNotice />}
           pendingNotice={
             pending.has(activeOption.kind) ? t("T-891", { tipo: activeOption.label }) : null

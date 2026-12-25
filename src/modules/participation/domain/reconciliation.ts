@@ -110,14 +110,14 @@ export async function resumeReconciliation(ctx: CommandContext, runId: string): 
 type RecomputedBadges = Awaited<ReturnType<typeof recomputeBadgesFor>>;
 
 function reportEntries(personId: string, result: RecomputedBadges): ReportSampleEntry[] {
-  const entry =
-    (action: ReportSampleEntry["action"]) => (item: { code: string; level: number }) => ({
-      personId,
-      code: item.code,
-      level: item.level,
-      action,
-    });
-  return [...result.unlocked.map(entry("UNLOCK")), ...result.revoked.map(entry("REVOKE"))];
+  const entry = (
+    item: { code: string; level: number },
+    action: ReportSampleEntry["action"],
+  ): ReportSampleEntry => ({ personId, code: item.code, level: item.level, action });
+  return [
+    ...result.unlocked.map((item) => entry(item, "UNLOCK")),
+    ...result.revoked.map((item) => entry(item, "REVOKE")),
+  ];
 }
 
 async function recomputeBatch(people: readonly string[], dryRun: boolean) {

@@ -9,7 +9,7 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { committee, committeeMembership, membership, mentorship, person } from "../schema";
-import { canParticipate, signInAccess } from "./access-pure";
+import { canParticipate, type MembershipStatus, signInAccess } from "./access-pure";
 
 // Padrinos (ADR-185): un nuevo del semestre tiene a lo sumo un padrino, que es un veterano que
 // participa o un egresado con acceso (ADR-184). Lo asigna ADMIN desde la Operación; cada uno ve al otro
@@ -36,7 +36,7 @@ export interface MentorshipRow {
 }
 
 type Standing = {
-  status: (typeof membership.$inferSelect)["status"];
+  status: MembershipStatus;
   endReason: string | null;
   firstTermId: string;
   anonymizedAt: Date | null;
@@ -208,7 +208,7 @@ export async function removeMentorship(ctx: CommandContext, id: string): Promise
 const mentee = alias(person, "mentee");
 const mentor = alias(person, "mentor");
 
-function rowsQuery() {
+function selectMentorships() {
   return getDb()
     .select({
       id: mentorship.id,
@@ -226,10 +226,7 @@ function rowsQuery() {
 
 /** El código del semestre de cada fila, leído de `terms` por su API. */
 async function withTermCodes(
-  rows: (Omit<MentorshipRow, "termCode" | "menteeName" | "mentorName"> & {
-    menteeName: string | null;
-    mentorName: string | null;
-  })[],
+  rows: Awaited<ReturnType<typeof selectMentorships>>,
 ): Promise<MentorshipRow[]> {
   const codes = new Map((await listAllTerms()).map((item) => [item.id, item.code]));
   return rows.map((row) => ({
@@ -245,7 +242,7 @@ export async function listMentorships(params: {
   pageSize: number;
 }): Promise<{ rows: MentorshipRow[]; total: number }> {
   const [rows, [total]] = await Promise.all([
-    rowsQuery()
+    selectMentorships()
       .orderBy(desc(mentorship.createdAt), asc(mentee.fullName), asc(mentorship.id))
       .limit(params.pageSize)
       .offset((params.page - 1) * params.pageSize),
@@ -255,7 +252,7 @@ export async function listMentorships(params: {
 }
 
 export async function getMentorship(id: string): Promise<MentorshipRow | null> {
-  const [row] = await rowsQuery().where(eq(mentorship.id, id));
+  const [row] = await selectMentorships().where(eq(mentorship.id, id));
   return row ? ((await withTermCodes([row]))[0] ?? null) : null;
 }
 

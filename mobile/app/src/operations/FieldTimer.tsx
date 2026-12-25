@@ -3,6 +3,8 @@ import { AppState, View } from "react-native";
 import type { FieldTimer as Timer } from "../../../../src/shared/lib/mobile-delivery";
 import { isTabletDevice } from "../tabletDevice";
 import { Label, useColors } from "../theme";
+import { everyWhileActive } from "./everyWhileActive";
+
 export function FieldTimer({ timer }: { timer: Timer }) {
   const colors = useColors();
   const [remaining, setRemaining] = useState(() => Date.parse(timer.ends) - Date.parse(timer.now));
@@ -51,16 +53,6 @@ export function FieldTimer({ timer }: { timer: Timer }) {
 export function useJudgeUpdates(path: string, focused: boolean, refresh: () => void) {
   useEffect(() => {
     if (!focused || !/^\/admin\/the-games\/[^/]+\/juez(?:\?|$)/.test(path)) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    function resume() {
-      clearInterval(timer);
-      if (AppState.currentState === "active") timer = setInterval(refresh, 10000);
-    }
-    resume();
-    const sub = AppState.addEventListener("change", resume);
-    return () => {
-      clearInterval(timer);
-      sub.remove();
-    };
+    return everyWhileActive(refresh, 10_000);
   }, [path, focused, refresh]);
 }

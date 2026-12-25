@@ -15,31 +15,35 @@ function useOwnSlots(data: AvailabilityPanelData, day: number, send: Send, reloa
   const [bulk, setBulk] = useState(false);
   const [start, setStart] = useState(data.startMinute);
   const [end, setEnd] = useState(data.endMinute);
-  const sorted = Array.from(slots).sort((a, b) => a - b);
-  function mark(changed: number[], on: (slot: number, before: Set<number>) => boolean) {
+  function toggle(slot: number) {
     setSlots((before) => {
       const next = new Set(before);
-      for (const slot of changed)
-        if (on(slot, before)) next.add(slot);
+      if (!next.delete(slot)) next.add(slot);
+      return next;
+    });
+  }
+  function markRange(on: boolean) {
+    setSlots((before) => {
+      const next = new Set(before);
+      for (const minute of halfHours(start, end)) {
+        const slot = day * 48 + minute / 30;
+        if (on) next.add(slot);
         else next.delete(slot);
+      }
       return next;
     });
   }
   return {
     slots,
-    dirty: sorted.join(",") !== data.slots.join(","),
+    dirty: [...slots].sort((a, b) => a - b).join(",") !== data.slots.join(","),
     bulk,
     toggleBulk: () => setBulk(!bulk),
     start,
     setStart,
     end,
     setEnd,
-    toggle: (slot: number) => mark([slot], (_, before) => !before.has(slot)),
-    markRange: (on: boolean) =>
-      mark(
-        halfHours(start, end).map((minute) => day * 48 + minute / 30),
-        () => on,
-      ),
+    toggle,
+    markRange,
     save: (id: "availability.save" | "availability.withdraw") =>
       void send(
         id,

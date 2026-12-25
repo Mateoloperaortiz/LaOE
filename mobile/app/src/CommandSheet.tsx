@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isTabletDevice } from "./tabletDevice";
+import { allOrientations, isTabletDevice } from "./tabletDevice";
 import { Label, useColors } from "./theme";
 
 type SheetProps = {
@@ -29,11 +29,7 @@ export function CommandSheet({ close, ...sheet }: SheetProps & { close: () => vo
       visible
       transparent={isTabletDevice}
       animationType={isTabletDevice ? "fade" : "slide"}
-      supportedOrientations={
-        isTabletDevice
-          ? ["portrait", "portrait-upside-down", "landscape-left", "landscape-right"]
-          : undefined
-      }
+      supportedOrientations={isTabletDevice ? allOrientations : undefined}
       presentationStyle={isTabletDevice ? "overFullScreen" : "pageSheet"}
       onRequestClose={close}
     >

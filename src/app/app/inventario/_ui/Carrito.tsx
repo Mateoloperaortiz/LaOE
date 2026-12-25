@@ -3,17 +3,12 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { t, tLabels, tList } from "@/shared/copy/client";
+import type { LoanSource } from "../member-inventory";
 
 const LOAN_PURPOSES = ["COMMITTEE_EVENT", "MACROEVENT", "OTHER", "EXCEPTION"] as const;
 
 type Item = { id: string; name: string; available: number; location: string; box: string };
-type SourceEvent = { id: string; title: string; eventOn: string };
-type Source = {
-  value: string;
-  label: string;
-  macro: boolean;
-  events: SourceEvent[];
-};
+type Source = Omit<LoanSource, "delegates">;
 
 const fieldClass = "campo min-h-11 w-full min-w-0 max-w-full";
 const selectClass = `${fieldClass} truncate`;
@@ -41,7 +36,7 @@ function EventDates({
   endsAt,
 }: {
   purpose: string;
-  event: SourceEvent | undefined;
+  event: Source["events"][number] | undefined;
   startsAt: string;
   endsAt: string;
 }) {
@@ -111,8 +106,8 @@ function LoanFields({
             name="source"
             value={sourceId}
             required
-            onChange={(event) => {
-              const value = event.target.value;
+            onChange={(e) => {
+              const value = e.target.value;
               setSourceId(value);
               setSelectedEvent("");
               setPurpose(defaultPurpose(sources.find((row) => row.value === value)));
@@ -225,7 +220,7 @@ function CartItem({
           className="boton-secundario min-h-11 min-w-11 px-0"
           aria-label={t("T-5067", { material: item.name })}
           disabled={value === 0}
-          onClick={() => onChange(value - 1)}
+          onClick={() => onChange(Math.min(item.available, value - 1))}
         >
           −
         </button>

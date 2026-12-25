@@ -12,6 +12,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { occasion, occasionKind, sportMatchBoard, sportScoreMode } from "../schema";
 import { lockParticipationBatch } from "./batch-lock";
 import {
+  ASSEMBLY_KINDS,
   canOpenOccasion,
   canTransitionOccasion,
   defaultWindow,
@@ -39,7 +40,7 @@ export const occasionInputSchema = z
   .object({
     title: z.string().trim().min(2).max(120),
     kind: z.enum(occasionKind.enumValues).default("ACTIVITY"),
-    assemblyKind: z.enum(["ORDINARY", "BOARD_ELECTION", "RUNOFF"]).optional(),
+    assemblyKind: z.enum(ASSEMBLY_KINDS).optional(),
     category: z
       .enum([
         "INTEGRATION",
@@ -635,15 +636,17 @@ interface OccasionRef {
   status: OccasionStatus;
 }
 
+const occasionRefColumns = {
+  id: occasion.id,
+  title: occasion.title,
+  startsAt: occasion.startsAt,
+  status: occasion.status,
+};
+
 /** Búsqueda por similitud sobre el título, para la paleta ⌘K. */
 export async function searchOccasions(q: string, limit = 8): Promise<OccasionRef[]> {
   return getDb()
-    .select({
-      id: occasion.id,
-      title: occasion.title,
-      startsAt: occasion.startsAt,
-      status: occasion.status,
-    })
+    .select(occasionRefColumns)
     .from(occasion)
     .where(or(sql`similarity(${occasion.title}, ${q}) > 0.2`, ilike(occasion.title, `%${q}%`)))
     .orderBy(sql`similarity(${occasion.title}, ${q}) desc`, asc(occasion.startsAt))
@@ -768,22 +771,10 @@ export async function createOccasionSeries(
   return { created, skipped: dates.length - created, lastStartsAt: dates.at(-1) ?? null };
 }
 
-interface AthleticMatch {
-  id: string;
-  title: string;
-  startsAt: Date;
-  status: OccasionStatus;
-}
-
 /** Los partidos del Athletic que empiezan en un rango, sin los cancelados (ADR-197). */
-export async function listAthleticMatches(from: Date, to: Date): Promise<AthleticMatch[]> {
+export async function listAthleticMatches(from: Date, to: Date): Promise<OccasionRef[]> {
   return getDb()
-    .select({
-      id: occasion.id,
-      title: occasion.title,
-      startsAt: occasion.startsAt,
-      status: occasion.status,
-    })
+    .select(occasionRefColumns)
     .from(occasion)
     .where(
       and(

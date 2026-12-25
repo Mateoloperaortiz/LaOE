@@ -17,8 +17,8 @@ import {
 import type { CompetitionActor } from "./access";
 import { marketState, settleParimutuel } from "./betting-pure";
 import { lockAfterFailure, teamCodeMatches } from "./codes-pure";
+import { idField, openCompetition, writableCompetition } from "./command-scope";
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
-import { idField, openCompetition, writableCompetition } from "./setup";
 
 // Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
 // general (ADR-104), apuestas que abre el operador y registra con el código del equipo, reparto por bolsa y un

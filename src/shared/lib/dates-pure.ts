@@ -8,10 +8,9 @@
 export const APP_TIME_ZONE = "America/Bogota";
 
 /**
- * Suma días hábiles a partir de un instante y conserva la hora: el plazo de una excusa, el de la
- * eliminación y el vencimiento de las tareas de GH. Hábil es de lunes a viernes en el día civil de
- * la zona dada, sin festivos (ADR-118; los festivos y la hora de corte son la decisión abierta 33).
- * Avanza de a 24 horas, que es un día civil en una zona sin horario de verano como la de Colombia.
+ * Suma días hábiles y conserva la hora. Hábil es de lunes a viernes en el día civil de la zona, sin
+ * festivos (ADR-118; festivos y hora de corte son la decisión abierta 33). Avanza de a 24 horas,
+ * que es un día civil en una zona sin horario de verano.
  */
 export function addBusinessDaysIn(timeZone: string, from: Date, days: number): Date {
   const result = new Date(from.getTime());
@@ -36,24 +35,30 @@ export function civilNoon(day: string): Date {
   return new Date(`${day}T12:00:00Z`);
 }
 
-/** "AAAA-MM-DD" de un instante en la zona dada. */
-export function dateKeyIn(timeZone: string, at: Date): string {
+/** Lee cada parte de un instante (año, mes, día, hora de 0 a 23 y minuto) en la zona dada. */
+function zonedParts(timeZone: string, at: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
+    hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   }).formatToParts(at);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  return (type: "year" | "month" | "day" | "hour" | "minute") =>
+    parts.find((part) => part.type === type)?.value ?? "00";
+}
+
+/** "AAAA-MM-DD" de un instante en la zona dada. */
+export function dateKeyIn(timeZone: string, at: Date): string {
+  const part = zonedParts(timeZone, at);
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 /** Hora (0 a 23) de un instante en la zona dada. */
 export function hourIn(timeZone: string, at: Date): number {
-  const value = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", hour: "2-digit" })
-    .formatToParts(at)
-    .find((part) => part.type === "hour")?.value;
-  return Number(value ?? "0");
+  return Number(zonedParts(timeZone, at)("hour"));
 }
 
 /** Medianoche de hoy en la zona dada, como instante UTC. Colombia no tiene horario de verano. */
@@ -65,17 +70,14 @@ export function startOfTodayIn(timeZone: string, now = new Date()): Date {
 }
 
 function zoneOffsetMinutes(timeZone: string, at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(at);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  const part = zonedParts(timeZone, at);
+  const asUtc = Date.UTC(
+    Number(part("year")),
+    Number(part("month")) - 1,
+    Number(part("day")),
+    Number(part("hour")),
+    Number(part("minute")),
+  );
   return Math.round((asUtc - at.getTime()) / 60_000);
 }
 
@@ -102,8 +104,8 @@ export function atHourIn(timeZone: string, dayKey: string, hour: number): Date {
 }
 
 /**
- * Un día ("AAAA-MM-DD") más `days` días, o menos si es negativo: aritmética de calendario, sin zona
- * ni horas. Es la única suma de días de la casa (ADR-121).
+ * Un día ("AAAA-MM-DD") más `days` días, o menos si es negativo, sin zona ni horas. Es la única
+ * suma de días de la casa (ADR-121).
  */
 export function addDays(dayKey: string, days: number): string {
   const date = new Date(`${dayKey}T00:00:00Z`);
@@ -112,9 +114,8 @@ export function addDays(dayKey: string, days: number): string {
 }
 
 /**
- * Los días de calendario que van de un día ("AAAA-MM-DD") a otro: positivo si el segundo es
- * posterior y negativo si es anterior. Sin zona ni horas, como `addDays`, de la que es la inversa.
- * Es la única resta de días de la casa (ADR-123).
+ * Los días de calendario que van de un día ("AAAA-MM-DD") a otro, negativos si el segundo es
+ * anterior. Es la inversa de `addDays` y la única resta de días de la casa.
  */
 export function daysBetween(fromKey: string, toKey: string): number {
   return Math.round(
@@ -124,18 +125,15 @@ export function daysBetween(fromKey: string, toKey: string): number {
 }
 
 /**
- * El día de la mitad entre dos días ("AAAA-MM-DD"): el primero más la mitad, hacia abajo, de los
- * días que los separan, así que el medio día que sobra no cuenta. Aritmética de calendario, sin
- * zona: quien la compara con «hoy» trae el día civil de Colombia. Es la única escritura de «la
- * mitad del término» (ADR-122).
+ * El día de la mitad entre dos días ("AAAA-MM-DD"), hacia abajo. Es la única escritura de «la mitad
+ * del término» (ADR-122); quien la compara con «hoy» trae el día civil de Colombia.
  */
 export function midpointDay(startKey: string, endKey: string): string {
   return addDays(startKey, Math.floor(daysBetween(startKey, endKey) / 2));
 }
 
 /**
- * La medianoche que le sigue a ese instante en la zona dada: cuando empieza su día siguiente. Va por
- * el día y no por horas sumadas: el día de ese instante, más uno, a las cero de la zona.
+ * La medianoche que le sigue a ese instante en la zona dada. Va por el día y no por horas sumadas.
  */
 export function startOfNextDayIn(timeZone: string, at: Date): Date {
   return atHourIn(timeZone, addDays(dateKeyIn(timeZone, at), 1), 0);
@@ -143,17 +141,8 @@ export function startOfNextDayIn(timeZone: string, at: Date): Date {
 
 /** Instante UTC → "AAAA-MM-DDTHH:mm" en la zona dada, para rellenar un `datetime-local`. */
 export function utcToZonedInput(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+  const part = zonedParts(timeZone, date);
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 
 /** Dos actividades coinciden al empezar juntas o si la segunda comienza antes de terminar la primera. */

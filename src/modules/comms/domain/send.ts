@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, count, eq, gte } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { type Executor, SYSTEM_ACTOR } from "@/db/tx";
+import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getConfig, readConfigNow, reviseConfig } from "@/modules/system";
 import {
@@ -262,13 +262,13 @@ export async function campaignQuota(): Promise<CampaignQuota | null> {
 }
 
 /** La clave de `AppConfig` donde queda el corte por cuota, con su causa. */
-export const QUOTA_CUT_KEY = "campaigns.quotaCut";
+const QUOTA_CUT_KEY = "campaigns.quotaCut";
 
 /**
  * Donde lo dejaban las versiones anteriores a ADR-116, como una fecha sola. Se lee para que ese corte
  * siga rigiendo, y nunca se escribe.
  */
-export const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
+const LEGACY_QUOTA_CUT_KEY = "campaigns.quotaExhaustedAt";
 
 /**
  * El corte guardado que rige, esté vigente o no. `fresh` lee la base y no la caché: es para quien lo
@@ -287,19 +287,29 @@ export async function campaignQuotaCut(now: Date): Promise<QuotaCut | null> {
   return quotaCutInEffect(await storedQuotaCut({ fresh: false }), campaignProvider(), now);
 }
 
-/** Escribe el corte de un rechazo por cuota. Se decide bajo el candado de la clave, y un corte no se acorta. */
+/** Cambia el corte guardado bajo el candado de su clave: `decide` recibe el que rige y responde el nuevo. */
+export async function reviseQuotaCut(
+  actor: Actor,
+  decide: (current: QuotaCut | null) => QuotaCut | undefined,
+): Promise<void> {
+  const timeZone = getEnv().APP_TIMEZONE;
+  // Fuera del candado: esta versión no lo escribe. Lo reemplaza el que queda en la clave de hoy, con su
+  // misma hora o una posterior.
+  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
+  await reviseConfig(actor, QUOTA_CUT_KEY, (stored) => {
+    const cut = decide(latestQuotaCut(readQuotaCut(stored, timeZone), legacy));
+    return cut && storeQuotaCut(cut);
+  });
+}
+
+/** Escribe el corte de un rechazo por cuota; uno vigente no se acorta. */
 export async function markCampaignQuotaExhausted(
   deferral: CampaignDeferral,
   at: Date,
 ): Promise<void> {
-  const timeZone = getEnv().APP_TIMEZONE;
-  const cut = quotaCutFor(deferral, at, timeZone);
-  // Fuera del candado: esta versión no lo escribe.
-  const legacy = readQuotaCut(await readConfigNow(LEGACY_QUOTA_CUT_KEY), timeZone);
-  await reviseConfig(SYSTEM_ACTOR, QUOTA_CUT_KEY, (current) =>
-    quotaCutReplaces(latestQuotaCut(readQuotaCut(current, timeZone), legacy), cut)
-      ? storeQuotaCut(cut)
-      : undefined,
+  const cut = quotaCutFor(deferral, at, getEnv().APP_TIMEZONE);
+  await reviseQuotaCut(SYSTEM_ACTOR, (current) =>
+    quotaCutReplaces(current, cut) ? cut : undefined,
   );
 }
 

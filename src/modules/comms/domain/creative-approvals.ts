@@ -201,14 +201,18 @@ interface CreativeAccess {
   personId?: string;
 }
 
-function isEditionMarketing(personId: string | null, editionId: string, now: Date) {
-  return requireEditionOfficer(personId, editionId, "MERCADEO", getDb(), now).then(
-    () => true,
-    (error: unknown) => {
-      if (error instanceof DomainError) return false;
-      throw error;
-    },
-  );
+async function isEditionMarketing(
+  personId: string | null,
+  editionId: string,
+  now: Date,
+): Promise<boolean> {
+  try {
+    await requireEditionOfficer(personId, editionId, "MERCADEO", getDb(), now);
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError) return false;
+    throw error;
+  }
 }
 
 async function canReadCreative(

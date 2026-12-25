@@ -194,7 +194,12 @@ export function useHostReader({ operatorId, occasionId }: HostPanelData, reload:
     };
   }, [occasionId, operatorId, focused]);
   return {
-    connect,
+    scan(token: string) {
+      if (!connect.current) return false;
+      void connect.current.scan(token);
+      return true;
+    },
+    flush: () => void connect.current?.flush(),
     enabled: ready && !sending,
     pending,
     working,

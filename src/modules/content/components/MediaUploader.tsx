@@ -6,7 +6,7 @@ import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { FilePicker } from "@/shared/ui/FilePicker";
 import { controlClass } from "@/shared/ui/field-class";
-import { UploadForm, type UploadLabels, useUpload } from "./UploadForm";
+import { UploadField, UploadForm, type UploadLabels, useUpload } from "./UploadForm";
 
 type Labels = UploadLabels & {
   button: string;
@@ -76,10 +76,7 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
           aria-describedby={`${inputId}-help`}
         />
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={visibilityId} className="eyebrow text-xs">
-          {labels.visibility}
-        </label>
+      <UploadField id={visibilityId} label={labels.visibility}>
         <select
           id={visibilityId}
           value={visibility}
@@ -91,7 +88,7 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
           <option value="PUBLIC">{labels.visibilityOptions[0]}</option>
           <option value="PRIVATE">{labels.visibilityOptions[1]}</option>
         </select>
-      </div>
+      </UploadField>
       <button type="submit" className="boton-calido self-start">
         {labels.button}
       </button>

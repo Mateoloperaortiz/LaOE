@@ -3,13 +3,10 @@ import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import type { Row } from "./api";
 import { t } from "./copy";
 import { Icon } from "./Icon";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
-const navy = "#001f3e";
-const blue = "#94b6f0";
-const sky = "#d4dff0";
+const { navy, blue, sky, yellow, paper } = brand;
 const cream = "#f6f8ed";
-const yellow = "#ffd84b";
 
 type Board = {
   columns: number;
@@ -114,7 +111,14 @@ function BoardTiles({ slug, tablet }: { slug: string; tablet: boolean }) {
   });
 }
 
-export function GamePreview({ slug, tablet = false }: { slug: string; tablet?: boolean }) {
+export function GamePreview({
+  href,
+  tablet = false,
+}: {
+  href: string | undefined;
+  tablet?: boolean;
+}) {
+  const slug = href?.split("/").at(-1) ?? "";
   return (
     <Svg
       width={tablet ? 80 : 64}
@@ -172,7 +176,7 @@ export function GameHero({ row, title, open }: GameProps & { title: string }) {
         accessibilityRole="header"
         style={{
           fontFamily: "Sofia",
-          color: "#f6f6f6",
+          color: paper,
           fontSize: 46,
           lineHeight: 49,
           maxWidth: 360,
@@ -238,7 +242,7 @@ export function GameRow({ row, open }: GameProps) {
         paddingVertical: 14,
       }}
     >
-      <GamePreview slug={row.href?.split("/").at(-1) ?? ""} />
+      <GamePreview href={row.href} />
       <View style={{ flex: 1, gap: 5 }}>
         <Label kind="section">{row.title}</Label>
         {row.detail && <Label kind="secondary">{row.detail}</Label>}

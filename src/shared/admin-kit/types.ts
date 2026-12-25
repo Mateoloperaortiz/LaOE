@@ -66,6 +66,16 @@ export type FieldType =
   | "email"
   | "color";
 
+/** El `type` del `<input>` de los campos que lo usan; el color se escribe como texto. */
+export const INPUT_TYPES: Partial<Record<FieldType, string>> = {
+  text: "text",
+  number: "number",
+  date: "date",
+  datetime: "datetime-local",
+  email: "email",
+  url: "url",
+};
+
 export interface FieldDefinition {
   name: string;
   label: string;
@@ -91,10 +101,8 @@ export interface KitViewer {
 }
 
 /**
- * Quién escribe por el kit: el actor del comando tal como lo arma `actorContext` (ADR-082,
- * ADR-116), con la IP del request y nada más de la sesión. El recurso lo entrega entero a
- * `runCommand` o a su comando «As»: es lo que lleva la IP a la auditoría. `ip` no es opcional;
- * `null` dice que el request no la trajo.
+ * Quién escribe por el kit, como lo arma `actorContext` (ADR-082). El recurso lo entrega entero a
+ * `runCommand`, que lleva la IP a la auditoría; `null` dice que el request no la trajo.
  */
 export interface KitActor {
   personId: string;
@@ -135,8 +143,8 @@ export interface ResourceDefinition<Row extends { id: string }, Input> {
   runRowAction?(actor: KitActor, actionKey: string, id: string): Promise<void>;
   /**
    * Columnas que se editan en la celda, con el campo del formulario que cambian (ADR-167). Solo
-   * campos simples (`INLINE_FIELD_TYPES`) y que no estén bloqueados al editar; guardar pasa por el
-   * mismo `update`.
+   * campos simples (`INLINE_FIELD_TYPES`) y sin bloqueo al editar; guardar pasa por el mismo
+   * `update`.
    */
   inlineEdit?: Readonly<Record<string, string>>;
   /**
@@ -182,13 +190,13 @@ export interface FormState {
   values: Record<string, string>;
 }
 
-/** Separador de los valores de un multiselect dentro de `FormState.values`. */
 /**
  * Tope de filas de un exporte CSV (ADR-118). Lo que pasa de ahí no viaja: el archivo, la pantalla y
  * la auditoría lo dicen.
  */
 export const EXPORT_ROW_LIMIT = 10_000;
 
+/** Separador de los valores de un multiselect dentro de `FormState.values`. */
 export const MULTI_SEPARATOR = "";
 
 /** Convierte un FormData en un objeto plano según los campos: vacíos a undefined, checkbox a booleano, multiselect a lista. */

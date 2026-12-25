@@ -19,8 +19,8 @@ const MAX_ENCODING_LAYERS = 3;
 
 /**
  * La ruta con cada `%XX` cambiado por su byte, capa por capa, hasta que no queda ninguno. Va byte a
- * byte porque solo sirve para decidir: lo que se busca (`.`, `/`, `\` y los nombres de las áreas) es
- * ASCII, y un `%` suelto o mal formado se queda como está en vez de frenar las capas de adentro.
+ * byte porque solo sirve para decidir: lo que se busca es ASCII, y un `%` mal formado se queda en
+ * vez de frenar las capas de adentro.
  */
 function decodedPath(path: string): string | null {
   let current = path;
@@ -59,13 +59,10 @@ function inArea(path: string, { within, outside }: InternalPathArea): boolean {
 }
 
 /**
- * El destino tal como llegó, si es una ruta de este origen que el navegador va a pedir tal como está
- * escrita y queda en el área; si no, `null`, y quien llama pone su respaldo.
- *
- * Rechaza lo que no es texto ni empieza por `/`, los espacios y caracteres de control, y, mirando la
- * ruta (sin búsqueda ni fragmento) ya decodificada: las barras invertidas, el `//` inicial y los
- * segmentos `.` y `..`, que el navegador resuelve aunque vengan como `%2e`. El área se exige a la
- * ruta escrita y a la decodificada: un prefijo codificado ni entra a un área ni sale de una vedada.
+ * El destino tal como llegó, si es una ruta de este origen que queda en el área; si no, `null`.
+ * Mira la ruta escrita y la decodificada: rechaza barras invertidas, el `//` inicial y los
+ * segmentos `.` y `..`, que el navegador resuelve aunque vengan como `%2e`, y un prefijo codificado
+ * ni entra a un área ni sale de una vedada.
  */
 export function internalPath(input: unknown, area: InternalPathArea): string | null {
   if (typeof input !== "string" || !input.startsWith("/") || hasSpaceOrControl(input)) {

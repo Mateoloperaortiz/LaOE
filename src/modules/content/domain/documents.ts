@@ -4,13 +4,7 @@ import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import {
-  deleteObject,
-  getObject,
-  headObject,
-  presignRead,
-  presignUpload,
-} from "@/shared/adapters/storage";
+import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { document, documentArticle, mediaAsset } from "../schema";
@@ -26,7 +20,8 @@ import {
   isPdfHeader,
   parseArticlesJson,
 } from "./documents-pure";
-import { DELIVERY, UPLOAD_EXPIRY_SECONDS } from "./media-pure";
+import { type PreparedUpload, type SignedRedirect, signUpload } from "./media";
+import { DELIVERY } from "./media-pure";
 
 // Normativa (ADR-034): el PDF firmado sube directo al bucket privado y sus artículos se cargan desde el
 // JSON del extractor.
@@ -41,13 +36,6 @@ export const prepareDocumentSchema = z.object({
 
 type PrepareDocumentInput = z.infer<typeof prepareDocumentSchema>;
 
-interface PreparedDocumentUpload {
-  key: string;
-  url: string;
-  fields: Record<string, string>;
-  expiresAt: string;
-}
-
 function sizeAllowed(byteSize: number): boolean {
   return (
     Number.isInteger(byteSize) && byteSize >= DOCUMENT_MIN_BYTES && byteSize <= DOCUMENT_MAX_BYTES
@@ -55,24 +43,19 @@ function sizeAllowed(byteSize: number): boolean {
 }
 
 /** ADMIN pide un POST prefirmado de 10 minutos para un PDF de 1 KB a 20 MB. */
-export async function prepareDocumentUpload(
-  input: PrepareDocumentInput,
-): Promise<PreparedDocumentUpload> {
+export async function prepareDocumentUpload(input: PrepareDocumentInput): Promise<PreparedUpload> {
   if (!input.filename.toLowerCase().endsWith(".pdf")) {
     throw new DomainError(t("T-501"), "file");
   }
   if (!sizeAllowed(input.byteSize)) {
     throw new DomainError(t("T-519"), "file");
   }
-  const key = documentKey(createId());
-  const upload = await presignUpload({
-    key,
+  return signUpload({
+    key: documentKey(createId()),
     contentType: DOCUMENT_CONTENT_TYPE,
     minBytes: DOCUMENT_MIN_BYTES,
     maxBytes: DOCUMENT_MAX_BYTES,
-    expiresInSeconds: UPLOAD_EXPIRY_SECONDS,
   });
-  return { key, url: upload.url, fields: upload.fields, expiresAt: upload.expiresAt.toISOString() };
 }
 
 export const confirmDocumentSchema = z.object({
@@ -475,16 +458,11 @@ export async function searchArticles(q: string, limit = 20): Promise<ArticleHit[
   return rows.map(({ rank: _rank, ...hit }) => hit);
 }
 
-type DocumentRedirect =
-  | { status: 404 }
-  | { status: 403 }
-  | { status: 302; url: string; cacheControl: string };
-
 /** El PDF original: solo con sesión y solo publicado (o en borrador para ADMIN); URL de 10 minutos. */
 export async function resolveDocumentRedirect(
   id: string,
   viewer: { authenticated: boolean; isAdmin: boolean },
-): Promise<DocumentRedirect> {
+): Promise<SignedRedirect> {
   const row = await getDocument(id);
   if (!row || (row.status !== "PUBLISHED" && !viewer.isAdmin)) {
     return { status: 404 };

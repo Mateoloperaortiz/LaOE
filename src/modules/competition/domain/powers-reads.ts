@@ -28,7 +28,8 @@ import { type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 // Lecturas de los poderes de The Games (ADR-098): la pantalla del líder de base, el panel de Poderes y
 // las tarjetas del equipo en el hub. Ninguna lleva datos personales.
 
-async function rotationsOf(competitionId: string) {
+/** Las jornadas de la competencia que ya terminaron. */
+async function finishedDaysOf(competitionId: string) {
   const db = getDb();
   const [row] = await db
     .select({ status: competition.status })
@@ -43,7 +44,7 @@ async function rotationsOf(competitionId: string) {
 }
 
 /** El efecto de cada uso en el resultado vigente de su base, si ya lo hay. */
-async function effectsOf(uses: ReadonlyArray<{ rotationId: string; teamId: string }>) {
+async function effectsOf(uses: ReadonlyArray<{ rotationId: string }>) {
   const db = getDb();
   const rotationIds = [...new Set(uses.map((use) => use.rotationId))];
   const effects = new Map<string, PowerEffect>();
@@ -89,7 +90,7 @@ interface PoweredMatchup {
 }
 
 /** Los poderes de un enfrentamiento: cómo está cada uno y qué daría cada desenlace. */
-function usesAndPreview(
+function declaredPowers(
   { baseKind, teamAId, teamBId }: PoweredMatchup,
   rotationUses: ReadonlyArray<{ id: string; teamId: string; power: Power; receivedAt: Date }>,
 ): Pick<JudgeMatchupPowers, "uses" | "preview"> {
@@ -100,9 +101,8 @@ function usesAndPreview(
       side: teamId === teamAId ? ("A" as const) : ("B" as const),
     }));
   if (uses.length === 0) return { uses: [], preview: null };
-  const notices = powerNotices(baseKind, uses);
   return {
-    uses: uses.map((use, index) => ({ ...use, state: notices[index]?.state ?? "ACTIVE" })),
+    uses: powerNotices(baseKind, uses),
     preview: Object.fromEntries(
       OUTCOMES.map((outcome) => {
         const { official, points } = resolvePowers({ baseKind, outcome, uses });
@@ -177,7 +177,7 @@ export async function judgePowers(
     matchups.map((matchup) => [
       matchup.id,
       {
-        ...usesAndPreview(matchup, uses),
+        ...declaredPowers(matchup, uses),
         available: { A: availableOf(matchup.teamAId), B: availableOf(matchup.teamBId) },
       },
     ]),
@@ -283,7 +283,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
       asc(competitionRotation.number),
       asc(competitionPowerUse.createdAt),
     );
-  const finished = await rotationsOf(competitionId);
+  const finished = await finishedDaysOf(competitionId);
   const active = uses.filter((use) => use.status === "ACTIVE");
   const effects = await effectsOf(active);
   const activeUse = new Set(active.map((use) => use.grantId));
@@ -422,7 +422,7 @@ export async function listTeamPowers(competitionId: string, teamId: string): Pro
     teamId,
     uses.map((use) => use.rotationId),
   );
-  const finished = await rotationsOf(competitionId);
+  const finished = await finishedDaysOf(competitionId);
   const effects = await effectsOf(uses);
   return grants.map((grant): TeamPower => {
     const use = uses.find((item) => item.grantId === grant.id);

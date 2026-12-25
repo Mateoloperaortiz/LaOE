@@ -2,40 +2,39 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { Screen } from "../api";
 import { t } from "../copy";
+import { LoadError } from "../LoadError";
 import { LogisticsPanel } from "../logistics/LogisticsPanel";
 import { MemberHomeHeader } from "../MemberHomeHeader";
 import { DeliveryView } from "../operations/DeliveryView";
 import { TabletGamesHeader } from "../TabletCatalogue";
 import { TabletHome } from "../TabletHome";
 import { TabletAlumniNotice } from "../TabletMemberCards";
-import { TabletPhotos } from "../TabletPhotos";
+import { TabletAlbumHeading, TabletGallery } from "../TabletPhotos";
 import { Button, Card, ErrorText, Label, useColors } from "../theme";
 import type { Layout } from "./layout";
-import type { ScreenSource } from "./useScreen";
+import type { LoadedScreen } from "./useScreen";
 import type { ScreenActions } from "./useScreenActions";
 
 /** Lo que va encima de la lista: título, cabeceras propias, módulos en vivo y avisos de carga. */
 export function ScreenHeader({
-  path,
   layout,
-  source,
+  loaded,
   focused,
   actions,
   children,
 }: {
-  path: string;
   layout: Layout;
-  source: ScreenSource;
+  loaded: LoadedScreen;
   focused: boolean;
   actions: ScreenActions;
   children: ReactNode;
 }) {
   const { desktop } = layout;
-  const { screen, error, refresh } = source;
+  const { screen, error, refresh } = loaded;
   return (
     <View style={{ gap: 8, marginBottom: screen ? (desktop ? 24 : 20) : 0 }}>
       {children}
-      {screen && <Heading path={path} layout={layout} screen={screen} actions={actions} />}
+      {screen && <Heading layout={layout} screen={screen} actions={actions} />}
       {screen?.delivery && focused && (
         <DeliveryView
           key={screen.delivery.id + screen.delivery.status}
@@ -53,7 +52,7 @@ export function ScreenHeader({
             reload={refresh}
           />
         )}
-      {!screen && <FirstLoad desktop={desktop} source={source} />}
+      {!screen && <FirstLoad desktop={desktop} loaded={loaded} />}
       {!actions.form && <ErrorText text={actions.error} />}
       {(!desktop || screen) && error && <LoadError error={error} retry={refresh} />}
     </View>
@@ -61,30 +60,19 @@ export function ScreenHeader({
 }
 
 function Heading({
-  path,
   layout,
   screen,
   actions,
 }: {
-  path: string;
   layout: Layout;
   screen: Screen;
   actions: ScreenActions;
 }) {
   const { desktop, innerWidth } = layout;
   const { open, activate } = actions;
-  if (layout.photos)
-    return <TabletPhotos screen={screen} path={path} width={innerWidth} open={activate} />;
-  if (layout.home)
-    return (
-      <TabletHome
-        screen={screen}
-        width={innerWidth}
-        open={activate}
-        onRowPress={actions.pressRow}
-        busy={actions.busy}
-      />
-    );
+  if (layout.gallery) return <TabletGallery screen={screen} width={innerWidth} open={activate} />;
+  if (layout.album) return <TabletAlbumHeading screen={screen} open={activate} />;
+  if (layout.home) return <TabletHome screen={screen} width={innerWidth} actions={actions} />;
   if (desktop && layout.games) return <TabletGamesHeader screen={screen} open={activate} />;
   // En estas pantallas el título lo pone `TabletPageHeading`.
   if (layout.workspace) return null;
@@ -141,10 +129,10 @@ function Title({
 
 function FirstLoad({
   desktop,
-  source: { loading, error, refresh },
+  loaded: { loading, error, refresh },
 }: {
   desktop: boolean;
-  source: ScreenSource;
+  loaded: LoadedScreen;
 }) {
   const c = useColors();
   const spinner = loading && (
@@ -162,14 +150,5 @@ function FirstLoad({
       {spinner}
       {error && <LoadError error={error} retry={refresh} />}
     </Card>
-  );
-}
-
-function LoadError({ error, retry }: { error: string; retry: () => void }) {
-  return (
-    <>
-      <ErrorText text={error} />
-      <Button label={t("T-245")} onPress={retry} />
-    </>
   );
 }

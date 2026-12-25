@@ -69,15 +69,16 @@ export function review(d: Draft, delivery: Delivery) {
   const items = delivery.items.filter((item) => item.quantity > 0);
   const scanned = items.filter((item) => codes.has(item.code));
   const count = scanned.length;
-  let partial = count < items.length;
-  let error = "";
-  if (delivery.status === "OUT")
-    for (const item of scanned) {
-      const { amount, damaged } = returned(item, d);
-      if (amount < item.quantity) partial = true;
-      if (amount < 1 || amount > item.quantity || damaged < 0 || damaged > amount) error = "T-4202";
-      else if (!error && damaged && d.note.trim().length < 5) error = "T-4209";
-    }
+  const returns =
+    delivery.status === "OUT"
+      ? scanned.map((item) => ({ ...returned(item, d), lent: item.quantity }))
+      : [];
+  const partial = count < items.length || returns.some((r) => r.amount < r.lent);
+  const invalid = returns.some(
+    (r) => r.amount < 1 || r.amount > r.lent || r.damaged < 0 || r.damaged > r.amount,
+  );
+  const unexplained = returns.some((r) => r.damaged > 0) && d.note.trim().length < 5;
+  const error = invalid ? "T-4202" : unexplained ? "T-4209" : "";
   return {
     items,
     count,
@@ -113,16 +114,17 @@ export function movement(d: Draft, r: Delivery): Movement {
       };
       lines.set(item.lineId, line);
     }
+    const { amount, damaged } = returned(item, d);
     if (item.unitId) {
       line.unitIds.push(item.unitId);
       line.quantity++;
-      if (d.damaged.includes(code)) {
+      if (damaged) {
         line.damagedUnitIds.push(item.unitId);
         line.damagedQuantity++;
       }
     } else {
-      line.quantity = d.quantities[item.lineId] ?? item.quantity;
-      line.damagedQuantity = d.damagedQuantities[item.lineId] ?? 0;
+      line.quantity = amount;
+      line.damagedQuantity = damaged;
     }
   }
   return { ...common, kind: "return", note: d.note.trim(), lines: [...lines.values()] };

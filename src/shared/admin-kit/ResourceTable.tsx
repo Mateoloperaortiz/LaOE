@@ -66,6 +66,80 @@ function Cell({ value }: { value: CellValue }) {
   return <>{value}</>;
 }
 
+function EmptyTable({
+  labels,
+  action,
+}: {
+  labels: Props<{ id: string }>["labels"];
+  action: { href: string; label: string } | undefined;
+}) {
+  return (
+    <div className="admin-empty-state flex flex-col items-start gap-3 rounded-xl border border-borde bg-fondo px-6 py-8">
+      <p className="font-semibold">{labels.empty}</p>
+      {labels.emptyHelp ? <p className="text-sm text-tinta-suave">{labels.emptyHelp}</p> : null}
+      {action ? (
+        <Link href={action.href} className="boton-calido min-h-11 px-4 py-2 text-sm">
+          {action.label}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+type RowControlsProps<Row extends { id: string }> = {
+  row: Row;
+  editHref: Props<Row>["editHref"];
+  editLabel: string;
+  rowActions: RowAction<Row>[];
+  rowLinks: RowLink<Row>[];
+  rowActionForm: Props<Row>["rowActionForm"];
+};
+
+/** Los enlaces de la fila, el de editar y sus acciones: con más de una, van en un menú. */
+function RowControls<Row extends { id: string }>({
+  row,
+  editHref,
+  editLabel,
+  rowActions,
+  rowLinks,
+  rowActionForm,
+}: RowControlsProps<Row>) {
+  const actions = rowActions.filter((action) => action.applies?.(row) ?? true);
+  const actionControls = actions.map((action) => (
+    <div key={action.key}>{rowActionForm?.(row, action)}</div>
+  ));
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      {rowLinks.map((link) => (
+        <Link
+          key={link.key}
+          href={link.href(row)}
+          aria-label={link.ariaLabel?.(row)}
+          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+        >
+          {link.label}
+        </Link>
+      ))}
+      {editHref ? (
+        <Link
+          href={editHref(row)}
+          scroll={false}
+          data-admin-panel-trigger
+          data-shortcut="editar"
+          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+        >
+          {editLabel}
+        </Link>
+      ) : null}
+      {actions.length > 1 ? (
+        <ResourceActionMenu label={t("T-1426")}>{actionControls}</ResourceActionMenu>
+      ) : (
+        actionControls
+      )}
+    </div>
+  );
+}
+
 export function ResourceTable<Row extends { id: string }>({
   columns,
   rows,
@@ -80,17 +154,7 @@ export function ResourceTable<Row extends { id: string }>({
   selection,
 }: Props<Row>) {
   if (rows.length === 0) {
-    return (
-      <div className="admin-empty-state flex flex-col items-start gap-3 rounded-xl border border-borde bg-fondo px-6 py-8">
-        <p className="font-semibold">{labels.empty}</p>
-        {labels.emptyHelp ? <p className="text-sm text-tinta-suave">{labels.emptyHelp}</p> : null}
-        {emptyAction ? (
-          <Link href={emptyAction.href} className="boton-calido min-h-11 px-4 py-2 text-sm">
-            {emptyAction.label}
-          </Link>
-        ) : null}
-      </div>
-    );
+    return <EmptyTable labels={labels} action={emptyAction} />;
   }
   const hasActions = Boolean(editHref || rowLinks.length || (rowActionForm && rowActions.length));
   return (
@@ -130,73 +194,45 @@ export function ResourceTable<Row extends { id: string }>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const actions = rowActions.filter((action) => action.applies?.(row) ?? true);
-            const actionControls = actions.map((action) => (
-              <div key={action.key}>{rowActionForm?.(row, action)}</div>
-            ));
-            return (
-              <tr key={row.id} data-row className="admin-table-row border-t border-borde align-top">
-                {selection ? (
-                  <td className="admin-table-cell w-10 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      form={selection.form}
-                      name={selection.name}
-                      value={row.id}
-                      data-row-select
-                      aria-label={selection.rowLabel(row)}
-                    />
-                  </td>
-                ) : null}
-                {columns.map((column) => (
-                  <td
-                    key={column.key}
-                    data-label={column.label}
-                    className={`admin-table-cell px-4 py-3 ${column.className ?? ""}`}
-                  >
-                    {inlineCell?.(row, column, <Cell value={column.render(row)} />) ?? (
-                      <Cell value={column.render(row)} />
-                    )}
-                  </td>
-                ))}
-                {hasActions ? (
-                  <td data-label={t("T-1426")} className="admin-table-actions px-4 py-3">
-                    <div className="flex flex-wrap items-start gap-2">
-                      {rowLinks.map((link) => (
-                        <Link
-                          key={link.key}
-                          href={link.href(row)}
-                          aria-label={link.ariaLabel?.(row)}
-                          className="boton-secundario min-h-11 px-4 py-2 text-sm"
-                        >
-                          {link.label}
-                        </Link>
-                      ))}
-                      {editHref ? (
-                        <Link
-                          href={editHref(row)}
-                          scroll={false}
-                          data-admin-panel-trigger
-                          data-shortcut="editar"
-                          className="boton-secundario min-h-11 px-4 py-2 text-sm"
-                        >
-                          {labels.edit}
-                        </Link>
-                      ) : null}
-                      {actions.length > 1 ? (
-                        <ResourceActionMenu label={t("T-1426")}>
-                          {actionControls}
-                        </ResourceActionMenu>
-                      ) : (
-                        actionControls
-                      )}
-                    </div>
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
+          {rows.map((row) => (
+            <tr key={row.id} data-row className="admin-table-row border-t border-borde align-top">
+              {selection ? (
+                <td className="admin-table-cell w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    form={selection.form}
+                    name={selection.name}
+                    value={row.id}
+                    data-row-select
+                    aria-label={selection.rowLabel(row)}
+                  />
+                </td>
+              ) : null}
+              {columns.map((column) => (
+                <td
+                  key={column.key}
+                  data-label={column.label}
+                  className={`admin-table-cell px-4 py-3 ${column.className ?? ""}`}
+                >
+                  {inlineCell?.(row, column, <Cell value={column.render(row)} />) ?? (
+                    <Cell value={column.render(row)} />
+                  )}
+                </td>
+              ))}
+              {hasActions ? (
+                <td data-label={t("T-1426")} className="admin-table-actions px-4 py-3">
+                  <RowControls
+                    row={row}
+                    editHref={editHref}
+                    editLabel={labels.edit}
+                    rowActions={rowActions}
+                    rowLinks={rowLinks}
+                    rowActionForm={rowActionForm}
+                  />
+                </td>
+              ) : null}
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>

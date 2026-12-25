@@ -47,10 +47,7 @@ function signJwt(claims: Record<string, unknown>): string {
   }
 }
 
-/** Firma los claims del enlace; wallet decide qué clase y objeto guardar. */
-export function signSaveJwt(claims: Record<string, unknown>): string {
-  return signJwt(claims);
-}
+export { signJwt as signSaveJwt };
 
 async function send(url: string, init: RequestInit): Promise<Response> {
   try {

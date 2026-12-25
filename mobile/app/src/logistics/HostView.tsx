@@ -12,7 +12,7 @@ import { countText, useHostReader } from "./useHostReader";
 
 function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => void }) {
   const reader = useHostReader(data, reload);
-  const { connect, feedback, pending, working, rejected } = reader;
+  const { feedback, pending, working, rejected } = reader;
   return (
     <Card>
       {isTabletDevice && <Label kind="section">{tList("T-616")[0]}</Label>}
@@ -27,11 +27,7 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
             noCode: t("T-618"),
             invalid: t("T-618"),
           }}
-          accept={(token) => {
-            if (!looksLikeCarnet(token) || !connect.current) return false;
-            void connect.current.scan(token);
-            return true;
-          }}
+          accept={(token) => looksLikeCarnet(token) && reader.scan(token)}
         />
       ) : (
         <Label>{t("T-620")}</Label>
@@ -48,7 +44,7 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
             secondary
             busy={working}
             label={tList("T-5221")[working ? 1 : 0]}
-            onPress={() => void connect.current?.flush()}
+            onPress={reader.flush}
           />
         </>
       )}
@@ -65,9 +61,18 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
   );
 }
 
-function PersonSearch({ data, open }: { data: HostPanelData; open: (href: string) => void }) {
-  const [q, setQ] = useState(data.q);
-  const base = `/admin/ocasiones/${data.occasionId}/anfitrion`;
+function PersonSearch({
+  occasionId,
+  q,
+  setQ,
+  open,
+}: {
+  occasionId: string;
+  q: string;
+  setQ: (value: string) => void;
+  open: (href: string) => void;
+}) {
+  const base = `/admin/ocasiones/${occasionId}/anfitrion`;
   const query = q.trim();
   return (
     <Card>
@@ -91,8 +96,12 @@ export function HostView({
   open: (href: string) => void;
   reload: () => void;
 }) {
+  // Vive aquí para que lo escrito siga ahí si la ocasión se cierra y se reabre.
+  const [q, setQ] = useState(data.q);
   const reader = <CarnetReader data={data} reload={reload} />;
-  const search = data.canRegister && <PersonSearch data={data} open={open} />;
+  const search = data.canRegister && (
+    <PersonSearch occasionId={data.occasionId} q={q} setQ={setQ} open={open} />
+  );
   if (isTabletDevice) return <TabletWorkArea first={reader} second={search} firstShare={0.52} />;
   return (
     <View style={{ gap: 12, marginVertical: 8 }}>

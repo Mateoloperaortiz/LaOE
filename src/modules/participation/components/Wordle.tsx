@@ -37,7 +37,7 @@ const MARKS: Record<WordleLetterState, typeof CheckIcon> = {
   present: ArrowsHorizontalIcon,
   absent: XIcon,
 };
-const [correct = "", present = "", absent = ""] = tList("T-1240");
+const [correct, present, absent] = tList("T-1240");
 const LABELS: Record<WordleLetterState, string> = { correct, present, absent };
 const WEIGHT = { absent: 1, present: 2, correct: 3 } as const;
 const UNMARKED = "border-borde bg-fondo text-tinta";

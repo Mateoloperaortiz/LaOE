@@ -81,7 +81,7 @@ const NO_ROLES: Omit<AdminAreaRoles, "actor"> = {
 };
 
 /** Un comité que lidera y a la vez dirige por un cargo aparece una vez, con todas las capacidades. */
-function committeeAccess(
+function mergeCommitteeAccess(
   led: CommitteeRef[],
   directed: Awaited<ReturnType<typeof listMyCommitteeCapabilities>>,
 ): CommitteeAccessRef[] {
@@ -135,7 +135,7 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
           listMyCommitteeCapabilities(personId, term.id),
         ])
       : [{ leads: [], evaluates: [] }, []];
-  const committees = committeeAccess(ledCommittees, directed);
+  const committees = mergeCommitteeAccess(ledCommittees, directed);
   // ADMIN ya ve todo; en licencia no se opera The Games.
   const competitions = isAdmin || onLeave ? [] : await listMyCompetitionRoles(actor);
   return {
@@ -155,10 +155,17 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     evaluatedGroups: groups.evaluates,
     competitions,
     any:
-      [isAdmin, isBoard, operatesInventory, readsCapLog, caf, leadsAthletic].includes(true) ||
-      [boardSeats, committees, groups.leads, groups.evaluates, competitions].some(
-        (list) => list.length > 0,
-      ),
+      isAdmin ||
+      isBoard ||
+      boardSeats.length > 0 ||
+      operatesInventory ||
+      readsCapLog ||
+      caf ||
+      leadsAthletic ||
+      committees.length > 0 ||
+      groups.leads.length > 0 ||
+      groups.evaluates.length > 0 ||
+      competitions.length > 0,
   };
 }
 

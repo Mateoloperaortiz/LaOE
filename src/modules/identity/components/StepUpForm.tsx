@@ -5,6 +5,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type StepUpState, stepUpAction } from "../actions";
 import { CurrentPassword } from "./CurrentPassword";
+import { CodeField } from "./SignInFields";
 
 type Props = {
   initialState: StepUpState;
@@ -20,10 +21,6 @@ type Props = {
     usePassword: string;
   };
 };
-
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
-const errorClase = "rounded-lg bg-oe-orange px-3 py-2 text-sm font-semibold text-oe-navy";
 
 // Step-up (ADR-051): la contraseña del actor antes de una acción sensible; el código al correo
 // queda como alternativa para cuando vuelva a llegar.
@@ -69,29 +66,12 @@ export function StepUpForm({ initialState, labels }: Props) {
         <input type="hidden" name="intent" value="verify-code" />
         <input type="hidden" name="next" value={state.next} />
         <p className="text-lg">{labels.codeIntro}</p>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="stepup-code" className="eyebrow">
-            {labels.codeLabel}
-          </label>
-          <input
-            id="stepup-code"
-            name="code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-            aria-invalid={state.error ? true : undefined}
-            aria-describedby={state.error ? "stepup-error" : undefined}
-            className={`${inputClass} font-display text-3xl tracking-[0.3em]`}
-          />
-          {state.error ? (
-            <p id="stepup-error" role="alert" className={errorClase}>
-              {state.error}
-            </p>
-          ) : null}
-        </div>
+        <CodeField
+          id="stepup-code"
+          errorId="stepup-error"
+          label={labels.codeLabel}
+          error={state.error}
+        />
         <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
           {labels.verify}
         </button>

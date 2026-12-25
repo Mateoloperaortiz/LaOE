@@ -19,9 +19,7 @@ export default async function InboxPage({ searchParams }: PageProps<"/app/avisos
   const actor = await requireActor("/app/avisos");
   const search = await searchParams;
   const requested = single(search.tipo);
-  const filter = (INBOX_FILTER_KEYS as readonly string[]).includes(requested)
-    ? (requested as InboxFilter)
-    : null;
+  const filter: InboxFilter | null = INBOX_FILTER_KEYS.find((key) => key === requested) ?? null;
   const items = await listInbox(actor.personId, filter);
   const [title, description] = tList("T-4884");
   const filters = tLabels("T-4886", INBOX_FILTER_KEYS);

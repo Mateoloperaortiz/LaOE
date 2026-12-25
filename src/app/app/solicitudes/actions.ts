@@ -21,10 +21,6 @@ async function requireOwnActor() {
   return actorContext(await requireMemberActor("/app/solicitudes"));
 }
 
-function isRequestKind(value: string): value is RequestKind {
-  return (REQUEST_KINDS as readonly string[]).includes(value);
-}
-
 function requestPayload(kind: RequestKind, formData: FormData) {
   const reason = formText(formData, "reason");
   switch (kind) {
@@ -67,10 +63,9 @@ export async function createRequestAction(
   formData: FormData,
 ): Promise<RequestActionState> {
   const actor = await requireOwnActor();
-  const kind = formText(formData, "kind");
-  if (!isRequestKind(kind)) {
-    return { error: t("T-1581") };
-  }
+  const requested = formText(formData, "kind");
+  const kind = REQUEST_KINDS.find((item) => item === requested);
+  if (!kind) return { error: t("T-1581") };
   const payload = requestPayload(kind, formData);
   const parsed = REQUEST_PAYLOAD_SCHEMAS[kind].safeParse(payload);
   const fieldErrors: Record<string, string> = {};

@@ -1,9 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
-// Botón de la capa funcional (ADR-163). La acción principal es navy en las dos áreas, y cada
-// pantalla tiene un solo botón principal. El secundario lleva relleno de control y no lleva borde.
-// `buttonClass` viste igual un enlace (`AppLink`) que lleva a otra pantalla. En la Operación hay un
-// tamaño compacto para barras de herramientas, filtros y filas (ADR-161).
+// Botón de la capa funcional (ADR-163). Cada pantalla tiene un solo botón principal. `buttonClass`
+// viste igual un enlace (`AppLink`). El tamaño compacto es de la Operación (ADR-161).
 
 type Variant = "principal" | "secundaria" | "enlace";
 type Area = "mi-oe" | "operacion";

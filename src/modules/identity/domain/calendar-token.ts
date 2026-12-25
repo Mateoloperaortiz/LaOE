@@ -16,9 +16,9 @@ function newToken(): string {
 }
 
 /**
- * Toma el candado del ciclo de membresía y exige que la persona participe hoy. Quien escribe un
- * token lo hace con este candado tomado: la baja y la anonimización lo toman antes de confirmar,
- * así que un token no nace de una membresía que se leyó activa y ya no lo es (ADR-116).
+ * Toma el candado del ciclo de membresía y exige que la persona participe hoy. La baja y la
+ * anonimización lo toman antes de confirmar, así que un token no nace de una membresía que ya no es
+ * activa (ADR-116).
  */
 async function lockTokenHolder(tx: Tx, personId: string): Promise<void> {
   const state = await lockMembershipCycle(tx, personId);
@@ -116,11 +116,9 @@ export async function deleteCalendarTokenFor(exec: Executor, personId: string): 
 }
 
 /**
- * Retira los tokens que ya no deberían existir: los de quien salió o fue anonimizado antes de que
- * la baja los borrara, y los que un handler no haya alcanzado. Pasa por quienes tienen token, que
- * son a lo sumo los miembros de hoy, y decide cada borrado con el candado del ciclo de membresía
- * tomado y el estado vigente: no se lleva el enlace de quien acaba de volver. Devuelve cuántos
- * borró.
+ * Retira los tokens de quien salió o fue anonimizado y no perdió el suyo en la baja. Decide cada
+ * borrado con el candado del ciclo de membresía y el estado vigente, para no llevarse el de quien
+ * acaba de volver. Devuelve cuántos borró.
  */
 export async function pruneCalendarTokens(): Promise<number> {
   const holders = await getDb().select({ personId: calendarToken.personId }).from(calendarToken);

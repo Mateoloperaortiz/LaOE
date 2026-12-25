@@ -85,26 +85,30 @@ export async function listPermissions(
     db.select({ n: count() }).from(permission).where(where),
     listAllCommittees(),
   ]);
-  const people = await getPeopleByIds([
-    ...rows.map((row) => row.personId),
-    ...rows.flatMap((row) => (row.grantedById ? [row.grantedById] : [])),
-  ]);
+  return { total: total?.n ?? 0, rows: await describePermissions(rows, committees) };
+}
+
+/** Le pone a cada permiso el nombre de la persona, el de quien lo concedió y el del comité. */
+async function describePermissions(
+  rows: (typeof permission.$inferSelect)[],
+  committees: { id: string; name: string }[],
+): Promise<PermissionRow[]> {
+  const people = await getPeopleByIds(
+    rows.flatMap((row) => (row.grantedById ? [row.personId, row.grantedById] : [row.personId])),
+  );
   const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  return {
-    total: total?.n ?? 0,
-    rows: rows.map((row) => ({
-      id: row.id,
-      personId: row.personId,
-      personName: people.get(row.personId)?.fullName ?? "",
-      personEmail: people.get(row.personId)?.email ?? "",
-      code: row.code,
-      committeeId: row.committeeId,
-      committeeName: row.committeeId ? (committeeNames.get(row.committeeId) ?? null) : null,
-      grantedById: row.grantedById,
-      grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
-      grantedAt: row.grantedAt,
-    })),
-  };
+  return rows.map((row) => ({
+    id: row.id,
+    personId: row.personId,
+    personName: people.get(row.personId)?.fullName ?? "",
+    personEmail: people.get(row.personId)?.email ?? "",
+    code: row.code,
+    committeeId: row.committeeId,
+    committeeName: row.committeeId ? (committeeNames.get(row.committeeId) ?? null) : null,
+    grantedById: row.grantedById,
+    grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
+    grantedAt: row.grantedAt,
+  }));
 }
 
 export async function getPermission(id: string): Promise<PermissionRow | null> {
@@ -112,25 +116,8 @@ export async function getPermission(id: string): Promise<PermissionRow | null> {
   if (!row) {
     return null;
   }
-  const people = await getPeopleByIds([
-    row.personId,
-    ...(row.grantedById ? [row.grantedById] : []),
-  ]);
-  const committees = await listAllCommittees();
-  return {
-    id: row.id,
-    personId: row.personId,
-    personName: people.get(row.personId)?.fullName ?? "",
-    personEmail: people.get(row.personId)?.email ?? "",
-    code: row.code,
-    committeeId: row.committeeId,
-    committeeName: row.committeeId
-      ? (committees.find((item) => item.id === row.committeeId)?.name ?? null)
-      : null,
-    grantedById: row.grantedById,
-    grantedByName: row.grantedById ? (people.get(row.grantedById)?.fullName ?? null) : null,
-    grantedAt: row.grantedAt,
-  };
+  const [described] = await describePermissions([row], await listAllCommittees());
+  return described ?? null;
 }
 
 export async function grantPermission(
@@ -188,11 +175,9 @@ export function grantPermissionAs(actor: Actor, input: PermissionInput): Promise
 }
 
 /**
- * Cuántos ADMIN hay, contados con las revocaciones de ADMIN de a una (ADR-122). «No se puede
- * retirar el último» es contar y después borrar: sin un candado común, dos revocaciones de dos
- * ADMIN distintos contaban dos cada una y borraban las dos. El consultivo se toma al final, después
- * del `wallet-member` de quien pierde el permiso, y quien lo tiene no toma después ningún otro
- * candado.
+ * Cuántos ADMIN hay, con las revocaciones de ADMIN de a una (ADR-122): sin un candado común, dos
+ * revocaciones simultáneas contarían dos cada una y borrarían las dos. El consultivo se toma al
+ * final, después del `wallet-member` de quien pierde el permiso, y nada se bloquea después de él.
  */
 async function countAdminsToRevoke(tx: Tx): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('permission:last-admin', 0))`);
@@ -212,10 +197,9 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (!found) {
     return;
   }
-  // El consultivo del ciclo de membresía de quien pierde el permiso, que la emisión de un enlace
-  // toma para quien emite antes de leer sus permisos: la emisión que llega espera y decide sin este
-  // permiso, y esta espera a una emisión que va en vuelo. La fila se vuelve a leer con el candado
-  // tomado: otra revocación o la baja pudieron borrarla mientras tanto.
+  // La emisión de un enlace toma este mismo candado antes de leer los permisos de quien emite: la
+  // que llega espera y decide sin este permiso. La fila se vuelve a leer con él tomado, porque otra
+  // revocación o la baja pudieron borrarla.
   await lockMembershipCycle(ctx.tx, found.personId);
   const [row] = await ctx.tx.select().from(permission).where(eq(permission.id, id));
   if (!row) {
@@ -224,11 +208,18 @@ export async function revokePermission(ctx: CommandContext, id: string): Promise
   if (row.code === "ADMIN" && (await countAdminsToRevoke(ctx.tx)) <= 1) {
     throw new DomainError(t("T-266"));
   }
-  await ctx.tx.delete(permission).where(eq(permission.id, id));
+  await deletePermission(ctx, row);
+}
+
+async function deletePermission(
+  ctx: CommandContext,
+  row: typeof permission.$inferSelect,
+): Promise<void> {
+  await ctx.tx.delete(permission).where(eq(permission.id, row.id));
   await ctx.audit({
     action: "permission.revoked",
     entityType: "permission",
-    entityId: id,
+    entityId: row.id,
     before: row,
   });
   await ctx.emit(
@@ -257,21 +248,7 @@ export async function revokeAllPermissionsFor(
       keptLastAdmin = true;
       continue;
     }
-    await ctx.tx.delete(permission).where(eq(permission.id, row.id));
-    await ctx.audit({
-      action: "permission.revoked",
-      entityType: "permission",
-      entityId: row.id,
-      before: row,
-    });
-    await ctx.emit(
-      eventOf(permissionRevoked, {
-        actorId: ctx.actor.personId,
-        personId,
-        code: row.code,
-        committeeId: row.committeeId,
-      }),
-    );
+    await deletePermission(ctx, row);
     revoked += 1;
   }
   return { revoked, keptLastAdmin };

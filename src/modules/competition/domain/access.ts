@@ -12,7 +12,8 @@ import { competition, competitionStaff } from "../schema";
 
 export const THE_GAMES_ROLE_CODE = "THE_GAMES";
 
-const OPERATING_STATUSES = new Set(["ACTIVE", "HONORARY"]);
+/** Los estados de membresía con los que se puede operar o ser juez. */
+export const OPERATING_STATUSES: ReadonlySet<string> = new Set(["ACTIVE", "HONORARY"]);
 
 /** Quién ejecuta un comando de la competencia: `isAdmin` lo decide la sesión en src/app. */
 export interface CompetitionActor extends Actor {

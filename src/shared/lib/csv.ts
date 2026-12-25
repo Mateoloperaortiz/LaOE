@@ -1,12 +1,13 @@
-// Lector CSV (RFC 4180) sin negocio: comillas dobles con "" escapadas, saltos dentro de comillas, BOM
-// y `;` o `,` según la primera línea. Lo usan el roster (people) y los grupos de trabajo (permanence).
+/** El separador que más sale en la primera línea; si empatan, `;`. */
+function delimiterOf(source: string): ";" | "," {
+  const firstLine = source.split(/\r?\n/, 1)[0] ?? "";
+  return firstLine.split(";").length >= firstLine.split(",").length ? ";" : ",";
+}
 
 /** CSV (RFC 4180): comillas dobles con `""` escapadas, saltos dentro de comillas, BOM y `;` o `,`. */
 export function parseCsv(text: string): string[][] {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const firstLine = source.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter =
-    (firstLine.match(/;/g)?.length ?? 0) >= (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const delimiter = delimiterOf(source);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -14,19 +15,15 @@ export function parseCsv(text: string): string[][] {
   for (let index = 0; index < source.length; index += 1) {
     const char = source[index] as string;
     if (quoted) {
-      if (char === '"') {
-        if (source[index + 1] === '"') {
-          cell += '"';
-          index += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
+      if (char !== '"') {
         cell += char;
+      } else if (source[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        quoted = false;
       }
-      continue;
-    }
-    if (char === '"') {
+    } else if (char === '"') {
       quoted = true;
     } else if (char === delimiter) {
       row.push(cell);

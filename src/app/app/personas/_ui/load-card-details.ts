@@ -5,7 +5,7 @@ import { t } from "@/shared/copy";
 import { recognitionBadges } from "../../_ui/recognition-badges";
 
 /** Los equipos y las insignias que la tarjeta de cada persona suma a su nombre y sus comités. */
-export async function personDetails(personIds: string[], termId: string | null) {
+export async function loadCardDetails(personIds: string[], termId: string | null) {
   const [teams, recognitions, { enabled }] = await Promise.all([
     termId ? listTeamParticipations(personIds, termId) : null,
     termId ? listRecognitionsByPeople(personIds, termId) : null,

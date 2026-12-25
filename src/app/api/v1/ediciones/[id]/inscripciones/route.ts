@@ -5,10 +5,9 @@ import { findOpenRegistrationForm, submitFormAs } from "@/modules/forms";
 import { writeCorsHeaders } from "@/shared/lib/cors";
 import { ipFromHeaders } from "@/shared/lib/request";
 
-// Inscribirse a una edición desde un frontend delgado (ADR-187, ADR-085): la primera escritura
-// pública de la API v1. Pasa por el mismo `submitFormAs` del formulario propio, con su campo
-// trampa, su tope por IP, su consentimiento y su política de datos, y responde el enlace de la
-// entrada. Nunca lee la sesión: quien se inscribe por aquí es siempre alguien de afuera.
+// Inscribirse a una edición desde un frontend delgado (ADR-187). Pasa por el mismo `submitFormAs`
+// del formulario propio, con su campo trampa, su tope por IP y su consentimiento. Nunca lee la
+// sesión: quien se inscribe por aquí es siempre alguien de afuera.
 
 const ID = /^[a-z0-9-]{10,40}$/;
 

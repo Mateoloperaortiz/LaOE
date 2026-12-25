@@ -133,7 +133,7 @@ async function closeOpenCommitteeMemberships(
   await endRolesForPerson(ctx.tx, personId, now);
 }
 
-/** La misma pregunta para una lectura: la elegibilidad a honorario que muestra la ficha. */
+/** Si salió a licencia en prueba (`leftOnProbation`): la elegibilidad a honorario que muestra la ficha. */
 export async function leftOnProbationOf(personId: string): Promise<boolean> {
   const db = getDb();
   const [current] = await db.select().from(membership).where(eq(membership.personId, personId));

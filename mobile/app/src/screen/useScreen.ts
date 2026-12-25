@@ -8,17 +8,17 @@ import { useAssemblyUpdates } from "../useAssemblyUpdates";
 /** Rutas a las que la casa puede mandar cuando niega una pantalla. */
 const gates: Record<number, string> = { 428: "/autorizacion", 403: "/app/egresados" };
 
-type Source = {
+type Options = {
   path: string;
   /** La ruta que se pide; puede llevar menos o más parámetros que `path`. */
-  source: string;
+  requestPath: string;
   focused: boolean;
   open: (path: string) => void;
   refreshRef?: Ref<() => void>;
 };
 
 /** Pide la pantalla y la repite al volver a la app o cuando cambia algo en vivo. */
-export function useScreen({ path, source, focused, open, refreshRef }: Source) {
+export function useScreen({ path, requestPath, focused, open, refreshRef }: Options) {
   const [screen, setScreen] = useState<Screen | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function useScreen({ path, source, focused, open, refreshRef }: Source) {
     activeRequest.current = controller;
     setLoading(true);
     setError(null);
-    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(source)}`, {
+    request<Screen>(`/api/mobile/screen?path=${encodeURIComponent(requestPath)}`, {
       signal: controller.signal,
     })
       .then((data) => {
@@ -54,7 +54,7 @@ export function useScreen({ path, source, focused, open, refreshRef }: Source) {
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
-  }, [path, source, focused]);
+  }, [path, requestPath, focused]);
   useImperativeHandle(refreshRef, () => refresh, [refresh]);
   useEffect(() => {
     if (!focused) return;
@@ -71,4 +71,4 @@ export function useScreen({ path, source, focused, open, refreshRef }: Source) {
   useJudgeUpdates(path, focused, refresh);
   return { screen, loading, error, refresh };
 }
-export type ScreenSource = ReturnType<typeof useScreen>;
+export type LoadedScreen = ReturnType<typeof useScreen>;

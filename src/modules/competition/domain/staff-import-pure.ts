@@ -69,10 +69,15 @@ export interface ParsedStaffRow {
 }
 
 /** Quién puede ser líder: tiene que poder entrar a registrar (ADR-051). */
-const LEADER_STATUSES = new Set(["ACTIVE", "HONORARY"]);
-/** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba. */
+const LEADER = new Set(["ACTIVE", "HONORARY"]);
+/** Quién puede ser apoyo: el apoyo no da acceso, así que la licencia no estorba (ADR-102). */
 export const SUPPORT_STATUSES = ["ACTIVE", "HONORARY", "ON_LEAVE"] as const;
 const SUPPORT = new Set<string>(SUPPORT_STATUSES);
+
+/** Si una membresía en ese estado admite esa función. */
+export function canHoldStaffRole(role: StaffSheetRole, status: string): boolean {
+  return (role === "LEADER" ? LEADER : SUPPORT).has(status);
+}
 
 // --- Lectura del texto ---------------------------------------------------------------------------
 
@@ -185,21 +190,15 @@ type DayBaseMatch = { kind: "OK"; base: StaffBase } | { kind: "OTHER_DAY" } | { 
  *  vale la numeración de las fichas, del 16 al 30. Un número que solo existe en la otra jornada se
  *  reporta aparte, para que pegar el jueves en el viernes no pase. */
 export function resolveDayBase(bases: readonly StaffBase[], day: Day, n: number): DayBaseMatch {
-  const inDay = (which: number) => bases.filter((base) => base.day === which);
-  const byPosition = (which: number, position: number) =>
-    inDay(which).find((base) => base.orderIndex + 1 === position);
-  const found =
-    day === 1
-      ? (namedBases(inDay(1)).get(n) ?? byPosition(1, n))
-      : (namedBases(inDay(2)).get(n) ??
-        (n > SECOND_DAY_OFFSET ? byPosition(2, n - SECOND_DAY_OFFSET) : undefined));
-  if (found) return { kind: "OK", base: found };
-  const other =
-    day === 1
-      ? n > SECOND_DAY_OFFSET &&
-        (namedBases(inDay(2)).has(n) || byPosition(2, n - SECOND_DAY_OFFSET) !== undefined)
-      : namedBases(inDay(1)).has(n) || byPosition(1, n) !== undefined;
-  return other ? { kind: "OTHER_DAY" } : { kind: "MISSING" };
+  const find = (which: Day) => {
+    const own = bases.filter((base) => base.day === which);
+    const position = which === 1 ? n : n - SECOND_DAY_OFFSET;
+    return namedBases(own).get(n) ?? own.find((base) => base.orderIndex + 1 === position);
+  };
+  const base = find(day);
+  if (base) return { kind: "OK", base };
+  const elsewhere = day === 1 ? n > SECOND_DAY_OFFSET && find(2) : find(1);
+  return { kind: elsewhere ? "OTHER_DAY" : "MISSING" };
 }
 
 /** Una celda con tabuladores escondidos que la hoja copia sin comillas corre la fila: el nombre queda
@@ -334,19 +333,20 @@ function headerIndex(rows: ReadonlyArray<{ cells: string[] }>): number {
   );
 }
 
-/** Una fila con su base ya resuelta en `base`: propia o la que venía bajando. */
+/** Una fila con el número de su base: propio o el que venía bajando. */
 function readStaffRow(
-  cell: { line: number; person: string; role: string; base: number },
+  line: number,
+  cells: { person: string; role: string; base: number },
   day: Day,
   bases: readonly StaffBase[],
   directory: StaffDirectory,
 ): ParsedStaffRow | StaffSheetProblem {
-  const { line, person, base: n } = cell;
-  const role = parseStaffRole(cell.role);
-  if (!role) return { kind: "ROLE", line, role: cleanTeamName(cell.role) };
-  const base = resolveDayBase(bases, day, n);
-  if (base.kind === "OTHER_DAY") return { kind: "BASE_OTHER_DAY", line, base: n };
-  if (base.kind === "MISSING") return { kind: "BASE", line, base: String(n) };
+  const { person, base } = cells;
+  const role = parseStaffRole(cells.role);
+  if (!role) return { kind: "ROLE", line, role: cleanTeamName(cells.role) };
+  const found = resolveDayBase(bases, day, base);
+  if (found.kind === "OTHER_DAY") return { kind: "BASE_OTHER_DAY", line, base };
+  if (found.kind === "MISSING") return { kind: "BASE", line, base: String(base) };
   const match = resolvePerson(person, directory);
   switch (match.kind) {
     case "NOT_FOUND":
@@ -356,12 +356,12 @@ function readStaffRow(
       return { kind: "INACTIVE", line, name: match.name };
   }
   const { member } = match;
-  if (role === "LEADER" && !LEADER_STATUSES.has(member.status)) {
+  if (!canHoldStaffRole(role, member.status)) {
     return { kind: "LEADER_ON_LEAVE", line, name: member.fullName };
   }
   return {
     line,
-    baseId: base.base.id,
+    baseId: found.base.id,
     role,
     personId: member.id,
     sheetName: person,
@@ -394,8 +394,12 @@ export function parseStaffSheet(
       carried = ownBase ?? (baseCell === "" && person === "" ? carried : null);
       continue;
     }
-    if (role === "" || cells.length > 3) {
-      problems.push({ kind: role === "" ? "COLUMNS" : "EXTRA_COLUMNS", line });
+    if (role === "") {
+      problems.push({ kind: "COLUMNS", line });
+      continue;
+    }
+    if (cells.length > 3) {
+      problems.push({ kind: "EXTRA_COLUMNS", line });
       continue;
     }
     if (baseCell !== "") carried = ownBase ?? null;
@@ -407,7 +411,7 @@ export function parseStaffSheet(
       );
       continue;
     }
-    const row = readStaffRow({ line, person, role, base: carried }, day, bases, directory);
+    const row = readStaffRow(line, { person, role, base: carried }, day, bases, directory);
     if ("kind" in row) {
       problems.push(row);
       continue;
@@ -486,7 +490,7 @@ type LeaderWarning =
   | { kind: "MANY_LEADERS"; baseId: string; n: number };
 
 export function leaderWarnings(
-  dayBases: readonly StaffBase[],
+  dayBases: ReadonlyArray<Pick<StaffBase, "id" | "orderIndex">>,
   desired: readonly DesiredStaffRow[],
 ): LeaderWarning[] {
   return [...dayBases]

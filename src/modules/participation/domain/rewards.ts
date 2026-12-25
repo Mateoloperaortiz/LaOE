@@ -14,6 +14,7 @@ import type {
   RewardSource,
 } from "../gamification-types";
 import { boosterItem, challenge, challengeParticipation, reward, rewardStatus } from "../schema";
+import { lockPersonRewards } from "./batch-lock";
 import { computeReward, dayKeyFor, weekKeyFor } from "./gamification-pure";
 import { creditReward, reverseRewardCredits } from "./ledger";
 
@@ -70,17 +71,6 @@ async function usedRewardPoints(
   return { daily: row?.daily ?? 0, weekly: row?.weekly ?? 0 };
 }
 
-/** Serializa los premios de la persona: el cupo del día se decide dentro de este bloqueo. */
-async function lockPersonRewards(
-  ctx: CommandContext,
-  { termId, personId }: ReserveRewardInput,
-): Promise<void> {
-  await lockOpenTermPoints(ctx.tx, termId);
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-  );
-}
-
 /**
  * Calcula el premio contra el cupo del día y de la semana de Colombia. El booster se toma solo si
  * aporta por encima de la campaña; si se fue con otra operación, se recalcula sin la parte personal.
@@ -112,7 +102,6 @@ async function priceReward(
       : null;
   const breakdown = requested.personalConsumed && !booster ? compute(0) : requested;
   return {
-    boosterId: booster?.id ?? null,
     breakdown,
     values: {
       basePoints: input.base,
@@ -146,13 +135,9 @@ export async function reserveReward(
   input: ReserveRewardInput,
   caps: RewardCaps,
 ): Promise<{ reward: RewardRow; breakdown: RewardBreakdown }> {
-  await lockPersonRewards(ctx, input);
-  const { boosterId, breakdown, values } = await priceReward(
-    ctx,
-    input,
-    caps,
-    input.now ?? new Date(),
-  );
+  await lockOpenTermPoints(ctx.tx, input.termId);
+  await lockPersonRewards(ctx.tx, input.personId);
+  const { breakdown, values } = await priceReward(ctx, input, caps, input.now ?? new Date());
   const [row] = await ctx.tx
     .insert(reward)
     .values({
@@ -167,7 +152,7 @@ export async function reserveReward(
   if (!row) {
     throw new Error("No se pudo reservar el premio");
   }
-  await markBoosterReserved(ctx, boosterId);
+  await markBoosterReserved(ctx, values.boosterItemId);
   await ctx.audit({
     action: "reward.reserved",
     entityType: "reward",
@@ -188,7 +173,8 @@ export async function rereserveReward(
   caps: RewardCaps,
   now = new Date(),
 ): Promise<void> {
-  await lockPersonRewards(ctx, input);
+  await lockOpenTermPoints(ctx.tx, input.termId);
+  await lockPersonRewards(ctx.tx, input.personId);
   const previous = await rewardForUpdate(ctx, rewardId);
   if (
     previous.status !== "RELEASED" ||
@@ -197,8 +183,8 @@ export async function rereserveReward(
   ) {
     throw staleReward(previous.status);
   }
-  const { boosterId, values } = await priceReward(ctx, input, caps, now);
-  await markBoosterReserved(ctx, boosterId);
+  const { values } = await priceReward(ctx, input, caps, now);
+  await markBoosterReserved(ctx, values.boosterItemId);
   await ctx.tx
     .update(reward)
     .set({ ...values, status: "RESERVED", decidedAt: null, decidedById: null, reason: null })
