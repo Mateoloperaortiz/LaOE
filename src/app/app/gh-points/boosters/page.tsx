@@ -107,7 +107,7 @@ function BoosterCard({
   const origin = boosterOriginText(booster);
   const state = tLabels("T-2455", BOOSTER_STATES)[booster.state] ?? booster.state;
   return (
-    <article className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
+    <article className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-display-sm">{name}</h2>
         <Insignia background={STATE_BACKGROUND[booster.state]}>{state}</Insignia>

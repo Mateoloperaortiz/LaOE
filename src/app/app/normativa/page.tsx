@@ -44,7 +44,7 @@ function highlight(headline: string) {
 
 function SearchHit({ hit }: { hit: Awaited<ReturnType<typeof searchArticles>>[number] }) {
   return (
-    <li className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4">
       <Link
         href={`/app/normativa/${hit.documentId}#${hit.articleKey}`}
         className="text-display-md break-words"

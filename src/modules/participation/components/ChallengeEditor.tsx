@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAdminFormState } from "@/shared/admin-kit/AdminFormDrafts";
 import { t, tLabels, tList } from "@/shared/copy/client";
-import { inputClass as baseInputClass } from "@/shared/ui/field-class";
+import { inputClass } from "@/shared/ui/field-class";
 import { PlusIcon } from "@/shared/ui/icons/PlusIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { LabeledField } from "@/shared/ui/LabeledField";
@@ -56,7 +56,6 @@ interface EditorState {
   questions: ChallengeQuestionDraft[];
 }
 
-const inputClass = `${baseInputClass} disabled:opacity-60`;
 const [
   kindLabel,
   titleLabel,
@@ -341,7 +340,7 @@ function Questions({ questions, locked, onChange }: QuestionsProps) {
       {questions.length < TRIVIA_MAX_QUESTIONS && !locked ? (
         <button
           type="button"
-          className="boton-secundario self-start min-h-8 px-3 py-1 text-xs"
+          className="boton-secundario self-start"
           onClick={() =>
             onChange([...questions, { prompt: "", options: ["", ""], correctIndex: 0 }])
           }

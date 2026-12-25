@@ -27,7 +27,7 @@ export default async function AlumniPage() {
         ) : null}
       </header>
       {years.length === 0 ? (
-        <div className="flex items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
+        <div className="flex items-center gap-6 rounded-cartel border border-borde bg-fondo-suave p-6 textura-granito">
           <Elemento kind="estrella" className="size-12 shrink-0 text-oe-yellow" />
           <p className="text-lg">{t("T-386")}</p>
         </div>
@@ -67,7 +67,7 @@ type Alumnus = Awaited<ReturnType<typeof listAlumniByYear>>[number]["entries"][n
 
 function AlumnusCard({ entry }: { entry: Alumnus }) {
   return (
-    <li className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
+    <li className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-5">
       <div className="flex items-center gap-4">
         {entry.photoAssetId ? (
           // biome-ignore lint/performance/noImgElement: ADR-022, los bytes no atraviesan la app

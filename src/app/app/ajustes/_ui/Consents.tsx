@@ -27,7 +27,7 @@ export function Consents({
         .map((state) => (
           <li
             key={state.purpose}
-            className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5"
+            className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-5"
           >
             <h3 className="text-display-md">{purposeLabels[state.purpose] ?? state.purpose}</h3>
             <p className="max-w-prose text-sm">{consentText(state.purpose, policy.version)}</p>

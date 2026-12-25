@@ -30,28 +30,26 @@ export function RecipientsSection({
       {recipients.rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-1138")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-          <table className="admin-data-table w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-cartel border border-borde">
+          <table className="admin-data-table text-left">
             <TableHead columns={[person, status, reason, sentAt]} />
             <tbody>
               {recipients.rows.map((row) => (
                 <tr key={row.id} className="border-t border-borde">
-                  <td data-label={person} className="px-3 py-2 font-semibold">
+                  <td data-label={person} className="font-semibold">
                     <Link href={`/admin/personas/${row.personId}`}>
                       {row.personName || row.email}
                     </Link>
                   </td>
-                  <td data-label={status} className="px-3 py-2">
+                  <td data-label={status}>
                     <Insignia background={RECIPIENT_COLORS[row.status]}>
                       {statuses[row.status] ?? row.status}
                     </Insignia>
                   </td>
-                  <td data-label={reason} className="px-3 py-2">
+                  <td data-label={reason}>
                     {row.skipReason ? (reasons[row.skipReason] ?? row.skipReason) : ""}
                   </td>
-                  <td data-label={sentAt} className="px-3 py-2">
-                    {row.sentAt ? formatDateTime(row.sentAt) : ""}
-                  </td>
+                  <td data-label={sentAt}>{row.sentAt ? formatDateTime(row.sentAt) : ""}</td>
                 </tr>
               ))}
             </tbody>

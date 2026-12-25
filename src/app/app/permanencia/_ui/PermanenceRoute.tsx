@@ -43,7 +43,7 @@ export function PermanenceRoute({
                   </span>
                 </li>
               ))}
-              <li className="ruta-parada ruta-meta" data-estado={reached ? "done" : "todo"}>
+              <li className="ruta-parada" data-estado={reached ? "done" : "todo"}>
                 <span className="ruta-marca" aria-hidden="true">
                   {reached ? <CircleCheckIcon size={20} /> : <CircleDotIcon size={20} />}
                 </span>

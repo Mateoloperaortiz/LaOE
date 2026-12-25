@@ -78,7 +78,7 @@ export default async function GamificationPage({ searchParams }: PageProps<"/adm
         {cards.map(([label, value]) => (
           <div
             key={label}
-            className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+            className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4"
           >
             <dt className="eyebrow text-xs">{label}</dt>
             <dd className="font-display text-display-lg leading-none tabular-nums">{value}</dd>

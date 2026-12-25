@@ -1,5 +1,6 @@
 /* La Operación (ADR-159), con el aspecto sobrio de ADR-163. El marco es de escritorio: la barra lateral
-   va sobre el fondo con degradado y el contenido, en una superficie blanca. */
+   va sobre el fondo con degradado y el contenido, en una superficie blanca. Esta hoja va sin capa y le
+   gana a las utilidades: el tamaño de botones, celdas y campos se cambia acá. */
 .admin-shell {
   /* Acá los tokens de la marca valen lo de la capa funcional (ADR-188): una caja es una superficie
      plana, separada por la línea neutra, con las esquinas de una tarjeta. */
@@ -8,11 +9,6 @@
   --fondo: var(--superficie);
   --fondo-suave: var(--panel);
   --tinta-suave: var(--tinta-secundaria);
-  /* Los alias del tema se resuelven en la raíz: se vuelven a declarar para las hojas que los leen directo. */
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
-  --color-tinta-suave: var(--tinta-suave);
   --ancho-barra: 15rem;
   display: grid;
   grid-template-columns: var(--ancho-barra) minmax(0, 1fr);
@@ -443,17 +439,48 @@
   border-radius: var(--radius-control);
   background: var(--relleno);
 }
-.admin-desk {
-  display: inline-flex;
+/* Lo que comparten los controles de la barra, los paneles que se abren debajo y sus filas. */
+.admin-desk,
+.admin-menu-button,
+.admin-account > summary,
+.admin-create > summary {
   min-height: var(--alto-control);
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
   border-radius: var(--radius-control);
-  background: var(--relleno);
-  color: var(--titulo);
   font-size: 0.875rem;
   font-weight: 600;
+}
+.admin-account > summary::-webkit-details-marker,
+.admin-create > summary::-webkit-details-marker,
+:is(.admin-columns, .admin-views) > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-account-menu,
+.admin-create-menu,
+.admin-columns-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  border: 1px solid var(--superficie-borde);
+  border-radius: var(--radius-tarjeta);
+  background: var(--superficie);
+  box-shadow: var(--sombra-flota);
+}
+.admin-account-menu :is(a, button),
+.admin-create-menu a {
+  display: flex;
+  min-height: var(--alto-control);
+  align-items: center;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+}
+.admin-desk {
+  display: inline-flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--relleno);
+  color: var(--titulo);
   text-decoration: none;
 }
 .admin-desk:hover {
@@ -488,44 +515,23 @@
 }
 .admin-account > summary {
   display: flex;
-  min-height: var(--alto-control);
-  align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-control);
   background: var(--relleno);
   color: var(--titulo);
-  font-size: 0.875rem;
-  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
 .admin-account-icon {
   display: none;
 }
-.admin-account > summary::-webkit-details-marker {
-  display: none;
-}
 .admin-account-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
   z-index: 40;
   width: 13rem;
   padding: 0.375rem;
-  border: 1px solid var(--superficie-borde);
-  border-radius: var(--radius-tarjeta);
-  background: var(--superficie);
-  box-shadow: var(--sombra-flota);
 }
 .admin-account-menu :is(a, button) {
-  display: flex;
   width: 100%;
-  min-height: var(--alto-control);
-  align-items: center;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--radius-control);
-  font-size: 0.875rem;
   text-align: left;
 }
 .admin-account-menu :is(a, button):hover {
@@ -533,15 +539,10 @@
 }
 .admin-menu-button {
   display: none;
-  min-height: var(--alto-control);
-  align-items: center;
   gap: 0.5rem;
   padding: 0 0.75rem;
-  border-radius: var(--radius-control);
   background: var(--relleno);
   color: var(--titulo);
-  font-size: 0.875rem;
-  font-weight: 600;
 }
 .admin-drawer {
   position: fixed;
@@ -959,25 +960,14 @@ body:has(.admin-shell dialog[open]) {
 }
 .admin-create > summary {
   display: flex;
-  min-height: var(--alto-control);
-  align-items: center;
   gap: 0.375rem;
   padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-control);
   background: var(--accion);
   color: var(--accion-tinta);
-  font-size: 0.875rem;
-  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
-.admin-create > summary::-webkit-details-marker {
-  display: none;
-}
 .admin-create-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
   z-index: 40;
   width: min(15rem, 100vw - 2rem);
   max-height: min(70vh, 28rem);
@@ -985,10 +975,6 @@ body:has(.admin-shell dialog[open]) {
   margin: 0;
   padding: 0.375rem;
   list-style: none;
-  border: 1px solid var(--superficie-borde);
-  border-radius: var(--radius-tarjeta);
-  background: var(--superficie);
-  box-shadow: var(--sombra-flota);
 }
 @media (max-width: 1023.98px) {
   .admin-create {
@@ -999,14 +985,6 @@ body:has(.admin-shell dialog[open]) {
     right: auto;
     left: clamp(0.5rem, 100% - 21rem, 100% - 16rem);
   }
-}
-.admin-create-menu a {
-  display: flex;
-  min-height: var(--alto-control);
-  align-items: center;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--radius-control);
-  font-size: 0.875rem;
 }
 .admin-create-menu a:hover,
 .admin-create-menu a:focus-visible {
@@ -1086,23 +1064,13 @@ body:has(.admin-shell dialog[open]) {
 :is(.admin-columns, .admin-views) > summary {
   list-style: none;
 }
-:is(.admin-columns, .admin-views) > summary::-webkit-details-marker {
-  display: none;
-}
 .admin-columns-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
   z-index: 30;
   display: flex;
   width: 16rem;
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem;
-  border: 1px solid var(--superficie-borde);
-  border-radius: var(--radius-tarjeta);
-  background: var(--superficie);
-  box-shadow: var(--sombra-flota);
 }
 .admin-inline-cell {
   display: inline-flex;

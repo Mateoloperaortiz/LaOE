@@ -17,7 +17,7 @@ export function TableActions({
   const [create, copy, reference, preview, lock, unlock, comment] = tList("T-715");
   return (
     <>
-      <Link href={`${base}&accion=nueva`} className="boton-calido min-h-9 px-3 py-1 text-sm">
+      <Link href={`${base}&accion=nueva`} className="boton-calido">
         {create}
       </Link>
       {view.rules.length === 0 ? (
@@ -30,10 +30,7 @@ export function TableActions({
           </RecordButton>
         </>
       ) : (
-        <Link
-          href={`${base}&accion=impacto`}
-          className="boton-secundario min-h-9 px-3 py-1 text-sm"
-        >
+        <Link href={`${base}&accion=impacto`} className="boton-secundario">
           {preview}
         </Link>
       )}
@@ -45,10 +42,7 @@ export function TableActions({
           >
             {view.lockedAt ? unlock : lock}
           </RecordButton>
-          <Link
-            href={`${base}&accion=comentar`}
-            className="boton-secundario min-h-9 px-3 py-1 text-sm"
-          >
+          <Link href={`${base}&accion=comentar`} className="boton-secundario">
             {comment}
           </Link>
         </>

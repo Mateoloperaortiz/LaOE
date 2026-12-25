@@ -39,7 +39,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/admin/
     });
   if (page > totalPages) redirect(hrefFor(totalPages, { upload: uploading }));
   return (
-    <div className="admin-page flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <LibraryHeader
         title={plural}
         description={t("T-1461")}

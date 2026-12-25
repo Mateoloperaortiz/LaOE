@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
     <div className="flex flex-col gap-8">
       <ResourcePage resource={workGroupsResource} searchParams={search} />
       {term ? (
-        <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+        <section className="flex flex-wrap items-center gap-3 rounded-cartel border border-borde bg-fondo p-4">
           <DoneNotice look="box">
             {createdCount ? t("T-756", { n: createdCount, término: single(search.termino) }) : null}
           </DoneNotice>
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
             className="flex items-center gap-2"
             hidden={{ termId: term.id }}
           >
-            <SubmitButton className="boton-secundario min-h-9 px-3 py-1 text-sm">
+            <SubmitButton className="boton-secundario">
               {tList("T-746")[1]} · {term.code}
             </SubmitButton>
           </RecordForm>

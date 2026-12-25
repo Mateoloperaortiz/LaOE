@@ -120,7 +120,7 @@ function ResourceField(props: FieldProps) {
     "aria-describedby": describedBy(id, field.help, error),
   };
   return (
-    <div className="admin-field flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {field.type !== "checkbox" ? (
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
           <label htmlFor={id}>{field.label}</label>
@@ -185,7 +185,7 @@ export function ResourceForm({
       ref={form}
       action={formAction}
       aria-busy={pending}
-      className="admin-resource-form flex min-w-0 flex-col gap-5"
+      className="flex min-w-0 flex-col gap-5"
       noValidate
       onSubmit={(event) => {
         if (pending) event.preventDefault();
@@ -214,11 +214,7 @@ export function ResourceForm({
         ))}
       </fieldset>
       <div className="admin-form-actions sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 border-t border-borde bg-fondo pt-4 pb-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="boton-calido min-h-11 disabled:cursor-wait disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className="boton-calido">
           {pending ? t("T-1427") : labels.save}
         </button>
         <Link
@@ -229,7 +225,7 @@ export function ResourceForm({
           onClick={(event) => {
             if (pending) event.preventDefault();
           }}
-          className="boton-secundario min-h-11 aria-disabled:opacity-60"
+          className="boton-secundario aria-disabled:opacity-60"
         >
           {labels.cancel}
         </Link>

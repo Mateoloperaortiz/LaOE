@@ -83,13 +83,13 @@ async function Score({ committee, term }: { committee: InternalCommittee; term: 
         <PlainTable label={committee.name} columns={tList("T-657")}>
           {scores.map((row) => (
             <tr key={row.id} className="border-borde border-t">
-              <td className="py-2 pr-4 font-semibold">
+              <td className="font-semibold">
                 <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.occasionTitle}</Link>
               </td>
-              <td className="py-2 pr-4">{formatDateTime(row.occasionStartsAt)}</td>
-              <td className="py-2 pr-4">{row.present}</td>
-              <td className="py-2 pr-4">{row.eligible}</td>
-              <td className="py-2 pr-4">{Math.round(row.rate * 100)} %</td>
+              <td>{formatDateTime(row.occasionStartsAt)}</td>
+              <td>{row.present}</td>
+              <td>{row.eligible}</td>
+              <td>{Math.round(row.rate * 100)} %</td>
             </tr>
           ))}
         </PlainTable>
@@ -197,16 +197,13 @@ async function Surveys({
           <p className="font-semibold">
             {t("T-1169", { promedio: average(summary.average), n: summary.answered })}
           </p>
-          <AdminTableRegion
-            label={committee.name}
-            className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-          >
-            <table className="w-full text-left text-sm">
+          <AdminTableRegion label={committee.name}>
+            <table className="text-left">
               <TableHead columns={tList("T-1168").slice(0, 3)} />
               <tbody>
                 {summary.rows.map((row) => (
                   <tr key={row.occasionId} className="border-t border-borde">
-                    <td className="px-3 py-2 font-semibold">
+                    <td className="font-semibold">
                       {canOperate ? (
                         <Link href={`/admin/ocasiones/${row.occasionId}`}>{row.title}</Link>
                       ) : (
@@ -216,10 +213,10 @@ async function Surveys({
                         {formatDate(row.startsAt)}
                       </span>
                     </td>
-                    <td className="px-3 py-2">
+                    <td>
                       {row.answered} / {row.invited}
                     </td>
-                    <td className="px-3 py-2">{average(row.average)}</td>
+                    <td>{average(row.average)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -77,7 +77,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
             <TextField id="name" label={name} name="name" required maxLength={80} />
             <AdminCheckbox id="isRehearsal" name="isRehearsal" label={rehearsal} />
             <div>
-              <SubmitButton className="boton-primario min-h-11">{t("T-2803")}</SubmitButton>
+              <SubmitButton className="boton-primario">{t("T-2803")}</SubmitButton>
             </div>
           </ActionForm>
         </section>

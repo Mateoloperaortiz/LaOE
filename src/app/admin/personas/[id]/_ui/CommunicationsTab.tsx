@@ -143,7 +143,7 @@ function Wallet({
             className="mt-4 flex flex-col items-start gap-4"
           >
             <p className="max-w-prose text-sm">{t("T-1220")}</p>
-            <SubmitButton className="boton-secundario text-sm">{t("T-1212")}</SubmitButton>
+            <SubmitButton className="boton-secundario">{t("T-1212")}</SubmitButton>
           </RecordForm>
         </details>
       ) : null}
@@ -159,26 +159,20 @@ function Messages({ messages }: { messages: MessageView[] }) {
       aria-label={t("T-1142")}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: región desplazable que debe poder recorrerse con teclado
       tabIndex={0}
-      className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
+      className="overflow-x-auto rounded-cartel border border-borde focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
     >
-      <table className="admin-data-table w-full text-left text-sm">
+      <table className="admin-data-table text-left">
         <TableHead columns={columns} />
         <tbody>
           {messages.map((item) => (
             <tr key={item.id} className="border-t border-borde">
-              <td data-label={date} className="px-3 py-2">
-                {formatDateTime(item.sentAt ?? item.createdAt)}
-              </td>
-              <td data-label={channel} className="px-3 py-2">
-                {channelLabel(item.channel)}
-              </td>
-              <td data-label={kind} className="px-3 py-2">
-                {kindLabel(item.kind)}
-              </td>
-              <td data-label={subject} className="px-3 py-2 font-semibold">
+              <td data-label={date}>{formatDateTime(item.sentAt ?? item.createdAt)}</td>
+              <td data-label={channel}>{channelLabel(item.channel)}</td>
+              <td data-label={kind}>{kindLabel(item.kind)}</td>
+              <td data-label={subject} className="font-semibold">
                 {item.subject}
               </td>
-              <td data-label={status} className="px-3 py-2">
+              <td data-label={status}>
                 <Insignia background={item.status === "SENT" ? "azul" : "naranja"}>
                   {statusLabel(item.status)}
                 </Insignia>

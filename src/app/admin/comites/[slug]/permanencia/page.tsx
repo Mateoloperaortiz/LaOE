@@ -192,7 +192,7 @@ function TableActions({ slug, base, empty }: { slug: string; base: string; empty
   const [create, copy, reference] = tList("T-715");
   return (
     <>
-      <Link href={`${base}?accion=nueva`} className="boton-calido min-h-9 px-3 py-1 text-sm">
+      <Link href={`${base}?accion=nueva`} className="boton-calido">
         {create}
       </Link>
       {empty ? (

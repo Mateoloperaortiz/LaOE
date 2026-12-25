@@ -1,9 +1,9 @@
 "use client";
 
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
 import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
 
 // Cargar las notas de un jurado de The Challenge pegando su tabla (ADR-103). Con problemas, lo pegado y
@@ -43,7 +43,7 @@ export function ImportJury({ competitionId, extraId, action }: Props) {
           maxLength={60}
           autoComplete="off"
           defaultValue={state.judge}
-          className={adminFieldClass}
+          className={inputClass}
         />
       </label>
       <SheetField id={id} label={t("T-3166")} autoComplete="off" defaultValue={state.text} />

@@ -91,9 +91,7 @@ export default async function WorkGroupPage({
               className={inputClass}
             />
           </LabeledControl>
-          <SubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
-            {t("T-250")}
-          </SubmitButton>
+          <SubmitButton className="boton-secundario">{t("T-250")}</SubmitButton>
         </ActionForm>
         <Candidates groupId={id} q={q} members={live} candidates={candidates} />
       </section>

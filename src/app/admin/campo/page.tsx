@@ -22,7 +22,7 @@ export default async function FieldDayPage({ searchParams }: PageProps<"/admin/c
     await getFieldDay(roles);
 
   return (
-    <div className="admin-campo mx-auto flex w-full max-w-lg flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-display-lg">{title}</h1>
         <p className="text-tinta-secundaria">{intro}</p>

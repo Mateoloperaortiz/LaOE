@@ -29,8 +29,6 @@ const [
 ] = tList("T-5150");
 export const metadata: Metadata = { title: pageTitle };
 
-const CONTROL = "min-h-11 rounded-xl border border-borde bg-fondo px-3";
-
 function StakeField({ id, max }: { id: string; max: number }) {
   return (
     <label className="flex flex-col gap-1" htmlFor={id}>
@@ -42,7 +40,7 @@ function StakeField({ id, max }: { id: string; max: number }) {
         min={1}
         max={max || undefined}
         required
-        className={CONTROL}
+        className="px-3"
       />
     </label>
   );
@@ -56,7 +54,7 @@ function SingleForm({ match }: { match: OpenMatch }) {
       <label className="sr-only" htmlFor={`sencillo-${match.id}`}>
         {singleLabel}
       </label>
-      <select id={`sencillo-${match.id}`} name="pick" required className={CONTROL}>
+      <select id={`sencillo-${match.id}`} name="pick" required className="px-3">
         {match.markets.map((market) => (
           <optgroup key={market.id} label={market.title}>
             {market.options.map((option) => (
@@ -87,7 +85,7 @@ function ParlayForm({ match }: { match: OpenMatch }) {
             id={`parley-${match.id}-${market.id}`}
             name="picks"
             defaultValue=""
-            className={CONTROL}
+            className="px-3"
           >
             <option value="">{noPickLabel}</option>
             {market.options.map((option) => (

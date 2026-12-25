@@ -82,7 +82,7 @@ function Timeline({ personId, interactions, actorId }: TimelineProps) {
       {interactions.map((item) => (
         <li
           key={item.id}
-          className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+          className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-tinta-suave">
             <span>

@@ -15,19 +15,18 @@ import { DecideCheckIn } from "./DecideCheckIn";
 
 /** Lo que ADMIN puede hacer con un registro según su estado: aprobarlo, rechazarlo o anularlo. */
 function RowActions({ checkIn }: { checkIn: CheckInRow }) {
-  const look = "boton-secundario min-h-8 px-3 py-1 text-xs";
   return (
     <div className="flex gap-2">
       {checkIn.status === "PENDING" || checkIn.status === "REJECTED" ? (
-        <DecideCheckIn checkIn={checkIn} decision="APPROVE" className={look} />
+        <DecideCheckIn checkIn={checkIn} decision="APPROVE" className="boton-secundario" />
       ) : null}
       {checkIn.status === "PENDING" ? (
-        <DecideCheckIn checkIn={checkIn} decision="REJECT" className={look} />
+        <DecideCheckIn checkIn={checkIn} decision="REJECT" className="boton-secundario" />
       ) : null}
       {checkIn.status === "APPROVED" ? (
         <Link
           href={`/admin/ocasiones/${checkIn.occasionId}?accion=anular&checkIn=${checkIn.id}`}
-          className={look}
+          className="boton-secundario"
         >
           {tList("T-592")[2]}
         </Link>
@@ -76,7 +75,6 @@ export function CheckInsTable({
 }) {
   const columns = tList("T-595");
   const sourceLabels = tLabels("T-596", CHECK_IN_SOURCES);
-  const headClass = "eyebrow py-2 pr-4 text-xs whitespace-nowrap";
   return (
     <section
       aria-label={t("T-594")}
@@ -97,49 +95,44 @@ export function CheckInsTable({
             tabIndex={0}
             className="admin-table-region min-w-0 overflow-x-auto"
           >
-            <table className="admin-data-table w-full text-sm sm:min-w-[56rem]">
+            <table className="admin-data-table sm:min-w-[56rem]">
               <thead>
                 <tr className="text-left">
                   {[...columns, t("T-3577"), t("T-3581")].map((label) => (
-                    <th scope="col" key={label} className={headClass}>
+                    <th scope="col" key={label} className="whitespace-nowrap">
                       {label}
                     </th>
                   ))}
-                  {canDecide ? <th scope="col" className="py-2" /> : null}
+                  {canDecide ? <th scope="col" /> : null}
                 </tr>
               </thead>
               <tbody>
                 {entries.map(({ checkIn, name, committees, excuse }) => (
                   <tr key={checkIn.id} className="border-borde border-t">
-                    <td data-label={columns[0]} className="py-2 pr-4 font-semibold sm:min-w-40">
+                    <td data-label={columns[0]} className="font-semibold sm:min-w-40">
                       {name}
                     </td>
-                    <td data-label={columns[1]} className="py-2 pr-4">
-                      {committees.join(", ") || "—"}
-                    </td>
-                    <td data-label={columns[2]} className="py-2 pr-4 sm:whitespace-nowrap">
+                    <td data-label={columns[1]}>{committees.join(", ") || "—"}</td>
+                    <td data-label={columns[2]} className="sm:whitespace-nowrap">
                       {formatTime(checkIn.at)}
                     </td>
-                    <td data-label={columns[3]} className="py-2 pr-4 sm:whitespace-nowrap">
+                    <td data-label={columns[3]} className="sm:whitespace-nowrap">
                       {sourceLabels[checkIn.source] ?? checkIn.source}
                     </td>
-                    <td data-label={columns[4]} className="py-2 pr-4 sm:whitespace-nowrap">
+                    <td data-label={columns[4]} className="sm:whitespace-nowrap">
                       {statusLabel(checkIn.status)}
                     </td>
-                    <td data-label={t("T-3577")} className="py-2 pr-4 sm:min-w-48">
+                    <td data-label={t("T-3577")} className="sm:min-w-48">
                       <span className="whitespace-nowrap">{attendanceCell(checkIn)}</span>
                       {canExcuseMissedList(checkIn) ? (
                         <p className="mt-1 max-w-prose text-xs text-tinta-suave">{t("T-3588")}</p>
                       ) : null}
                     </td>
-                    <td
-                      data-label={t("T-3581")}
-                      className="py-2 pr-4 sm:min-w-44 sm:whitespace-nowrap"
-                    >
+                    <td data-label={t("T-3581")} className="sm:min-w-44 sm:whitespace-nowrap">
                       {excuseCell(checkIn, excuse)}
                     </td>
                     {canDecide ? (
-                      <td data-label={t("T-1500")} className="py-2">
+                      <td data-label={t("T-1500")}>
                         <RowActions checkIn={checkIn} />
                       </td>
                     ) : null}

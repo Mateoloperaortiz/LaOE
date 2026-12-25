@@ -1,9 +1,7 @@
 "use client";
 
 import { type InputHTMLAttributes, type ReactNode, useState } from "react";
-
-export const inputClass =
-  "w-full min-h-11 rounded-xl border border-borde bg-fondo px-3 py-2 text-base text-tinta focus:border-titulo focus:outline-none focus:ring-2 focus:ring-borde";
+import { inputClass } from "@/shared/ui/field-class";
 
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
   return message ? (

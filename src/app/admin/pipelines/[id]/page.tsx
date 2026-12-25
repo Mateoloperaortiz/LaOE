@@ -160,11 +160,11 @@ function PipelineHeading({ pipeline, base }: { pipeline: PipelineListRow; base: 
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {pipeline.isArchived ? null : (
-          <Link href={`${base}?nueva=1`} className="boton-calido min-h-10 px-4 py-2 text-sm">
+          <Link href={`${base}?nueva=1`} className="boton-calido">
             {t("T-972")}
           </Link>
         )}
-        <Link href={`${base}?etapas=1`} className="boton-secundario min-h-10 px-4 py-2 text-sm">
+        <Link href={`${base}?etapas=1`} className="boton-secundario">
           {t("T-977")}
         </Link>
         <Link href="/admin/pipelines" className="text-sm underline">

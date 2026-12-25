@@ -1,6 +1,7 @@
 import { type BoosterView, boosterName, boosterOptions } from "@/modules/participation";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { setBoosterTargetAction } from "../../../boosters/actions";
 
@@ -37,11 +38,7 @@ export function BoosterSelector({
         <input type="hidden" name="back" value={`/app/gh-points/retos/${challengeId}`} />
         <input type="hidden" name="currentBoosterId" value={targeted?.id ?? ""} />
         <label className="flex flex-col gap-1 text-sm font-semibold">
-          <select
-            name="boosterId"
-            defaultValue={targeted?.id ?? ""}
-            className="rounded-xl border border-borde bg-fondo px-3 py-2"
-          >
+          <select name="boosterId" defaultValue={targeted?.id ?? ""} className={controlClass}>
             {boosterOptions(available).map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}

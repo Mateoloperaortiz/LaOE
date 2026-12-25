@@ -36,7 +36,7 @@ function Block({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5"
+      className="flex flex-col gap-4 rounded-cartel border border-borde bg-fondo p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id={id} className="text-titulo-md">

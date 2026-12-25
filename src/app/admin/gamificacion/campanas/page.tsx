@@ -59,34 +59,30 @@ export default async function CampaignsPage({
           tabIndex={0}
           className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-titulo"
         >
-          <table className="w-full min-w-[42rem] border-collapse text-sm">
+          <table className="min-w-[42rem] border-collapse">
             <thead>
               <tr className="border-b border-borde text-left">
                 {columns.map((column) => (
-                  <th key={column} className="py-2 pr-4">
-                    {column}
-                  </th>
+                  <th key={column}>{column}</th>
                 ))}
-                <th className="py-2 pr-4">{tList("T-2518")[1]}</th>
-                <th className="py-2" aria-label={cancel} />
+                <th>{tList("T-2518")[1]}</th>
+                <th aria-label={cancel} />
               </tr>
             </thead>
             <tbody>
               {campaigns.map((campaign) => (
                 <tr key={campaign.id} className="border-b border-borde align-top">
-                  <td className="py-2 pr-4 font-semibold">{campaign.name}</td>
-                  <td className="py-2 pr-4">+{campaign.percent} %</td>
-                  <td className="py-2 pr-4">{campaign.targetTitle}</td>
-                  <td className="py-2 pr-4">{formatDateTime(campaign.startsAt)}</td>
-                  <td className="py-2 pr-4">{formatDateTime(campaign.endsAt)}</td>
-                  <td className="py-2 pr-4">{stateLabels[STATE_INDEX[campaign.state]]}</td>
-                  <td className="py-2">
+                  <td className="font-semibold">{campaign.name}</td>
+                  <td>+{campaign.percent} %</td>
+                  <td>{campaign.targetTitle}</td>
+                  <td>{formatDateTime(campaign.startsAt)}</td>
+                  <td>{formatDateTime(campaign.endsAt)}</td>
+                  <td>{stateLabels[STATE_INDEX[campaign.state]]}</td>
+                  <td>
                     {campaign.state === "ACTIVE" || campaign.state === "SCHEDULED" ? (
                       <ActionForm action={cancelCampaignAction}>
                         <HiddenFields values={{ id: campaign.id, termId: term.id }} />
-                        <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-sm">
-                          {cancel}
-                        </SubmitButton>
+                        <SubmitButton className="boton-secundario">{cancel}</SubmitButton>
                       </ActionForm>
                     ) : null}
                   </td>

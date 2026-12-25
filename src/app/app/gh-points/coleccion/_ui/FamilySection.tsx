@@ -85,7 +85,7 @@ function LevelPiece({
 }) {
   const { achievement, badge } = level;
   return (
-    <li className="flex items-start gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex items-start gap-4 rounded-cartel border border-borde bg-fondo p-4">
       <BadgeArt
         family={family}
         level={badge.level}

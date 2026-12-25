@@ -52,7 +52,7 @@ export function RequestForm({
     <section
       id={kind.toLowerCase()}
       aria-labelledby="request-title"
-      className="member-request-form flex min-w-0 flex-col gap-5 rounded-2xl border border-borde bg-fondo p-4 sm:p-6"
+      className="flex min-w-0 flex-col gap-5 rounded-2xl border border-borde bg-fondo p-4 sm:p-6"
     >
       <RequestHeader
         kind={kind}

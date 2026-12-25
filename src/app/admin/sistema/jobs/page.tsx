@@ -25,11 +25,11 @@ function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boole
   const detailLabel = retry ? lastErrorLabel : nextAttemptLabel;
   const dateLabel = retry ? createdLabel : processedLabel;
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-      <table className="admin-data-table w-full text-left text-sm">
+    <div className="overflow-x-auto rounded-cartel border border-borde">
+      <table className="admin-data-table text-left">
         <TableHead columns={[eventLabel, attemptsLabel, detailLabel, dateLabel]}>
           {retry ? (
-            <th scope="col" className="px-3 py-2">
+            <th scope="col">
               <span className="sr-only">{t("T-245")}</span>
             </th>
           ) : null}
@@ -40,25 +40,21 @@ function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boole
             const date = retry ? row.createdAt : row.processedAt;
             return (
               <tr key={row.id} className="border-t border-borde align-top">
-                <td data-label={eventLabel} className="px-3 py-2">
+                <td data-label={eventLabel}>
                   <code className="font-semibold">{row.eventType}</code>
                   {dedupeKey ? <div className="text-xs text-tinta-suave">{dedupeKey}</div> : null}
                 </td>
-                <td data-label={attemptsLabel} className="px-3 py-2">
-                  {row.attempts}
-                </td>
-                <td data-label={detailLabel} className="max-w-xs px-3 py-2 text-xs">
+                <td data-label={attemptsLabel}>{row.attempts}</td>
+                <td data-label={detailLabel} className="max-w-xs text-xs">
                   {retry ? (row.lastError ?? "") : formatDateTime(row.nextAttemptAt)}
                 </td>
-                <td data-label={dateLabel} className="px-3 py-2">
-                  {date ? formatDateTime(date) : ""}
-                </td>
+                <td data-label={dateLabel}>{date ? formatDateTime(date) : ""}</td>
                 {retry ? (
-                  <td data-label={t("T-245")} className="px-3 py-2 text-right">
+                  <td data-label={t("T-245")} className="text-right">
                     <RecordButton
                       action={retryOutboxAction}
                       hidden={{ id: row.id }}
-                      className="boton-secundario min-h-9 px-4 py-1 text-sm"
+                      className="boton-secundario"
                     >
                       {t("T-245")}
                     </RecordButton>

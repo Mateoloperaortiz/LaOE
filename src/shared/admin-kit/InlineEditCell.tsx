@@ -96,10 +96,10 @@ export function InlineEditCell({
         {field.label}
       </label>
       <InlineInput ref={input} id={inputId} field={field} value={draft} onChange={setDraft} />
-      <button type="submit" disabled={pending} className="boton-primario min-h-9 px-3 py-1 text-sm">
+      <button type="submit" disabled={pending} className="boton-primario">
         {pending ? t("T-1427") : saveLabel}
       </button>
-      <button type="button" onClick={cancel} className="boton-secundario min-h-9 px-3 py-1 text-sm">
+      <button type="button" onClick={cancel} className="boton-secundario">
         {cancelLabel}
       </button>
       {state.message && !state.ok ? (

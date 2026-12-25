@@ -47,10 +47,10 @@ export function ResourcePanel({
         event.preventDefault();
         close();
       }}
-      className="admin-panel fixed inset-y-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 border-l border-borde bg-fondo p-0 text-tinta shadow-2xl backdrop:bg-oe-navy/50 sm:max-w-[40rem]"
+      className="fixed inset-y-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 border-l border-borde bg-fondo p-0 text-tinta shadow-2xl backdrop:bg-oe-navy/50 sm:max-w-[40rem]"
     >
       <div className="flex h-full min-h-0 flex-col">
-        <div className="admin-panel-header flex shrink-0 items-start justify-between gap-4 border-b border-borde bg-fondo px-5 py-4 sm:px-8 sm:py-5">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-borde bg-fondo px-5 py-4 sm:px-8 sm:py-5">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="text-display-md outline-none">
             {title}
           </h2>
@@ -58,7 +58,7 @@ export function ResourcePanel({
             type="button"
             onClick={close}
             disabled={closing || busy}
-            className="boton-secundario min-h-11 shrink-0 px-4 py-2 text-sm disabled:opacity-60"
+            className="boton-secundario shrink-0"
           >
             {t("T-291")}
           </button>

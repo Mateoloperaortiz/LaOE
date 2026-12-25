@@ -93,7 +93,7 @@ export function BoardEventForm({
             >
               {remove}
             </Button>
-            <Link href="/admin/calendario/junta" className="boton-secundario px-4 py-2 text-sm">
+            <Link href="/admin/calendario/junta" className="boton-secundario">
               {cancel}
             </Link>
           </>

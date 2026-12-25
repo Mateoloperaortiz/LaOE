@@ -36,7 +36,7 @@ export default async function ConsentPage() {
             </h2>
             <Markdown source={policyPage.body} />
           </section>
-          <div className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-5">
+          <div className="flex flex-col gap-4 rounded-cartel border border-borde bg-fondo p-5">
             <p className="max-w-prose text-sm">{consentText("MEMBERSHIP", version)}</p>
             <ActionForm action={recordMembershipConsentAction}>
               <button type="submit" className="boton-primario">

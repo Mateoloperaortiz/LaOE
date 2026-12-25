@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "@/shared/copy/client";
 import { APP_TIME_ZONE } from "@/shared/lib/dates-pure";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { issueGrantAction } from "./access-actions";
@@ -35,7 +36,7 @@ function IssuedGrant({ state }: { state: IssueGrantState }) {
       <code className="break-all rounded-lg bg-fondo-suave px-3 py-2 text-sm">{url}</code>
       <button
         type="button"
-        className="boton-secundario self-start text-sm"
+        className="boton-secundario self-start"
         onClick={() => {
           navigator.clipboard?.writeText(url).then(
             () => setCopied(true),
@@ -74,13 +75,13 @@ export function IssueGrantPanel({ personId, returnTo }: { personId: string; retu
             id={`kind-${personId}`}
             name="kind"
             defaultValue={kind}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta"
+            className={controlClass}
           >
             <option value="ACTIVATION">{t("T-2120")}</option>
             <option value="RECOVERY">{t("T-2121")}</option>
           </select>
         </div>
-        <button type="submit" disabled={pending} className="boton-secundario disabled:opacity-60">
+        <button type="submit" disabled={pending} className="boton-secundario">
           {t("T-2119")}
         </button>
       </ActionForm>

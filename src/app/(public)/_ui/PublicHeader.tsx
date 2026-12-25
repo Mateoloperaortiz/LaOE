@@ -85,11 +85,7 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
         </Link>
         {navigation("portal-desktop-links")}
         <div className="portal-header-actions">
-          <Link
-            href="/ingresar"
-            className="boton-secundario portal-member-link"
-            aria-label={t("T-004")}
-          >
+          <Link href="/ingresar" className="boton-secundario" aria-label={t("T-004")}>
             <span className="portal-member-short">{t("T-1549")}</span>
             <span className="portal-member-full">{t("T-004")}</span>
           </Link>

@@ -45,26 +45,24 @@ export default async function ImportsPage() {
       {jobs.length === 0 ? (
         <p className="text-tinta-suave">{t("T-256")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-          <table className="admin-data-table w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-cartel border border-borde">
+          <table className="admin-data-table text-left">
             <TableHead columns={columns} />
             <tbody>
               {jobs.map((job) => (
                 <tr key={job.id} className="border-t border-borde align-top">
-                  <td data-label={columns[0]} className="px-3 py-2 font-semibold">
+                  <td data-label={columns[0]} className="font-semibold">
                     {job.type === "ROSTER" ? (
                       <Link href={`/admin/personas/importar?job=${job.id}`}>{job.filename}</Link>
                     ) : (
                       job.filename
                     )}
                   </td>
-                  <td data-label={columns[1]} className="px-3 py-2">
-                    {job.type}
-                  </td>
-                  <td data-label={columns[2]} className="px-3 py-2">
+                  <td data-label={columns[1]}>{job.type}</td>
+                  <td data-label={columns[2]}>
                     {job.termId ? (termCode.get(job.termId) ?? "") : ""}
                   </td>
-                  <td data-label={columns[3]} className="px-3 py-2">
+                  <td data-label={columns[3]}>
                     <Insignia
                       background={
                         job.status === "APPLIED"
@@ -77,13 +75,11 @@ export default async function ImportsPage() {
                       {statusLabels[job.status] ?? job.status}
                     </Insignia>
                   </td>
-                  <td data-label={columns[4]} className="px-3 py-2 text-xs">
+                  <td data-label={columns[4]} className="text-xs">
                     {summaryText(job)}
                   </td>
-                  <td data-label={columns[5]} className="px-3 py-2">
-                    {formatDateTime(job.createdAt)}
-                  </td>
-                  <td data-label={columns[6]} className="px-3 py-2">
+                  <td data-label={columns[5]}>{formatDateTime(job.createdAt)}</td>
+                  <td data-label={columns[6]}>
                     {job.createdById ? personNameOf(people, job.createdById) : t("T-515")}
                   </td>
                 </tr>

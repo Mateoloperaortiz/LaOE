@@ -46,16 +46,13 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           <span className="font-semibold text-tinta">{preview?.subject ?? template.subject}</span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={`/admin/plantillas?editar=${template.id}`}
-            className="boton-secundario text-sm"
-          >
+          <Link href={`/admin/plantillas?editar=${template.id}`} className="boton-secundario">
             {t("T-252")}
           </Link>
           <RecordButton
             action={sendTestAction}
             hidden={{ templateId: template.id }}
-            className="boton-primario text-sm"
+            className="boton-primario"
           >
             {t("T-1120")}
           </RecordButton>
@@ -81,7 +78,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
           <div
             // El correo se ve con su propio diseño de marca, no con el de la pantalla (ADR-158).
             data-capa="marca"
-            className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde bg-white text-black"
+            className="overflow-x-auto rounded-cartel border border-borde bg-white text-black"
             // biome-ignore lint/security/noDangerouslySetInnerHtml: HTML generado por la app desde Markdown escapado (ADR-038 regla 8)
             dangerouslySetInnerHTML={{ __html: preview.preview }}
           />

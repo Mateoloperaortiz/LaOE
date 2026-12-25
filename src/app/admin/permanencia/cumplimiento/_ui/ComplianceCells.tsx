@@ -26,17 +26,17 @@ export function BonusLink({ row, bonusHref }: { row: ComplianceRow; bonusHref: s
 export function ComplianceCells({ row }: { row: ComplianceRow }) {
   return (
     <>
-      <td className="py-2 pr-3">
+      <td>
         {row.condition
           ? conditionLabel(row.condition)
           : t("T-793", { estado: membershipStatusLabel(row.status) })}
       </td>
-      <td className="py-2 pr-3">{row.committeeName}</td>
-      <td className="py-2 pr-3 tabular-nums">{row.generalTotal}</td>
-      <td className="py-2 pr-3 tabular-nums">{row.committeeTotal}</td>
-      <td className="py-2 pr-3 font-semibold tabular-nums">{row.total}</td>
-      <td className="py-2 pr-3 tabular-nums">{row.threshold || ""}</td>
-      <td className="py-2 pr-3">
+      <td>{row.committeeName}</td>
+      <td className="tabular-nums">{row.generalTotal}</td>
+      <td className="tabular-nums">{row.committeeTotal}</td>
+      <td className="font-semibold tabular-nums">{row.total}</td>
+      <td className="tabular-nums">{row.threshold || ""}</td>
+      <td>
         {row.state ? (
           <Insignia background={complianceTone(row.state)}>{complianceLabel(row.state)}</Insignia>
         ) : null}

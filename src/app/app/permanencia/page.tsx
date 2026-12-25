@@ -49,7 +49,7 @@ export default async function PermanencePage({ searchParams }: PageProps<"/app/p
           look={{
             form: "flex flex-wrap items-center gap-2 text-sm",
             label: "font-semibold",
-            select: "min-h-11 rounded-xl border border-borde bg-fondo px-3 py-1 text-tinta",
+            select: "px-3 py-1",
             button: "boton-secundario min-h-11 px-3 py-1 text-sm",
           }}
         />

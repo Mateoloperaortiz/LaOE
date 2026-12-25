@@ -308,7 +308,7 @@ export function Sudoku(props: Props) {
       id="sudoku"
       data-capa="juego"
       aria-labelledby="sudoku-title"
-      className="flex flex-col gap-5 rounded-[var(--radius-cartel)] border-2 border-borde bg-fondo-alterno p-3 sm:p-6"
+      className="flex flex-col gap-5 rounded-cartel border-2 border-borde bg-fondo-alterno p-3 sm:p-6"
     >
       <GameHeader titleId="sudoku-title" title={t("T-2677")} description={t("T-2678")} />
 

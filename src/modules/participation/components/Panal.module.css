@@ -11,12 +11,12 @@
 .input {
   min-height: 3.5rem;
   width: 100%;
-  border: 2px solid var(--color-borde);
+  border: 2px solid var(--borde);
   border-radius: 0.5rem;
   padding: 0.5rem 1rem;
-  background: var(--color-fondo);
-  color: var(--color-tinta);
-  caret-color: var(--color-enlace);
+  background: var(--fondo);
+  color: var(--tinta);
+  caret-color: var(--enlace);
   font-size: 1.5rem;
   font-weight: 700;
   text-align: center;
@@ -102,16 +102,16 @@
   overflow: hidden;
   border: 0;
   border-radius: 1rem;
-  background: var(--color-fondo-suave);
+  background: var(--fondo-suave);
 }
 .progress::-webkit-progress-bar {
-  background: var(--color-fondo-suave);
+  background: var(--fondo-suave);
 }
 .progress::-webkit-progress-value {
-  background: var(--color-enlace);
+  background: var(--enlace);
 }
 .progress::-moz-progress-bar {
-  background: var(--color-enlace);
+  background: var(--enlace);
 }
 .words {
   list-style: none;
@@ -122,14 +122,14 @@
   gap: 0.25rem 1rem;
   max-height: 20rem;
   overflow-y: auto;
-  scrollbar-color: var(--color-borde) var(--color-fondo);
+  scrollbar-color: var(--borde) var(--fondo);
 }
 .words li {
   display: flex;
   justify-content: space-between;
   gap: 0.3rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-borde);
+  border-bottom: 1px solid var(--borde);
   overflow-wrap: anywhere;
   font-size: 0.875rem;
 }
@@ -137,7 +137,7 @@
   font-weight: 700;
 }
 .pangram > :last-child {
-  color: var(--color-enlace);
+  color: var(--enlace);
 }
 @media (max-width: 39.99rem) {
   .game {

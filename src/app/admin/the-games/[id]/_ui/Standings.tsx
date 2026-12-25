@@ -1,4 +1,4 @@
-import { HeadCells } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import type { CompetitionRow, Standings } from "@/modules/competition";
 import { LiveStandings } from "@/modules/competition/components/LiveStandings";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -47,25 +47,21 @@ export function StandingsPanel({
           current: key === selected,
         }))}
       />
-      <table className="admin-data-table w-full text-left text-sm">
+      <table className="admin-data-table text-left">
         <caption className="sr-only">{scopes[selected]}</caption>
-        <thead>
-          <tr>
-            <HeadCells columns={tList("T-2852")} look="bare" />
-          </tr>
-        </thead>
+        <TableHead columns={tList("T-2852")} />
         <tbody>
           {standings[selected].map((row) => (
             <tr key={row.teamId} className="border-t border-borde">
-              <td className="py-2 tabular-nums">{row.rank}</td>
-              <td className="py-2">
+              <td className="tabular-nums">{row.rank}</td>
+              <td>
                 <TeamChip team={row} />
               </td>
-              <td className="py-2 font-semibold tabular-nums">{row.points}</td>
-              <td className="py-2 tabular-nums">{row.played}</td>
-              <td className="py-2 tabular-nums">{row.wins}</td>
-              <td className="py-2 tabular-nums">{row.draws}</td>
-              <td className="py-2 tabular-nums">{row.losses}</td>
+              <td className="font-semibold tabular-nums">{row.points}</td>
+              <td className="tabular-nums">{row.played}</td>
+              <td className="tabular-nums">{row.wins}</td>
+              <td className="tabular-nums">{row.draws}</td>
+              <td className="tabular-nums">{row.losses}</td>
             </tr>
           ))}
         </tbody>
@@ -93,7 +89,7 @@ export function OperationsRoom({
         <Link
           href={`/presentar/the-games/${competition.id}`}
           target="_blank"
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+          className="boton-secundario"
         >
           {t("T-5005")}
         </Link>

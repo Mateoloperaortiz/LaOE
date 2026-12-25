@@ -363,7 +363,7 @@ export function Wordle(props: Props) {
       id="wordle"
       data-capa="juego"
       aria-labelledby="wordle-title"
-      className="rounded-[var(--radius-cartel)] border-2 border-borde bg-fondo-alterno p-4 sm:p-6"
+      className="rounded-cartel border-2 border-borde bg-fondo-alterno p-4 sm:p-6"
     >
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">

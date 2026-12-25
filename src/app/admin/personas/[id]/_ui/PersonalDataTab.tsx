@@ -98,10 +98,7 @@ function Consent({
             action={consentAction}
             hidden={{ personId: person.id, purpose, intent: live ? "revoke" : "grant" }}
           >
-            <SubmitButton
-              className="boton-secundario min-h-8 px-3 py-1 text-xs"
-              disabled={!live && !policyReady}
-            >
+            <SubmitButton className="boton-secundario" disabled={!live && !policyReady}>
               {live ? revoke : grant}
             </SubmitButton>
           </RecordForm>
@@ -128,7 +125,7 @@ async function Deletion({ person }: { person: Person }) {
           ) : (
             <Link
               href={personHref(person.id, "datos", { accion: "anonimizar" })}
-              className="boton-calido min-h-9 px-4 py-1 text-sm"
+              className="boton-calido"
             >
               {t("T-441")}
             </Link>

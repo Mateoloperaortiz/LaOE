@@ -2,7 +2,6 @@
 
 import { fillCopy } from "@/shared/copy/format";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -66,7 +65,7 @@ export function GroupImporter({ groupId, action, labels }: Props) {
           name="archivo"
           type="file"
           accept=".csv,text/csv"
-          className={inputClass}
+          className="w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
         />
         <button type="submit" disabled={pending} className="boton-secundario self-start">
           {labels.load}

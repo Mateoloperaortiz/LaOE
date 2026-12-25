@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PermanenceBonusGroup } from "@/modules/permanence";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type BonusState, parseBonusTotal } from "./bonus-input";
@@ -88,7 +89,7 @@ export function BonusForm({
             inputMode="decimal"
             required
             aria-invalid={wrongTotal || undefined}
-            className={adminFieldClass}
+            className={inputClass}
             value={total}
             onChange={(event) => setTotal(event.target.value)}
           />
@@ -100,7 +101,7 @@ export function BonusForm({
             rows={3}
             required
             maxLength={1000}
-            className={adminFieldClass}
+            className={inputClass}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />

@@ -71,9 +71,7 @@ export function ResourceRows({
                 __returnTo: href,
               }}
             />
-            <SubmitButton className="boton-secundario min-h-11 px-4 py-2 text-sm disabled:cursor-wait disabled:opacity-60">
-              {action.label}
-            </SubmitButton>
+            <SubmitButton className="boton-secundario">{action.label}</SubmitButton>
           </ActionForm>
         )}
         inlineCell={(row, column, display) => {
@@ -115,18 +113,14 @@ export function BatchControls({ view: { resource, basePath, params } }: { view: 
       <label className="sr-only" htmlFor={`${form}-accion`}>
         {actionLabel}
       </label>
-      <select
-        id={`${form}-accion`}
-        name="lote"
-        className="admin-input min-h-9 rounded-xl border border-borde bg-fondo px-2 text-sm"
-      >
+      <select id={`${form}-accion`} name="lote" className="admin-input px-2">
         {actions.map((action) => (
           <option key={action.key} value={action.key}>
             {action.label}
           </option>
         ))}
       </select>
-      <button type="submit" className="boton-primario min-h-9 px-3 py-1 text-sm">
+      <button type="submit" className="boton-primario">
         {preview}
       </button>
     </BatchBar>

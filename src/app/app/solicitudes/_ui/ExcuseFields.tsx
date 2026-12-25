@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { t, tList } from "@/shared/copy/client";
+import { inputClass } from "@/shared/ui/field-class";
 import type { CauseOption, OccasionOption } from "../request-types";
-import { describedControl, FieldError, inputClass, LabeledField } from "./fields";
+import { describedControl, FieldError, LabeledField } from "./fields";
 
 export function ExcuseFields({
   occasions,

@@ -23,8 +23,7 @@ export type SavedViews = {
   remove: (formData: FormData) => Promise<void>;
 };
 
-const summaryClass =
-  "boton-secundario inline-flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-sm";
+const summaryClass = "boton-secundario cursor-pointer";
 
 export function SavedViewsMenu({
   id,
@@ -89,13 +88,13 @@ export function SavedViewsMenu({
             minLength={2}
             maxLength={60}
             placeholder={nameLabel}
-            className="admin-input min-h-11 rounded-xl border border-borde bg-fondo px-3 py-2 text-sm"
+            className="admin-input px-3 py-2"
           />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="shared" />
             {shareLabel}
           </label>
-          <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+          <button type="submit" className="boton-primario">
             {saveLabel}
           </button>
         </form>
@@ -140,7 +139,7 @@ export function ColumnsMenu({ id, basePath, query, columns, visibleColumns }: Co
             </label>
           ))}
         </fieldset>
-        <button type="submit" className="boton-primario min-h-11 px-4 py-2 text-sm">
+        <button type="submit" className="boton-primario">
           {applyLabel}
         </button>
       </form>

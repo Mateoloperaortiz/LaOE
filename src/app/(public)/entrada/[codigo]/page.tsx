@@ -44,7 +44,7 @@ export default async function TicketPage({ params }: PageProps<"/entrada/[codigo
           <p className="text-lg">{instructions}</p>
         )}
         <div
-          className="w-full max-w-xs self-center rounded-[var(--radius-cartel)] bg-white p-4 [&>svg]:h-auto [&>svg]:w-full"
+          className="w-full max-w-xs self-center rounded-cartel bg-white p-4 [&>svg]:h-auto [&>svg]:w-full"
           role="img"
           aria-label={t("T-5031")}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: el SVG lo dibuja `qrcode` en el servidor con una URL de la casa

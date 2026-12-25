@@ -6,8 +6,8 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { activateAction } from "./actions";
 import { initialActivateState } from "./state";
 
-const fieldClass =
-  "rounded-xl border-2 border-borde bg-fondo px-4 py-3 text-lg text-tinta focus:border-titulo focus:outline-none";
+// El marco pone el tamaño de la letra; de `text-lg` queda el interlineado, que da el alto.
+const fieldClass = "px-4 py-3 text-lg";
 
 export function ActivateForm({ token }: { token: string }) {
   const [state, action, pending] = useGuardedActionState(

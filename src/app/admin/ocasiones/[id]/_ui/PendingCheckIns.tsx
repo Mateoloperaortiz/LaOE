@@ -31,16 +31,8 @@ export function PendingCheckIns({
           >
             <span className="font-semibold">{personNameOf(people, item.personId)}</span>
             <div className="flex gap-2">
-              <DecideCheckIn
-                checkIn={item}
-                decision="APPROVE"
-                className="boton-primario min-h-9 px-4 py-1 text-sm"
-              />
-              <DecideCheckIn
-                checkIn={item}
-                decision="REJECT"
-                className="boton-secundario min-h-9 px-4 py-1 text-sm"
-              />
+              <DecideCheckIn checkIn={item} decision="APPROVE" className="boton-primario" />
+              <DecideCheckIn checkIn={item} decision="REJECT" className="boton-secundario" />
             </div>
           </li>
         ))}

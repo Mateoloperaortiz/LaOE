@@ -66,7 +66,7 @@ export default async function EvaluationsPage({
           <section
             key={group.id}
             aria-label={group.name}
-            className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+            className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-display-md">{group.name}</h2>
@@ -134,18 +134,10 @@ function EvaluationForm({
         </label>
         <input id={noteId} name="note" defaultValue={member.note ?? ""} className={inputClass} />
       </div>
-      <SubmitButton
-        name="evaluation"
-        value="GOOD"
-        className="boton-calido min-h-10 px-4 py-2 text-sm"
-      >
+      <SubmitButton name="evaluation" value="GOOD" className="boton-calido">
         {good}
       </SubmitButton>
-      <SubmitButton
-        name="evaluation"
-        value="INSUFFICIENT"
-        className="boton-secundario min-h-10 px-4 py-2 text-sm"
-      >
+      <SubmitButton name="evaluation" value="INSUFFICIENT" className="boton-secundario">
         {insufficient}
       </SubmitButton>
     </RecordForm>

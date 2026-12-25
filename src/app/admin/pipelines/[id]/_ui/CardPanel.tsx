@@ -4,12 +4,13 @@ import { SelectField, TaskFields, TextAreaField, TextField } from "@/app/admin/_
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { CardView } from "@/modules/crm";
-import { AdminFact, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact } from "@/shared/admin-kit/AdminFields";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { addCardNoteAction, createCardTaskAction, updateCardAction } from "../actions";
 import type { CardDetail } from "./card-data";
@@ -195,7 +196,7 @@ function NoteForm({ ids }: { ids: CardIds }) {
         name="body"
         rows={3}
         required
-        className={adminFieldClass}
+        className={inputClass}
         placeholder={t("T-455")}
       />
       <SubmitButton className="boton-secundario self-start">{addNote}</SubmitButton>

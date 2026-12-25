@@ -42,11 +42,7 @@
 .toolbar input,
 .field input,
 .field select {
-  border: 1px solid var(--borde);
-  border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
-  background: var(--fondo);
-  color: var(--tinta);
 }
 .meta {
   color: var(--tinta-suave);
@@ -133,7 +129,7 @@
 .grid button:hover {
   border-color: var(--titulo);
 }
-.grid button:focus-visible {
+.gridRoot .grid button:focus-visible {
   outline: 2px solid var(--titulo);
   outline-offset: -2px;
 }
@@ -154,10 +150,6 @@
 }
 .dayPicker select {
   padding: 0.5rem;
-  border: 1px solid var(--borde);
-  border-radius: 0.5rem;
-  background: var(--fondo);
-  color: var(--tinta);
 }
 .range {
   padding: 0.25rem 1rem;

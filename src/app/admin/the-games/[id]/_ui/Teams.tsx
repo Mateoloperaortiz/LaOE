@@ -1,5 +1,5 @@
 import { TextField } from "@/app/admin/_kit/fields";
-import { HeadCells } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import {
   type CaptainRow,
   hubAddress,
@@ -8,9 +8,10 @@ import {
 } from "@/modules/competition";
 import { ImportSheet } from "@/modules/competition/components/ImportSheet";
 import { TeamCodeCards } from "@/modules/competition/components/TeamCodeCards";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { inputClass } from "@/shared/ui/field-class";
 import { importCaptainsAction, issueCodesAction } from "../actions";
 import {
   OperationForm,
@@ -72,29 +73,26 @@ function TeamTable({
     return team.hasCode ? issued : noCode;
   };
   return (
-    <table className="admin-data-table w-full text-left text-sm">
-      <thead>
-        <tr>
-          <HeadCells columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]} look="bare" />
-          <th scope="col" className="py-2">
-            <span className="sr-only">{withdraw}</span>
-          </th>
-        </tr>
-      </thead>
+    <table className="admin-data-table text-left">
+      <TableHead columns={[...tList("T-2811"), t("T-3015"), t("T-3121")]}>
+        <th scope="col">
+          <span className="sr-only">{withdraw}</span>
+        </th>
+      </TableHead>
       <tbody>
         {teams.map((team) => (
           <tr key={team.id} className="border-t border-borde">
-            <td className="py-2 tabular-nums">{team.number}</td>
-            <td className="py-2">
+            <td className="tabular-nums">{team.number}</td>
+            <td>
               <TeamChip team={team} />
             </td>
-            <td className="py-2 font-mono text-xs">{team.color ?? "—"}</td>
-            <td className="py-2">{team.status === "ACTIVE" ? active : withdrawn}</td>
-            <td className="py-2">{codeState(team)}</td>
-            <td className="py-2">
+            <td className="font-mono text-xs">{team.color ?? "—"}</td>
+            <td>{team.status === "ACTIVE" ? active : withdrawn}</td>
+            <td>{codeState(team)}</td>
+            <td>
               <TeamCaptains captains={captains.filter((captain) => captain.teamId === team.id)} />
             </td>
-            <td className="py-2 text-xs">
+            <td className="text-xs">
               {team.hubTermsVersion && team.hubTermsAcceptedAt
                 ? t("T-3122", {
                     version: team.hubTermsVersion,
@@ -102,7 +100,7 @@ function TeamTable({
                   })
                 : t("T-3123")}
             </td>
-            <td className="py-2">
+            <td>
               <OperationForm
                 context={context}
                 operation="team-status"
@@ -210,7 +208,7 @@ function PendingRegistrations({
                 min={1}
                 max={99}
                 required
-                className={`${adminFieldClass} w-24`}
+                className={`${inputClass} w-24`}
                 defaultValue={nextNumber + index}
               />
             </AdminField>
@@ -271,7 +269,7 @@ export function Teams({
         />
         <TextField id="team-name" label={columns[1]} name="name" required maxLength={60} />
         <AdminField id="team-color" label={columns[2]}>
-          <input id="team-color" name="color" type="color" className={`${adminFieldClass} h-11`} />
+          <input id="team-color" name="color" type="color" className={`${inputClass} h-11`} />
         </AdminField>
         <Submit variant="primario">{t("T-2813")}</Submit>
       </OperationForm>

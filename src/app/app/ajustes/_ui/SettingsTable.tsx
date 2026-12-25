@@ -13,7 +13,7 @@ export function SettingsTable({
   children: ReactNode;
 }) {
   return (
-    <div className="settings-table-region rounded-[var(--radius-cartel)] border border-borde">
+    <div className="settings-table-region rounded-cartel border border-borde">
       <table className="settings-records w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="eyebrow bg-fondo-suave text-xs">

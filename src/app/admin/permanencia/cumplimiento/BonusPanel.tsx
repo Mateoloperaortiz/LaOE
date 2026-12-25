@@ -3,10 +3,11 @@ import { withQuery } from "@/app/_lib/search";
 import { getPeopleByIds, listCommitteesByIds, listTermRoster } from "@/modules/people";
 import { previewPermanenceBonus } from "@/modules/permanence";
 import { ResourcePanel } from "@/shared/admin-kit";
-import { AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminField } from "@/shared/admin-kit/AdminFields";
 import { t } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { grantBonusAction } from "./actions";
@@ -31,13 +32,7 @@ async function PersonPicker({ termId, filter }: { termId: string; filter: string
     <ActionForm action={path} method="get" className="flex flex-col gap-3">
       <HiddenFields values={{ termId, filtro: filter, bono: "1" }} />
       <AdminField id="bonus-person" label={t("T-4861")}>
-        <select
-          id="bonus-person"
-          name="persona"
-          defaultValue=""
-          required
-          className={adminFieldClass}
-        >
+        <select id="bonus-person" name="persona" defaultValue="" required className={inputClass}>
           <option value="" disabled>
             {t("T-4879")}
           </option>

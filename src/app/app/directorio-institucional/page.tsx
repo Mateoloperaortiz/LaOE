@@ -81,12 +81,7 @@ export default async function InstitutionalDirectoryPage({
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="etiqueta-corta">{searchLabel}</span>
-          <input
-            name="q"
-            type="search"
-            defaultValue={q}
-            className="min-h-11 rounded-xl border border-borde bg-fondo px-3"
-          />
+          <input name="q" type="search" defaultValue={q} className="px-3" />
         </label>
         <button type="submit" className="boton-secundario min-h-11 px-4">
           {searchButton}

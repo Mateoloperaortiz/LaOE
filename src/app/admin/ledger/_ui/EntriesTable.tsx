@@ -1,4 +1,4 @@
-import { PlainTableHead } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import { type LedgerListRow, POINT_ENTRY_KINDS } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -14,10 +14,7 @@ function ReverseCell({ entry, hrefFor }: { entry: Entry; hrefFor: HrefFor }) {
   }
   if (entry.kind !== "ADJUSTMENT" && entry.kind !== "LEGACY") return null;
   return (
-    <Link
-      href={hrefFor({ accion: "revertir", entrada: entry.id })}
-      className="boton-secundario min-h-8 px-3 py-1 text-xs"
-    >
+    <Link href={hrefFor({ accion: "revertir", entrada: entry.id })} className="boton-secundario">
       {t("T-630")}
     </Link>
   );
@@ -40,38 +37,32 @@ export function EntriesTable({
   const columns = tList("T-623");
   return (
     <div className="overflow-x-auto">
-      <table className="admin-data-table w-full text-sm">
-        <PlainTableHead columns={columns} withActions />
+      <table className="admin-data-table">
+        <TableHead columns={columns} withActions />
         <tbody>
           {entries.map((row) => (
             <tr key={row.id} className="border-borde border-t">
-              <td data-label={columns[0]} className="py-2 pr-4 whitespace-nowrap">
+              <td data-label={columns[0]} className="whitespace-nowrap">
                 {formatDateTime(row.createdAt)}
               </td>
-              <td data-label={columns[1]} className="py-2 pr-4 font-semibold">
+              <td data-label={columns[1]} className="font-semibold">
                 <Link href={`/admin/personas/${row.personId}?pestana=participacion`}>
                   {nameOf(row.personId)}
                 </Link>
               </td>
-              <td data-label={columns[2]} className="py-2 pr-4">
-                {termCode.get(row.termId) ?? ""}
-              </td>
-              <td data-label={columns[3]} className="py-2 pr-4">
-                {kindLabels[row.kind] ?? row.kind}
-              </td>
+              <td data-label={columns[2]}>{termCode.get(row.termId) ?? ""}</td>
+              <td data-label={columns[3]}>{kindLabels[row.kind] ?? row.kind}</td>
               <td
                 data-label={columns[4]}
-                className={`py-2 pr-4 tabular-nums ${row.points < 0 ? "text-oe-orange" : ""}`}
+                className={`tabular-nums ${row.points < 0 ? "text-oe-orange" : ""}`}
               >
                 {row.points > 0 ? `+${row.points}` : row.points}
               </td>
-              <td data-label={columns[5]} className="py-2 pr-4">
-                {row.reason}
-              </td>
-              <td data-label={columns[6]} className="py-2 pr-4">
+              <td data-label={columns[5]}>{row.reason}</td>
+              <td data-label={columns[6]}>
                 {row.createdById ? nameOf(row.createdById) : t("T-515")}
               </td>
-              <td data-label={t("T-1500")} className="py-2">
+              <td data-label={t("T-1500")}>
                 <ReverseCell entry={row} hrefFor={hrefFor} />
               </td>
             </tr>

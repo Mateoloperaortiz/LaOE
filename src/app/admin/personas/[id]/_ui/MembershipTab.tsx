@@ -98,7 +98,7 @@ function TermCommittees({
           <p className="text-sm text-tinta-suave">{t("T-1053")}</p>
           <Link
             href={personHref(personId, "membresia", { accion: "alta" })}
-            className="boton-calido min-h-9 px-4 py-1 text-sm"
+            className="boton-calido"
           >
             {t("T-983")}
           </Link>

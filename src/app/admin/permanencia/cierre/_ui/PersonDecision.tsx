@@ -23,7 +23,7 @@ export function PersonDecision({
 }) {
   const reasonLabels = tList("T-801");
   return (
-    <li className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -114,12 +114,12 @@ export function DecisionButtons({
         <RecordButton
           action={confirmAction}
           hidden={{ ...fields, personId: row.personId, persona: row.personProposed }}
-          className="boton-calido min-h-9 px-4 py-1 text-sm"
+          className="boton-calido"
         >
           {confirm}
         </RecordButton>
       )}
-      <Link href={changeHref} className="boton-secundario min-h-9 px-4 py-1 text-sm">
+      <Link href={changeHref} className="boton-secundario">
         {change}
       </Link>
     </div>

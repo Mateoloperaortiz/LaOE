@@ -25,6 +25,7 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Insignia, Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { applyAction, discardAction, remapAction } from "./actions";
@@ -38,9 +39,6 @@ const [, importTitle] = tList("T-509");
 const isPending = (row: PreviewRow) => row.group === "NEW" || row.group === "CHANGED";
 
 export const metadata: Metadata = { title: importTitle };
-
-const inputClass =
-  "min-w-0 w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 function columnLabel(column: RosterColumn): string {
   return HEADER_ALIASES[column][0] ?? column;
@@ -113,31 +111,27 @@ function RowGroup({
         <Numeral value={rows.length} className="text-2xl" />
         {title}
       </h3>
-      <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
-        <table className="admin-data-table w-full text-left text-sm">
+      <div className="overflow-x-auto rounded-cartel border border-borde">
+        <table className="admin-data-table text-left">
           <TableHead columns={["#", fields[0], fields[2], t("T-431"), fields[9], result]} />
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-borde align-top">
-                <td data-label="#" className="px-3 py-2 text-tinta-suave">
+                <td data-label="#" className="text-tinta-suave">
                   {t("T-491", { n: row.row })}
                 </td>
-                <td data-label={fields[0]} className="px-3 py-2 font-semibold">
+                <td data-label={fields[0]} className="font-semibold">
                   {[row.firstName ?? row.values.firstName, row.lastName ?? row.values.lastName]
                     .filter(Boolean)
                     .join(" ")}
                 </td>
-                <td data-label={fields[2]} className="px-3 py-2">
-                  {row.email ?? row.values.email}
-                </td>
-                <td data-label={t("T-431")} className="px-3 py-2">
-                  {committeesText(row) || row.values.committees}
-                </td>
-                <td data-label={fields[9]} className="px-3 py-2">
+                <td data-label={fields[2]}>{row.email ?? row.values.email}</td>
+                <td data-label={t("T-431")}>{committeesText(row) || row.values.committees}</td>
+                <td data-label={fields[9]}>
                   {row.status ? membershipStatusLabel(row.status) : row.values.status}
                   {row.probation ? ` · ${t("T-449")}` : ""}
                 </td>
-                <td data-label={result} className="px-3 py-2">
+                <td data-label={result}>
                   {showChanges ? (
                     row.changes.map(columnLabel).join(", ")
                   ) : (
@@ -168,7 +162,7 @@ function RowGroup({
 
 function PreviewSummary({ preview }: { preview: RosterPreview }) {
   return (
-    <div className="admin-surface flex flex-col gap-2 rounded-xl border border-borde bg-fondo-suave p-4">
+    <div className="flex flex-col gap-2 rounded-xl border border-borde bg-fondo-suave p-4">
       <h3 className="text-sm font-semibold">{t("T-1483")}</h3>
       <p className="font-semibold">
         {t("T-166", {
@@ -249,7 +243,7 @@ function ConfirmStep({
         className="flex flex-col gap-4"
       >
         {preview.proposals.length > 0 ? (
-          <fieldset className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-4">
+          <fieldset className="flex flex-col gap-2 rounded-cartel border border-borde p-4">
             <legend className="eyebrow px-1 text-xs">{t("T-484")}</legend>
             {preview.proposals.map((proposal, index) => {
               const id = `proposal-${proposal.email}-${proposal.committeeId}`;
@@ -424,7 +418,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/per
   const stepNames = tList("T-1487");
 
   return (
-    <div className="admin-page flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <header className="admin-page-header">
         <h1 className="text-display-lg">{importTitle}</h1>
         <p className="mt-2 max-w-prose text-sm text-tinta-suave">{t("T-1480")}</p>
@@ -438,7 +432,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/admin/per
           {error}
         </p>
       ) : null}
-      <ol className="admin-stepper grid list-none grid-cols-2 gap-2 p-0 lg:grid-cols-4">
+      <ol className="grid list-none grid-cols-2 gap-2 p-0 lg:grid-cols-4">
         {stepNames.map((stepName, index) => (
           <li
             key={stepName}

@@ -105,30 +105,28 @@ function Delays({ tracker }: { tracker: RecordingTracker }) {
   const caption = `${t("T-3190")} · ${t("T-2825", { dia: tracker.day })}`;
   return (
     <AdminTableRegion label={caption}>
-      <table className="w-full min-w-[48rem] border-collapse text-sm">
+      <table className="min-w-[48rem] border-collapse">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-borde text-left">
-            <HeadCells columns={tList("T-3192")} look="dense" />
+            <HeadCells columns={tList("T-3192")} />
           </tr>
         </thead>
         <tbody>
           {tracker.ranking.map((row) => (
             <tr key={row.baseId} className="border-b border-borde align-top">
-              <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-semibold">
+              <th scope="row" className="whitespace-nowrap text-left">
                 {row.base.name}
               </th>
-              <td className="whitespace-nowrap px-2 py-1">{nameList(row.base.judges)}</td>
-              <td className="whitespace-nowrap px-2 py-1">{nameList(row.base.graders)}</td>
-              <td className="px-2 py-1 tabular-nums">{row.byJudge}</td>
-              <td className="px-2 py-1 tabular-nums">{row.byOperation}</td>
-              <td
-                className={`px-2 py-1 tabular-nums ${row.owed > 0 ? "font-semibold text-oe-orange" : ""}`}
-              >
+              <td className="whitespace-nowrap">{nameList(row.base.judges)}</td>
+              <td className="whitespace-nowrap">{nameList(row.base.graders)}</td>
+              <td className="tabular-nums">{row.byJudge}</td>
+              <td className="tabular-nums">{row.byOperation}</td>
+              <td className={`tabular-nums ${row.owed > 0 ? "font-semibold text-oe-orange" : ""}`}>
                 {row.owed}
               </td>
-              <td className="px-2 py-1 tabular-nums">{minutes(row.medianMinutes)}</td>
-              <td className="px-2 py-1 tabular-nums">{row.lastCount}</td>
+              <td className="tabular-nums">{minutes(row.medianMinutes)}</td>
+              <td className="tabular-nums">{row.lastCount}</td>
             </tr>
           ))}
         </tbody>

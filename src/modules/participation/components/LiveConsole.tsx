@@ -162,7 +162,7 @@ function CodePanel({ live, labels }: { live: Live; labels: Labels }) {
   return (
     <section
       aria-label={labels.qrTitle}
-      className="flex flex-col items-center gap-4 rounded-[var(--radius-cartel)] border border-borde bg-white p-6 text-oe-navy"
+      className="flex flex-col items-center gap-4 rounded-cartel border border-borde bg-white p-6 text-oe-navy"
     >
       <h2 className="text-display-md text-center">{labels.qrTitle}</h2>
       {current ? (
@@ -203,7 +203,7 @@ function Counters({ counts }: { counts: LiveData["counts"] }) {
       {COUNTER_ORDER.map((status) => (
         <div
           key={status}
-          className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+          className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4"
         >
           <dt className="eyebrow text-xs">{COUNTER_LABELS[status] ?? status}</dt>
           <dd className="font-display text-display-lg leading-none" data-contador={status}>

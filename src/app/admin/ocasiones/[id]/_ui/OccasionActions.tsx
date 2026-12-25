@@ -55,7 +55,7 @@ export function OccasionActions({ occasion, actor }: { occasion: OccasionListRow
         href={`/presentar/ocasion/${occasion.id}`}
         target="_blank"
         data-no-imprimir
-        className="boton-secundario min-h-11 px-4 py-2 text-sm"
+        className="boton-secundario"
       >
         {t("T-5005")}
       </Link>

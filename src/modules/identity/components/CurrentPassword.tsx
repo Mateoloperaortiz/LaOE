@@ -33,7 +33,7 @@ export function CurrentPassword({
           required
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className="w-full rounded-xl border border-borde bg-fondo py-3 pr-24 pl-4 text-tinta"
+          className="w-full py-3 pr-24 pl-4"
         />
         <button
           type="button"

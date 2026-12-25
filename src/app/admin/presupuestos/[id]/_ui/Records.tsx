@@ -38,7 +38,7 @@ export function EventApprovals({ approvals }: { approvals: BudgetSummary["eventA
           {approvals.map((item) => (
             <li
               key={item.id}
-              className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde p-3"
+              className="flex flex-col gap-2 rounded-cartel border border-borde p-3"
             >
               <p>
                 <span className="font-semibold">{item.title}</span> · {formatDay(item.eventOn)}{" "}

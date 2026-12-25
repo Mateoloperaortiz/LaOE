@@ -78,7 +78,7 @@ function EmptyTable({
       <p className="font-semibold">{labels.empty}</p>
       {labels.emptyHelp ? <p className="text-sm text-tinta-suave">{labels.emptyHelp}</p> : null}
       {action ? (
-        <Link href={action.href} className="boton-calido min-h-11 px-4 py-2 text-sm">
+        <Link href={action.href} className="boton-calido">
           {action.label}
         </Link>
       ) : null}
@@ -115,7 +115,7 @@ function RowControls<Row extends { id: string }>({
           key={link.key}
           href={link.href(row)}
           aria-label={link.ariaLabel?.(row)}
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+          className="boton-secundario"
         >
           {link.label}
         </Link>
@@ -126,7 +126,7 @@ function RowControls<Row extends { id: string }>({
           scroll={false}
           data-admin-panel-trigger
           data-shortcut="editar"
-          className="boton-secundario min-h-11 px-4 py-2 text-sm"
+          className="boton-secundario"
         >
           {editLabel}
         </Link>
@@ -162,14 +162,14 @@ export function ResourceTable<Row extends { id: string }>({
       aria-label={caption}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: el teclado puede desplazar una tabla ancha dentro de esta región.
       tabIndex={0}
-      className="admin-table-region min-w-0 max-w-full overflow-x-auto rounded-xl border border-borde focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
+      className="admin-table-region min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo"
     >
-      <table className="admin-resource-table w-full text-left text-sm">
+      <table className="admin-resource-table text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-fondo-suave text-xs">
+        <thead>
           <tr>
             {selection ? (
-              <th scope="col" className="admin-table-heading w-10 px-4 py-3">
+              <th scope="col" className="w-10">
                 <TableSelectAll
                   form={selection.form}
                   name={selection.name}
@@ -178,26 +178,18 @@ export function ResourceTable<Row extends { id: string }>({
               </th>
             ) : null}
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={`admin-table-heading px-4 py-3 ${column.className ?? ""}`}
-              >
+              <th key={column.key} scope="col" className={column.className}>
                 {column.label}
               </th>
             ))}
-            {hasActions ? (
-              <th scope="col" className="admin-table-heading px-4 py-3">
-                {t("T-1426")}
-              </th>
-            ) : null}
+            {hasActions ? <th scope="col">{t("T-1426")}</th> : null}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} data-row className="admin-table-row border-t border-borde align-top">
               {selection ? (
-                <td className="admin-table-cell w-10 px-4 py-3">
+                <td className="w-10">
                   <input
                     type="checkbox"
                     form={selection.form}
@@ -211,17 +203,13 @@ export function ResourceTable<Row extends { id: string }>({
               {columns.map((column) => {
                 const display = <Cell value={column.render(row)} />;
                 return (
-                  <td
-                    key={column.key}
-                    data-label={column.label}
-                    className={`admin-table-cell px-4 py-3 ${column.className ?? ""}`}
-                  >
+                  <td key={column.key} data-label={column.label} className={column.className}>
                     {inlineCell?.(row, column, display) ?? display}
                   </td>
                 );
               })}
               {hasActions ? (
-                <td data-label={t("T-1426")} className="admin-table-actions px-4 py-3">
+                <td data-label={t("T-1426")} className="admin-table-actions">
                   <RowControls
                     row={row}
                     editHref={editHref}

@@ -68,7 +68,7 @@ export function Entries({
             {section.rows.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+                className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
               >
                 <EntrySummary entry={entry} isAdmin={isAdmin} />
                 {form && entry.answers ? (
@@ -129,21 +129,12 @@ function EntryDecision({ entry, hasRoom }: { entry: CallEntryView; hasRoom: bool
         defaultValue={entry.note ?? ""}
       />
       {entry.status !== "ACCEPTED" ? (
-        <SubmitButton
-          name="status"
-          value="ACCEPTED"
-          className="boton-calido min-h-10 px-4 py-2 text-sm"
-          disabled={!hasRoom}
-        >
+        <SubmitButton name="status" value="ACCEPTED" className="boton-calido" disabled={!hasRoom}>
           {entry.status === "WAITLISTED" ? promote : accept}
         </SubmitButton>
       ) : null}
       {entry.status !== "REJECTED" ? (
-        <SubmitButton
-          name="status"
-          value="REJECTED"
-          className="boton-secundario min-h-10 px-4 py-2 text-sm"
-        >
+        <SubmitButton name="status" value="REJECTED" className="boton-secundario">
           {reject}
         </SubmitButton>
       ) : null}

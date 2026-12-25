@@ -24,7 +24,7 @@ export default async function Page({
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="admin-page-title">
+        <h1>
           {title} · {editionLabel(edition)}
         </h1>
         <p className="text-tinta-secundaria">{description}</p>

@@ -125,7 +125,7 @@ export function Summary({
           </OperationForm>
         ))}
         <Link
-          className="boton-secundario min-h-11"
+          className="boton-secundario"
           href={`/api/v1/the-games/${competition.slug}`}
           prefetch={false}
         >

@@ -3,6 +3,7 @@
 import { type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
 import { useErrorFocus } from "@/shared/ui/use-error-focus";
 import { useSingleSubmitAction } from "../_ui/use-single-submit-action";
 import {
@@ -11,8 +12,6 @@ import {
   updateContactAction,
   updatePreferencesAction,
 } from "./actions";
-
-const inputClass = "w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta";
 
 type FormState = { status: "idle" | "done" | "error"; message?: string };
 

@@ -289,7 +289,7 @@ export function Game2048(props: Props) {
       id="game2048"
       data-capa="juego"
       aria-labelledby="game2048-title"
-      className="flex flex-col gap-5 rounded-[var(--radius-cartel)] border-2 border-borde bg-fondo-alterno p-4 sm:p-6"
+      className="flex flex-col gap-5 rounded-cartel border-2 border-borde bg-fondo-alterno p-4 sm:p-6"
     >
       <GameHeader titleId="game2048-title" title={t("T-2630")} description={t("T-2631")} />
 

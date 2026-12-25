@@ -9,7 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { inputClass } from "@/shared/ui/field-class";
+import { controlClass, inputClass } from "@/shared/ui/field-class";
 import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { LabeledField } from "@/shared/ui/LabeledField";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
@@ -32,14 +32,14 @@ function ReviewForms({ participationId, back }: { participationId: string; back:
     <div className="flex flex-wrap items-start gap-4">
       <ActionForm action={reviewAction}>
         <HiddenFields values={{ participationId, decision: "APPROVE", back }} />
-        <SubmitButton className="boton-primario min-h-9 px-4 py-1 text-sm">{approve}</SubmitButton>
+        <SubmitButton className="boton-primario">{approve}</SubmitButton>
       </ActionForm>
       <ActionForm action={reviewAction} className="flex flex-wrap items-end gap-2">
         <HiddenFields values={{ participationId, decision: "REJECT", back }} />
         <LabeledField label={t("T-2526")}>
           <input name="reason" required className={inputClass} />
         </LabeledField>
-        <SubmitButton className="boton-secundario min-h-9 px-4 py-1 text-sm">{reject}</SubmitButton>
+        <SubmitButton className="boton-secundario">{reject}</SubmitButton>
       </ActionForm>
     </div>
   );
@@ -52,7 +52,7 @@ function submission(row: PendingReview, back: string, recentStepUp: boolean) {
   return (
     <li
       key={participation.id}
-      className="flex flex-col gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+      className="flex flex-col gap-3 rounded-cartel border border-borde bg-fondo p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -96,7 +96,7 @@ function submission(row: PendingReview, back: string, recentStepUp: boolean) {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={`${back}&accion=anular&participationId=${participation.id}`}
-            className="boton-calido min-h-9 px-4 py-1 text-sm"
+            className="boton-calido"
           >
             {tList("T-2525")[2]}
           </Link>
@@ -141,11 +141,7 @@ export default async function ReviewPage({
         className="flex flex-wrap items-end gap-3"
       >
         <LabeledField label={tList("T-2565")[0]}>
-          <select
-            name="termId"
-            defaultValue={term?.id ?? ""}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2"
-          >
+          <select name="termId" defaultValue={term?.id ?? ""} className={controlClass}>
             {terms.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.code}

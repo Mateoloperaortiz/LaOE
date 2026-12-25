@@ -55,14 +55,10 @@ export async function batchPanel(
           {applies.map((row) => (
             <input key={row.id} type="hidden" name="ids" value={row.id} />
           ))}
-          <button
-            type="submit"
-            disabled={applies.length === 0}
-            className="boton-primario min-h-11 px-4 py-2 text-sm"
-          >
+          <button type="submit" disabled={applies.length === 0} className="boton-primario">
             {confirm}
           </button>
-          <Link href={href} className="boton-secundario min-h-11 px-4 py-2 text-sm">
+          <Link href={href} className="boton-secundario">
             {cancel}
           </Link>
         </form>

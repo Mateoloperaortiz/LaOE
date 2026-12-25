@@ -1,10 +1,10 @@
 "use client";
 
 import type { Day } from "@/modules/competition";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy/client";
 import { formRaw } from "@/shared/lib/form-data";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
 import {
   Issues,
   SheetErrors,
@@ -64,7 +64,7 @@ export function ImportDay({ competitionId, day, action }: Props) {
             max={240}
             required
             defaultValue={state.minutes}
-            className={`${adminFieldClass} w-28`}
+            className={`${inputClass} w-28`}
           />
         </label>
         <SheetErrors errors={state.errors} />

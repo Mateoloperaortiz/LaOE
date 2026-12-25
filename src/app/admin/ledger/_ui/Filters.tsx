@@ -97,10 +97,7 @@ export function SelectedPerson({
   return (
     <p className="flex flex-wrap items-center gap-3">
       <span className="font-semibold">{name}</span>
-      <Link
-        href={hrefFor({ accion: "ajustar" })}
-        className="boton-primario min-h-9 px-4 py-1 text-sm"
-      >
+      <Link href={hrefFor({ accion: "ajustar" })} className="boton-primario">
         {t("T-625")}
       </Link>
       <Link href={`/admin/personas/${id}?pestana=participacion`} className="text-sm underline">

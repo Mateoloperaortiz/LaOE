@@ -12,8 +12,6 @@
   padding: 1.5rem;
 }
 .header h3 {
-  font-size: 1.5rem;
-  font-weight: 800;
   letter-spacing: -0.025em;
 }
 .stage {
@@ -84,7 +82,7 @@
   cursor: pointer;
   text-align: center;
 }
-.winner:focus-visible {
+.stage .winner:focus-visible {
   outline-color: var(--color-oe-yellow);
 }
 .winnerName {
@@ -278,9 +276,6 @@
   }
   .header {
     padding: 1.25rem 1rem;
-  }
-  .header h3 {
-    font-size: 1.25rem;
   }
   .stage {
     padding: 1rem 0.625rem 0;

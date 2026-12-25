@@ -29,7 +29,7 @@ export function CommitteeTables({
         </h2>
         <div className="flex items-center gap-2">
           {selectedId ? (
-            <Link href={base} className="boton-secundario min-h-9 px-3 py-1 text-sm">
+            <Link href={base} className="boton-secundario">
               {generalTitle}
             </Link>
           ) : null}

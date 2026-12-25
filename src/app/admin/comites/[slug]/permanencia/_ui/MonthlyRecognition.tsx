@@ -29,10 +29,7 @@ export function MonthlyRecognition({
           {tList("T-819")[2]}
         </h2>
         {closed ? null : (
-          <Link
-            href={`${base}?accion=destacado`}
-            className="boton-calido min-h-9 px-3 py-1 text-sm"
-          >
+          <Link href={`${base}?accion=destacado`} className="boton-calido">
             {tList("T-778")[1]}
           </Link>
         )}

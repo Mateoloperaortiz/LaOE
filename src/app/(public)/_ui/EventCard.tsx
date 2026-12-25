@@ -25,7 +25,7 @@ export function EventCard({ event, nextEdition, variant, level }: Props) {
           asset={event.cover}
           alt={t("T-315", { título: event.name })}
           sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw"
-          className="aspect-video w-full rounded-[var(--radius-cartel)] border border-borde object-cover"
+          className="aspect-video w-full rounded-cartel border border-borde object-cover"
         />
         <p className="eyebrow text-tinta-suave">{eyebrow}</p>
         <Heading className="text-display-md">{link}</Heading>

@@ -19,20 +19,20 @@ export function MembersTable({
 }) {
   if (members.length === 0) return <p className="text-tinta-suave">{t("T-844")}</p>;
   return (
-    <PlainTable label={tList("T-747")[0]} look="tight" columns={tList("T-749")} withActions>
+    <PlainTable label={tList("T-747")[0]} columns={tList("T-749")} withActions>
       {members.map((member) => (
         <tr key={member.personId} className="border-borde border-t">
-          <td className="py-2 pr-3 font-semibold">{member.name}</td>
-          <td className="py-2 pr-3">{member.committees.join(" · ")}</td>
-          <td className="py-2 pr-3">{formatDate(member.joinedAt)}</td>
-          <td className="py-2 pr-3">
+          <td className="font-semibold">{member.name}</td>
+          <td>{member.committees.join(" · ")}</td>
+          <td>{formatDate(member.joinedAt)}</td>
+          <td>
             <EvaluationBadge evaluation={member.evaluation} />
           </td>
-          <td className="py-2 pr-3">
+          <td>
             {member.evaluatedAt ? evaluatedBy(member.evaluatedByName, member.evaluatedAt) : ""}
           </td>
-          <td className="py-2 pr-3 text-tinta-suave">{member.note ?? ""}</td>
-          <td className="py-2 text-right">
+          <td className="text-tinta-suave">{member.note ?? ""}</td>
+          <td className="text-right">
             <RecordButton
               action={removeMemberAction}
               hidden={{ groupId, personId: member.personId }}
@@ -76,7 +76,7 @@ export function Candidates({
             <RecordButton
               action={addMemberAction}
               hidden={{ groupId, personId: candidate.id }}
-              className="boton-calido min-h-9 px-3 py-1 text-sm"
+              className="boton-calido"
             >
               {tList("T-748")[0]}
             </RecordButton>

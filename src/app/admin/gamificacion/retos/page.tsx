@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
 import { pageOf } from "@/app/admin/_kit/list-view";
-import { PlainTableHead } from "@/app/admin/_kit/table";
+import { TableHead } from "@/app/admin/_kit/table";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
@@ -71,33 +71,29 @@ function ChallengeTable({ title, rows }: { title: string; rows: readonly Challen
   const columns = tList("T-2582");
   return (
     <AdminTableRegion label={title}>
-      <table className="admin-data-table w-full text-sm">
-        <PlainTableHead columns={columns} />
+      <table className="admin-data-table">
+        <TableHead columns={columns} />
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-borde border-t">
-              <td data-label={columns[0]} className="py-2 pr-4 font-semibold">
+              <td data-label={columns[0]} className="font-semibold">
                 <Link href={`/admin/gamificacion/retos/${row.id}`}>{row.title}</Link>
               </td>
-              <td data-label={columns[1]} className="py-2 pr-4">
-                {kindLabel(row.kind)}
-              </td>
-              <td data-label={columns[2]} className="py-2 pr-4">
-                {stateLabel(row.state)}
-              </td>
-              <td data-label={columns[3]} className="py-2 pr-4 whitespace-nowrap">
+              <td data-label={columns[1]}>{kindLabel(row.kind)}</td>
+              <td data-label={columns[2]}>{stateLabel(row.state)}</td>
+              <td data-label={columns[3]} className="whitespace-nowrap">
                 {formatDateTime(row.opensAt)}
               </td>
-              <td data-label={columns[4]} className="py-2 pr-4 whitespace-nowrap">
+              <td data-label={columns[4]} className="whitespace-nowrap">
                 {formatDateTime(row.closesAt)}
               </td>
-              <td data-label={columns[5]} className="py-2 pr-4 tabular-nums">
+              <td data-label={columns[5]} className="tabular-nums">
                 {row.basePoints}
               </td>
-              <td data-label={columns[6]} className="py-2 pr-4 tabular-nums">
+              <td data-label={columns[6]} className="tabular-nums">
                 {row.participants}
               </td>
-              <td data-label={columns[7]} className="py-2 pr-4 tabular-nums">
+              <td data-label={columns[7]} className="tabular-nums">
                 {row.pending}
               </td>
             </tr>

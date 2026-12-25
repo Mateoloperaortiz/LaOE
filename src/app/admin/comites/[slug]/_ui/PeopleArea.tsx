@@ -90,11 +90,8 @@ function RosterTable({
 }) {
   const columns = tList("T-2152");
   return (
-    <AdminTableRegion
-      label={tList("T-651")[1]}
-      className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde"
-    >
-      <table className="admin-data-table w-full text-left text-sm">
+    <AdminTableRegion label={tList("T-651")[1]}>
+      <table className="admin-data-table text-left">
         <TableHead columns={columns} />
         <tbody>
           {members.map((member) => (
@@ -103,13 +100,11 @@ function RosterTable({
               id={`persona-${member.personId}`}
               className="border-t border-borde align-top"
             >
-              <td data-label={columns[0]} className="px-3 py-2 font-semibold">
+              <td data-label={columns[0]} className="font-semibold">
                 {member.fullName}
               </td>
-              <td data-label={columns[1]} className="px-3 py-2">
-                {committeeRolesLabel(member.roles, member.roleLabel)}
-              </td>
-              <td data-label={columns[2]} className="px-3 py-2">
+              <td data-label={columns[1]}>{committeeRolesLabel(member.roles, member.roleLabel)}</td>
+              <td data-label={columns[2]}>
                 {member.personId === actorId && !isAdmin ? (
                   <span className="text-tinta-suave">{t("T-2154")}</span>
                 ) : (

@@ -51,7 +51,7 @@ function HandoverForms({ doc, id }: { doc: HandoverDoc; id: string }) {
           name="body"
           rows={10}
           defaultValue={doc.body}
-          className="rounded-xl border border-borde bg-fondo p-3 font-mono text-sm"
+          className="p-3 font-mono text-sm"
         />
         <SubmitButton className="boton-primario self-start">{save}</SubmitButton>
       </ActionForm>

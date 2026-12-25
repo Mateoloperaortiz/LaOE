@@ -3,13 +3,14 @@ import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
-import { AdminFact, AdminField, adminFieldClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFact, AdminField } from "@/shared/admin-kit/AdminFields";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { decideRequestAction } from "../actions";
 
@@ -91,7 +92,7 @@ export function RequestPanel({
                     name="reason"
                     rows={3}
                     aria-describedby={`aprobacion-ayuda-${request.id}`}
-                    className={adminFieldClass}
+                    className={inputClass}
                   />
                   <p id={`aprobacion-ayuda-${request.id}`} className="text-sm text-tinta-suave">
                     {t("T-3597")}

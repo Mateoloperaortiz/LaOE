@@ -1,11 +1,11 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
-import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
 import { labeledOptions } from "@/shared/admin-kit/options";
 import type { FilterOption } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
 import { SubmitButton } from "@/shared/ui/SubmitButton";
 import { createCardAction } from "../actions";
 import type { NewCardChoices } from "./card-data";
@@ -94,7 +94,7 @@ function SubjectPicker({
       ))}
       <label htmlFor="s-org" className="flex flex-col gap-1 text-sm">
         <span className="eyebrow text-xs">{tList("T-973")[1]}</span>
-        <select id="s-org" name="subject" defaultValue="" className={adminFieldClass}>
+        <select id="s-org" name="subject" defaultValue="" className={inputClass}>
           <option value="">—</option>
           {organizations.map((item) => (
             <option key={item.id} value={`organization:${item.id}`}>

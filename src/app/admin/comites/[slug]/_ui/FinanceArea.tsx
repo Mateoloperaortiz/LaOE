@@ -122,7 +122,7 @@ function Budget({
   return (
     <section
       aria-labelledby={`presupuesto-${budget.id}`}
-      className="flex flex-col gap-4 rounded-[var(--radius-cartel)] border border-borde p-4"
+      className="flex flex-col gap-4 rounded-cartel border border-borde p-4"
     >
       <h3 id={`presupuesto-${budget.id}`} className="text-display-md">
         {budgetTitle(budget)}

@@ -23,20 +23,12 @@ export function Pagination({ page, totalPages, hrefFor }: Props) {
       </span>
       <div className="flex gap-2">
         {page > 1 ? (
-          <Link
-            href={hrefFor(page - 1)}
-            rel="prev"
-            className="boton-secundario min-h-11 px-4 py-2 text-sm"
-          >
+          <Link href={hrefFor(page - 1)} rel="prev" className="boton-secundario">
             {previous}
           </Link>
         ) : null}
         {page < totalPages ? (
-          <Link
-            href={hrefFor(page + 1)}
-            rel="next"
-            className="boton-secundario min-h-11 px-4 py-2 text-sm"
-          >
+          <Link href={hrefFor(page + 1)} rel="next" className="boton-secundario">
             {next}
           </Link>
         ) : null}

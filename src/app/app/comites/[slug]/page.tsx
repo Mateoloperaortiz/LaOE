@@ -56,7 +56,7 @@ export default async function CommitteePage({ params }: PageProps<"/app/comites/
             {announcements.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-col gap-1 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4"
+                className="flex flex-col gap-1 rounded-cartel border border-borde bg-fondo p-4"
               >
                 <Link href={`/app/cartelera/${item.id}`} className="font-semibold">
                   {item.title}

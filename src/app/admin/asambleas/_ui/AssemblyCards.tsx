@@ -28,7 +28,7 @@ function AssemblyCard({
   const status = occasionStatusCell(assembly.status);
   const { represented = 0, total = 0 } = representation.get(assembly.id) ?? {};
   return (
-    <li className="flex flex-col gap-2 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
+    <li className="flex flex-col gap-2 rounded-cartel border border-borde bg-fondo p-4">
       <span className="flex flex-wrap gap-2">
         <Insignia background="naranja">
           {kindLabels[assembly.assemblyKind ?? "ORDINARY"] ?? ""}
@@ -46,9 +46,7 @@ function AssemblyCard({
         >
           <HiddenFields values={{ occasionId: assembly.id, termId }} />
           <span className="text-tinta-suave">{t("T-2252", { n: represented, m: total })}</span>
-          <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
-            {t("T-2254")}
-          </SubmitButton>
+          <SubmitButton className="boton-secundario">{t("T-2254")}</SubmitButton>
         </ActionForm>
       ) : null}
     </li>

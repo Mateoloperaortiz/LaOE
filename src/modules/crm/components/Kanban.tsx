@@ -90,7 +90,7 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
             id={`mover-${cardId}`}
             name="stageId"
             defaultValue={stageId}
-            className="min-w-0 flex-1 rounded-lg border border-borde bg-fondo px-2 py-1 text-sm"
+            className="min-w-0 flex-1 px-2 py-1"
           >
             {stages.map((target) => (
               <option key={target.id} value={target.id}>
@@ -98,9 +98,7 @@ function MoveForm({ formRef, cardId, stageId, stages, returnTo, action }: MoveFo
               </option>
             ))}
           </select>
-          <SubmitButton className="boton-secundario min-h-8 px-3 py-1 text-xs">
-            {moveLabel}
-          </SubmitButton>
+          <SubmitButton className="boton-secundario">{moveLabel}</SubmitButton>
         </AdminFormBody>
       </ActionForm>
     </details>
@@ -159,7 +157,7 @@ export function Kanban({ columns, returnTo, moveAction }: KanbanProps) {
             event.preventDefault();
             drop(column.id);
           }}
-          className={`flex w-72 shrink-0 flex-col gap-3 rounded-[var(--radius-cartel)] border bg-fondo-suave p-3 ${
+          className={`flex w-72 shrink-0 flex-col gap-3 rounded-cartel border bg-fondo-suave p-3 ${
             over === column.id ? "border-oe-blue" : "border-borde"
           }`}
         >

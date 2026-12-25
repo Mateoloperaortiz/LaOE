@@ -52,7 +52,7 @@ export function CallHeading({
           action={setStatusAction}
           hidden={{ callId: call.id, status: call.status === "OPEN" ? "CLOSED" : "OPEN" }}
         >
-          <SubmitButton className="boton-secundario min-h-10 px-4 py-2 text-sm">
+          <SubmitButton className="boton-secundario">
             {call.status === "OPEN" ? close : open}
           </SubmitButton>
         </RecordForm>

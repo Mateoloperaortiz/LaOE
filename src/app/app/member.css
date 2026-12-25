@@ -204,21 +204,12 @@ html:has(.member-shell) {
   --fondo-suave: var(--panel);
   --tinta-suave: var(--tinta-secundaria);
   --radius-cartel: var(--radius-tarjeta);
-  /* Los alias del tema se resuelven en la raíz: se vuelven a declarar para que los hereden las hojas
-     que los leen directo (`var(--color-borde)`). */
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
-  --color-tinta-suave: var(--tinta-suave);
 }
 /* Un tablero de juego se queda como es (inventario de pantallas): adentro valen los colores de la marca. */
 :is(.member-shell, .acceso-shell) [data-capa="juego"] {
   --borde: var(--color-oe-blue-soft);
   --fondo: var(--color-oe-paper);
   --fondo-suave: var(--color-oe-sky);
-  --color-borde: var(--borde);
-  --color-fondo: var(--fondo);
-  --color-fondo-suave: var(--fondo-suave);
 }
 /* Una caja con borde que flota sobre el fondo es una superficie: sin borde y con sombra suave (ADR-163
    regla 7). La que va dentro de otra se separa con la línea tenue, que es lo que ya vale `--borde`. El
@@ -390,12 +381,12 @@ html:has(.member-shell) {
 }
 /* Asistencia: el botón central y el único naranja del área (ADR-163 regla 4). */
 .member-primary-nav a[data-central] {
-  background: var(--color-oe-orange);
-  color: var(--color-oe-navy);
+  background: var(--accion-asistencia);
+  color: var(--accion-asistencia-tinta);
 }
 .member-primary-nav a[data-central]:hover {
-  background: color-mix(in oklab, var(--color-oe-orange) 88%, var(--color-oe-navy));
-  color: var(--color-oe-navy);
+  background: color-mix(in oklab, var(--accion-asistencia) 88%, var(--accion-asistencia-tinta));
+  color: var(--accion-asistencia-tinta);
 }
 .member-primary-nav a[data-central][aria-current="page"] {
   box-shadow: inset 0 0 0 2px var(--titulo);
@@ -755,8 +746,8 @@ html:has(.member-shell) {
     justify-content: center;
     margin-top: -1.25rem;
     border-radius: 999px;
-    background: var(--color-oe-orange);
-    color: var(--color-oe-navy);
+    background: var(--accion-asistencia);
+    color: var(--accion-asistencia-tinta);
     box-shadow: 0 6px 16px rgb(4 30 66 / 0.18);
   }
   .member-primary-nav a[data-central]:hover {
