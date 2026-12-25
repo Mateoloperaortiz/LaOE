@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Tx } from "@/db/tx";
 import { getEnv } from "@/env";
@@ -40,11 +40,7 @@ export interface RequestOtpInput {
 
 async function countRecent(column: "email" | "ip", value: string, since: Date): Promise<number> {
   const target = column === "email" ? otpChallenge.email : otpChallenge.ip;
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(otpChallenge)
-    .where(and(eq(target, value), gt(otpChallenge.createdAt, since)));
-  return row?.n ?? 0;
+  return getDb().$count(otpChallenge, and(eq(target, value), gt(otpChallenge.createdAt, since)));
 }
 
 /** Pone en fila, por correo, las solicitudes y los intentos hasta que cierre la transacción. */

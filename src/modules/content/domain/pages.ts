@@ -1,11 +1,11 @@
-import { and, asc, count, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { page } from "../schema";
 
 // Páginas fijas del portal (La OE, Unirse, Privacidad): cuerpo en Markdown, publicación y audiencia (ADR-033).
@@ -24,17 +24,13 @@ export const pageInputSchema = z.object({
 
 export type PageInput = z.infer<typeof pageInputSchema>;
 
-interface PageListParams {
+interface PageListParams extends PageRequest {
   q: string;
   status?: string | undefined;
   audience?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listPages(
-  params: PageListParams,
-): Promise<{ rows: PageRow[]; total: number }> {
+export async function listPages(params: PageListParams): Promise<Page<PageRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(or(ilike(page.title, `%${params.q}%`), ilike(page.slug, `%${params.q}%`)));
@@ -47,17 +43,11 @@ export async function listPages(
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(page)
-      .where(where)
-      .orderBy(asc(page.title))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(page).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(page).where(where).orderBy(asc(page.title)),
+    db.$count(page, where),
+  );
 }
 
 export async function getPage(id: string): Promise<PageRow | null> {
@@ -66,19 +56,15 @@ export async function getPage(id: string): Promise<PageRow | null> {
 }
 
 export async function createPage(ctx: CommandContext, input: PageInput): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(page)
-    .values(input)
-    .returning({ id: page.id })
-    .catch((error: unknown) => {
-      if (isUniqueViolation(error, "page_slug_unique")) {
-        throw new DomainError(t("T-367"), "slug");
-      }
-      throw error;
-    });
-  if (!row) {
-    throw new Error("No se pudo crear la página");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(page)
+      .values(input)
+      .returning({ id: page.id })
+      .catch((error: unknown) => {
+        throw duplicateError(error, "page_slug_unique", t("T-367"), "slug");
+      }),
+  );
   await ctx.audit({
     action: "page.created",
     entityType: "page",
@@ -89,10 +75,7 @@ export async function createPage(ctx: CommandContext, input: PageInput): Promise
 }
 
 export async function updatePage(ctx: CommandContext, id: string, input: PageInput): Promise<void> {
-  const [before] = await ctx.tx.select().from(page).where(eq(page.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(page).where(eq(page.id, id)));
   const values = { ...input, slug: before.slug }; // el identificador es la URL: no cambia
   await ctx.tx.update(page).set(values).where(eq(page.id, id));
   await ctx.audit({

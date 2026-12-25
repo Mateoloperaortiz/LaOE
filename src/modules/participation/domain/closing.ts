@@ -1,6 +1,7 @@
-import { and, count, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { termPointsClosed } from "@/domain-events/participation";
@@ -70,21 +71,21 @@ async function sumPoints(exec: Executor, termId: string, condition: SQL | undefi
 }
 
 async function termTotals(exec: Executor, termId: string) {
-  const [occasions] = await exec
-    .select({ n: count() })
-    .from(occasion)
-    .where(and(eq(occasion.termId, termId), ne(occasion.status, "CANCELLED")));
+  const occasions = await exec.$count(
+    occasion,
+    and(eq(occasion.termId, termId), ne(occasion.status, "CANCELLED")),
+  );
   const termOccasions = exec
     .select({ id: occasion.id })
     .from(occasion)
     .where(eq(occasion.termId, termId));
-  const [approved] = await exec
-    .select({ n: count() })
-    .from(checkIn)
-    .where(and(inArray(checkIn.occasionId, termOccasions), approvedCompleteAttendanceCondition()));
+  const approved = await exec.$count(
+    checkIn,
+    and(inArray(checkIn.occasionId, termOccasions), approvedCompleteAttendanceCondition()),
+  );
   return {
-    occasions: occasions?.n ?? 0,
-    checkIns: approved?.n ?? 0,
+    occasions,
+    checkIns: approved,
     pointsAwarded: await sumPoints(exec, termId, ghPointCondition),
     challengesCompleted: await countTermParticipations(exec, termId, "COMPLETED"),
     boostPoints: await sumPoints(exec, termId, eq(pointEntry.kind, "BOOST")),
@@ -187,20 +188,19 @@ export async function writeTermStanding(
   if (context.openOccasions > 0) {
     throw new DomainError(t("T-646", { n: context.openOccasions }));
   }
-  const [row] = await ctx.tx
-    .insert(termStanding)
-    .values({
-      termId,
-      topNew: standing.topNew,
-      topVeteran: standing.topVeteran,
-      topCommittees: standing.topCommittees,
-      topGamer: standing.topGamer,
-      stats: standing.stats,
-    })
-    .returning({ id: termStanding.id });
-  if (!row) {
-    throw new Error("No se pudo guardar el cierre");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(termStanding)
+      .values({
+        termId,
+        topNew: standing.topNew,
+        topVeteran: standing.topVeteran,
+        topCommittees: standing.topCommittees,
+        topGamer: standing.topGamer,
+        stats: standing.stats,
+      })
+      .returning({ id: termStanding.id }),
+  );
   await ctx.audit({
     action: "term.standing-written",
     entityType: "term_standing",
@@ -287,22 +287,22 @@ export async function closingSummary(termId: string): Promise<{
     .select({ id: occasion.id })
     .from(occasion)
     .where(eq(occasion.termId, termId));
-  const [open] = await db
-    .select({ n: count() })
-    .from(occasion)
-    .where(and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")));
-  const [pending] = await db
-    .select({ n: count() })
-    .from(checkIn)
-    .where(and(inArray(checkIn.occasionId, termOccasions), eq(checkIn.status, "PENDING")));
+  const open = await db.$count(
+    occasion,
+    and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")),
+  );
+  const pending = await db.$count(
+    checkIn,
+    and(inArray(checkIn.occasionId, termOccasions), eq(checkIn.status, "PENDING")),
+  );
   const [members] = await db
     .select({ n: sql<number>`count(distinct ${pointEntry.personId})::int` })
     .from(pointEntry)
     .where(and(eq(pointEntry.termId, termId), ghPointCondition));
   const pointsAwarded = await sumPoints(db, termId, ghPointCondition);
   return {
-    openOccasions: open?.n ?? 0,
-    pendingCheckIns: pending?.n ?? 0,
+    openOccasions: open,
+    pendingCheckIns: pending,
     ...(await countPendingGamification(termId, db)),
     membersWithPoints: members?.n ?? 0,
     pointsAwarded,

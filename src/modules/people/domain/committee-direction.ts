@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { committeeRemovalRequested } from "@/domain-events/people";
@@ -406,13 +407,9 @@ async function capabilitiesOn(
 }
 
 async function committeeName(exec: Executor, committeeId: string): Promise<string> {
-  const [row] = await exec
-    .select({ name: committee.name })
-    .from(committee)
-    .where(eq(committee.id, committeeId));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    exec.select({ name: committee.name }).from(committee).where(eq(committee.id, committeeId)),
+  );
   return row.name;
 }
 

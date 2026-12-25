@@ -1,6 +1,7 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { requireFound, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { requireConfig } from "@/modules/system";
 import { findTermByCode, getTerm } from "@/modules/terms";
@@ -167,13 +168,12 @@ export async function createRule(
 ): Promise<{ id: string }> {
   await assertEditable(ctx, ref, context);
   try {
-    const [row] = await ctx.tx
-      .insert(permanenceRule)
-      .values(toValues(ref, input))
-      .returning({ id: permanenceRule.id });
-    if (!row) {
-      throw new Error("sin regla");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(permanenceRule)
+        .values(toValues(ref, input))
+        .returning({ id: permanenceRule.id }),
+    );
     await ctx.audit({
       action: "permanence-rule.created",
       entityType: "permanence_rule",
@@ -189,15 +189,13 @@ export async function createRule(
 
 /** Un criterio de otra tabla responde igual que uno inexistente. */
 async function ruleOfTable(ctx: CommandContext, ref: TableRef, id: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(permanenceRule)
-    .where(and(eq(permanenceRule.id, id), rulesWhere(ref)))
-    .for("no key update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(permanenceRule)
+      .where(and(eq(permanenceRule.id, id), rulesWhere(ref)))
+      .for("no key update"),
+  );
 }
 
 async function updateRule(
@@ -229,8 +227,8 @@ async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, contex
   await assertEditable(ctx, ref, context);
   let uses = 0;
   for (const table of [leaderScore, manualCredit, permanenceBonusAllocation]) {
-    const [row] = await ctx.tx.select({ n: count() }).from(table).where(eq(table.ruleId, id));
-    uses += row?.n ?? 0;
+    const row = await ctx.tx.$count(table, eq(table.ruleId, id));
+    uses += row;
   }
   if (uses > 0) {
     throw new DomainError(t("T-732"));
@@ -257,8 +255,8 @@ async function insertMany(ctx: CommandContext, ref: TableRef, inputs: RuleInput[
 }
 
 async function assertEmpty(ctx: CommandContext, ref: TableRef) {
-  const [row] = await ctx.tx.select({ n: count() }).from(permanenceRule).where(rulesWhere(ref));
-  if ((row?.n ?? 0) > 0) {
+  const row = await ctx.tx.$count(permanenceRule, rulesWhere(ref));
+  if (row > 0) {
     throw new DomainError(t("T-733"));
   }
 }
@@ -410,10 +408,7 @@ interface EditorContext {
 }
 
 async function contextFor(termId: string, editor: EditorContext): Promise<RuleContext> {
-  const term = await getTerm(termId);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const term = requireFound(await getTerm(termId));
   return { bypassLock: editor.bypassLock, closed: term.permanenceClosedAt !== null };
 }
 
@@ -450,16 +445,10 @@ export async function copyFromPreviousTermAs(
   ref: TableRef,
   editor: EditorContext,
 ): Promise<number> {
-  const term = await getTerm(ref.termId);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const term = requireFound(await getTerm(ref.termId));
   const year = Number(term.code.slice(0, 4));
   const previousCode = term.semester === 2 ? `${year}-1` : `${year - 1}-2`;
-  const previous = await findTermByCode(previousCode);
-  if (!previous) {
-    throw new DomainError(t("T-734"));
-  }
+  const previous = requireFound(await findTermByCode(previousCode), t("T-734"));
   const context = { bypassLock: editor.bypassLock, closed: term.permanenceClosedAt !== null };
   return runCommand(actor, (ctx) => copyRules(ctx, ref, previous.id, context));
 }

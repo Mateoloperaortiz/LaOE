@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type Executor, SYSTEM_ACTOR } from "@/db/tx";
 import { getEnv } from "@/env";
@@ -77,13 +77,10 @@ export async function sentTodayVia(
   db: Executor = getDb(),
 ): Promise<number> {
   const since = providerDayStart(now);
-  const [row] = await db
-    .select({ n: count() })
-    .from(message)
-    .where(
-      and(eq(message.provider, provider), eq(message.status, "SENT"), gte(message.sentAt, since)),
-    );
-  return row?.n ?? 0;
+  return db.$count(
+    message,
+    and(eq(message.provider, provider), eq(message.status, "SENT"), gte(message.sentAt, since)),
+  );
 }
 
 async function attempt(transport: MailTransport, mail: MailMessage): Promise<SendReceipt> {

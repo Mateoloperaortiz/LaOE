@@ -14,12 +14,14 @@ import {
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personEmailChanged, personUpdated } from "@/domain-events/people";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   committee,
   committeeMembership,
@@ -136,13 +138,12 @@ export async function createPerson(
 ): Promise<{ id: string }> {
   const values = toValues(input);
   try {
-    const [row] = await ctx.tx
-      .insert(person)
-      .values({ ...values, stage: "PROSPECT", source: "ADMIN" })
-      .returning({ id: person.id });
-    if (!row) {
-      throw new Error("No se pudo crear la persona");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(person)
+        .values({ ...values, stage: "PROSPECT", source: "ADMIN" })
+        .returning({ id: person.id }),
+    );
     await ctx.audit({
       action: "person.created",
       entityType: "person",
@@ -185,13 +186,12 @@ export async function findOrCreatePersonFromForm(
     phone: input.phone ? normalizePhone(input.phone).value : null,
     program: input.program ?? null,
   };
-  const [row] = await ctx.tx
-    .insert(person)
-    .values({ ...values, kind: "STUDENT", stage: "PROSPECT", source: "FORM" })
-    .returning({ id: person.id });
-  if (!row) {
-    throw new Error("No se pudo crear la persona");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(person)
+      .values({ ...values, kind: "STUDENT", stage: "PROSPECT", source: "FORM" })
+      .returning({ id: person.id }),
+  );
   await ctx.audit({
     action: "person.created",
     entityType: "person",
@@ -223,10 +223,7 @@ export async function updatePerson(
   id: string,
   input: PersonInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(person).where(eq(person.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(person).where(eq(person.id, id)));
   const values = toValues(input);
   const changed = EDITABLE.filter(
     (field) => values[field] !== undefined && before[field] !== values[field],
@@ -268,15 +265,13 @@ export interface PersonRow {
   anonymized: boolean;
 }
 
-interface PersonListParams {
+interface PersonListParams extends PageRequest {
   q: string;
   stage?: string | undefined;
   status?: string | undefined;
   committeeId?: string | undefined;
   /** Ids de personas a las que se acota el listado (un segmento); vacío devuelve nada. */
   personIds?: string[] | undefined;
-  page: number;
-  pageSize: number;
 }
 
 function isOneOf<T extends string>(value: string | undefined, options: readonly T[]): value is T {
@@ -323,9 +318,7 @@ function peopleWhere(params: PersonListParams, termId: string | undefined): SQL 
   );
 }
 
-export async function listPeople(
-  params: PersonListParams,
-): Promise<{ rows: PersonRow[]; total: number }> {
+export async function listPeople(params: PersonListParams): Promise<Page<PersonRow>> {
   const db = getDb();
   const current = await getCurrentTerm();
   if (params.personIds?.length === 0) {
@@ -386,9 +379,8 @@ async function currentCommitteesFor(
   personIds: string[],
   termId: string,
 ): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
   if (personIds.length === 0) {
-    return map;
+    return new Map();
   }
   const rows = await getDb()
     .select({
@@ -412,12 +404,11 @@ async function currentCommitteesFor(
     getDb(),
     rows.map((row) => row.id),
   );
-  for (const row of rows) {
-    const list = map.get(row.personId) ?? [];
-    list.push(`${row.name} · ${committeeRolesLabel(rolesOf(roles, row.id), row.role)}`);
-    map.set(row.personId, list);
-  }
-  return map;
+  return groupBy(
+    rows,
+    (row) => row.personId,
+    (row) => `${row.name} · ${committeeRolesLabel(rolesOf(roles, row.id), row.role)}`,
+  );
 }
 
 export async function getPersonRecord(

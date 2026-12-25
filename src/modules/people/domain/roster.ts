@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { personImported } from "@/domain-events/people";
@@ -743,26 +744,25 @@ async function createRosterPerson(
   row: PreviewRow,
   stage: "ALUMNI" | "MEMBER",
 ): Promise<string> {
-  const [created] = await ctx.tx
-    .insert(person)
-    .values({
-      email,
-      firstName: row.firstName ?? "",
-      lastName: row.lastName ?? "",
-      phone: row.phone || null,
-      program: row.program || null,
-      personalEmail: row.personalEmail || null,
-      documentType: row.documentType || null,
-      documentNumber: row.documentNumber || null,
-      epikId: row.epikId || null,
-      birthDate: row.birthDate || null,
-      stage,
-      source: "ROSTER",
-    })
-    .returning({ id: person.id });
-  if (!created) {
-    throw new Error("No se pudo crear la persona");
-  }
+  const created = await writtenRow(
+    ctx.tx
+      .insert(person)
+      .values({
+        email,
+        firstName: row.firstName ?? "",
+        lastName: row.lastName ?? "",
+        phone: row.phone || null,
+        program: row.program || null,
+        personalEmail: row.personalEmail || null,
+        documentType: row.documentType || null,
+        documentNumber: row.documentNumber || null,
+        epikId: row.epikId || null,
+        birthDate: row.birthDate || null,
+        stage,
+        source: "ROSTER",
+      })
+      .returning({ id: person.id }),
+  );
   return created.id;
 }
 

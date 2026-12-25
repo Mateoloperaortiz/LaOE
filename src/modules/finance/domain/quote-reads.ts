@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getPeopleByIds } from "@/modules/people";
 import { listWorkCommitteeMemberIds } from "@/modules/permanence";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   budgetLine,
   committeeBudget,
@@ -79,17 +80,6 @@ async function choices(access: Access) {
     .filter((event) => event.lines.length > 0);
 }
 
-function grouped<T>(rows: T[], key: (row: T) => string) {
-  const result = new Map<string, T[]>();
-  for (const row of rows) {
-    const k = key(row);
-    const group = result.get(k);
-    if (group) group.push(row);
-    else result.set(k, [row]);
-  }
-  return result;
-}
-
 async function currentQuotes(access: Access, committeeId: string) {
   const ids = access.committees
     .filter((c) => !committeeId || c.id === committeeId || c.slug === committeeId)
@@ -127,14 +117,14 @@ async function currentQuotes(access: Access, committeeId: string) {
       ),
     )
     .orderBy(asc(financeQuoteReview.createdAt));
-  const byQuote = grouped(reviews, (row) => row.quoteId);
+  const byQuote = groupBy(reviews, (row) => row.quoteId);
   const versions = rows.map(({ quote, line, budget }) => ({
     ...quote,
     line,
     budget,
     reviews: byQuote.get(quote.id) ?? [],
   }));
-  const bySeries = grouped(versions, (row) => row.seriesId);
+  const bySeries = groupBy(versions, (row) => row.seriesId);
   return versions
     .filter((row) => !row.supersededAt)
     .map((row) => ({

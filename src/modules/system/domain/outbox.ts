@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
@@ -25,11 +25,7 @@ export async function listOutbox(state: OutboxState, limit = 50): Promise<Outbox
 
 /** Trabajos que agotaron sus intentos (tablero del admin, ADR-037). */
 export async function countDeadLetters(): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(outbox)
-    .where(isNotNull(outbox.deadLetterAt));
-  return row?.n ?? 0;
+  return getDb().$count(outbox, isNotNull(outbox.deadLetterAt));
 }
 
 /**

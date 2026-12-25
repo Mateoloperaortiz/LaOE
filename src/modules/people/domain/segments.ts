@@ -16,10 +16,10 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import {
   committeeMembership,
@@ -194,24 +194,15 @@ async function withCount(row: typeof segment.$inferSelect): Promise<SegmentRow> 
   return { id: row.id, name: row.name, filter, count: ids.length, createdAt: row.createdAt };
 }
 
-export async function listSegments(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: SegmentRow[]; total: number }> {
+export async function listSegments(params: PageRequest & { q: string }): Promise<Page<SegmentRow>> {
   const where = params.q ? ilike(segment.name, `%${params.q}%`) : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(segment)
-      .where(where)
-      .orderBy(desc(segment.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(segment).where(where),
-  ]);
-  return { rows: await Promise.all(rows.map(withCount)), total: total?.n ?? 0 };
+  const { rows, total } = await readPage(
+    params,
+    db.select().from(segment).where(where).orderBy(desc(segment.createdAt)),
+    db.$count(segment, where),
+  );
+  return { rows: await Promise.all(rows.map(withCount)), total };
 }
 
 export async function getSegment(id: string): Promise<SegmentRow | null> {
@@ -236,13 +227,12 @@ export async function createSegment(
   input: SegmentInput,
 ): Promise<{ id: string }> {
   const { name, filter } = split(input);
-  const [row] = await ctx.tx
-    .insert(segment)
-    .values({ name, filter, createdById: ctx.actor.personId })
-    .returning({ id: segment.id });
-  if (!row) {
-    throw new Error("No se pudo crear el segmento");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(segment)
+      .values({ name, filter, createdById: ctx.actor.personId })
+      .returning({ id: segment.id }),
+  );
   await ctx.audit({
     action: "segment.created",
     entityType: "segment",
@@ -257,10 +247,7 @@ export async function updateSegment(
   id: string,
   input: SegmentInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(segment).where(eq(segment.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(segment).where(eq(segment.id, id)));
   const { name, filter } = split(input);
   await ctx.tx.update(segment).set({ name, filter }).where(eq(segment.id, id));
   await ctx.audit({

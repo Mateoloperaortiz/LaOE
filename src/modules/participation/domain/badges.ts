@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type CommandContext, type Executor, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { badgeUnlocked } from "@/domain-events/participation";
@@ -11,6 +12,7 @@ import { findTermContaining } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import type { BadgeFamily, BoosterKind } from "../gamification-types";
 import {
   achievement,
@@ -432,23 +434,22 @@ export async function createSpecialBadge(
   if ((parsed.specialChallengeId === null) === (parsed.specialOccasionId === null)) {
     throw new DomainError(t("T-032"));
   }
-  const [row] = await ctx.tx
-    .insert(badgeDefinition)
-    .values({
-      code: `SPECIAL_${createId().toUpperCase()}`,
-      family: "SPECIAL",
-      level: 1,
-      name: parsed.name,
-      description: parsed.description,
-      specialChallengeId: parsed.specialChallengeId,
-      specialOccasionId: parsed.specialOccasionId,
-      termId: context.termId,
-      createdById: ctx.actor.personId,
-    })
-    .returning();
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx
+      .insert(badgeDefinition)
+      .values({
+        code: `SPECIAL_${createId().toUpperCase()}`,
+        family: "SPECIAL",
+        level: 1,
+        name: parsed.name,
+        description: parsed.description,
+        specialChallengeId: parsed.specialChallengeId,
+        specialOccasionId: parsed.specialOccasionId,
+        termId: context.termId,
+        createdById: ctx.actor.personId,
+      })
+      .returning(),
+  );
   await ctx.audit({
     action: "badge.created",
     entityType: "badge_definition",
@@ -933,12 +934,8 @@ export async function unseenBadgesFor(personId: string): Promise<BadgeCollection
 export async function listFeaturedBadgesFor(
   personIds: string[],
 ): Promise<Map<string, Array<{ code: string; name: string; level: number; family: BadgeFamily }>>> {
-  const result = new Map<
-    string,
-    Array<{ code: string; name: string; level: number; family: BadgeFamily }>
-  >();
   if (personIds.length === 0) {
-    return result;
+    return new Map();
   }
   const rows = await getDb()
     .select({
@@ -959,12 +956,11 @@ export async function listFeaturedBadgesFor(
       ),
     )
     .orderBy(asc(achievement.featuredPosition));
-  for (const row of rows) {
-    const list = result.get(row.personId) ?? [];
-    list.push({ code: row.code, name: row.name, level: row.level, family: row.family });
-    result.set(row.personId, list);
-  }
-  return result;
+  return groupBy(
+    rows,
+    (row) => row.personId,
+    ({ code, name, level, family }) => ({ code, name, level, family }),
+  );
 }
 
 /** Catálogo completo para GH con la cuenta de desbloqueos vivos por insignia. */

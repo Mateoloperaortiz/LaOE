@@ -1,11 +1,11 @@
-import { and, asc, count, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { event, eventEdition } from "../schema";
 
 // Eventos permanentes (Días EAFIT, Inventiva, EnFemenino, Subsidios-OE y los que se creen): identidad,
@@ -36,16 +36,12 @@ export interface EventListRow extends EventRow {
   editionCount: number;
 }
 
-interface EventListParams {
+interface EventListParams extends PageRequest {
   q: string;
   publicationStatus?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listEvents(
-  params: EventListParams,
-): Promise<{ rows: EventListRow[]; total: number }> {
+export async function listEvents(params: EventListParams): Promise<Page<EventListRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(or(ilike(event.name, `%${params.q}%`), ilike(event.slug, `%${params.q}%`)));
@@ -58,7 +54,8 @@ export async function listEvents(
   // Dentro de una plantilla sql Drizzle no califica las columnas y el "id" se resolvería contra
   // event_edition: se escriben los identificadores completos.
   const editionCount = sql<number>`(select count(*)::int from ${eventEdition} where ${sql.identifier("event_edition")}.${sql.identifier("event_id")} = ${sql.identifier("event")}.${sql.identifier("id")})`;
-  const [rows, [total]] = await Promise.all([
+  return readPage(
+    params,
     db
       .select({
         ...getTableColumns(event),
@@ -66,12 +63,9 @@ export async function listEvents(
       })
       .from(event)
       .where(where)
-      .orderBy(asc(event.sortOrder), asc(event.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(event).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+      .orderBy(asc(event.sortOrder), asc(event.name)),
+    db.$count(event, where),
+  );
 }
 
 export async function getEvent(id: string): Promise<EventListRow | null> {
@@ -102,10 +96,9 @@ function toValues(input: EventInput) {
 
 export async function createEvent(ctx: CommandContext, input: EventInput): Promise<{ id: string }> {
   try {
-    const [row] = await ctx.tx.insert(event).values(toValues(input)).returning({ id: event.id });
-    if (!row) {
-      throw new Error("No se pudo crear el evento");
-    }
+    const row = await writtenRow(
+      ctx.tx.insert(event).values(toValues(input)).returning({ id: event.id }),
+    );
     await ctx.audit({
       action: "event.created",
       entityType: "event",
@@ -114,10 +107,7 @@ export async function createEvent(ctx: CommandContext, input: EventInput): Promi
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "event_slug_unique")) {
-      throw new DomainError(t("T-367"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "event_slug_unique", t("T-367"), "slug");
   }
 }
 
@@ -126,10 +116,7 @@ export async function updateEvent(
   id: string,
   input: EventInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(event).where(eq(event.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(event).where(eq(event.id, id)));
   const values = { ...toValues(input), slug: before.slug }; // el identificador es la URL: no cambia
   await ctx.tx.update(event).set(values).where(eq(event.id, id));
   await ctx.audit({

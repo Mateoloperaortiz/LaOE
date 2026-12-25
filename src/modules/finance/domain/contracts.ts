@@ -3,6 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { boardApprovalStatus } from "@/db/enums";
+import { requireRow } from "@/db/rows";
 import { type Actor, type Executor, enqueueEvent, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { contractUploadExpires } from "@/domain-events/finance";
@@ -278,12 +279,9 @@ export function decideContractAs(actor: Actor, id: string, raw: BoardDecision, n
     const personId = actor.personId;
     if (!personId) throw new DomainError(t("T-5176"));
     const seat = await contractSeat(ctx.tx, personId, now);
-    const [row] = await ctx.tx
-      .select()
-      .from(financeContract)
-      .where(eq(financeContract.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    const row = await requireRow(
+      ctx.tx.select().from(financeContract).where(eq(financeContract.id, id)).for("update"),
+    );
     if (row.status !== "PENDING") throw new DomainError(t("T-2296"));
     const decision = {
       status: input.decision,

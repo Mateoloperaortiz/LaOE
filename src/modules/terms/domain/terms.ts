@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, lte, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -32,28 +33,18 @@ export const termInputSchema = z
 
 export type TermInput = z.infer<typeof termInputSchema>;
 
-interface TermListParams {
+interface TermListParams extends PageRequest {
   q: string;
-  page: number;
-  pageSize: number;
 }
 
-export async function listTerms(
-  params: TermListParams,
-): Promise<{ rows: TermRow[]; total: number }> {
+export async function listTerms(params: TermListParams): Promise<Page<TermRow>> {
   const where = params.q ? ilike(term.code, `%${params.q}%`) : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(term)
-      .where(where)
-      .orderBy(desc(term.startsOn))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(term).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(term).where(where).orderBy(desc(term.startsOn)),
+    db.$count(term, where),
+  );
 }
 
 export async function getTerm(id: string, exec: Executor = getDb()): Promise<TermRow | null> {
@@ -162,13 +153,12 @@ export async function createTerm(ctx: CommandContext, input: TermInput): Promise
     .where(eq(pointSeparationPolicy.id, "GH_GAMER"));
   if (!policy) throw new Error("Falta la frontera de separación de GH Points y Juegos");
   try {
-    const [row] = await ctx.tx
-      .insert(term)
-      .values({ ...toValues(input), gamePointsSeparated: input.code >= policy.firstTermCode })
-      .returning({ id: term.id });
-    if (!row) {
-      throw new Error("No se pudo crear el término");
-    }
+    const row = await writtenRow(
+      ctx.tx
+        .insert(term)
+        .values({ ...toValues(input), gamePointsSeparated: input.code >= policy.firstTermCode })
+        .returning({ id: term.id }),
+    );
     await ctx.audit({
       action: "term.created",
       entityType: "term",
@@ -177,28 +167,19 @@ export async function createTerm(ctx: CommandContext, input: TermInput): Promise
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "term_code_unique")) {
-      throw new DomainError(t("T-293"), "code");
-    }
-    throw error;
+    throw duplicateError(error, "term_code_unique", t("T-293"), "code");
   }
 }
 
 export async function updateTerm(ctx: CommandContext, id: string, input: TermInput): Promise<void> {
   await lockTermCalendar(ctx.tx);
-  const [before] = await ctx.tx.select().from(term).where(eq(term.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(term).where(eq(term.id, id)));
   await assertNoOverlap(ctx.tx, input, id);
   const values = toValues(input);
   try {
     await ctx.tx.update(term).set(values).where(eq(term.id, id));
   } catch (error) {
-    if (isUniqueViolation(error, "term_code_unique")) {
-      throw new DomainError(t("T-293"), "code");
-    }
-    throw error;
+    throw duplicateError(error, "term_code_unique", t("T-293"), "code");
   }
   await ctx.audit({
     action: "term.updated",
@@ -251,15 +232,13 @@ export async function lockTermPoints(
   termId: string,
   mode: "shared" | "exclusive" = "shared",
 ): Promise<TermRow> {
-  const [row] = await tx
-    .select()
-    .from(term)
-    .where(eq(term.id, termId))
-    .for(mode === "shared" ? "share" : "update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(
+    tx
+      .select()
+      .from(term)
+      .where(eq(term.id, termId))
+      .for(mode === "shared" ? "share" : "update"),
+  );
 }
 
 /**

@@ -1,5 +1,6 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { listActiveMemberRefs } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -243,17 +244,16 @@ export async function adjustRequirement(
       ),
     )
     .limit(1);
-  const [row] = await ctx.tx
-    .insert(assemblyRequirement)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [assemblyRequirement.termId, assemblyRequirement.personId],
-      set: { ...values, updatedAt: new Date() },
-    })
-    .returning({ id: assemblyRequirement.id });
-  if (!row) {
-    throw new Error("No se pudo ajustar el requisito");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(assemblyRequirement)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [assemblyRequirement.termId, assemblyRequirement.personId],
+        set: { ...values, updatedAt: new Date() },
+      })
+      .returning({ id: assemblyRequirement.id }),
+  );
   await ctx.audit({
     action: "assembly-requirement.adjusted",
     entityType: "assembly_requirement",

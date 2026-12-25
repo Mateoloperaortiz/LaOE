@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { inventoryIncidentReferred } from "@/domain-events/inventory";
@@ -33,11 +34,12 @@ export async function recordIncident(
   if (!reservation || !["OUT", "RETURNED"].includes(reservation.status))
     throw new DomainError(t("T-4207"));
   await assertNotAnonymized(ctx.tx, reservation.collectorId);
-  const [incident] = await ctx.tx
-    .insert(inventoryIncident)
-    .values({ ...input, personId: reservation.collectorId, createdById: actorId })
-    .returning({ id: inventoryIncident.id });
-  if (!incident) throw new Error("No se pudo registrar la incidencia");
+  const incident = await writtenRow(
+    ctx.tx
+      .insert(inventoryIncident)
+      .values({ ...input, personId: reservation.collectorId, createdById: actorId })
+      .returning({ id: inventoryIncident.id }),
+  );
   await ctx.audit({
     action: "inventory.incident-created",
     entityType: "inventory_incident",
@@ -48,13 +50,9 @@ export async function recordIncident(
 }
 
 async function lockIncident(tx: Tx, id: string) {
-  const [incident] = await tx
-    .select()
-    .from(inventoryIncident)
-    .where(eq(inventoryIncident.id, id))
-    .for("update");
-  if (!incident) throw new DomainError(t("T-032"));
-  return incident;
+  return requireRow(
+    tx.select().from(inventoryIncident).where(eq(inventoryIncident.id, id)).for("update"),
+  );
 }
 
 export async function manageIncident(ctx: CommandContext, raw: ManageIncidentInput): Promise<void> {
@@ -83,11 +81,12 @@ export async function referIncident(
   const incident = await lockIncident(ctx.tx, input.incidentId);
   if (incident.referredAt) return;
   if (!incident.management.trim()) throw new DomainError(t("T-4212"));
-  const [reservation] = await ctx.tx
-    .select()
-    .from(inventoryReservation)
-    .where(eq(inventoryReservation.id, incident.reservationId));
-  if (!reservation) throw new DomainError(t("T-032"));
+  const reservation = await requireRow(
+    ctx.tx
+      .select()
+      .from(inventoryReservation)
+      .where(eq(inventoryReservation.id, incident.reservationId)),
+  );
   await ctx.tx
     .update(inventoryIncident)
     .set({ status: "REFERRED", referredAt: new Date(), referredById: actorId })

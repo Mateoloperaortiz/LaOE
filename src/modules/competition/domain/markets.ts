@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { t } from "@/shared/copy";
@@ -26,15 +27,16 @@ import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
 // mismo núcleo.
 
 async function lockedMarket(ctx: CommandContext, competitionId: string, marketId: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(competitionMarket)
-    .where(
-      and(eq(competitionMarket.id, marketId), eq(competitionMarket.competitionId, competitionId)),
-    )
-    .for("update");
-  if (!row) throw new DomainError(t("T-2764"));
-  return row;
+  return requireRow(
+    ctx.tx
+      .select()
+      .from(competitionMarket)
+      .where(
+        and(eq(competitionMarket.id, marketId), eq(competitionMarket.competitionId, competitionId)),
+      )
+      .for("update"),
+    t("T-2764"),
+  );
 }
 
 async function optionsOf(ctx: CommandContext, marketId: string): Promise<string[]> {
@@ -130,30 +132,34 @@ export async function createMarket(
     );
   if (teams.length !== teamIds.length) throw new DomainError(t("T-2764"), "teamIds");
   if (input.matchupId) {
-    const [matchup] = await ctx.tx
-      .select({ id: competitionMatchup.id })
-      .from(competitionMatchup)
-      .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
-      .where(
-        and(
-          eq(competitionMatchup.id, input.matchupId),
-          eq(competitionRotation.competitionId, competitionId),
-        ),
-      )
-      .limit(1);
-    if (!matchup) throw new DomainError(t("T-2764"), "matchupId");
+    await requireRow(
+      ctx.tx
+        .select({ id: competitionMatchup.id })
+        .from(competitionMatchup)
+        .innerJoin(competitionRotation, eq(competitionRotation.id, competitionMatchup.rotationId))
+        .where(
+          and(
+            eq(competitionMatchup.id, input.matchupId),
+            eq(competitionRotation.competitionId, competitionId),
+          ),
+        )
+        .limit(1),
+      t("T-2764"),
+      "matchupId",
+    );
   }
-  const [market] = await ctx.tx
-    .insert(competitionMarket)
-    .values({
-      competitionId,
-      title: input.title,
-      matchupId: input.matchupId,
-      closesAt: input.closesAt,
-      createdById: actor.personId,
-    })
-    .returning({ id: competitionMarket.id });
-  if (!market) throw new Error("market insert");
+  const market = await writtenRow(
+    ctx.tx
+      .insert(competitionMarket)
+      .values({
+        competitionId,
+        title: input.title,
+        matchupId: input.matchupId,
+        closesAt: input.closesAt,
+        createdById: actor.personId,
+      })
+      .returning({ id: competitionMarket.id }),
+  );
   await ctx.tx
     .insert(competitionMarketOption)
     .values(teamIds.map((teamId) => ({ marketId: market.id, teamId })));
@@ -245,18 +251,21 @@ export async function placeBet(
   const market = await lockedMarket(ctx, competitionId, input.marketId);
   if (marketState(market, now) !== "OPEN") throw new DomainError(t("T-2781"));
   await lockCredits(ctx, input.teamId);
-  const [team] = await ctx.tx
-    .select()
-    .from(competitionTeam)
-    .where(
-      and(
-        eq(competitionTeam.id, input.teamId),
-        eq(competitionTeam.competitionId, competitionId),
-        eq(competitionTeam.status, "ACTIVE"),
-      ),
-    )
-    .for("update");
-  if (!team) throw new DomainError(t("T-2764"), "teamId");
+  const team = await requireRow(
+    ctx.tx
+      .select()
+      .from(competitionTeam)
+      .where(
+        and(
+          eq(competitionTeam.id, input.teamId),
+          eq(competitionTeam.competitionId, competitionId),
+          eq(competitionTeam.status, "ACTIVE"),
+        ),
+      )
+      .for("update"),
+    t("T-2764"),
+    "teamId",
+  );
   if (team.codeLockedUntil && team.codeLockedUntil > now) {
     return { ok: false, message: t("T-2779", { hora: formatTime(team.codeLockedUntil) }) };
   }
@@ -314,17 +323,18 @@ async function recordBet(
   if (available < input.stake) {
     throw new DomainError(t("T-2782", { saldo: available }), "stake");
   }
-  const [bet] = await ctx.tx
-    .insert(competitionBet)
-    .values({
-      marketId: input.marketId,
-      teamId: input.teamId,
-      pickTeamId: input.pickTeamId,
-      stake: input.stake,
-      createdById: input.createdById,
-    })
-    .returning({ id: competitionBet.id });
-  if (!bet) throw new Error("bet insert");
+  const bet = await writtenRow(
+    ctx.tx
+      .insert(competitionBet)
+      .values({
+        marketId: input.marketId,
+        teamId: input.teamId,
+        pickTeamId: input.pickTeamId,
+        stake: input.stake,
+        createdById: input.createdById,
+      })
+      .returning({ id: competitionBet.id }),
+  );
   await ctx.tx.insert(competitionCreditEntry).values({
     competitionId: input.competitionId,
     teamId: input.teamId,
@@ -393,17 +403,20 @@ export async function placeHubBet(
   ) {
     throw new HubBetError("SESSION", t("T-3038"));
   }
-  const [pick] = await ctx.tx
-    .select({ id: competitionTeam.id })
-    .from(competitionTeam)
-    .where(
-      and(
-        eq(competitionTeam.competitionId, session.competitionId),
-        eq(competitionTeam.number, input.pick),
-      ),
-    )
-    .limit(1);
-  if (!pick) throw new DomainError(t("T-2784"), "pick");
+  const pick = await requireRow(
+    ctx.tx
+      .select({ id: competitionTeam.id })
+      .from(competitionTeam)
+      .where(
+        and(
+          eq(competitionTeam.competitionId, session.competitionId),
+          eq(competitionTeam.number, input.pick),
+        ),
+      )
+      .limit(1),
+    t("T-2784"),
+    "pick",
+  );
   return recordBet(ctx, {
     competitionId: session.competitionId,
     allowSelfBet: row.allowSelfBet,

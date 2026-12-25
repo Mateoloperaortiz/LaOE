@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { addDays, atHourIn } from "@/shared/lib/dates-pure";
@@ -47,8 +48,7 @@ interface GoalProgress extends CollectiveGoalRow {
 }
 
 async function countRows(table: PgTable, where?: SQL): Promise<number> {
-  const [row] = await getDb().select({ n: count() }).from(table).where(where);
-  return row?.n ?? 0;
+  return getDb().$count(table, where);
 }
 
 /** Lo sumado en una meta: el conteo de su métrica en su rango de días, en la hora de la OE. */
@@ -155,11 +155,9 @@ export async function listRewardsFor(personId: string, termId: string): Promise<
 async function claimReward(ctx: CommandContext, rewardId: string): Promise<void> {
   const personId = ctx.actor.personId;
   if (!personId) throw new DomainError(t("T-032"));
-  const [reward] = await ctx.tx
-    .select()
-    .from(thresholdReward)
-    .where(eq(thresholdReward.id, rewardId));
-  if (!reward) throw new DomainError(t("T-032"));
+  const reward = await requireRow(
+    ctx.tx.select().from(thresholdReward).where(eq(thresholdReward.id, rewardId)),
+  );
   if ((await balanceFor(personId, reward.termId)) < reward.points) {
     throw new DomainError(t("T-4980"));
   }
@@ -184,12 +182,13 @@ export function claimRewardAs(actor: Actor, rewardId: string): Promise<void> {
 
 /** Marcar una entrega como hecha, desde la Operación. */
 export async function markRewardDelivered(ctx: CommandContext, claimId: string): Promise<void> {
-  const [row] = await ctx.tx
-    .update(thresholdRewardClaim)
-    .set({ deliveredAt: new Date() })
-    .where(and(eq(thresholdRewardClaim.id, claimId), isNull(thresholdRewardClaim.deliveredAt)))
-    .returning({ id: thresholdRewardClaim.id });
-  if (!row) throw new DomainError(t("T-032"));
+  await requireRow(
+    ctx.tx
+      .update(thresholdRewardClaim)
+      .set({ deliveredAt: new Date() })
+      .where(and(eq(thresholdRewardClaim.id, claimId), isNull(thresholdRewardClaim.deliveredAt)))
+      .returning({ id: thresholdRewardClaim.id }),
+  );
   await ctx.audit({
     action: "threshold-reward.delivered",
     entityType: "threshold_reward_claim",
@@ -221,23 +220,17 @@ function claimRows() {
 }
 
 /** Las entregas por hacer y hechas, para el kit del admin. */
-export async function listRewardClaims(params: {
-  pending: boolean | null;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: RewardClaimRow[]; total: number }> {
+export async function listRewardClaims(
+  params: PageRequest & { pending: boolean | null },
+): Promise<Page<RewardClaimRow>> {
   const { deliveredAt } = thresholdRewardClaim;
   const byPending = params.pending ? isNull(deliveredAt) : isNotNull(deliveredAt);
   const where = params.pending === null ? undefined : byPending;
-  const [rows, total] = await Promise.all([
-    claimRows()
-      .where(where)
-      .orderBy(desc(thresholdRewardClaim.claimedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
+  return readPage(
+    params,
+    claimRows().where(where).orderBy(desc(thresholdRewardClaim.claimedAt)),
     countRows(thresholdRewardClaim, where),
-  ]);
-  return { rows, total };
+  );
 }
 
 export async function getRewardClaim(id: string): Promise<RewardClaimRow | null> {
@@ -263,11 +256,12 @@ function assertGoalScope(input: GoalInput): void {
 
 export async function createGoal(ctx: CommandContext, input: GoalInput): Promise<{ id: string }> {
   assertGoalScope(input);
-  const [row] = await ctx.tx
-    .insert(collectiveGoal)
-    .values({ ...input, committeeId: input.committeeId ?? null })
-    .returning({ id: collectiveGoal.id });
-  if (!row) throw new Error("No se pudo crear la meta");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(collectiveGoal)
+      .values({ ...input, committeeId: input.committeeId ?? null })
+      .returning({ id: collectiveGoal.id }),
+  );
   await ctx.audit({
     action: "collective-goal.created",
     entityType: "collective_goal",
@@ -279,12 +273,13 @@ export async function createGoal(ctx: CommandContext, input: GoalInput): Promise
 
 export async function updateGoal(ctx: CommandContext, id: string, input: GoalInput): Promise<void> {
   assertGoalScope(input);
-  const [row] = await ctx.tx
-    .update(collectiveGoal)
-    .set({ ...input, committeeId: input.committeeId ?? null, updatedAt: new Date() })
-    .where(eq(collectiveGoal.id, id))
-    .returning({ id: collectiveGoal.id });
-  if (!row) throw new DomainError(t("T-032"));
+  await requireRow(
+    ctx.tx
+      .update(collectiveGoal)
+      .set({ ...input, committeeId: input.committeeId ?? null, updatedAt: new Date() })
+      .where(eq(collectiveGoal.id, id))
+      .returning({ id: collectiveGoal.id }),
+  );
   await ctx.audit({
     action: "collective-goal.updated",
     entityType: "collective_goal",
@@ -293,20 +288,12 @@ export async function updateGoal(ctx: CommandContext, id: string, input: GoalInp
   });
 }
 
-export async function listGoals(params: {
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: CollectiveGoalRow[]; total: number }> {
-  const [rows, total] = await Promise.all([
-    getDb()
-      .select()
-      .from(collectiveGoal)
-      .orderBy(desc(collectiveGoal.startsOn))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
+export async function listGoals(params: PageRequest): Promise<Page<CollectiveGoalRow>> {
+  return readPage(
+    params,
+    getDb().select().from(collectiveGoal).orderBy(desc(collectiveGoal.startsOn)),
     countRows(collectiveGoal),
-  ]);
-  return { rows, total };
+  );
 }
 
 export async function getGoal(id: string): Promise<CollectiveGoalRow | null> {
@@ -325,11 +312,12 @@ export async function createReward(
   ctx: CommandContext,
   input: RewardInput,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(thresholdReward)
-    .values({ ...input, description: input.description ?? "" })
-    .returning({ id: thresholdReward.id });
-  if (!row) throw new Error("No se pudo crear la recompensa");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(thresholdReward)
+      .values({ ...input, description: input.description ?? "" })
+      .returning({ id: thresholdReward.id }),
+  );
   await ctx.audit({
     action: "threshold-reward.created",
     entityType: "threshold_reward",
@@ -344,12 +332,13 @@ export async function updateReward(
   id: string,
   input: RewardInput,
 ): Promise<void> {
-  const [row] = await ctx.tx
-    .update(thresholdReward)
-    .set({ ...input, description: input.description ?? "", updatedAt: new Date() })
-    .where(eq(thresholdReward.id, id))
-    .returning({ id: thresholdReward.id });
-  if (!row) throw new DomainError(t("T-032"));
+  await requireRow(
+    ctx.tx
+      .update(thresholdReward)
+      .set({ ...input, description: input.description ?? "", updatedAt: new Date() })
+      .where(eq(thresholdReward.id, id))
+      .returning({ id: thresholdReward.id }),
+  );
   await ctx.audit({
     action: "threshold-reward.updated",
     entityType: "threshold_reward",
@@ -358,20 +347,12 @@ export async function updateReward(
   });
 }
 
-export async function listRewards(params: {
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: ThresholdRewardRow[]; total: number }> {
-  const [rows, total] = await Promise.all([
-    getDb()
-      .select()
-      .from(thresholdReward)
-      .orderBy(desc(thresholdReward.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
+export async function listRewards(params: PageRequest): Promise<Page<ThresholdRewardRow>> {
+  return readPage(
+    params,
+    getDb().select().from(thresholdReward).orderBy(desc(thresholdReward.createdAt)),
     countRows(thresholdReward),
-  ]);
-  return { rows, total };
+  );
 }
 
 export async function getReward(id: string): Promise<ThresholdRewardRow | null> {

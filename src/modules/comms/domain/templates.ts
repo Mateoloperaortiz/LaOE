@@ -1,13 +1,13 @@
-import { asc, count, desc, eq, ilike, or } from "drizzle-orm";
+import { asc, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { getEnv } from "@/env";
 import { listCommitteesByIds, listMailingRefs, listTermCommitteeMembers } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { emailTemplate } from "../schema";
 import { sendTransactionalEmail } from "./send";
 import {
@@ -35,26 +35,18 @@ export const templateInputSchema = z.object({
 
 export type TemplateInput = z.infer<typeof templateInputSchema>;
 
-export async function listTemplates(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: TemplateRow[]; total: number }> {
+export async function listTemplates(
+  params: PageRequest & { q: string },
+): Promise<Page<TemplateRow>> {
   const where = params.q
     ? or(ilike(emailTemplate.name, `%${params.q}%`), ilike(emailTemplate.slug, `%${params.q}%`))
     : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(emailTemplate)
-      .where(where)
-      .orderBy(desc(emailTemplate.updatedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(emailTemplate).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(emailTemplate).where(where).orderBy(desc(emailTemplate.updatedAt)),
+    db.$count(emailTemplate, where),
+  );
 }
 
 export async function getTemplate(id: string): Promise<TemplateRow | null> {
@@ -70,24 +62,20 @@ export async function listTemplateOptions(): Promise<Array<{ id: string; name: s
 }
 
 function rejectTakenSlug(error: unknown): never {
-  if (isUniqueViolation(error, "email_template_slug_unique")) {
-    throw new DomainError(t("T-1122"), "slug");
-  }
-  throw error;
+  throw duplicateError(error, "email_template_slug_unique", t("T-1122"), "slug");
 }
 
 export async function createTemplate(
   ctx: CommandContext,
   input: TemplateInput,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(emailTemplate)
-    .values({ ...input, createdById: ctx.actor.personId })
-    .returning({ id: emailTemplate.id })
-    .catch(rejectTakenSlug);
-  if (!row) {
-    throw new Error("No se pudo crear la plantilla");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(emailTemplate)
+      .values({ ...input, createdById: ctx.actor.personId })
+      .returning({ id: emailTemplate.id })
+      .catch(rejectTakenSlug),
+  );
   await ctx.audit({
     action: "email-template.created",
     entityType: "email_template",
@@ -102,10 +90,9 @@ export async function updateTemplate(
   id: string,
   input: TemplateInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(emailTemplate).where(eq(emailTemplate.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(emailTemplate).where(eq(emailTemplate.id, id)),
+  );
   await ctx.tx
     .update(emailTemplate)
     .set(input)

@@ -1,8 +1,9 @@
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -51,17 +52,13 @@ export const committeeInputSchema = z.object({
 /** Lo que reciben los comandos: los valores por defecto (estado, publicación, fechas) los aplica `toValues`. */
 export type CommitteeInput = z.input<typeof committeeInputSchema>;
 
-interface CommitteeListParams {
+interface CommitteeListParams extends PageRequest {
   q: string;
   status?: string | undefined;
   publicationStatus?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listCommittees(
-  params: CommitteeListParams,
-): Promise<{ rows: CommitteeRow[]; total: number }> {
+export async function listCommittees(params: CommitteeListParams): Promise<Page<CommitteeRow>> {
   const pattern = `%${params.q}%`;
   // Un filtro que no es del catálogo no filtra.
   const status = COMMITTEE_STATUSES.find((value) => value === params.status);
@@ -72,17 +69,11 @@ export async function listCommittees(
     publication && eq(committee.publicationStatus, publication),
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(committee)
-      .where(where)
-      .orderBy(asc(committee.name))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(committee).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(committee).where(where).orderBy(asc(committee.name)),
+    db.$count(committee, where),
+  );
 }
 
 export async function getCommittee(id: string): Promise<CommitteeRow | null> {
@@ -277,10 +268,9 @@ export async function createCommittee(
   const values = toValues(input);
   assertLifecycle(values, null, input.lifecycleReason);
   try {
-    const [row] = await ctx.tx.insert(committee).values(values).returning({ id: committee.id });
-    if (!row) {
-      throw new Error("No se pudo crear el comité");
-    }
+    const row = await writtenRow(
+      ctx.tx.insert(committee).values(values).returning({ id: committee.id }),
+    );
     await ctx.audit({
       action: "committee.created",
       entityType: "committee",
@@ -289,10 +279,7 @@ export async function createCommittee(
     });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "committee_slug_unique")) {
-      throw new DomainError(t("T-292"), "slug");
-    }
-    throw error;
+    throw duplicateError(error, "committee_slug_unique", t("T-292"), "slug");
   }
 }
 
@@ -309,13 +296,12 @@ export async function updateCommitteeProfile(
   id: string,
   input: CommitteeProfileInput,
 ): Promise<void> {
-  const [before] = await ctx.tx
-    .select({ presentation: committee.presentation, contactUrl: committee.contactUrl })
-    .from(committee)
-    .where(eq(committee.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx
+      .select({ presentation: committee.presentation, contactUrl: committee.contactUrl })
+      .from(committee)
+      .where(eq(committee.id, id)),
+  );
   const values = {
     presentation: input.presentation || null,
     contactUrl: input.contactUrl || null,
@@ -335,10 +321,9 @@ export async function updateCommittee(
   id: string,
   input: CommitteeInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(committee).where(eq(committee.id, id)).for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(committee).where(eq(committee.id, id)).for("update"),
+  );
   const values = { ...toValues(input), slug: before.slug }; // la sigla no cambia: es parte de la URL y del logo
   assertLifecycle(values, before, input.lifecycleReason);
   await ctx.tx.update(committee).set(values).where(eq(committee.id, id));

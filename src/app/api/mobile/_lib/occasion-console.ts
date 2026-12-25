@@ -27,6 +27,7 @@ import {
 } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
+import { groupBy } from "@/shared/lib/group-by";
 import { canRegister, fieldOccasion } from "./field";
 import {
   dots,
@@ -311,13 +312,11 @@ function committeesByPerson(
   roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
   committeeNames: ReadonlyMap<string, string>,
 ) {
-  const byPerson = new Map<string, string[]>();
-  for (const { personId, committeeId, leftAt } of roster) {
-    if (leftAt) continue;
-    const names = byPerson.get(personId) ?? [];
-    byPerson.set(personId, [...names, committeeNames.get(committeeId) ?? ""]);
-  }
-  return byPerson;
+  return groupBy(
+    roster.filter((member) => !member.leftAt),
+    (member) => member.personId,
+    (member) => committeeNames.get(member.committeeId) ?? "",
+  );
 }
 
 export async function occasionConsole(

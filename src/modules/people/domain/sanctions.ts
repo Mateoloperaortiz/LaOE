@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sanctionRecorded, sanctionRevoked } from "@/domain-events/people";
@@ -8,6 +9,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import { scopeId } from "@/shared/lib/scope-id";
 import { committee, committeeMembership, membership, person, sanction } from "../schema";
 import {
@@ -119,20 +121,19 @@ async function assertCommitteeScope(
   kind: SanctionKind,
   scope: CommitteeSanctionScope,
 ): Promise<void> {
-  const [own] = await exec
-    .select({ id: committeeMembership.id })
-    .from(committeeMembership)
-    .where(
-      and(
-        eq(committeeMembership.personId, personId),
-        eq(committeeMembership.committeeId, scope.committeeId),
-        eq(committeeMembership.termId, scope.termId),
-        isNull(committeeMembership.leftAt),
+  await requireRow(
+    exec
+      .select({ id: committeeMembership.id })
+      .from(committeeMembership)
+      .where(
+        and(
+          eq(committeeMembership.personId, personId),
+          eq(committeeMembership.committeeId, scope.committeeId),
+          eq(committeeMembership.termId, scope.termId),
+          isNull(committeeMembership.leftAt),
+        ),
       ),
-    );
-  if (!own) {
-    throw new DomainError(t("T-032"));
-  }
+  );
   if (!COMMITTEE_SANCTION_KINDS.includes(kind)) {
     throw new DomainError(t("T-260"), "kind");
   }
@@ -215,13 +216,12 @@ export async function recordSanction(
   if (scope.by === "COMMITTEE") {
     await assertCommitteeScope(ctx.tx, personId, input.kind, scope);
   }
-  const [current] = await ctx.tx
-    .select({ status: membership.status })
-    .from(membership)
-    .where(eq(membership.personId, personId));
-  if (!current) {
-    throw new DomainError(t("T-032"));
-  }
+  const current = await requireRow(
+    ctx.tx
+      .select({ status: membership.status })
+      .from(membership)
+      .where(eq(membership.personId, personId)),
+  );
   if (current.status === "INACTIVE") {
     throw new DomainError(t("T-2244"));
   }
@@ -237,26 +237,25 @@ export async function recordSanction(
         decidedAs: authority,
       }
     : { status: "PENDING" as const };
-  const [created] = await ctx.tx
-    .insert(sanction)
-    .values({
-      personId,
-      termId: input.termId,
-      committeeId: input.committeeId,
-      kind: input.kind,
-      cause: input.cause,
-      reference: input.reference,
-      occurredOn: input.occurredOn,
-      suspendedFrom: dates.suspendedFrom,
-      suspendedUntil: dates.suspendedUntil,
-      expiresOn: dates.expiresOn,
-      issuedById: ctx.actor.personId,
-      ...decided,
-    })
-    .returning();
-  if (!created) {
-    throw new Error("No se pudo registrar la sanción");
-  }
+  const created = await writtenRow(
+    ctx.tx
+      .insert(sanction)
+      .values({
+        personId,
+        termId: input.termId,
+        committeeId: input.committeeId,
+        kind: input.kind,
+        cause: input.cause,
+        reference: input.reference,
+        occurredOn: input.occurredOn,
+        suspendedFrom: dates.suspendedFrom,
+        suspendedUntil: dates.suspendedUntil,
+        expiresOn: dates.expiresOn,
+        issuedById: ctx.actor.personId,
+        ...decided,
+      })
+      .returning(),
+  );
   await ctx.audit({
     action: "sanction.recorded",
     entityType: "sanction",
@@ -284,14 +283,9 @@ export async function decideSanction(
 ): Promise<void> {
   const authority = await requireApprovalAuthority(ctx, "VP_GH", now);
   const input = readBoardDecision(raw);
-  const [row] = await ctx.tx
-    .select()
-    .from(sanction)
-    .where(eq(sanction.id, sanctionId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(
+    ctx.tx.select().from(sanction).where(eq(sanction.id, sanctionId)).for("update"),
+  );
   if (row.status !== "PENDING") {
     throw new DomainError(t("T-2296"));
   }
@@ -361,10 +355,7 @@ export async function revokeSanction(
     throw new DomainError(t("T-1003"), "reason");
   }
   const own = and(eq(sanction.id, sanctionId), eq(sanction.personId, personId));
-  const [row] = await ctx.tx.select().from(sanction).where(own).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(ctx.tx.select().from(sanction).where(own).for("update"));
   if (row.revokedAt) {
     return;
   }
@@ -437,11 +428,7 @@ export async function liveSanctions(
         personIds ? inArray(sanction.personId, personIds) : undefined,
       ),
     );
-  const map = new Map<string, SanctionRecord[]>();
-  for (const row of rows) {
-    map.set(row.personId, [...(map.get(row.personId) ?? []), row]);
-  }
-  return map;
+  return groupBy(rows, (row) => row.personId);
 }
 
 interface SanctionStateView {

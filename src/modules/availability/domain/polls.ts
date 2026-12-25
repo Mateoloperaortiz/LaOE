@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { canParticipate, listAvailabilityPeople } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -108,20 +109,21 @@ export async function createMeetingPollAs(actor: Actor, input: unknown) {
     const dates = [...new Set(parsed.data.dates)].sort();
     if (dates.some((date) => date < todayKey() || date < term.startsOn || date > term.endsOn))
       throw new DomainError(t("T-4640"));
-    const [poll] = await ctx.tx
-      .insert(meetingPoll)
-      .values({
-        termId: term.id,
-        title: parsed.data.title,
-        dates,
-        startMinute: parsed.data.startMinute,
-        endMinute: parsed.data.endMinute,
-        committeeId: group.type === "COMMITTEE" ? group.id : null,
-        workGroupId: group.type === "WORK_GROUP" ? group.id : null,
-        createdById: member.personId,
-      })
-      .returning({ id: meetingPoll.id });
-    if (!poll) throw new Error("No se creó la propuesta");
+    const poll = await writtenRow(
+      ctx.tx
+        .insert(meetingPoll)
+        .values({
+          termId: term.id,
+          title: parsed.data.title,
+          dates,
+          startMinute: parsed.data.startMinute,
+          endMinute: parsed.data.endMinute,
+          committeeId: group.type === "COMMITTEE" ? group.id : null,
+          workGroupId: group.type === "WORK_GROUP" ? group.id : null,
+          createdById: member.personId,
+        })
+        .returning({ id: meetingPoll.id }),
+    );
     await ctx.audit({
       action: "meeting-poll.created",
       entityType: "meeting_poll",

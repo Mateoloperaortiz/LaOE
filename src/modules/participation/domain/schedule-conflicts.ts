@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
 import {
@@ -365,9 +366,7 @@ export function reportConflictAs(
       .onConflictDoNothing({ target: scheduleConflict.pairKey })
       .returning({ id: scheduleConflict.id });
     if (!row) {
-      const existing = await conflictIdByKey(ctx.tx, pair.pairKey);
-      if (!existing) throw new DomainError(t("T-5198"));
-      return existing;
+      return requireFound(await conflictIdByKey(ctx.tx, pair.pairKey), t("T-5198"));
     }
     await ctx.audit({
       action: "schedule.conflict-reported",
@@ -383,12 +382,9 @@ export function reportConflictAs(
 export function resolveConflictAs(actor: Actor, id: string, raw: string, now = new Date()) {
   const note = z.string().trim().min(3).max(2000).parse(raw);
   return runCommand(actor, async (ctx) => {
-    const [row] = await ctx.tx
-      .select()
-      .from(scheduleConflict)
-      .where(eq(scheduleConflict.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    const row = await requireRow(
+      ctx.tx.select().from(scheduleConflict).where(eq(scheduleConflict.id, id)).for("update"),
+    );
     const as = await requireApprovalAuthority(ctx, row.seat, now);
     if (row.resolvedAt) {
       if (row.resolvedById === actor.personId && row.resolution === note) return;

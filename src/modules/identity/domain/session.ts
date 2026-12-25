@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lte, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type Executor, runCommand } from "@/db/tx";
 import { getEnv } from "@/env";
 import { releaseSubscriptionOnSignOut } from "@/modules/comms";
@@ -45,22 +46,21 @@ export async function createSession(
   const expiresAt = new Date(
     now.getTime() + (input.remember ? SESSION_REMEMBERED_MS : SESSION_SHORT_MS),
   );
-  const [row] = await exec
-    .insert(session)
-    .values({
-      personId: input.personId,
-      tokenHash: hashToken(token),
-      expiresAt,
-      remembered: input.remember,
-      otpVerifiedAt: now,
-      userAgent: input.userAgent,
-      ip: input.ip,
-      lastSeenAt: now,
-    })
-    .returning({ id: session.id });
-  if (!row) {
-    throw new Error("No se pudo crear la sesión");
-  }
+  const row = await writtenRow(
+    exec
+      .insert(session)
+      .values({
+        personId: input.personId,
+        tokenHash: hashToken(token),
+        expiresAt,
+        remembered: input.remember,
+        otpVerifiedAt: now,
+        userAgent: input.userAgent,
+        ip: input.ip,
+        lastSeenAt: now,
+      })
+      .returning({ id: session.id }),
+  );
   return { token, sessionId: row.id, expiresAt };
 }
 

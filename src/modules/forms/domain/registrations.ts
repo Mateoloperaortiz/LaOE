@@ -1,5 +1,6 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import type { Page, PageRequest } from "@/db/rows";
 import { getEdition, listEditions } from "@/modules/events";
 import { getPeopleByIds } from "@/modules/people";
 import { editionRegistration } from "../schema";
@@ -14,11 +15,9 @@ export interface RegistrationRow extends RegistrationRecord {
   editionName: string;
 }
 
-interface RegistrationListParams {
+interface RegistrationListParams extends PageRequest {
   editionId: string;
   q: string;
-  page: number;
-  pageSize: number;
 }
 
 function toRow(
@@ -38,7 +37,7 @@ function toRow(
 /** Inscritos de una edición con nombre y correo; la búsqueda filtra por nombre o correo en la página completa. */
 export async function listRegistrations(
   params: RegistrationListParams,
-): Promise<{ rows: RegistrationRow[]; total: number }> {
+): Promise<Page<RegistrationRow>> {
   const [rows, edition] = await Promise.all([
     getDb()
       .select()

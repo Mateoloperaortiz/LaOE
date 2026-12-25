@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { approvedEventForCommittee } from "@/modules/finance";
 import {
@@ -174,12 +175,13 @@ export function decideLoanApprovalAs(
   const input = readBoardDecision(raw);
   return runCommand(actor, async (ctx) => {
     const as = await requireApprovalAuthority(ctx, "VP_ADMIN", now);
-    const [row] = await ctx.tx
-      .select()
-      .from(inventoryLoanApproval)
-      .where(eq(inventoryLoanApproval.id, id))
-      .for("update");
-    if (!row) throw new DomainError(t("T-032"));
+    const row = await requireRow(
+      ctx.tx
+        .select()
+        .from(inventoryLoanApproval)
+        .where(eq(inventoryLoanApproval.id, id))
+        .for("update"),
+    );
     if (row.status !== "PENDING") {
       if (repeatsDecision(row, actor, input)) return;
       throw new DomainError(t("T-2296"));

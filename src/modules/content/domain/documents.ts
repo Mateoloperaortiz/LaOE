@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { deleteObject, getObject, headObject, presignRead } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
@@ -88,23 +89,22 @@ export async function confirmDocument(
     throw new DomainError(t("T-501"), "file");
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const [row] = await ctx.tx
-    .insert(document)
-    .values({
-      title: input.title,
-      kind: input.kind,
-      fileKey: input.key,
-      originalFilename: input.filename,
-      byteSize: info.byteSize,
-      sha256,
-      version: input.version,
-      audience: input.audience,
-      uploadedById: ctx.actor.personId,
-    })
-    .returning({ id: document.id });
-  if (!row) {
-    throw new Error("No se pudo registrar el documento");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(document)
+      .values({
+        title: input.title,
+        kind: input.kind,
+        fileKey: input.key,
+        originalFilename: input.filename,
+        byteSize: info.byteSize,
+        sha256,
+        version: input.version,
+        audience: input.audience,
+        uploadedById: ctx.actor.personId,
+      })
+      .returning({ id: document.id }),
+  );
   await ctx.audit({
     action: "document.uploaded",
     entityType: "document",
@@ -134,26 +134,23 @@ const unitCount = sql<number>`(
   select count(*)::int from document_article da where da.document_id = document.id
 )`;
 
-export async function listDocuments(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: DocumentListRow[]; total: number }> {
+export async function listDocuments(
+  params: PageRequest & { q: string },
+): Promise<Page<DocumentListRow>> {
   const db = getDb();
   const where = params.q ? ilike(document.title, `%${params.q}%`) : undefined;
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ row: document, articleCount, unitCount })
       .from(document)
       .where(where)
-      .orderBy(desc(document.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(document).where(where),
-  ]);
+      .orderBy(desc(document.createdAt)),
+    db.$count(document, where),
+  );
   return {
     rows: rows.map(({ row, ...counts }) => ({ ...row, ...counts })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -163,11 +160,7 @@ async function getDocument(id: string): Promise<DocumentRow | null> {
 }
 
 async function lockDocument(ctx: CommandContext, id: string): Promise<DocumentRow> {
-  const [row] = await ctx.tx.select().from(document).where(eq(document.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(ctx.tx.select().from(document).where(eq(document.id, id)).for("update"));
 }
 
 async function setStatus(

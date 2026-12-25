@@ -2,7 +2,8 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { membershipChanged, personAnonymized, personEmailChanged } from "@/domain-events/people";
@@ -80,15 +81,9 @@ export type EndMembershipInput = z.infer<typeof endMembershipSchema>;
 export type ReactivateInput = z.infer<typeof reactivateSchema>;
 
 async function lockMembership(ctx: CommandContext, personId: string): Promise<MembershipRecord> {
-  const [row] = await ctx.tx
-    .select()
-    .from(membership)
-    .where(eq(membership.personId, personId))
-    .for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(
+    ctx.tx.select().from(membership).where(eq(membership.personId, personId)).for("update"),
+  );
 }
 
 async function recordTransition(
@@ -422,10 +417,7 @@ export async function reactivateMembership(
       })
       .where(eq(person.id, personId));
   } catch (error) {
-    if (isUniqueViolation(error, "person_email_unique")) {
-      throw new DomainError(t("T-430"), "email");
-    }
-    throw error;
+    throw duplicateError(error, "person_email_unique", t("T-430"), "email");
   }
   await recordTransition(ctx, current, "ACTIVE", input.reason ?? null);
   await ctx.audit({
@@ -459,10 +451,9 @@ export async function anonymizePerson(
   now = new Date(),
 ): Promise<void> {
   await lockMembershipCycle(ctx.tx, personId);
-  const [who] = await ctx.tx.select().from(person).where(eq(person.id, personId)).for("update");
-  if (!who) {
-    throw new DomainError(t("T-032"));
-  }
+  const who = await requireRow(
+    ctx.tx.select().from(person).where(eq(person.id, personId)).for("update"),
+  );
   if (!who.deletionRequestedAt) {
     throw new DomainError(t("T-442"));
   }

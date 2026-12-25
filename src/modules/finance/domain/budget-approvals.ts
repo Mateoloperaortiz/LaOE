@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import {
   type BoardDecision,
@@ -143,20 +144,22 @@ export async function submitFinancialApproval(
   now: Date,
   id?: string,
 ) {
-  const [row] = await ctx.tx
-    .insert(budgetApproval)
-    .values({
-      id,
-      budgetId: budget.id,
-      committeeId: budget.committeeId,
-      year: budget.year,
-      proposal,
-      requestedById: ctx.actor.personId,
-      requestedAt: now,
-    })
-    .onConflictDoNothing({ target: budgetApproval.id })
-    .returning({ id: budgetApproval.id });
-  if (!row) throw new DomainError(t("T-5169"));
+  const row = await requireRow(
+    ctx.tx
+      .insert(budgetApproval)
+      .values({
+        id,
+        budgetId: budget.id,
+        committeeId: budget.committeeId,
+        year: budget.year,
+        proposal,
+        requestedById: ctx.actor.personId,
+        requestedAt: now,
+      })
+      .onConflictDoNothing({ target: budgetApproval.id })
+      .returning({ id: budgetApproval.id }),
+    t("T-5169"),
+  );
   await ctx.audit({
     action: "budget-approval.requested",
     entityType: "budget_approval",
@@ -235,18 +238,16 @@ export async function assertNoPendingBudgetApproval(ctx: CommandContext, id: str
 
 /** La solicitud y su presupuesto, tomado antes que ella. */
 export async function lockFinancialApproval(ctx: CommandContext, id: string) {
-  const [hint] = await ctx.tx
-    .select({ budgetId: budgetApproval.budgetId })
-    .from(budgetApproval)
-    .where(eq(budgetApproval.id, id));
-  if (!hint) throw new DomainError(t("T-032"));
+  const hint = await requireRow(
+    ctx.tx
+      .select({ budgetId: budgetApproval.budgetId })
+      .from(budgetApproval)
+      .where(eq(budgetApproval.id, id)),
+  );
   const budget = await lockBudget(ctx, hint.budgetId);
-  const [row] = await ctx.tx
-    .select()
-    .from(budgetApproval)
-    .where(eq(budgetApproval.id, id))
-    .for("update");
-  if (!row) throw new DomainError(t("T-032"));
+  const row = await requireRow(
+    ctx.tx.select().from(budgetApproval).where(eq(budgetApproval.id, id)).for("update"),
+  );
   return { budget, row };
 }
 
@@ -268,11 +269,9 @@ async function postTransfer(
     registeredById: ctx.actor.personId,
     createdAt: now,
   };
-  const [posted] = await ctx.tx
-    .insert(budgetTransfer)
-    .values(values)
-    .returning({ id: budgetTransfer.id });
-  if (!posted) throw new Error("No se pudo registrar el traslado aprobado");
+  const posted = await writtenRow(
+    ctx.tx.insert(budgetTransfer).values(values).returning({ id: budgetTransfer.id }),
+  );
   await ctx.audit({
     action: "budget.transfer",
     entityType: "committee_budget",

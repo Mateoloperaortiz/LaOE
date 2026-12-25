@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { leaderScoreRecorded, manualCreditGranted } from "@/domain-events/permanence";
@@ -121,13 +122,9 @@ export async function grantManualCredit(
   if (context.closed) {
     throw new DomainError(t("T-834"));
   }
-  const [rule] = await ctx.tx
-    .select()
-    .from(permanenceRule)
-    .where(eq(permanenceRule.id, input.ruleId));
-  if (!rule) {
-    throw new DomainError(t("T-032"));
-  }
+  const rule = await requireRow(
+    ctx.tx.select().from(permanenceRule).where(eq(permanenceRule.id, input.ruleId)),
+  );
   if (rule.computation !== "MANUAL") {
     throw new DomainError(t("T-787"), "ruleId");
   }
@@ -247,10 +244,7 @@ export async function scoreCriterionAs(
 }
 
 export async function grantManualCreditAs(actor: Actor, input: ManualCreditInput): Promise<void> {
-  const rule = await getRule(input.ruleId);
-  if (!rule) {
-    throw new DomainError(t("T-032"));
-  }
+  const rule = requireFound(await getRule(input.ruleId));
   const term = await getTerm(rule.termId);
   return runCommand(actor, (ctx) =>
     grantManualCredit(ctx, input, { closed: term?.permanenceClosedAt !== null }),

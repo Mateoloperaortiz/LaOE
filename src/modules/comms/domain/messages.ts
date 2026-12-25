@@ -1,16 +1,6 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  isNotNull,
-  notExists,
-  or,
-} from "drizzle-orm";
+import { and, desc, eq, exists, ilike, inArray, isNotNull, notExists, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage } from "@/db/rows";
 import type { Executor } from "@/db/tx";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
 import { campaign, message, pushDelivery } from "../schema";
@@ -162,17 +152,10 @@ export async function listAlreadyNotified(
 
 /** Alcance acumulado del aviso, incluso cuando el intento actual solo retoma parte de sus dispositivos. */
 export async function countSentNotifications(dedupeKey: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ n: count() })
-    .from(message)
-    .where(
-      and(
-        eq(message.channel, "PUSH"),
-        eq(message.dedupeKey, dedupeKey),
-        eq(message.status, "SENT"),
-      ),
-    );
-  return row?.n ?? 0;
+  return getDb().$count(
+    message,
+    and(eq(message.channel, "PUSH"), eq(message.dedupeKey, dedupeKey), eq(message.status, "SENT")),
+  );
 }
 
 /** Al anonimizar (ADR-030): los mensajes no son historia institucional. */
@@ -194,14 +177,12 @@ export interface MessageAdminRow extends MessageView {
   campaignName: string | null;
 }
 
-interface MessageListParams {
+interface MessageListParams extends PageRequest {
   q: string;
   channel?: string | undefined;
   kind?: string | undefined;
   status?: string | undefined;
   campaignId?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 const CHANNELS = ["EMAIL", "PUSH"] as const;
@@ -219,9 +200,7 @@ function isOneOf<T extends string>(list: readonly T[], value: string | undefined
   return value !== undefined && (list as readonly string[]).includes(value);
 }
 
-export async function listMessages(
-  params: MessageListParams,
-): Promise<{ rows: MessageAdminRow[]; total: number }> {
+export async function listMessages(params: MessageListParams): Promise<Page<MessageAdminRow>> {
   const conditions = [];
   if (params.q) {
     // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
@@ -244,7 +223,8 @@ export async function listMessages(
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({
         ...messageViewColumns,
@@ -255,11 +235,9 @@ export async function listMessages(
       .from(message)
       .leftJoin(campaign, eq(campaign.id, message.campaignId))
       .where(where)
-      .orderBy(desc(message.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(message).where(where),
-  ]);
+      .orderBy(desc(message.createdAt)),
+    db.$count(message, where),
+  );
   const people = await getPeopleByIds([...new Set(rows.map((row) => row.personId))]);
   return {
     rows: rows.map((row) => ({
@@ -267,6 +245,6 @@ export async function listMessages(
       personName: people.get(row.personId)?.fullName.trim() ?? "",
       email: people.get(row.personId)?.email ?? "",
     })),
-    total: total?.n ?? 0,
+    total,
   };
 }

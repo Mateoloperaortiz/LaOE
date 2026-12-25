@@ -1,6 +1,14 @@
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { campaignStart } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
@@ -48,12 +56,9 @@ export interface CampaignListRow extends CampaignRow {
   segmentName: string;
 }
 
-export async function listCampaigns(params: {
-  q: string;
-  status?: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: CampaignListRow[]; total: number }> {
+export async function listCampaigns(
+  params: PageRequest & { q: string; status?: string | undefined },
+): Promise<Page<CampaignListRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(ilike(campaign.name, `%${params.q}%`));
@@ -63,17 +68,12 @@ export async function listCampaigns(params: {
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(campaign)
-      .where(where)
-      .orderBy(desc(campaign.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(campaign).where(where),
-  ]);
-  return { rows: await withNames(rows), total: total?.n ?? 0 };
+  const { rows, total } = await readPage(
+    params,
+    db.select().from(campaign).where(where).orderBy(desc(campaign.createdAt)),
+    db.$count(campaign, where),
+  );
+  return { rows: await withNames(rows), total };
 }
 
 async function withNames(rows: CampaignRow[]): Promise<CampaignListRow[]> {
@@ -118,13 +118,14 @@ export async function listActiveCampaigns(limit = 6): Promise<CampaignListRow[]>
 }
 
 async function assertReferences(ctx: CommandContext, input: CampaignInput): Promise<void> {
-  const [template] = await ctx.tx
-    .select({ id: emailTemplate.id })
-    .from(emailTemplate)
-    .where(eq(emailTemplate.id, input.templateId));
-  if (!template) {
-    throw new DomainError(t("T-032"), "templateId");
-  }
+  await requireRow(
+    ctx.tx
+      .select({ id: emailTemplate.id })
+      .from(emailTemplate)
+      .where(eq(emailTemplate.id, input.templateId)),
+    t("T-032"),
+    "templateId",
+  );
   if (!(await getSegment(input.segmentId))) {
     throw new DomainError(t("T-032"), "segmentId");
   }
@@ -135,13 +136,12 @@ export async function createCampaign(
   input: CampaignInput,
 ): Promise<{ id: string }> {
   await assertReferences(ctx, input);
-  const [row] = await ctx.tx
-    .insert(campaign)
-    .values({ ...input, createdById: ctx.actor.personId })
-    .returning({ id: campaign.id });
-  if (!row) {
-    throw new Error("No se pudo crear la campaña");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(campaign)
+      .values({ ...input, createdById: ctx.actor.personId })
+      .returning({ id: campaign.id }),
+  );
   await ctx.audit({
     action: "campaign.created",
     entityType: "campaign",
@@ -158,11 +158,7 @@ export async function lockCampaignRow(tx: Tx, id: string): Promise<CampaignRow |
 }
 
 async function lockCampaign(ctx: CommandContext, id: string): Promise<CampaignRow> {
-  const row = await lockCampaignRow(ctx.tx, id);
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireFound(await lockCampaignRow(ctx.tx, id));
 }
 
 export async function updateCampaign(
@@ -331,19 +327,16 @@ type RecipientView = typeof campaignRecipient.$inferSelect & {
 export async function listRecipients(
   campaignId: string,
   limit = 200,
-): Promise<{ rows: RecipientView[]; total: number }> {
+): Promise<Page<RecipientView>> {
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db
       .select()
       .from(campaignRecipient)
       .where(eq(campaignRecipient.campaignId, campaignId))
       .orderBy(asc(campaignRecipient.createdAt))
       .limit(limit),
-    db
-      .select({ n: count() })
-      .from(campaignRecipient)
-      .where(eq(campaignRecipient.campaignId, campaignId)),
+    db.$count(campaignRecipient, eq(campaignRecipient.campaignId, campaignId)),
   ]);
   const people = await getPeopleByIds(rows.map((row) => row.personId));
   return {
@@ -352,6 +345,6 @@ export async function listRecipients(
       personName: people.get(row.personId)?.fullName.trim() ?? "",
       email: people.get(row.personId)?.email ?? "",
     })),
-    total: total?.n ?? 0,
+    total,
   };
 }

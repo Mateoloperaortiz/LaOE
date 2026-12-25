@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { evaluationRecorded } from "@/domain-events/permanence";
@@ -55,23 +56,21 @@ export async function evaluate(
   if (input.evaluation === "INSUFFICIENT" && input.note === "") {
     throw new DomainError(t("T-766"), "note");
   }
-  const [group] = await ctx.tx.select().from(workGroup).where(eq(workGroup.id, input.groupId));
-  if (!group) {
-    throw new DomainError(t("T-032"));
-  }
-  const [before] = await ctx.tx
-    .select()
-    .from(workGroupMembership)
-    .where(
-      and(
-        eq(workGroupMembership.groupId, input.groupId),
-        eq(workGroupMembership.personId, input.personId),
-      ),
-    )
-    .for("update");
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const group = await requireRow(
+    ctx.tx.select().from(workGroup).where(eq(workGroup.id, input.groupId)),
+  );
+  const before = await requireRow(
+    ctx.tx
+      .select()
+      .from(workGroupMembership)
+      .where(
+        and(
+          eq(workGroupMembership.groupId, input.groupId),
+          eq(workGroupMembership.personId, input.personId),
+        ),
+      )
+      .for("update"),
+  );
   // Quien ya salió del grupo no se evalúa (ADR-116): la fila se toma para que un retiro a la vez
   // espere, y para volver a evaluarla primero tiene que volver al grupo.
   if (before.leftAt) {
@@ -115,14 +114,10 @@ export async function loadEvaluationContext(
   editor: { isAdmin: boolean },
 ): Promise<EvaluationContext> {
   const db = getDb();
-  const [group] = await db.select().from(workGroup).where(eq(workGroup.id, groupId)).limit(1);
-  if (!group) {
-    throw new DomainError(t("T-032"));
-  }
-  const term = await getTerm(group.termId);
-  if (!term) {
-    throw new DomainError(t("T-032"));
-  }
+  const group = await requireRow(
+    db.select().from(workGroup).where(eq(workGroup.id, groupId)).limit(1),
+  );
+  const term = requireFound(await getTerm(group.termId));
   const config = await loadPermanenceConfig();
   const evaluators = await db
     .select({ personId: workGroupEvaluator.personId })

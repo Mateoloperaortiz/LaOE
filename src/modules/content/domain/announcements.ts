@@ -2,6 +2,7 @@ import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, lte } from "dr
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { announcementPushRequested } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
@@ -30,18 +31,16 @@ export const announcementInputSchema = z.object({
 
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
 
-interface AnnouncementListParams {
+interface AnnouncementListParams extends PageRequest {
   q: string;
   audience?: string | undefined;
   /** DRAFT: sin fecha de publicación; PUBLISHED: con fecha. */
   publication?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 export async function listAnnouncements(
   params: AnnouncementListParams,
-): Promise<{ rows: AnnouncementRow[]; total: number }> {
+): Promise<Page<AnnouncementRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(ilike(announcement.title, `%${params.q}%`));
@@ -56,25 +55,19 @@ export async function listAnnouncements(
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  return readPage(
+    params,
     db
       .select()
       .from(announcement)
       .where(where)
-      .orderBy(desc(announcement.pinned), desc(announcement.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(announcement).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+      .orderBy(desc(announcement.pinned), desc(announcement.createdAt)),
+    db.$count(announcement, where),
+  );
 }
 
 async function readForChange(ctx: CommandContext, id: string): Promise<AnnouncementRow> {
-  const [row] = await ctx.tx.select().from(announcement).where(eq(announcement.id, id));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(ctx.tx.select().from(announcement).where(eq(announcement.id, id)));
 }
 
 export async function getAnnouncement(id: string): Promise<AnnouncementRow | null> {
@@ -104,13 +97,12 @@ export async function createAnnouncement(
 ): Promise<{ id: string }> {
   const values = { ...toValues(input), creativeApprovalId };
   if (!creativeApprovalId) checkCommitteeNotice(values.committeeId, values.body);
-  const [row] = await ctx.tx
-    .insert(announcement)
-    .values({ ...values, createdById: ctx.actor.personId })
-    .returning({ id: announcement.id });
-  if (!row) {
-    throw new Error("No se pudo crear el anuncio");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(announcement)
+      .values({ ...values, createdById: ctx.actor.personId })
+      .returning({ id: announcement.id }),
+  );
   await ctx.audit({
     action: "announcement.created",
     entityType: "announcement",

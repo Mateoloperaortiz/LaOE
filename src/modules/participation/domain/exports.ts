@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, readPage } from "@/db/rows";
 import { getPeopleByIds } from "@/modules/people";
 import { listAllTerms } from "@/modules/terms";
 import type { ChallengeKind, ParticipationStatus } from "../gamification-types";
@@ -64,13 +65,9 @@ export interface CheckInExportRow {
   reason: string | null;
 }
 
-export async function listCheckInsForExport(params: {
-  q: string;
-  occasionId?: string | undefined;
-  termId?: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: CheckInExportRow[]; total: number }> {
+export async function listCheckInsForExport(
+  params: PageRequest & { q: string; occasionId?: string | undefined; termId?: string | undefined },
+): Promise<Page<CheckInExportRow>> {
   const db = getDb();
   const scope = and(
     params.occasionId ? eq(checkIn.occasionId, params.occasionId) : undefined,
@@ -98,17 +95,16 @@ export async function listCheckInsForExport(params: {
     }
     where = and(scope, inArray(checkIn.personId, matching));
   }
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ row: checkIn, occasionTitle: occasion.title })
       .from(checkIn)
       .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
       .where(where)
-      .orderBy(desc(checkIn.at))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(checkIn).where(where),
-  ]);
+      .orderBy(desc(checkIn.at)),
+    db.$count(checkIn, where),
+  );
   const people = await getPeopleByIds(rows.map((item) => item.row.personId));
   const mapped = rows.map((item) => ({
     id: item.row.id,
@@ -122,7 +118,7 @@ export async function listCheckInsForExport(params: {
     attendanceList: item.row.attendanceList,
     reason: item.row.reason,
   }));
-  return { rows: mapped, total: total?.n ?? 0 };
+  return { rows: mapped, total };
 }
 
 // Export de participaciones en retos (ADR-067): cabeceras T-2570, con datos personales.
@@ -144,12 +140,9 @@ export interface ChallengeParticipationExportRow {
   reason: string | null;
 }
 
-export async function listParticipationsForExport(params: {
-  termId?: string | undefined;
-  challengeId?: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: ChallengeParticipationExportRow[]; total: number }> {
+export async function listParticipationsForExport(
+  params: PageRequest & { termId?: string | undefined; challengeId?: string | undefined },
+): Promise<Page<ChallengeParticipationExportRow>> {
   const where = and(
     params.termId ? eq(challenge.termId, params.termId) : undefined,
     params.challengeId ? eq(challengeParticipation.challengeId, params.challengeId) : undefined,
@@ -218,24 +211,21 @@ export interface AchievementExportRow {
   revokedAt: Date | null;
 }
 
-export async function listAchievementsForExport(params: {
-  termId?: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: AchievementExportRow[]; total: number }> {
+export async function listAchievementsForExport(
+  params: PageRequest & { termId?: string | undefined },
+): Promise<Page<AchievementExportRow>> {
   const where = params.termId ? eq(achievement.termId, params.termId) : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ achievement, badge: badgeDefinition })
       .from(achievement)
       .innerJoin(badgeDefinition, eq(badgeDefinition.id, achievement.badgeId))
       .where(where)
-      .orderBy(desc(achievement.unlockedAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(achievement).where(where),
-  ]);
+      .orderBy(desc(achievement.unlockedAt)),
+    db.$count(achievement, where),
+  );
   const people = await getPeopleByIds(rows.map((item) => item.achievement.personId));
   const mapped = rows.map((item) => ({
     id: item.achievement.id,
@@ -247,5 +237,5 @@ export async function listAchievementsForExport(params: {
     historical: item.achievement.historical,
     revokedAt: item.achievement.revokedAt,
   }));
-  return { rows: mapped, total: total?.n ?? 0 };
+  return { rows: mapped, total };
 }

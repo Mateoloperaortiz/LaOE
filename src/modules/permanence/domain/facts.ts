@@ -13,6 +13,7 @@ import {
 import { listExpulsionWarnings, listTermRoster } from "@/modules/people";
 import { type ConfigKey, requireConfig } from "@/modules/system";
 import { getTerm, type TermRow } from "@/modules/terms";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   leaderScore,
   manualCredit,
@@ -23,7 +24,6 @@ import {
   workGroupEvaluator,
   workGroupMembership,
 } from "../schema";
-import { groupBy } from "./group-by-pure";
 import { probationMarginsForTerm } from "./normative-policy-pure";
 import { toRule } from "./params";
 import { personStanding } from "./permanence-pure";

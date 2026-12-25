@@ -1,7 +1,8 @@
-import { asc, count, eq, ilike, or } from "drizzle-orm";
+import { asc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -65,26 +66,23 @@ async function assertReplacement(
   }
 }
 
-export async function listRoles(params: {
-  q: string;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: CommitteeRoleRow[]; total: number }> {
+export async function listRoles(
+  params: PageRequest & { q: string },
+): Promise<Page<CommitteeRoleRow>> {
   const where = params.q
     ? or(ilike(committeeRole.code, `%${params.q}%`), ilike(committeeRole.label, `%${params.q}%`))
     : undefined;
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select()
       .from(committeeRole)
       .where(where)
-      .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(committeeRole).where(where),
-  ]);
-  return { rows: rows.map((row) => ({ ...row, id: row.code })), total: total?.n ?? 0 };
+      .orderBy(asc(committeeRole.sortOrder), asc(committeeRole.label)),
+    db.$count(committeeRole, where),
+  );
+  return { rows: rows.map((row) => ({ ...row, id: row.code })), total };
 }
 
 export async function getRole(code: string): Promise<CommitteeRoleRow | null> {
@@ -124,10 +122,9 @@ export async function updateCommitteeRole(
   code: string,
   input: CommitteeRoleInput,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(committeeRole).where(eq(committeeRole.code, code));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(committeeRole).where(eq(committeeRole.code, code)),
+  );
   await assertReplacement(ctx, code, input.replacedByCode);
   const values = {
     label: input.label,

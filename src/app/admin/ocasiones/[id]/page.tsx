@@ -29,6 +29,7 @@ import {
 import { Insignia } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDateRange, formatDateTime } from "@/shared/lib/dates";
+import { groupBy } from "@/shared/lib/group-by";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { AssemblyPolls } from "./_ui/AssemblyPolls";
 import { CancelCheckInPanel, CancelOccasionPanel } from "./_ui/CancelPanels";
@@ -96,14 +97,11 @@ function committeesByPerson(
   roster: Awaited<ReturnType<typeof listTermCommitteeMembers>>,
   committeeName: ReadonlyMap<string, string>,
 ): Map<string, string[]> {
-  const committeesOf = new Map<string, string[]>();
-  for (const member of roster) {
-    if (member.leftAt) continue;
-    const names = committeesOf.get(member.personId) ?? [];
-    names.push(committeeName.get(member.committeeId) ?? "");
-    committeesOf.set(member.personId, names);
-  }
-  return committeesOf;
+  return groupBy(
+    roster.filter((member) => !member.leftAt),
+    (member) => member.personId,
+    (member) => committeeName.get(member.committeeId) ?? "",
+  );
 }
 
 export default async function ConsolaPage({

@@ -1,5 +1,6 @@
 import { and, desc, eq, max, notInArray, type SQL } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -125,19 +126,18 @@ async function insertNote(
   subject: { personId: string | null; organizationId: string | null },
   body: string,
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(interaction)
-    .values({
-      ...subject,
-      kind: "NOTE",
-      actorId: ctx.actor.personId,
-      summary: excerpt(body),
-      body,
-    })
-    .returning({ id: interaction.id });
-  if (!row) {
-    throw new Error("No se pudo guardar la nota");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(interaction)
+      .values({
+        ...subject,
+        kind: "NOTE",
+        actorId: ctx.actor.personId,
+        summary: excerpt(body),
+        body,
+      })
+      .returning({ id: interaction.id }),
+  );
   await ctx.audit({
     action: "note.created",
     entityType: "interaction",

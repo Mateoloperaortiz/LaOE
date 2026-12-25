@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, inArray, lte, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { type Page, type PageRequest, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { challengePublished, challengeRejected } from "@/domain-events/participation";
@@ -8,6 +9,7 @@ import { getPeopleByIds } from "@/modules/people";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { groupBy } from "@/shared/lib/group-by";
 import type {
   BoosterKind,
   CampaignPercent,
@@ -190,13 +192,12 @@ export async function createChallenge(
   if (input.kind === "PRESENTIAL" && input.occasionId) {
     await assertPresentialOccasion(ctx.tx, input.occasionId, context.termId);
   }
-  const [created] = await ctx.tx
-    .insert(challenge)
-    .values({ ...toValues(input, context), createdById: ctx.actor.personId })
-    .returning({ id: challenge.id });
-  if (!created) {
-    throw new Error("No se pudo crear el reto");
-  }
+  const created = await writtenRow(
+    ctx.tx
+      .insert(challenge)
+      .values({ ...toValues(input, context), createdById: ctx.actor.personId })
+      .returning({ id: challenge.id }),
+  );
   await replaceQuestions(ctx, created.id, input);
   await ctx.audit({
     action: "challenge.created",
@@ -208,11 +209,7 @@ export async function createChallenge(
 }
 
 async function lockChallenge(ctx: CommandContext, id: string): Promise<ChallengeRow> {
-  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update");
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
-  return row;
+  return requireRow(ctx.tx.select().from(challenge).where(eq(challenge.id, id)).for("update"));
 }
 
 /**
@@ -401,16 +398,13 @@ export async function cancelChallenge(
 }
 
 async function countCompleted(exec: Executor, challengeId: string): Promise<number> {
-  const [row] = await exec
-    .select({ n: count() })
-    .from(challengeParticipation)
-    .where(
-      and(
-        eq(challengeParticipation.challengeId, challengeId),
-        eq(challengeParticipation.status, "COMPLETED"),
-      ),
-    );
-  return row?.n ?? 0;
+  return exec.$count(
+    challengeParticipation,
+    and(
+      eq(challengeParticipation.challengeId, challengeId),
+      eq(challengeParticipation.status, "COMPLETED"),
+    ),
+  );
 }
 
 /** Si el reto ya entregó premios, cancelarlo exige step-up (la acción lo decide). */
@@ -427,35 +421,31 @@ export async function duplicateChallenge(
   id: string,
   now = new Date(),
 ): Promise<{ id: string }> {
-  const [row] = await ctx.tx.select().from(challenge).where(eq(challenge.id, id));
-  if (!row) {
-    throw new DomainError(t("T-032"));
-  }
+  const row = await requireRow(ctx.tx.select().from(challenge).where(eq(challenge.id, id)));
   const questions = await questionsOf(ctx.tx, id);
   const opensAt = new Date(Math.ceil(now.getTime() / 3_600_000) * 3_600_000);
   const closesAt = new Date(opensAt.getTime() + (row.closesAt.getTime() - row.opensAt.getTime()));
-  const [created] = await ctx.tx
-    .insert(challenge)
-    .values({
-      termId: row.termId,
-      kind: row.kind,
-      status: "DRAFT",
-      title: row.title,
-      description: row.description,
-      audience: row.audience,
-      audienceCommitteeIds: row.audienceCommitteeIds,
-      opensAt,
-      closesAt,
-      basePoints: row.basePoints,
-      passPercent: row.passPercent,
-      occasionId: row.occasionId,
-      duplicatedFromId: row.id,
-      createdById: ctx.actor.personId,
-    })
-    .returning({ id: challenge.id });
-  if (!created) {
-    throw new Error("No se pudo duplicar el reto");
-  }
+  const created = await writtenRow(
+    ctx.tx
+      .insert(challenge)
+      .values({
+        termId: row.termId,
+        kind: row.kind,
+        status: "DRAFT",
+        title: row.title,
+        description: row.description,
+        audience: row.audience,
+        audienceCommitteeIds: row.audienceCommitteeIds,
+        opensAt,
+        closesAt,
+        basePoints: row.basePoints,
+        passPercent: row.passPercent,
+        occasionId: row.occasionId,
+        duplicatedFromId: row.id,
+        createdById: ctx.actor.personId,
+      })
+      .returning({ id: challenge.id }),
+  );
   if (questions.length > 0) {
     await ctx.tx.insert(challengeQuestion).values(
       questions.map((question) => ({
@@ -484,14 +474,14 @@ interface ChallengeAdminRow extends ChallengeRow {
   pending: number;
 }
 
-export async function listChallengesAdmin(params: {
-  termId?: string | undefined;
-  state?: ChallengeState | undefined;
-  kind?: ChallengeKind | undefined;
-  page: number;
-  pageSize: number;
-  now?: Date | undefined;
-}): Promise<{ rows: ChallengeAdminRow[]; total: number }> {
+export async function listChallengesAdmin(
+  params: PageRequest & {
+    termId?: string | undefined;
+    state?: ChallengeState | undefined;
+    kind?: ChallengeKind | undefined;
+    now?: Date | undefined;
+  },
+): Promise<Page<ChallengeAdminRow>> {
   const now = params.now ?? new Date();
   const rows = await getDb()
     .select({
@@ -562,12 +552,7 @@ export async function listParticipantRows(
       )
       .orderBy(asc(challengeEvidenceFile.ordinal)),
   ]);
-  const filesByParticipation = new Map<string, EvidenceFileRow[]>();
-  for (const file of files) {
-    const list = filesByParticipation.get(file.participationId) ?? [];
-    list.push(file);
-    filesByParticipation.set(file.participationId, list);
-  }
+  const filesByParticipation = groupBy(files, (file) => file.participationId);
   return rows.map((row) => ({
     ...row,
     personId: row.participation.personId,

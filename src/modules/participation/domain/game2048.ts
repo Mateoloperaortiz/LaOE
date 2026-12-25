@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { game2048Completed } from "@/domain-events/participation";
@@ -150,20 +151,19 @@ export async function startGame2048As(
     if (!open) {
       return { ok: false, reason: "TERM_CLOSED" };
     }
-    const [created] = await ctx.tx
-      .insert(game2048Run)
-      .values({
-        personId: actor.personId,
-        termId: current.id,
-        day,
-        seed: randomBytes(8).toString("hex"),
-        rulesVersion: GAME2048_RULES_VERSION,
-        startRequestId: parsed.data.requestId,
-      })
-      .returning();
-    if (!created) {
-      throw new Error("No se pudo crear la partida de 2048");
-    }
+    const created = await writtenRow(
+      ctx.tx
+        .insert(game2048Run)
+        .values({
+          personId: actor.personId,
+          termId: current.id,
+          day,
+          seed: randomBytes(8).toString("hex"),
+          rulesVersion: GAME2048_RULES_VERSION,
+          startRequestId: parsed.data.requestId,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "game2048.started",
       entityType: "game2048_run",
@@ -207,23 +207,22 @@ async function saveFinishedRun(
   const { personId, termId, day } = row;
   const credited = await hasCreditedRun(ctx, game2048Run, personId, day);
   const points = credited ? 0 : game2048Reward(replay.score);
-  const [saved] = await ctx.tx
-    .update(game2048Run)
-    .set({
-      status: "FINISHED",
-      moves,
-      moveCount: replay.moves,
-      score: replay.score,
-      maxTile: replay.maxTile,
-      finishedAt: now,
-      finishRequestId: requestId,
-      ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
-    })
-    .where(eq(game2048Run.id, row.id))
-    .returning();
-  if (!saved) {
-    throw new Error("No se pudo guardar la partida de 2048");
-  }
+  const saved = await writtenRow(
+    ctx.tx
+      .update(game2048Run)
+      .set({
+        status: "FINISHED",
+        moves,
+        moveCount: replay.moves,
+        score: replay.score,
+        maxTile: replay.maxTile,
+        finishedAt: now,
+        finishRequestId: requestId,
+        ...(points > 0 ? { creditedAt: now, creditedPoints: points } : {}),
+      })
+      .where(eq(game2048Run.id, row.id))
+      .returning(),
+  );
   const { score, maxTile } = replay;
   if (points > 0) {
     await creditGame(ctx, {

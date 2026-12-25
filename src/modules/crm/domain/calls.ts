@@ -1,7 +1,15 @@
-import { and, asc, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import {
+  type Page,
+  type PageRequest,
+  readPage,
+  requireFound,
+  requireRow,
+  writtenRow,
+} from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { callEntryChanged, callOpened } from "@/domain-events/crm";
 import { eventOf } from "@/domain-events/define";
@@ -61,13 +69,11 @@ export interface CallListRow extends CallRecord {
   formTitle: string | null;
 }
 
-interface CallListParams {
+interface CallListParams extends PageRequest {
   q: string;
   termId?: string | undefined;
   groupId?: string | undefined;
   status?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
 // La tabla exterior va literal: dentro de una plantilla `sql` las columnas salen sin calificar.
@@ -93,9 +99,7 @@ async function toListRows(
   }));
 }
 
-export async function listCalls(
-  params: CallListParams,
-): Promise<{ rows: CallListRow[]; total: number }> {
+export async function listCalls(params: CallListParams): Promise<Page<CallListRow>> {
   const status = CALL_STATUSES.find((item) => item === params.status);
   const where = and(
     params.q ? ilike(internalCall.title, `%${params.q}%`) : undefined,
@@ -104,17 +108,12 @@ export async function listCalls(
     status && eq(internalCall.status, status),
   );
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select(withCounts)
-      .from(internalCall)
-      .where(where)
-      .orderBy(desc(internalCall.opensAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(internalCall).where(where),
-  ]);
-  return { rows: await toListRows(rows), total: total?.n ?? 0 };
+  const { rows, total } = await readPage(
+    params,
+    db.select(withCounts).from(internalCall).where(where).orderBy(desc(internalCall.opensAt)),
+    db.$count(internalCall, where),
+  );
+  return { rows: await toListRows(rows), total };
 }
 
 export async function getCall(id: string): Promise<CallListRow | null> {
@@ -193,13 +192,12 @@ function toValues(input: CallInput) {
 }
 
 export async function createCall(ctx: CommandContext, input: CallInput): Promise<{ id: string }> {
-  const [row] = await ctx.tx
-    .insert(internalCall)
-    .values({ ...toValues(input), createdById: ctx.actor.personId })
-    .returning({ id: internalCall.id });
-  if (!row) {
-    throw new Error("No se pudo crear la convocatoria");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(internalCall)
+      .values({ ...toValues(input), createdById: ctx.actor.personId })
+      .returning({ id: internalCall.id }),
+  );
   await ctx.audit({
     action: "call.created",
     entityType: "internal_call",
@@ -238,10 +236,9 @@ async function emitCallOpened(
 }
 
 export async function updateCall(ctx: CommandContext, id: string, input: CallInput): Promise<void> {
-  const [before] = await ctx.tx.select().from(internalCall).where(eq(internalCall.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx.select().from(internalCall).where(eq(internalCall.id, id)),
+  );
   const values = toValues(input);
   await ctx.tx.update(internalCall).set(values).where(eq(internalCall.id, id));
   await ctx.audit({
@@ -263,13 +260,12 @@ export async function setCallStatus(
   id: string,
   status: "OPEN" | "CLOSED",
 ): Promise<void> {
-  const [before] = await ctx.tx
-    .select({ status: internalCall.status })
-    .from(internalCall)
-    .where(eq(internalCall.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(
+    ctx.tx
+      .select({ status: internalCall.status })
+      .from(internalCall)
+      .where(eq(internalCall.id, id)),
+  );
   if (before.status === status) {
     return;
   }
@@ -327,11 +323,10 @@ async function askGroup(
 
 /** Las aceptadas de una convocatoria; quien llama ya la tiene bloqueada. */
 async function countAccepted(ctx: CommandContext, callId: string): Promise<number> {
-  const [row] = await ctx.tx
-    .select({ n: count() })
-    .from(internalCallEntry)
-    .where(and(eq(internalCallEntry.callId, callId), eq(internalCallEntry.status, "ACCEPTED")));
-  return row?.n ?? 0;
+  return ctx.tx.$count(
+    internalCallEntry,
+    and(eq(internalCallEntry.callId, callId), eq(internalCallEntry.status, "ACCEPTED")),
+  );
 }
 
 function emitEntryChanged(
@@ -380,10 +375,7 @@ export async function applyToCallAs(
   context: ApplyContext,
   now = new Date(),
 ): Promise<ApplyResult> {
-  const call = await getCall(callId);
-  if (!call) {
-    throw new DomainError(t("T-032"));
-  }
+  const call = requireFound(await getCall(callId));
   if (!isCallOpen(call, now)) {
     throw new DomainError(t("T-904"));
   }
@@ -395,10 +387,7 @@ export async function applyToCallAs(
     throw new DomainError(t("T-900", { grupo: call.title }));
   }
   const answered = await answerCallForm(call.formId, rawAnswers);
-  const who = await getPersonRecord(actor.personId);
-  if (!who) {
-    throw new DomainError(t("T-032"));
-  }
+  const who = requireFound(await getPersonRecord(actor.personId));
   // Solo frena a quien quedaría aceptado de una vez: la lista de espera y la selección manual se
   // comprueban al aceptar.
   const blocker = await askGroup(context, call.groupId, actor.personId);
@@ -431,25 +420,21 @@ export async function applyToCallAs(
         })
       : null;
     const submissionId = submission?.id ?? null;
-    const [entry] = await ctx.tx
-      .insert(internalCallEntry)
-      .values({
-        callId,
-        personId: actor.personId,
-        submissionId,
-        status,
-        decidedAt: status === "APPLIED" ? null : now,
-      })
-      .returning({ id: internalCallEntry.id })
-      .catch((error: unknown) => {
-        if (isUniqueViolation(error, "internal_call_entry_unique")) {
-          throw new DomainError(t("T-903"));
-        }
-        throw error;
-      });
-    if (!entry) {
-      throw new Error("No se pudo guardar la inscripción");
-    }
+    const entry = await writtenRow(
+      ctx.tx
+        .insert(internalCallEntry)
+        .values({
+          callId,
+          personId: actor.personId,
+          submissionId,
+          status,
+          decidedAt: status === "APPLIED" ? null : now,
+        })
+        .returning({ id: internalCallEntry.id })
+        .catch((error: unknown) => {
+          throw duplicateError(error, "internal_call_entry_unique", t("T-903"));
+        }),
+    );
     await ctx.audit({
       action: "call.applied",
       entityType: "internal_call",
@@ -485,21 +470,15 @@ export async function decideEntryAs(
       ? await askGroup(context, target.groupId, target.personId)
       : null;
   return runCommand(actor, async (ctx) => {
-    const [entry] = await ctx.tx
-      .select()
-      .from(internalCallEntry)
-      .where(and(eq(internalCallEntry.id, entryId), eq(internalCallEntry.callId, callId)));
-    if (!entry) {
-      throw new DomainError(t("T-032"));
-    }
-    const [locked] = await ctx.tx
-      .select()
-      .from(internalCall)
-      .where(eq(internalCall.id, callId))
-      .for("update");
-    if (!locked) {
-      throw new DomainError(t("T-032"));
-    }
+    const entry = await requireRow(
+      ctx.tx
+        .select()
+        .from(internalCallEntry)
+        .where(and(eq(internalCallEntry.id, entryId), eq(internalCallEntry.callId, callId))),
+    );
+    const locked = await requireRow(
+      ctx.tx.select().from(internalCall).where(eq(internalCall.id, callId)).for("update"),
+    );
     if (entry.status === status) {
       return;
     }

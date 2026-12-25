@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { requireRow, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { canParticipate, getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";
@@ -95,11 +96,12 @@ async function createPoll(
     .from(occasion)
     .where(eq(occasion.id, input.occasionId));
   if (assembly?.kind !== "ASSEMBLY") throw new DomainError(t("T-032"));
-  const [row] = await ctx.tx
-    .insert(assemblyPoll)
-    .values({ occasionId: input.occasionId, question, options, secret: input.secret })
-    .returning({ id: assemblyPoll.id });
-  if (!row) throw new Error("No se pudo crear la consulta");
+  const row = await writtenRow(
+    ctx.tx
+      .insert(assemblyPoll)
+      .values({ occasionId: input.occasionId, question, options, secret: input.secret })
+      .returning({ id: assemblyPoll.id }),
+  );
   await ctx.audit({
     action: "assembly-poll.created",
     entityType: "assembly_poll",
@@ -116,21 +118,20 @@ async function setStatus(
   to: AssemblyPollStatus,
 ): Promise<void> {
   try {
-    const [row] = await ctx.tx
-      .update(assemblyPoll)
-      .set({
-        status: to,
-        ...(to === "OPEN" ? { openedAt: new Date() } : { closedAt: new Date() }),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(assemblyPoll.id, pollId), eq(assemblyPoll.status, from)))
-      .returning({ id: assemblyPoll.id });
-    if (!row) throw new DomainError(t("T-4997"));
+    await requireRow(
+      ctx.tx
+        .update(assemblyPoll)
+        .set({
+          status: to,
+          ...(to === "OPEN" ? { openedAt: new Date() } : { closedAt: new Date() }),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(assemblyPoll.id, pollId), eq(assemblyPoll.status, from)))
+        .returning({ id: assemblyPoll.id }),
+      t("T-4997"),
+    );
   } catch (error) {
-    if (isUniqueViolation(error, "assembly_poll_one_open_unique")) {
-      throw new DomainError(t("T-4998"));
-    }
-    throw error;
+    throw duplicateError(error, "assembly_poll_one_open_unique", t("T-4998"));
   }
   await ctx.audit({
     action: to === "OPEN" ? "assembly-poll.opened" : "assembly-poll.closed",

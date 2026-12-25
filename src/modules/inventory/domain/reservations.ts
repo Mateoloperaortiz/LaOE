@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireFound, writtenRow } from "@/db/rows";
 import type { CommandContext, Tx } from "@/db/tx";
 import {
   canParticipate,
@@ -181,8 +182,7 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
     { requesterId: actorId, committeeId: source.committeeId, termId: source.termId },
     false,
   );
-  const requester = await getPersonRecord(actorId, ctx.tx);
-  if (!requester) throw new DomainError(t("T-032"));
+  const requester = requireFound(await getPersonRecord(actorId, ctx.tx));
   const items = await lockItems(
     ctx.tx,
     input.lines.map((line) => line.itemId),
@@ -193,32 +193,34 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
     if (!item?.active) throw new DomainError(t("T-4203"));
     unitsByItem.set(item.id, await freeUnits(ctx.tx, item, line.quantity, { startsAt, endsAt }));
   }
-  const [reservation] = await ctx.tx
-    .insert(inventoryReservation)
-    .values({
-      requesterId: actorId,
-      approvalId: input.approvalId,
-      requestKey: input.requestKey,
-      requesterName: nameOf(requester),
-      termId: source.termId,
-      sourceKind: input.sourceKind,
-      sourceId: input.sourceId,
-      committeeId: source.committeeId,
-      editionId: source.editionId,
-      scopeLabel: source.label,
-      collectorId,
-      collectorName,
-      startsAt,
-      endsAt,
-    })
-    .returning();
-  if (!reservation) throw new Error("No se pudo crear la reserva");
+  const reservation = await writtenRow(
+    ctx.tx
+      .insert(inventoryReservation)
+      .values({
+        requesterId: actorId,
+        approvalId: input.approvalId,
+        requestKey: input.requestKey,
+        requesterName: nameOf(requester),
+        termId: source.termId,
+        sourceKind: input.sourceKind,
+        sourceId: input.sourceId,
+        committeeId: source.committeeId,
+        editionId: source.editionId,
+        scopeLabel: source.label,
+        collectorId,
+        collectorName,
+        startsAt,
+        endsAt,
+      })
+      .returning(),
+  );
   for (const line of input.lines) {
-    const [created] = await ctx.tx
-      .insert(inventoryReservationLine)
-      .values({ reservationId: reservation.id, ...line })
-      .returning();
-    if (!created) throw new Error("No se pudo crear la línea de reserva");
+    const created = await writtenRow(
+      ctx.tx
+        .insert(inventoryReservationLine)
+        .values({ reservationId: reservation.id, ...line })
+        .returning(),
+    );
     const units = unitsByItem.get(line.itemId) ?? [];
     if (units.length)
       await ctx.tx

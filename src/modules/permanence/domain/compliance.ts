@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { Page, PageRequest } from "@/db/rows";
 import { getPeopleByIds } from "@/modules/people";
 import { getTerm } from "@/modules/terms";
 import { mandatoryCounts } from "./mandatory-counts";
@@ -151,13 +152,9 @@ export async function complianceSummary(termId: string): Promise<ComplianceSumma
 }
 
 /** Para el kit: filtra por término (obligatorio) y por el filtro de GH, con búsqueda por nombre. */
-export async function listComplianceForExport(params: {
-  q: string;
-  termId: string | undefined;
-  filter: string | undefined;
-  page: number;
-  pageSize: number;
-}): Promise<{ rows: ComplianceRow[]; total: number }> {
+export async function listComplianceForExport(
+  params: PageRequest & { q: string; termId: string | undefined; filter: string | undefined },
+): Promise<Page<ComplianceRow>> {
   const termId = params.termId;
   if (!termId || !(await getTerm(termId))) {
     return { rows: [], total: 0 };

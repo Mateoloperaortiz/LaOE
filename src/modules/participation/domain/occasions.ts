@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
+import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { occasionCancelled, occasionClosed, scoreRecompute } from "@/domain-events/participation";
@@ -227,18 +228,17 @@ export async function createOccasion(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const publicId = newPublicId();
     try {
-      const [row] = await ctx.tx
-        .insert(occasion)
-        .values({
-          ...values,
-          publicId,
-          rotatingSecret: input.requireRotatingCode ? newRotatingSecret() : null,
-          createdById: ctx.actor.personId,
-        })
-        .returning({ id: occasion.id, publicId: occasion.publicId });
-      if (!row) {
-        throw new Error("No se pudo crear la ocasión");
-      }
+      const row = await writtenRow(
+        ctx.tx
+          .insert(occasion)
+          .values({
+            ...values,
+            publicId,
+            rotatingSecret: input.requireRotatingCode ? newRotatingSecret() : null,
+            createdById: ctx.actor.personId,
+          })
+          .returning({ id: occasion.id, publicId: occasion.publicId }),
+      );
       await ctx.audit({
         action: "occasion.created",
         entityType: "occasion",
@@ -268,10 +268,7 @@ export async function updateOccasion(
 ): Promise<void> {
   // Localiza términos sin bloquear la ocasión: el orden es término → ocasión. El UPDATE
   // condicional de abajo rechaza una transición o traslado concurrente.
-  const [before] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   const values = toValues(
     {
       ...input,
@@ -329,10 +326,7 @@ async function transition(
   id: string,
   to: OccasionStatus,
 ): Promise<OccasionRow> {
-  const [observed] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id));
-  if (!observed) {
-    throw new DomainError(t("T-032"));
-  }
+  const observed = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   // Cancelar afecta varias personas y después barre el término: necesita exclusividad antes de
   // tomar ocasión o rewards. Los demás cambios conservan el compartido. Nunca se asciende después.
   try {
@@ -455,10 +449,7 @@ export async function setRotatingCode(
   id: string,
   enabled: boolean,
 ): Promise<void> {
-  const [before] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  const before = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   const rotatingSecret = enabled
     ? (before.rotatingSecret ?? newRotatingSecret())
     : before.rotatingSecret;
@@ -477,10 +468,7 @@ export async function setRotatingCode(
 
 /** Un secreto nuevo invalida los códigos anteriores (por ejemplo, si el QR se filtró). */
 export async function rotateSecret(ctx: CommandContext, id: string): Promise<void> {
-  const [before] = await ctx.tx.select().from(occasion).where(eq(occasion.id, id));
-  if (!before) {
-    throw new DomainError(t("T-032"));
-  }
+  await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   await ctx.tx
     .update(occasion)
     .set({ rotatingSecret: newRotatingSecret() })
@@ -494,7 +482,7 @@ export async function rotateSecret(ctx: CommandContext, id: string): Promise<voi
 
 // Lecturas.
 
-interface OccasionListParams {
+interface OccasionListParams extends PageRequest {
   q: string;
   termId?: string | undefined;
   kind?: string | undefined;
@@ -502,8 +490,6 @@ interface OccasionListParams {
   committeeId?: string | undefined;
   /** Por defecto de la más reciente a la más vieja; "asc" para agendas (tablero del admin). */
   order?: "asc" | "desc" | undefined;
-  page: number;
-  pageSize: number;
 }
 
 export interface OccasionListRow extends OccasionRow {
@@ -529,24 +515,21 @@ function listConditions(params: OccasionListParams) {
   );
 }
 
-export async function listOccasions(
-  params: OccasionListParams,
-): Promise<{ rows: OccasionListRow[]; total: number }> {
+export async function listOccasions(params: OccasionListParams): Promise<Page<OccasionListRow>> {
   const where = listConditions(params);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
+  const { rows, total } = await readPage(
+    params,
     db
       .select({ row: occasion, approvedCount })
       .from(occasion)
       .where(where)
-      .orderBy(params.order === "asc" ? asc(occasion.startsAt) : desc(occasion.startsAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(occasion).where(where),
-  ]);
+      .orderBy(params.order === "asc" ? asc(occasion.startsAt) : desc(occasion.startsAt)),
+    db.$count(occasion, where),
+  );
   return {
     rows: rows.map((item) => ({ ...item.row, approvedCount: item.approvedCount })),
-    total: total?.n ?? 0,
+    total,
   };
 }
 
@@ -622,11 +605,7 @@ export async function countOpenOccasions(
   termId: string,
   exec: Executor = getDb(),
 ): Promise<number> {
-  const [row] = await exec
-    .select({ n: count() })
-    .from(occasion)
-    .where(and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")));
-  return row?.n ?? 0;
+  return exec.$count(occasion, and(eq(occasion.termId, termId), eq(occasion.status, "OPEN")));
 }
 
 interface OccasionRef {

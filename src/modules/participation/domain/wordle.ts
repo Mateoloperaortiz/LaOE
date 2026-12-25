@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { writtenRow } from "@/db/rows";
 import { type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { wordleCompleted } from "@/domain-events/participation";
@@ -134,18 +135,19 @@ export async function startWordleAs(actor: MemberActor): Promise<WordleResult> {
     }
     const answer = available[randomInt(available.length)];
     if (!answer) throw new Error("No se pudo asignar la palabra de Wordle");
-    const [created] = await ctx.tx
-      .insert(wordleGame)
-      .values({
-        personId: actor.personId,
-        termId: term.id,
-        day,
-        answer,
-        dictionaryVersion: WORDLE_DICTIONARY_VERSION,
-        rulesVersion: WORDLE_RULES_VERSION,
-      })
-      .returning();
-    if (!created) throw new Error("No se pudo crear la partida de Wordle");
+    const created = await writtenRow(
+      ctx.tx
+        .insert(wordleGame)
+        .values({
+          personId: actor.personId,
+          termId: term.id,
+          day,
+          answer,
+          dictionaryVersion: WORDLE_DICTIONARY_VERSION,
+          rulesVersion: WORDLE_RULES_VERSION,
+        })
+        .returning(),
+    );
     await ctx.audit({
       action: "wordle.started",
       entityType: "wordle_game",
@@ -188,11 +190,12 @@ async function saveAttempt(
   const won = guess === row.answer;
   const status = won ? "WON" : ordinal === WORDLE_MAX_ATTEMPTS ? "LOST" : "IN_PROGRESS";
   const feedback = scoreWordleGuess(guess, row.answer);
-  const [attempt] = await ctx.tx
-    .insert(wordleAttempt)
-    .values({ gameId: row.id, ordinal, requestId, guess, feedback })
-    .returning();
-  if (!attempt) throw new Error("No se pudo guardar el intento de Wordle");
+  const attempt = await writtenRow(
+    ctx.tx
+      .insert(wordleAttempt)
+      .values({ gameId: row.id, ordinal, requestId, guess, feedback })
+      .returning(),
+  );
   await ctx.tx
     .update(wordleGame)
     .set({ status, completedAt: status === "IN_PROGRESS" ? null : now })

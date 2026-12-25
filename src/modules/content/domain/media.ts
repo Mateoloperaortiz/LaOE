@@ -1,9 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { isUniqueViolation } from "@/db/errors";
+import { duplicateError } from "@/db/errors";
+import { type Page, type PageRequest, readPage, writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
 import { mediaProcess } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
@@ -192,27 +193,23 @@ export async function confirmUpload(
   if (photo) {
     await requireLivingOwner(ctx, input.key, owner);
   }
-  const [row] = await ctx.tx
-    .insert(mediaAsset)
-    .values({
-      visibility,
-      objectKey: input.key,
-      originalFilename: input.filename,
-      contentType,
-      byteSize: info.byteSize,
-      uploadedById: ctx.actor.personId,
-      status: "PENDING",
-    })
-    .returning({ id: mediaAsset.id })
-    .catch((error: unknown) => {
-      if (isUniqueViolation(error, "media_asset_object_key_unique")) {
-        throw new DomainError(t("T-363"), "file");
-      }
-      throw error;
-    });
-  if (!row) {
-    throw new Error("No se pudo registrar el medio");
-  }
+  const row = await writtenRow(
+    ctx.tx
+      .insert(mediaAsset)
+      .values({
+        visibility,
+        objectKey: input.key,
+        originalFilename: input.filename,
+        contentType,
+        byteSize: info.byteSize,
+        uploadedById: ctx.actor.personId,
+        status: "PENDING",
+      })
+      .returning({ id: mediaAsset.id })
+      .catch((error: unknown) => {
+        throw duplicateError(error, "media_asset_object_key_unique", t("T-363"), "file");
+      }),
+  );
   await ctx.audit({
     action: "media.uploaded",
     entityType: "media_asset",
@@ -234,16 +231,12 @@ export function confirmUploadAs(
   return runCommand(actor, (ctx) => confirmUpload(ctx, input, scope, owner));
 }
 
-interface MediaListParams {
+interface MediaListParams extends PageRequest {
   q: string;
   status?: string | undefined;
-  page: number;
-  pageSize: number;
 }
 
-export async function listMedia(
-  params: MediaListParams,
-): Promise<{ rows: MediaRow[]; total: number }> {
+export async function listMedia(params: MediaListParams): Promise<Page<MediaRow>> {
   const conditions = [];
   if (params.q) {
     conditions.push(ilike(mediaAsset.originalFilename, `%${params.q}%`));
@@ -253,17 +246,11 @@ export async function listMedia(
   }
   const where = and(...conditions);
   const db = getDb();
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
-      .from(mediaAsset)
-      .where(where)
-      .orderBy(desc(mediaAsset.createdAt))
-      .limit(params.pageSize)
-      .offset((params.page - 1) * params.pageSize),
-    db.select({ n: count() }).from(mediaAsset).where(where),
-  ]);
-  return { rows, total: total?.n ?? 0 };
+  return readPage(
+    params,
+    db.select().from(mediaAsset).where(where).orderBy(desc(mediaAsset.createdAt)),
+    db.$count(mediaAsset, where),
+  );
 }
 
 export async function getMedia(id: string): Promise<MediaRow | null> {
