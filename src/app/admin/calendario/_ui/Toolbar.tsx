@@ -11,8 +11,6 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 
 export type HrefFor = (params: Record<string, string>) => string;
 
-const STEP = "boton-secundario";
-
 export function CalendarNav({
   view,
   anchor,
@@ -29,16 +27,16 @@ export function CalendarNav({
     view === "semana" ? addDays(anchor, 7 * direction) : shiftMonth(anchor, direction);
   return (
     <nav aria-label={title} className="flex flex-wrap items-center gap-2">
-      <Link href={`/app/coordinacion?fecha=${anchor}`} className={STEP}>
+      <Link href={`/app/coordinacion?fecha=${anchor}`} className="boton-secundario">
         {tList("T-5195")[0]}
       </Link>
-      <Link href={hrefFor({ fecha: shift(-1) })} className={STEP}>
+      <Link href={hrefFor({ fecha: shift(-1) })} className="boton-secundario">
         {previous}
       </Link>
-      <Link href={hrefFor({ fecha: today })} className={STEP}>
+      <Link href={hrefFor({ fecha: today })} className="boton-secundario">
         {now}
       </Link>
-      <Link href={hrefFor({ fecha: shift(1) })} className={STEP}>
+      <Link href={hrefFor({ fecha: shift(1) })} className="boton-secundario">
         {next}
       </Link>
       <span className="admin-calendar-switch">

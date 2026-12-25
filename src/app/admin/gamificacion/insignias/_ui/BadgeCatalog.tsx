@@ -1,3 +1,4 @@
+import { HeadCells } from "@/app/admin/_kit/table";
 import { BADGE_FAMILIES, type listBadgeCatalogAdmin } from "@/modules/participation";
 import { t, tLabels, tList } from "@/shared/copy";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
@@ -20,9 +21,7 @@ export function BadgeCatalog({
         <table className="min-w-[48rem] border-collapse">
           <thead>
             <tr className="border-b border-borde text-left">
-              {tList("T-2541").map((column) => (
-                <th key={column}>{column}</th>
-              ))}
+              <HeadCells columns={tList("T-2541")} />
             </tr>
           </thead>
           <tbody>

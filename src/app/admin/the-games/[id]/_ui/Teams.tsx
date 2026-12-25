@@ -205,7 +205,7 @@ function PendingRegistrations({
                 min={1}
                 max={99}
                 required
-                className={`${inputClass} w-24`}
+                className={inputClass}
                 defaultValue={nextNumber + index}
               />
             </AdminField>

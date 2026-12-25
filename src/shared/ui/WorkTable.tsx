@@ -117,7 +117,7 @@ export function WorkTable({
               key={row.id}
               data-row
               aria-current={row.current ? "true" : undefined}
-              className={`${ROW[density]} border-b border-[var(--relleno)] last:border-b-0 [&>td]:px-3 ${
+              className={`${ROW[density]} border-b border-relleno last:border-b-0 [&>td]:px-3 ${
                 row.current
                   ? "bg-[linear-gradient(90deg,var(--activo),transparent)] shadow-[inset_3px_0_0_var(--accion)]"
                   : "hover:bg-panel"
@@ -133,7 +133,7 @@ export function WorkTable({
                     value={row.id}
                     defaultChecked={row.defaultSelected}
                     aria-label={row.selectLabel}
-                    className="size-4 accent-[var(--accion)]"
+                    className="size-4 accent-accion"
                   />
                 </td>
               ) : null}

@@ -69,7 +69,7 @@ function OccasionHeader({
           {ending}
         </p>
       ) : null}
-      <DoneNotice look="blue">{saved ? t("T-259") : null}</DoneNotice>
+      <DoneNotice>{saved ? t("T-259") : null}</DoneNotice>
       <ErrorNotice>{error}</ErrorNotice>
     </header>
   );

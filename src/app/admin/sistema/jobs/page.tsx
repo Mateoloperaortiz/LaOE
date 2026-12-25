@@ -51,11 +51,7 @@ function OutboxTable({ rows, retry = false }: { rows: OutboxRow[]; retry?: boole
                 <td data-label={dateLabel}>{date ? formatDateTime(date) : ""}</td>
                 {retry ? (
                   <td data-label={t("T-245")} className="text-right">
-                    <RecordButton
-                      action={retryOutboxAction}
-                      hidden={{ id: row.id }}
-                      className="boton-secundario"
-                    >
+                    <RecordButton action={retryOutboxAction} hidden={{ id: row.id }}>
                       {t("T-245")}
                     </RecordButton>
                   </td>

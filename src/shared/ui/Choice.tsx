@@ -5,7 +5,7 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 // controles nativos: funcionan sin JavaScript y con el teclado de siempre.
 
 const ROW = "flex min-h-(--alto-control) cursor-pointer items-start gap-3 py-2.5 text-cuerpo";
-const BOX = "mt-0.5 size-5 shrink-0 accent-[var(--accion)]";
+const BOX = "mt-0.5 size-5 shrink-0 accent-accion";
 
 type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "children"> & {
   label: ReactNode;

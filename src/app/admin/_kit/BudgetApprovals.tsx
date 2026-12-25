@@ -154,7 +154,6 @@ export function BudgetApprovals({
             committeeId: budget.committeeId,
             ...(committee ? { slug: committee.slug } : {}),
           }}
-          className="boton-secundario"
         >
           {ask}
         </RecordButton>

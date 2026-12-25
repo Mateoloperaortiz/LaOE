@@ -55,12 +55,12 @@ function Notices({ area, search }: { area: CommitteeArea; search: SearchParams }
   const until = single(search.hasta);
   return (
     <>
-      <DoneNotice look="blue">{saved === "1" ? t("T-259") : null}</DoneNotice>
+      <DoneNotice>{saved === "1" ? t("T-259") : null}</DoneNotice>
       {area === "comunicacion" && saved === "pieza" && <output>{tList("T-5179")[2]}</output>}
       {area === "comunicacion" && saved === "difusion" && <output>{tList("T-5182")[2]}</output>}
-      <DoneNotice look="blue">{addedName ? t("T-2161", { nombre: addedName }) : null}</DoneNotice>
-      <DoneNotice look="blue">{single(search.pedido) === "1" ? t("T-2160") : null}</DoneNotice>
-      <DoneNotice look="blue">
+      <DoneNotice>{addedName ? t("T-2161", { nombre: addedName }) : null}</DoneNotice>
+      <DoneNotice>{single(search.pedido) === "1" ? t("T-2160") : null}</DoneNotice>
+      <DoneNotice>
         {createdCount
           ? t("T-655", { n: createdCount, fecha: until ? formatDate(new Date(until)) : "" })
           : null}

@@ -21,7 +21,7 @@ export function DecideCheckIn({
 }: {
   checkIn: CheckInRow;
   decision: Exclude<CheckInDecision, "CANCEL">;
-  className: string;
+  className?: string;
   /** A dónde vuelve; sin él, a la consola. */
   back?: "anfitrion";
 }) {

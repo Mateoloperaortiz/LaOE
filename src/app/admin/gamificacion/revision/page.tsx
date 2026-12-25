@@ -125,7 +125,7 @@ export default async function ReviewPage({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2523")}</h1>
-        <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+        <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 

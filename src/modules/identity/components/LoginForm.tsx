@@ -30,7 +30,7 @@ export function LoginForm({ initialState }: { initialState: LoginState }) {
         <input type="checkbox" name="remember" className="size-5 accent-oe-navy" />
         <span>{t("T-047")}</span>
       </label>
-      <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
+      <button type="submit" disabled={pending} className="boton-calido">
         {t("T-2095")}
       </button>
     </ActionForm>

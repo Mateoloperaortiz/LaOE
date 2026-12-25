@@ -91,7 +91,6 @@ export function AudienceSection({
         <RecordButton
           action={sendTestFromCampaignAction}
           hidden={{ campaignId: campaign.id, templateId: campaign.templateId }}
-          className="boton-secundario"
         >
           {t("T-1120")}
         </RecordButton>

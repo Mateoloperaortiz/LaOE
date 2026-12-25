@@ -125,7 +125,7 @@ function PushControls({ status, labels, enable, disable }: ControlsProps) {
         <div className="flex flex-col items-start gap-3">
           <button
             type="button"
-            className="boton-primario disabled:opacity-50"
+            className="boton-primario"
             disabled={status === "working"}
             onClick={enable}
           >

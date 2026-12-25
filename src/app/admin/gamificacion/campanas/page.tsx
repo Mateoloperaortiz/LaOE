@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { HeadCells } from "@/app/admin/_kit/table";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
@@ -35,7 +36,6 @@ export default async function CampaignsPage({
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
     listOccasionsForTerm(term.id, ["DRAFT", "OPEN", "CLOSED"]),
   ]);
-  const columns = tList("T-2533");
   const [, cancel] = tList("T-2537");
   const stateLabels = tList("T-2511");
 
@@ -44,7 +44,7 @@ export default async function CampaignsPage({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-2532")}</h1>
-          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <TermFilter action="/admin/gamificacion/campanas" term={term} terms={terms} />
@@ -62,10 +62,7 @@ export default async function CampaignsPage({
           <table className="min-w-[42rem] border-collapse">
             <thead>
               <tr className="border-b border-borde text-left">
-                {columns.map((column) => (
-                  <th key={column}>{column}</th>
-                ))}
-                <th>{tList("T-2518")[1]}</th>
+                <HeadCells columns={[...tList("T-2533"), tList("T-2518")[1]]} />
                 <th aria-label={cancel} />
               </tr>
             </thead>

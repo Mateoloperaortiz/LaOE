@@ -91,11 +91,7 @@ export function PasswordForm({ hasPassword, labels }: Props) {
         </p>
       ) : null}
       <DoneNotice look="small">{state.status === "done" ? state.message : null}</DoneNotice>
-      <button
-        type="submit"
-        disabled={pending}
-        className="boton-secundario self-start disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className="boton-secundario self-start">
         {labels.submit}
       </button>
     </ActionForm>

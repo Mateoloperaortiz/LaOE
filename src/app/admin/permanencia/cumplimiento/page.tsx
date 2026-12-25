@@ -77,11 +77,7 @@ export default async function CompliancePage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <TermFilter action="/admin/permanencia/cumplimiento" term={term} terms={terms} />
-          <RecordButton
-            action={recomputeAction}
-            hidden={{ termId: term.id }}
-            className="boton-secundario"
-          >
+          <RecordButton action={recomputeAction} hidden={{ termId: term.id }}>
             {t("T-794")}
           </RecordButton>
           {bonusHref ? (

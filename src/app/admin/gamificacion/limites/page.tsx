@@ -51,7 +51,7 @@ export default async function LimitsPage({
             ? t("T-3465", { fecha: formatDateTime(new Date(launch.launchedAt)) })
             : t("T-3464")}
         </p>
-        <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-2554") : null}</DoneNotice>
+        <DoneNotice>{single(search.guardado) === "1" ? t("T-2554") : null}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
       </header>
 

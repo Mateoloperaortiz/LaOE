@@ -4,3 +4,6 @@
 export const controlClass = "px-3 py-2 text-tinta";
 
 export const inputClass = `w-full ${controlClass}`;
+
+// Los campos del acceso. El marco pone el tamaño de la letra; de `text-lg` queda el interlineado, que da el alto.
+export const accessInputClass = "px-4 py-3 text-lg";

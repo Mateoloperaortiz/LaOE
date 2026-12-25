@@ -66,7 +66,6 @@ function BoardTable({
                 <RecordButton
                   action={removeDirectorAction}
                   hidden={{ eventId, editionId, appointmentId: row.id }}
-                  className="boton-secundario"
                 >
                   {remove}
                 </RecordButton>

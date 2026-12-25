@@ -44,7 +44,7 @@ export default async function BadgesPage({
         <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
         <TermFilter action="/admin/gamificacion/insignias" term={term} terms={terms} />
       </header>
-      <DoneNotice look="blue">{single(search.guardado) === "1" ? created : null}</DoneNotice>
+      <DoneNotice>{single(search.guardado) === "1" ? created : null}</DoneNotice>
 
       <BadgeCatalog catalog={catalog} />
       <SpecialBadgeForm
@@ -55,8 +55,8 @@ export default async function BadgesPage({
         <h2 id="otorgar-booster-titulo" className="text-display-md">
           {t("T-2545")}
         </h2>
-        <DoneNotice look="blue">{single(search.otorgado) === "1" ? granted : null}</DoneNotice>
-        <DoneNotice look="blue">{single(search.retirado) === "1" ? revoked : null}</DoneNotice>
+        <DoneNotice>{single(search.otorgado) === "1" ? granted : null}</DoneNotice>
+        <DoneNotice>{single(search.retirado) === "1" ? revoked : null}</DoneNotice>
         <ErrorNotice>{single(search.error)}</ErrorNotice>
 
         <PersonSearch termId={term.id} query={query} found={found} selected={personId} />

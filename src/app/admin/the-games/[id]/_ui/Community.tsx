@@ -114,12 +114,7 @@ function CreateMarket({ context, teams }: { context: PanelContext; teams: TeamRo
         </div>
       </fieldset>
       <AdminField id="market-closes" label={closesAtLabel}>
-        <input
-          id="market-closes"
-          name="closesAt"
-          type="datetime-local"
-          className={`${inputClass} w-64`}
-        />
+        <input id="market-closes" name="closesAt" type="datetime-local" className={inputClass} />
       </AdminField>
       <div>
         <Submit variant="primario">{t("T-2865")}</Submit>

@@ -69,11 +69,9 @@ export default async function PermanenceClosingPage({
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-798")}</h1>
           <p className="text-sm text-tinta-suave">{t("T-644", { término: term.code })}</p>
-          <DoneNotice look="blue">{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
-          <DoneNotice look="blue">
-            {confirmedCount ? t("T-812", { n: confirmedCount }) : null}
-          </DoneNotice>
-          <DoneNotice look="blue">{single(search.aplicado) === "1" ? t("T-811") : null}</DoneNotice>
+          <DoneNotice>{single(search.guardado) === "1" ? t("T-259") : null}</DoneNotice>
+          <DoneNotice>{confirmedCount ? t("T-812", { n: confirmedCount }) : null}</DoneNotice>
+          <DoneNotice>{single(search.aplicado) === "1" ? t("T-811") : null}</DoneNotice>
           <ErrorNotice>{single(search.error)}</ErrorNotice>
         </div>
         <TermFilter action="/admin/permanencia/cierre" term={term} terms={terms} />

@@ -100,7 +100,7 @@ function EmptyDay({
             min={1}
             max={99}
             required
-            className={`${inputClass} w-28`}
+            className={inputClass}
             defaultValue={baseCount || ""}
           />
         </AdminField>
@@ -112,7 +112,7 @@ function EmptyDay({
             min={1}
             max={240}
             required
-            className={`${inputClass} w-28`}
+            className={inputClass}
           />
         </AdminField>
         <Submit variant="primario">{t("T-2831", { dia: day })}</Submit>

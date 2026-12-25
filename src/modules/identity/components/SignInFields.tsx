@@ -1,10 +1,8 @@
 import type { ComponentProps } from "react";
 import { t } from "@/shared/copy/client";
+import { accessInputClass } from "@/shared/ui/field-class";
 
 type FieldProps = { id: string; errorId: string; label: string; error: string | null };
-
-// El marco pone el tamaño de la letra; de `text-lg` queda el interlineado, que da el alto.
-const inputClass = "px-4 py-3 text-lg";
 
 function SignInField({
   id,
@@ -25,7 +23,7 @@ function SignInField({
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={className ? `${inputClass} ${className}` : inputClass}
+        className={className ? `${accessInputClass} ${className}` : accessInputClass}
       />
       {error ? (
         <p

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import { ColumnsMenu, type SavedViews, SavedViewsMenu } from "./ToolbarMenus";
 import { buildHref, COLUMNS_PARAM } from "./table-view";
@@ -107,7 +108,7 @@ function FilterFields({
             id={`${id}-${filter.key}`}
             name={filter.key}
             defaultValue={values[filter.key] ?? ""}
-            className="admin-input w-full px-3 py-2 text-tinta"
+            className={inputClass}
           >
             <option value="">{t("T-1434")}</option>
             {filter.options.map((option) => (
@@ -163,7 +164,7 @@ export function ResourceToolbar({
             type="search"
             defaultValue={q}
             placeholder={t("T-250")}
-            className="admin-input min-w-0 flex-1 px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
+            className="min-w-0 flex-1 px-3 py-2 text-tinta placeholder:text-tinta-secundaria"
           />
           <button type="submit" className="boton-secundario">
             {t("T-250")}

@@ -23,11 +23,7 @@ export function SessionsPanel({ buttonLabel, doneMessage, disabled }: Props) {
   );
   return (
     <ActionForm action={action} className="flex flex-col items-start gap-3">
-      <button
-        type="submit"
-        disabled={disabled || pending}
-        className="boton-secundario disabled:opacity-50"
-      >
+      <button type="submit" disabled={disabled || pending} className="boton-secundario">
         {buttonLabel}
       </button>
       <DoneNotice look="small">{state.done ? doneMessage : null}</DoneNotice>

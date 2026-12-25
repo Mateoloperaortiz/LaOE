@@ -234,11 +234,7 @@ export function EvidenceUploader({
       />
 
       <SubmissionStatus pending={pending} message={message} />
-      <button
-        type="submit"
-        disabled={!ready || uploading}
-        className="boton-primario self-start disabled:opacity-60"
-      >
+      <button type="submit" disabled={!ready || uploading} className="boton-primario self-start">
         {tList("T-2420")[2]}
       </button>
     </ActionForm>

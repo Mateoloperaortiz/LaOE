@@ -131,7 +131,7 @@ function InlineInput({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       required={field.required}
-      className="admin-input"
+      className="px-2 py-1"
     >
       {field.required ? null : <option value="">{field.emptyOption ?? "—"}</option>}
       {(field.options ?? []).map((option) => (
@@ -149,7 +149,7 @@ function InlineInput({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       required={field.required}
-      className="admin-input"
+      className="px-2 py-1"
     />
   );
 }
