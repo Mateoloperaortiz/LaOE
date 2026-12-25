@@ -5,7 +5,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competitionExtra, competitionExtraJuryScore } from "../schema";
 import type { CompetitionActor } from "./access";
-import { idField, openCompetition, sheetTeams } from "./command-scope";
+import { idField, inCompetition, openCompetition, sheetTeams } from "./command-scope";
 import { type JuryProblem, MAX_JUDGE_NAME, MAX_JURY_TEXT, parseJurySheet } from "./jury-pure";
 import { THE_CHALLENGE_RUBRIC } from "./rubric-pure";
 
@@ -48,7 +48,7 @@ async function directExtra(ctx: CommandContext, competitionId: string, extraId: 
   const [extra] = await ctx.tx
     .select({ id: competitionExtra.id, rubricScale: competitionExtra.rubricScale })
     .from(competitionExtra)
-    .where(and(eq(competitionExtra.id, extraId), eq(competitionExtra.competitionId, competitionId)))
+    .where(inCompetition(competitionExtra, competitionId, extraId))
     .for("update");
   if (!extra || extra.rubricScale !== null) throw new DomainError(t("T-2764"));
   return extra;

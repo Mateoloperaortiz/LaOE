@@ -28,11 +28,6 @@ type TicketRow = typeof predictionTicket.$inferSelect;
 
 const guard = (index: number) => tList("T-5149")[index] ?? "";
 
-async function termIdNow(): Promise<string> {
-  const term = requireFound(await getCurrentTerm());
-  return term.id;
-}
-
 async function assertAthleticLeader(ctx: CommandContext): Promise<void> {
   const term = await getCurrentTerm();
   const leads =
@@ -352,8 +347,7 @@ async function placePrediction(
   now = new Date(),
 ): Promise<{ id: string }> {
   const input = ticketInputSchema.parse(raw);
-  const personId = ctx.actor.personId;
-  if (!personId) throw new DomainError(guard(9));
+  const personId = requireFound(ctx.actor.personId, guard(9));
   // Primero el partido: los pronósticos se leen ya sin un cierre en curso, y el cierre que llegue
   // después espera a esta apuesta y la liquida o la devuelve.
   await lockMatch(ctx, input.occasionId);
@@ -361,7 +355,7 @@ async function placePrediction(
   if (match.startsAt <= now) throw new DomainError(guard(3));
   if (!(await isRegistered(input.occasionId, personId))) throw new DomainError(guard(9));
   await assertPicks(ctx, input);
-  const termId = await termIdNow();
+  const { id: termId } = requireFound(await getCurrentTerm());
   // Uno a la vez por persona: dos pronósticos simultáneos no gastan el mismo saldo ni el mismo tope.
   await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prediction:${personId}`}))`);
   await assertWithinCap(ctx, personId, input);

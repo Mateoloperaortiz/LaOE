@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { balanceFor, findCheckIn, listAthleticMatches } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
+import { groupBy } from "@/shared/lib/group-by";
 import {
   predictionMarket,
   predictionOption,
@@ -55,15 +56,14 @@ function totalStake(rows: readonly { stake: number }[]): number {
 }
 
 async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView[]>> {
-  const result = new Map<string, MarketView[]>();
-  if (occasionIds.length === 0) return result;
+  if (occasionIds.length === 0) return new Map();
   const db = getDb();
   const markets = await db
     .select()
     .from(predictionMarket)
     .where(inArray(predictionMarket.occasionId, occasionIds))
     .orderBy(asc(predictionMarket.createdAt));
-  if (markets.length === 0) return result;
+  if (markets.length === 0) return new Map();
   const ids = markets.map((market) => market.id);
   const [options, picks] = await Promise.all([
     db
@@ -85,23 +85,24 @@ async function marketsFor(occasionIds: string[]): Promise<Map<string, MarketView
   const legs = new Map<string, number>();
   for (const pick of picks) legs.set(pick.ticketId, (legs.get(pick.ticketId) ?? 0) + 1);
   const singles = picks.filter((pick) => legs.get(pick.ticketId) === 1);
-  for (const market of markets) {
-    const own = options.filter((option) => option.marketId === market.id);
-    const view: MarketView = {
+  return groupBy(
+    markets,
+    (market) => market.occasionId,
+    (market) => ({
       id: market.id,
       title: market.title,
       status: market.status,
       winningOptionId: market.winningOptionId,
-      options: own.map((option) => ({
-        id: option.id,
-        label: option.label,
-        pool: totalStake(singles.filter((pick) => pick.optionId === option.id)),
-      })),
+      options: options
+        .filter((option) => option.marketId === market.id)
+        .map(({ id, label }) => ({
+          id,
+          label,
+          pool: totalStake(singles.filter((pick) => pick.optionId === id)),
+        })),
       pool: totalStake(singles.filter((pick) => pick.marketId === market.id)),
-    };
-    result.set(market.occasionId, [...(result.get(market.occasionId) ?? []), view]);
-  }
-  return result;
+    }),
+  );
 }
 
 async function parlayPools(occasionIds: string[]): Promise<Map<string, number>> {
