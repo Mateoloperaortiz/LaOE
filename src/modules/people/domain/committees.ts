@@ -14,6 +14,9 @@ import { committeeLifecycleError } from "./committee-lifecycle-pure";
 
 export type CommitteeRow = typeof committee.$inferSelect;
 
+const COMMITTEE_STATUSES = ["ACTIVE", "INACTIVE", "ON_TRIAL"] as const;
+const PUBLICATION_STATUSES = ["DRAFT", "PUBLISHED"] as const;
+
 export const committeeInputSchema = z.object({
   slug: z
     .string()
@@ -23,7 +26,7 @@ export const committeeInputSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9-]+$/),
   name: z.string().trim().min(2).max(80),
-  status: z.enum(["ACTIVE", "INACTIVE", "ON_TRIAL"]).default("ACTIVE"),
+  status: z.enum(COMMITTEE_STATUSES).default("ACTIVE"),
   /** Periodo de prueba de un comité creado o reactivado (Regl. art. 25; ADR-060). */
   trialStartsOn: z.union([z.literal(""), z.iso.date()]).default(""),
   trialEndsOn: z.union([z.literal(""), z.iso.date()]).default(""),
@@ -42,7 +45,7 @@ export const committeeInputSchema = z.object({
     .optional(),
   presentation: z.string().trim().max(5_000).optional(),
   contactUrl: z.url().optional(),
-  publicationStatus: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
+  publicationStatus: z.enum(PUBLICATION_STATUSES).default("DRAFT"),
 });
 
 /** Lo que reciben los comandos: los valores por defecto (estado, publicación, fechas) los aplica `toValues`. */
@@ -59,19 +62,15 @@ interface CommitteeListParams {
 export async function listCommittees(
   params: CommitteeListParams,
 ): Promise<{ rows: CommitteeRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(
-      or(ilike(committee.name, `%${params.q}%`), ilike(committee.slug, `%${params.q}%`)),
-    );
-  }
-  if (params.status === "ACTIVE" || params.status === "INACTIVE" || params.status === "ON_TRIAL") {
-    conditions.push(eq(committee.status, params.status));
-  }
-  if (params.publicationStatus === "DRAFT" || params.publicationStatus === "PUBLISHED") {
-    conditions.push(eq(committee.publicationStatus, params.publicationStatus));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const pattern = `%${params.q}%`;
+  // Un filtro que no es del catálogo no filtra.
+  const status = COMMITTEE_STATUSES.find((value) => value === params.status);
+  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
+  const where = and(
+    params.q ? or(ilike(committee.name, pattern), ilike(committee.slug, pattern)) : undefined,
+    status && eq(committee.status, status),
+    publication && eq(committee.publicationStatus, publication),
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -91,31 +90,22 @@ export async function getCommittee(id: string): Promise<CommitteeRow | null> {
   return row ?? null;
 }
 
-export async function listAllCommittees(exec: Executor = getDb()): Promise<
-  Array<{
-    id: string;
-    slug: string;
-    name: string;
-    status: "ACTIVE" | "INACTIVE" | "ON_TRIAL";
-    trialEndsOn: string | null;
-  }>
-> {
-  return exec
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      status: committee.status,
-      trialEndsOn: committee.trialEndsOn,
-    })
-    .from(committee)
-    .orderBy(asc(committee.name));
+type CommitteeOption = Pick<CommitteeRow, "id" | "slug" | "name" | "status" | "trialEndsOn">;
+
+const optionColumns = {
+  id: committee.id,
+  slug: committee.slug,
+  name: committee.name,
+  status: committee.status,
+  trialEndsOn: committee.trialEndsOn,
+};
+
+export async function listAllCommittees(exec: Executor = getDb()): Promise<CommitteeOption[]> {
+  return exec.select(optionColumns).from(committee).orderBy(asc(committee.name));
 }
 
-/** Los estados que siguen recibiendo gente (ADR-073); `INACTIVE` queda afuera. */
+/** Los estados que siguen recibiendo gente (ADR-073). */
 export const LIVE_COMMITTEE_STATUSES = ["ACTIVE", "ON_TRIAL"] as const;
-
-type CommitteeOption = Awaited<ReturnType<typeof listAllCommittees>>[number];
 
 /**
  * Comités que se pueden elegir: los vivos más los ids que el registro que se está editando ya
@@ -126,13 +116,7 @@ export async function listCommitteesForSelection(
 ): Promise<CommitteeOption[]> {
   const ids = [...new Set(includeIds)];
   return getDb()
-    .select({
-      id: committee.id,
-      slug: committee.slug,
-      name: committee.name,
-      status: committee.status,
-      trialEndsOn: committee.trialEndsOn,
-    })
+    .select(optionColumns)
     .from(committee)
     .where(
       ids.length > 0
@@ -266,15 +250,23 @@ function toValues(raw: CommitteeInput) {
   };
 }
 
+function assertLifecycle(
+  next: ReturnType<typeof toValues>,
+  previous: CommitteeRow | null,
+  reason = "",
+): void {
+  const error = committeeLifecycleError(next, previous, reason, todayKey());
+  if (error) {
+    throw new DomainError(t(error));
+  }
+}
+
 export async function createCommittee(
   ctx: CommandContext,
   input: CommitteeInput,
 ): Promise<{ id: string }> {
   const values = toValues(input);
-  const error = committeeLifecycleError(values, null, input.lifecycleReason ?? "", todayKey());
-  if (error) {
-    throw new DomainError(t(error));
-  }
+  assertLifecycle(values, null, input.lifecycleReason);
   try {
     const [row] = await ctx.tx.insert(committee).values(values).returning({ id: committee.id });
     if (!row) {
@@ -339,18 +331,8 @@ export async function updateCommittee(
     throw new DomainError(t("T-032"));
   }
   const values = { ...toValues(input), slug: before.slug }; // la sigla no cambia: es parte de la URL y del logo
-  const error = committeeLifecycleError(values, before, input.lifecycleReason ?? "", todayKey());
-  if (error) {
-    throw new DomainError(t(error));
-  }
-  try {
-    await ctx.tx.update(committee).set(values).where(eq(committee.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "committee_slug_unique")) {
-      throw new DomainError(t("T-292"), "slug");
-    }
-    throw error;
-  }
+  assertLifecycle(values, before, input.lifecycleReason);
+  await ctx.tx.update(committee).set(values).where(eq(committee.id, id));
   await ctx.audit({
     action: "committee.updated",
     entityType: "committee",

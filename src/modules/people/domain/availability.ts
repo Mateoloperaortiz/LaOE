@@ -16,7 +16,7 @@ export async function listAvailabilityPeople(exec: Executor, personIds: string[]
     .where(
       and(
         inArray(person.id, personIds),
-        inArray(membership.status, [...SIGN_IN_STATUSES]),
+        inArray(membership.status, SIGN_IN_STATUSES),
         isNull(person.anonymizedAt),
         liveConsentExists("MEMBERSHIP"),
       ),

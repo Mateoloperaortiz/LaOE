@@ -56,12 +56,7 @@ export function parseCapabilities(values: Iterable<string>): CommitteeCapability
 }
 
 export function hasCapability(granted: Iterable<string>, capability: CommitteeCapability): boolean {
-  for (const item of granted) {
-    if (item === capability) {
-      return true;
-    }
-  }
-  return false;
+  return [...granted].includes(capability);
 }
 
 /** Las áreas donde el actor tiene al menos una capacidad, en el orden de las pestañas. */

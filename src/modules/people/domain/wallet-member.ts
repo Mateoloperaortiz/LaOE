@@ -39,13 +39,9 @@ const LOCK_PREFIX = "wallet-member:";
 
 /**
  * El candado del ciclo de membresía de una persona (ADR-120): serializa todo lo que cambia su
- * membresía, sus comités, sus cargos, sus permisos y sus enlaces con la emisión y rotación de
- * credenciales. Se adquiere antes de cualquier lock de filas y solo dentro de transacciones cortas:
- * nunca cubre llamadas a Google.
- *
- * La clave conserva `wallet-member:` de cuando solo cuidaba la billetera (ADR-123): con otra
- * clave, la versión vieja y la nueva de la casa tomarían candados distintos mientras conviven en un
- * despliegue.
+ * membresía, sus comités, sus cargos, sus permisos, sus enlaces y sus credenciales. Se toma antes de
+ * cualquier fila y solo en transacciones cortas: nunca cubre llamadas a Google. La clave no cambia de
+ * nombre: dos versiones de la casa que conviven en un despliegue tomarían candados distintos (ADR-123).
  */
 export async function lockMembershipCycle(
   tx: Tx,
@@ -65,11 +61,9 @@ export async function lockMembershipCycle(
 }
 
 /**
- * El consultivo de varias personas, de menor a mayor `id`, y el estado de cada una leído con su
- * candado ya tomado (ADR-122). Es el orden de todo el que retiene más de uno a la vez: la emisión
- * de un enlace (el destinatario y quien emite) y la importación del roster (las personas de su
- * archivo). Tomados cada uno a su manera, dos de ellos tienen el que el otro espera y PostgreSQL
- * corta a uno por interbloqueo.
+ * El consultivo de varias personas, de menor a mayor `id`, y el estado de cada una con su candado ya
+ * tomado (ADR-122). Todo el que retiene más de uno a la vez los toma en este orden, o PostgreSQL corta a
+ * uno por interbloqueo.
  */
 export async function lockMembershipCycles(
   tx: Tx,
@@ -100,13 +94,8 @@ export async function lockMembershipCycleByEmail(tx: Tx, email: string): Promise
 }
 
 /**
- * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118). El evento de una baja
- * dice cómo quedó la persona cuando se emitió, y el poller lo puede entregar o reintentar después de
- * que volvió: acá se toma el candado del ciclo de membresía, se lee el estado de ahora y `purge` borra
- * en esa misma transacción, a nombre del sistema. Un alta que llegue mientras tanto espera a que el
- * borrado confirme; una que ya confirmó deja a `purge` sin correr y la respuesta es `null`.
- *
- * Quien no tiene membresía no está adentro: a esa persona también se le borra.
+ * Corre `purge` solo si la baja de la persona sigue vigente (ADR-118): el poller puede entregar el
+ * evento después de que volvió. Quien no tiene membresía no está adentro, y también se le borra.
  *
  * `purge` escribe con la transacción que recibe. Nada de lo que llame puede tomar este mismo candado
  * desde otra conexión, o se queda esperándose a sí mismo.

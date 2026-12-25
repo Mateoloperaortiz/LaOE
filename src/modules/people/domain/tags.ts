@@ -60,6 +60,11 @@ export async function listPersonTags(personId: string): Promise<TagRow[]> {
     .orderBy(asc(tag.name));
 }
 
+/** El nombre repetido, como lo dice el formulario; lo demás sigue igual. */
+function tagWriteError(error: unknown): unknown {
+  return isUniqueViolation(error, "tag_name_unique") ? new DomainError(t("T-466"), "name") : error;
+}
+
 export async function createTag(ctx: CommandContext, input: TagInput): Promise<{ id: string }> {
   try {
     const [row] = await ctx.tx
@@ -72,10 +77,7 @@ export async function createTag(ctx: CommandContext, input: TagInput): Promise<{
     await ctx.audit({ action: "tag.created", entityType: "tag", entityId: row.id, after: input });
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "tag_name_unique")) {
-      throw new DomainError(t("T-466"), "name");
-    }
-    throw error;
+    throw tagWriteError(error);
   }
 }
 
@@ -90,10 +92,7 @@ export async function updateTag(ctx: CommandContext, id: string, input: TagInput
       .set({ name: input.name, color: input.color ?? null })
       .where(eq(tag.id, id));
   } catch (error) {
-    if (isUniqueViolation(error, "tag_name_unique")) {
-      throw new DomainError(t("T-466"), "name");
-    }
-    throw error;
+    throw tagWriteError(error);
   }
   await ctx.audit({ action: "tag.updated", entityType: "tag", entityId: id, before, after: input });
 }

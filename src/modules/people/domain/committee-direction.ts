@@ -155,10 +155,8 @@ export const listMyCommitteeCapabilities = cache(
 );
 
 /**
- * Quiénes dirigen en el término cada ámbito de un calendario: «c:<comité>» son los cargos vivos de
- * dirección del comité, los mismos de `listMyCommitteeCapabilities`, y «m:<edición>» la mesa de esa
- * edición, la misma de `listMyMacroeventSeats`. Otro ámbito no tiene dirección. Los avisos de los
- * cruces van a estas direcciones (ADR-206).
+ * Quiénes dirigen en el término cada ámbito de un calendario (ADR-206): «c:<comité>» es la dirección de
+ * `listMyCommitteeCapabilities` y «m:<edición>» la mesa de `listMyMacroeventSeats`.
  */
 export async function listScopeDirectorIds(
   termId: string,
@@ -341,9 +339,8 @@ interface CommitteeMemberMatch {
 }
 
 /**
- * La gente de unos comités en un término, por nombre y sin correo: lo que busca la dirección en la
- * paleta ⌘K (ADR-190). Solo mira los comités que recibe, que el llamador ya recortó a su alcance
- * (ADR-072), y a quien sigue en el comité; quien está en dos sale una vez por cada uno.
+ * La gente de unos comités en un término, por nombre y sin correo, para la paleta ⌘K. El llamador ya
+ * recortó los comités a su alcance (ADR-072); quien está en dos sale una vez por cada uno.
  */
 export async function searchCommitteeMembers(
   q: string,
