@@ -12,7 +12,7 @@ export function isPushSupported(): boolean {
 }
 
 export function isIos(): boolean {
-  return typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
 }
 
 /** Registra el service worker una vez por carga; devuelve el registro listo. */

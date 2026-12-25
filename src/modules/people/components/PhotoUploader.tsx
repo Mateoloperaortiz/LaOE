@@ -151,37 +151,23 @@ function StatusMessage({ state, labels }: { state: State; labels: Labels }) {
   }
 }
 
-/** La foto elegida y todavía sin subir. */
-function useSelectedPhoto({ allowedTypes, minBytes, maxBytes }: Limits) {
-  const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const isValid = (candidate: File) =>
-    allowedTypes.includes(candidate.type) &&
-    candidate.size <= maxBytes &&
-    candidate.size >= minBytes;
-  const preview = usePreviewUrl(file, allowedTypes);
-
-  function resetFile() {
-    setFile(null);
-    if (input.current) input.current.value = "";
-  }
-
-  return {
-    input,
-    file,
-    setFile,
-    isValid,
-    valid: file !== null && isValid(file),
-    preview,
-    resetFile,
-  };
+function isAccepted(file: File, { allowedTypes, minBytes, maxBytes }: Limits): boolean {
+  return allowedTypes.includes(file.type) && file.size <= maxBytes && file.size >= minBytes;
 }
 
 export function PhotoUploader({ currentAssetId, labels, onChange, ...limits }: Props) {
   const { state, setState, perform, save } = usePhotoChange(onChange, labels.errorUpload);
   const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const busy = state.kind === "uploading" || state.kind === "removing";
-  const { input, file, setFile, isValid, valid, preview, resetFile } = useSelectedPhoto(limits);
+  const valid = file !== null && isAccepted(file, limits);
+  const preview = usePreviewUrl(file, limits.allowedTypes);
+
+  function resetFile() {
+    setFile(null);
+    if (input.current) input.current.value = "";
+  }
 
   async function upload() {
     if (!file) return;
@@ -229,7 +215,7 @@ export function PhotoUploader({ currentAssetId, labels, onChange, ...limits }: P
                 if (!selected) return;
                 setFile(selected);
                 setState(
-                  isValid(selected)
+                  isAccepted(selected, limits)
                     ? { kind: "idle" }
                     : { kind: "error", message: labels.errorFile },
                 );
