@@ -37,6 +37,7 @@ export {
 export {
   approveBudgetSchema,
   budgetLinesInputSchema,
+  MAX_BUDGET_LINES,
   sanctionBudgetSchema,
 } from "./domain/budgets";
 export {

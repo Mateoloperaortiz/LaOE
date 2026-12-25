@@ -11,6 +11,7 @@ import {
   approveBudgetSchema,
   budgetLinesInputSchema,
   closeBudgetAs,
+  MAX_BUDGET_LINES,
   openBudgetAs,
   requestBudgetApprovalAs,
   sanctionBudgetAs,
@@ -19,8 +20,6 @@ import {
 } from "@/modules/finance";
 
 // ADMIN pide el aval de la VP Financiera, pero lo decide el cargo de la junta (ADR-208).
-
-const MAX_LINES = 40;
 
 function base(id: string): string {
   return `/admin/presupuestos/${id}`;
@@ -41,7 +40,7 @@ async function run(id: string, work: () => Promise<unknown>): Promise<void> {
 export async function setLinesAction(formData: FormData): Promise<void> {
   const [id, actor] = await budgetForm(formData);
   const lines = [];
-  for (let index = 0; index < MAX_LINES; index += 1) {
+  for (let index = 0; index < MAX_BUDGET_LINES; index += 1) {
     const name = formText(formData, `line-${index}-name`);
     if (!name) {
       continue;

@@ -22,6 +22,8 @@ import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./m
 
 type Approval = typeof budgetApproval.$inferSelect;
 
+const [stale, noteRequired, alreadyPaid, cancelled] = tList("T-5214");
+
 const PURCHASE_FIELDS = [
   "lineId",
   "plannedOn",
@@ -103,7 +105,7 @@ export function recordPurchasePaymentAs(
     const budget = await lockCommitteeBudget(ctx, input.budgetId, scope);
     const [row] = await purchaseOf(ctx, budget, input.purchaseId);
     if (!row || row.proposal.kind !== "PURCHASE") throw new DomainError(t("T-032"));
-    if (row.cancellation) throw new DomainError(tList("T-5214")[3]);
+    if (row.cancellation) throw new DomainError(cancelled);
     if (row.status !== "APPROVED" || !row.decidedAt) throw new DomainError(t("T-5167"));
     if (row.expenseId) {
       const [paid] = await ctx.tx
@@ -155,7 +157,7 @@ export const purchaseCancellationSchema = z.object({
 });
 
 function readNote(note: string): string {
-  if (note.length < 2) throw new DomainError(tList("T-5214")[1], "note");
+  if (note.length < 2) throw new DomainError(noteRequired, "note");
   return note;
 }
 
@@ -229,7 +231,6 @@ function cancelAsCommittee(
   now: Date,
 ) {
   return runCommand(actor, async (ctx) => {
-    const [stale, , alreadyPaid] = tList("T-5214");
     const input = purchaseCancellationSchema.parse(raw);
     const note = readNote(input.note);
     const row = await committeePurchase(ctx, input, scope);
@@ -275,7 +276,6 @@ export function revokePurchaseAs(
   now = new Date(),
 ) {
   return runCommand(actor, async (ctx) => {
-    const [stale, , alreadyPaid] = tList("T-5214");
     const note = readNote(z.string().trim().max(500).parse(raw.note));
     const as = await requireApprovalAuthority(ctx, "VP_FINANCE", now);
     const { row } = await lockFinancialApproval(ctx, id);

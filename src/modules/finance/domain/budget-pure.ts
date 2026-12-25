@@ -1,21 +1,17 @@
-import {
-  type budgetApproval,
-  budgetKind,
-  budgetStatus,
-  eventApprovalStatus,
-  eventRiskLevel,
-} from "../schema";
+import type { budgetApproval } from "../schema";
 
 // Presupuesto del comité sin I/O (ADR-059, ADR-060): disponible por rubro, totales, sanción por
 // presentación tardía y la clave del mes de un gasto. Lo comprometido por las compras aprobadas sin
 // pago descuenta el disponible (ADR-207).
 
-export const BUDGET_KINDS = budgetKind.enumValues;
-export const BUDGET_STATUSES = budgetStatus.enumValues;
-export const APPROVAL_STATUSES = eventApprovalStatus.enumValues;
+export const BUDGET_KINDS = ["ORDINARY", "EXTRAORDINARY"] as const;
+
+export const BUDGET_STATUSES = ["DRAFT", "OPEN", "CLOSED"] as const;
+
+export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED", "RETURNED"] as const;
 
 /** Semáforo de riesgo reputacional del aval (ADR-197), de menos a más riesgo. */
-export const RISK_LEVELS = eventRiskLevel.enumValues;
+export const RISK_LEVELS = ["GREEN", "YELLOW", "RED"] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
 /**

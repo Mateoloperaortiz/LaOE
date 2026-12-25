@@ -29,6 +29,9 @@ export const budgetInputSchema = z
 
 export type BudgetInput = z.input<typeof budgetInputSchema>;
 
+/** Los rubros que admite un presupuesto. */
+export const MAX_BUDGET_LINES = 40;
+
 export const budgetLinesInputSchema = z.object({
   lines: z
     .array(
@@ -39,7 +42,7 @@ export const budgetLinesInputSchema = z.object({
         sortOrder: z.coerce.number().int().min(0).default(0),
       }),
     )
-    .max(40),
+    .max(MAX_BUDGET_LINES),
 });
 
 export type BudgetLinesInput = z.input<typeof budgetLinesInputSchema>;
