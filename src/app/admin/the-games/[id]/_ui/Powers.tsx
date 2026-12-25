@@ -2,6 +2,7 @@ import { SelectField, TextField } from "@/app/admin/_kit/fields";
 import {
   DAYS,
   dayName,
+  GRANT_STATES,
   POWER_EFFECTS,
   POWER_RULES,
   POWER_TYPES,
@@ -23,8 +24,6 @@ import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./s
 // El panel de Poderes (ADR-098): el reparto de cada equipo con sus entregas, los poderes registrados
 // en las bases con su efecto, y las reglas vigentes. Cada cambio pasa por un comando auditado; anular y
 // revertir piden motivo.
-
-const GRANT_STATES = ["ASSIGNED", "DELIVERED", "USED", "EXPIRED", "VOIDED"] as const;
 
 function ReasonField({ id }: { id: string }) {
   return (

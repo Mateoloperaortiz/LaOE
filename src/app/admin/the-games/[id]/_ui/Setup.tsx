@@ -5,6 +5,7 @@ import {
   type CompetitionRow,
   DAYS,
   type Day,
+  isClosedCompetition,
 } from "@/modules/competition";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { labeledOptions } from "@/shared/admin-kit/options";
@@ -100,12 +101,9 @@ export function Summary({
 }) {
   const statuses = tLabels("T-2804", COMPETITION_STATUSES);
   const actions = tLabels("T-2808", COMPETITION_STATUSES);
-  const closed = competition.status === "FINISHED" || competition.status === "ARCHIVED";
-  const canReopen = !closed || isAdmin;
+  const canReopen = !isClosedCompetition(competition.status) || isAdmin;
   const nextStatuses = COMPETITION_STATUSES.filter(
-    (status) =>
-      status !== competition.status &&
-      (canReopen || status === "FINISHED" || status === "ARCHIVED"),
+    (status) => status !== competition.status && (canReopen || isClosedCompetition(status)),
   );
   return (
     <Section title={tList("T-2805")[0]}>

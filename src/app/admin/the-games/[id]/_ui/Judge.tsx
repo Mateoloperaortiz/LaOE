@@ -1,16 +1,19 @@
 import {
   type JudgeMatchupPowers,
-  LATE_START_SECONDS,
   type MatchupView,
   matchupStage,
   OUTCOME_BUTTON_ORDER,
   outcomeLabel,
   POWER_EFFECTS,
+  POWER_SIDES,
   POWER_SLUGS,
   type Power,
   type PowerEffect,
   type PowerSide,
   powerName,
+  rivalOf,
+  rivalStartsAt,
+  teamOn,
 } from "@/modules/competition";
 import { RivalCountdown } from "@/modules/competition/components/RivalCountdown";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -23,11 +26,6 @@ import { formatPoints, outcomeInline } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-106): qué se ve en cada momento lo decide
 // `judgeStage`.
-
-const teamOn = (matchup: MatchupView, side: PowerSide) =>
-  side === "A" ? matchup.teamA : matchup.teamB;
-const rivalOf = (matchup: MatchupView, side: PowerSide) =>
-  side === "A" ? matchup.teamB : matchup.teamA;
 
 function effectLabel(effect: Exclude<PowerEffect, "APPLIED">): string {
   return tLabels("T-3047", POWER_EFFECTS)[effect] ?? effect;
@@ -144,7 +142,7 @@ function OpenPowers({
         <h3 id={`poderes-${matchup.id}`} className="font-semibold">
           {t("T-3096")}
         </h3>
-        {(["A", "B"] as const).map((side) => {
+        {POWER_SIDES.map((side) => {
           const team = teamOn(matchup, side);
           const use = powers?.uses.find((item) => item.side === side);
           const available = powers?.available[side] ?? [];
@@ -222,9 +220,7 @@ function ClosedPowers({
             .map((use) => (
               <RivalCountdown
                 key={use.id}
-                startsAt={new Date(
-                  playingSince.getTime() + LATE_START_SECONDS * 1000,
-                ).toISOString()}
+                startsAt={rivalStartsAt(playingSince).toISOString()}
                 serverNow={serverNow}
                 labels={{
                   waiting: t("T-3108", { equipo: rivalOf(matchup, use.side).name }),
@@ -310,7 +306,7 @@ function PowerOutcome({
           oficial: outcomeInline(matchup, detail.official),
         })}
       </p>
-      {(["A", "B"] as const).map((side) => {
+      {POWER_SIDES.map((side) => {
         const row = detail.teams[side];
         return (
           <p key={side}>

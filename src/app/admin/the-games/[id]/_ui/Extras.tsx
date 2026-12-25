@@ -4,6 +4,7 @@ import {
   type listLedger,
   PODIUM_POINTS,
   podiumTie,
+  RUBRIC_LEVELS,
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
   type TeamRow,
@@ -29,8 +30,6 @@ import {
 
 // Las competencias extra, por rúbrica o de puntos directos, y los ajustes de puntos (ADR-089).
 
-const LEVEL_ORDER = ["EXCELLENT", "GOOD", "FAIR", "TO_IMPROVE"] as const;
-
 /** La rúbrica de una competencia extra: las notas consolidadas de cada equipo, del 1 al 10. */
 function RubricTeams({
   context,
@@ -43,7 +42,7 @@ function RubricTeams({
   rubric: NonNullable<ExtraView["rubric"]>;
   teams: TeamRow[];
 }) {
-  const levels: Readonly<Record<string, string>> = tLabels("T-2895", LEVEL_ORDER);
+  const levels: Readonly<Record<string, string>> = tLabels("T-2895", RUBRIC_LEVELS);
   return (
     <ul className="m-0 mt-3 flex list-none flex-col divide-y divide-borde p-0">
       {teams.map((team) => {
@@ -129,7 +128,7 @@ function JuryRankingRow({
   row: Jury["ranking"][number];
   team: TeamRow | undefined;
 }) {
-  const levels = tLabels("T-2895", LEVEL_ORDER);
+  const levels = tLabels("T-2895", RUBRIC_LEVELS);
   const decimal = (value: number, digits: number) =>
     value.toLocaleString("es-CO", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const podium = row.rank === null ? undefined : PODIUM_POINTS[row.rank - 1];

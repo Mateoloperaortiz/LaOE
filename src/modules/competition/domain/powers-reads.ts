@@ -14,6 +14,7 @@ import {
 import {
   finishedDays,
   type GrantState,
+  type GrantStatus,
   grantState,
   isCompleteSplit,
   POWER_TYPES,
@@ -196,7 +197,7 @@ export interface PowerBoardGrant {
   id: string;
   power: Power;
   day: Day;
-  status: "ASSIGNED" | "DELIVERED" | "VOIDED";
+  status: GrantStatus;
   state: GrantState;
   deliveredAt: Date | null;
   voidReason: string | null;

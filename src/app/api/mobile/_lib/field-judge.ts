@@ -6,17 +6,21 @@ import {
   getCompetition,
   type JudgeMatchupPowers,
   judgeView,
-  LATE_START_SECONDS,
   type MatchupView,
   matchupStage,
   OUTCOME_BUTTON_ORDER,
+  OUTCOMES,
   outcomeLabel,
   POWER_EFFECTS,
+  POWER_SIDES,
   POWER_TYPES,
   powerName,
   recordResultAs,
   revertPowerUseAs,
+  rivalOf,
+  rivalStartsAt,
   startMatchupAs,
+  teamOn,
 } from "@/modules/competition";
 import { type Actor, canOperate } from "@/modules/identity";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -42,11 +46,7 @@ async function judgeAccess(actor: Actor, id: string) {
   const roles = await competitionRoles(actor, id);
   return roles.operator || roles.judgeBaseIds.length ? { game, roles } : null;
 }
-const sides = ["A", "B"] as const;
-type Side = (typeof sides)[number];
 type PowerUse = JudgeMatchupPowers["uses"][number];
-
-const teamOf = (m: MatchupView, side: Side) => (side === "A" ? m.teamA : m.teamB);
 
 /** Una acción del juez, que confirma lo que dice el detalle de la fila. */
 function confirmRow(
@@ -71,8 +71,8 @@ function declareRows(
   matchup: MatchupView,
   powers: JudgeMatchupPowers | undefined,
 ): MobileRow[] {
-  return sides.flatMap((side) => {
-    const team = teamOf(matchup, side);
+  return POWER_SIDES.flatMap((side) => {
+    const team = teamOn(matchup, side);
     const own = powers?.uses.find((u) => u.side === side);
     const available = powers?.available[side] ?? [];
     if (own) {
@@ -111,17 +111,17 @@ function declareRows(
 
 function powerUseRows(matchup: MatchupView, use: PowerUse, now: string): MobileRow[] {
   const power = powerName(use.power);
-  const title = t("T-3118", { poder: power, equipo: teamOf(matchup, use.side).name });
+  const title = t("T-3118", { poder: power, equipo: teamOn(matchup, use.side).name });
   if (use.state !== "ACTIVE")
     return [textRow(use.id, title, tLabels("T-3047", POWER_EFFECTS)[use.state])];
   const rows = [textRow(use.id, title)];
-  const rival = teamOf(matchup, use.side === "A" ? "B" : "A").name;
+  const rival = rivalOf(matchup, use.side).name;
   if (use.power === "LATE_START" && matchup.startedAt && !matchup.outcome)
     rows.push({
       id: `late-${use.id}`,
       title: rival,
       timer: {
-        ends: new Date(matchup.startedAt.getTime() + LATE_START_SECONDS * 1000).toISOString(),
+        ends: rivalStartsAt(matchup.startedAt).toISOString(),
         now,
         left: t("T-3108", { equipo: rival }),
         done: t("T-3109", { equipo: rival }),
@@ -143,9 +143,9 @@ function breakdownRows(matchup: MatchupView): MobileRow[] {
         oficial: outcomeLabel(matchup, powerDetail.official),
       }),
     ),
-    ...sides.map((side) => {
+    ...POWER_SIDES.map((side) => {
       const { total, base, bonus } = powerDetail.teams[side];
-      const team = teamOf(matchup, side).name;
+      const team = teamOn(matchup, side).name;
       return textRow(
         `score-${side}`,
         bonus > 0
@@ -169,9 +169,9 @@ function matchupSection(
   const rows: MobileRow[] = [
     textRow(
       "teams",
-      sides
-        .map((side) => `${teamOf(matchup, side).number}. ${teamOf(matchup, side).name}`)
-        .join(" · "),
+      POWER_SIDES.map(
+        (side) => `${teamOn(matchup, side).number}. ${teamOn(matchup, side).name}`,
+      ).join(" · "),
       normal ? undefined : tList("T-2824")[1],
     ),
   ];
@@ -330,7 +330,7 @@ export const judgeActions: Record<string, MobileCommand> = {
   "judge.result": command((actor, id, v, matchupId) =>
     recordResultAs(actor, id, {
       matchupId,
-      outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]).parse(v.outcome),
+      outcome: z.enum(OUTCOMES).parse(v.outcome),
     }),
   ),
 };

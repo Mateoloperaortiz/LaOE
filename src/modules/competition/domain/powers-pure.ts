@@ -1,6 +1,7 @@
 import { type CaptainsTeam, resolveTeam } from "./captains-pure";
+import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
-import { DAYS, type Day } from "./schedule-pure";
+import { DAYS, type Day, type RotationStatus } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // Los poderes de The Games (ADR-098), sin I/O: el catálogo, las reglas que confirmaron la OE y Mateo,
@@ -34,7 +35,8 @@ const POWERS_PER_DAY = 3;
 /** «El adversario empieza 1 min tarde»: el rival arranca este tiempo después del inicio de la base. */
 export const LATE_START_SECONDS = 60;
 
-export type PowerSide = "A" | "B";
+export const POWER_SIDES = ["A", "B"] as const;
+export type PowerSide = (typeof POWER_SIDES)[number];
 
 export const POWER_EFFECTS = ["APPLIED", "CANCELLED", "NO_EFFECT", "NEUTRALIZED"] as const;
 /** Qué pasó con un poder en su base: tuvo efecto, se lo anuló un Cancelar del rival, no tuvo efecto
@@ -217,10 +219,10 @@ export function isCompleteSplit(dayOne: number, dayTwo: number): boolean {
 /** Las jornadas que ya terminaron: por el cierre de todas sus rotaciones o, la 1, también porque empezó
  *  la 2. Sale de las rotaciones, no del reloj. */
 export function finishedDays(
-  competitionStatus: string,
-  rotations: ReadonlyArray<{ day: number; status: "PENDING" | "ACTIVE" | "CLOSED" }>,
+  competitionStatus: CompetitionStatus,
+  rotations: ReadonlyArray<{ day: number; status: RotationStatus }>,
 ): Set<number> {
-  if (competitionStatus === "FINISHED" || competitionStatus === "ARCHIVED") return new Set(DAYS);
+  if (isClosedCompetition(competitionStatus)) return new Set(DAYS);
   const finished = new Set<number>();
   for (const dayNumber of DAYS) {
     const own = rotations.filter((rotation) => rotation.day === dayNumber);
@@ -234,12 +236,15 @@ export function finishedDays(
   return finished;
 }
 
-/** Cómo está una tarjeta para quien la mira: anulada, usada, sin entregar, vencida (su jornada ya
- *  pasó sin usarla) o disponible. */
-export type GrantState = "ASSIGNED" | "DELIVERED" | "USED" | "EXPIRED" | "VOIDED";
+export const GRANT_STATES = ["ASSIGNED", "DELIVERED", "USED", "EXPIRED", "VOIDED"] as const;
+/** Cómo está una tarjeta para quien la mira: sin entregar, disponible, usada, vencida (su jornada ya
+ *  pasó sin usarla) o anulada. */
+export type GrantState = (typeof GRANT_STATES)[number];
+/** El estado que guarda la tarjeta; usada y vencida se calculan. */
+export type GrantStatus = Exclude<GrantState, "USED" | "EXPIRED">;
 
 export function grantState(
-  grant: { status: "ASSIGNED" | "DELIVERED" | "VOIDED"; day: number },
+  grant: { status: GrantStatus; day: number },
   used: boolean,
   finished: ReadonlySet<number>,
 ): GrantState {

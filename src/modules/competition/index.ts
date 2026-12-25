@@ -11,6 +11,13 @@ export { MARKET_STATUSES, type MarketStatus } from "./domain/betting-pure";
 export { formatTeamCode, normalizeTeamCode, TEAM_CODE_LENGTH } from "./domain/codes-pure";
 export * from "./domain/commands";
 export {
+  COMPETITION_STATUSES,
+  type CompetitionStatus,
+  isClosedCompetition,
+} from "./domain/competition-status-pure";
+export { STAFF_ROLES } from "./domain/crew";
+export {
+  type BaseCrew,
   type CaptainRow,
   listCaptains,
   listStaff,
@@ -39,7 +46,7 @@ export {
   type HubState,
   hubStateSchema,
 } from "./domain/hub-pure";
-export { matchupStage } from "./domain/judge-pure";
+export { matchupStage, rivalOf, rivalStartsAt, teamOn } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
 export { dayName, OUTCOME_BUTTON_ORDER, outcomeLabel, powerName } from "./domain/labels";
 export {
@@ -51,9 +58,10 @@ export {
 export type { PlaceBetResult } from "./domain/markets";
 export type { ImportPowersResult } from "./domain/powers";
 export {
-  LATE_START_SECONDS,
+  GRANT_STATES,
   POWER_EFFECTS,
   POWER_RULES,
+  POWER_SIDES,
   POWER_SLUGS,
   POWER_TYPES,
   type Power,
@@ -86,13 +94,19 @@ export {
 } from "./domain/reads";
 export { clearRouteMemo, getTeamRoute } from "./domain/route";
 export { type RouteStop, type TeamRoute, teamRouteSchema } from "./domain/route-pure";
-export { RUBRIC_MAX_SCORE, RUBRIC_MIN_SCORE, type RubricLevel } from "./domain/rubric-pure";
+export {
+  RUBRIC_LEVELS,
+  RUBRIC_MAX_SCORE,
+  RUBRIC_MIN_SCORE,
+  type RubricLevel,
+} from "./domain/rubric-pure";
 export type { ImportDayResult } from "./domain/schedule-import";
 export {
   DAYS,
   type Day,
   pairCountKey,
   pairCounts,
+  ROTATION_STATUSES,
   SCHEDULE_ERROR_KINDS,
   SCHEDULE_ISSUE_KINDS,
   type ScheduleIssue,
@@ -119,11 +133,15 @@ export {
   type Standings,
 } from "./domain/score-reads";
 export { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome, POINTS } from "./domain/scoring-pure";
-export { COMPETITION_STATUSES, type CompetitionStatus } from "./domain/setup";
 export { clearShowcaseMemo, getShowcase } from "./domain/showcase";
-export { SHOWCASE_VERSION, type Showcase, showcaseSchema } from "./domain/showcase-pure";
+export {
+  ANNOUNCEMENT_LEVELS,
+  SHOWCASE_VERSION,
+  type Showcase,
+  showcaseSchema,
+} from "./domain/showcase-pure";
 export type { ImportStaffResult, StaffPreviewBase } from "./domain/staff-import";
 export type { StandingRow } from "./domain/standings-pure";
-export type { IssuedCode } from "./domain/teams";
+export { type IssuedCode, TEAM_STATUSES } from "./domain/teams";
 export { getRecordingTracker, type RecordingTracker, type TrackerBase } from "./domain/tracking";
 export type { BaseState, DelayRow, JudgeNudge, RecordedBy } from "./domain/tracking-pure";

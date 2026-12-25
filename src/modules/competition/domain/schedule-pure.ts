@@ -12,6 +12,9 @@
 export const DAYS = [1, 2] as const;
 export type Day = (typeof DAYS)[number];
 
+export const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
+export type RotationStatus = (typeof ROTATION_STATUSES)[number];
+
 /** Un enfrentamiento por siembra: `a` y `b` son números de equipo (1..2n); `base` es 0..n−1. */
 export interface SeedPairing {
   base: number;
@@ -416,7 +419,7 @@ export function pairCounts(rotations: readonly ScheduleRotation[]): Map<string, 
  *  con una rotación iniciada, o de una posterior. Una pendiente de una jornada anterior se inicia a
  *  mano. */
 export function nextPendingRotation<
-  T extends { day: number; number: number; status: "PENDING" | "ACTIVE" | "CLOSED" },
+  T extends { day: number; number: number; status: RotationStatus },
 >(rotations: readonly T[]): T | null {
   const currentDay = Math.max(
     0,

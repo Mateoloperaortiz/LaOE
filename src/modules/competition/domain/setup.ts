@@ -9,6 +9,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { competition } from "../schema";
 import { assertOperator, type CompetitionActor } from "./access";
 import { idField, lockedCompetition, openCompetition, purgeCaptains } from "./command-scope";
+import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
 
 // Preparación de The Games (ADR-089): la competencia, sus equipos y códigos, bases, personal,
 // anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
@@ -80,9 +81,6 @@ export async function updateCompetitionSettings(
   });
 }
 
-export const COMPETITION_STATUSES = ["DRAFT", "LIVE", "FINISHED", "ARCHIVED"] as const;
-export type CompetitionStatus = (typeof COMPETITION_STATUSES)[number];
-
 /** Abrir, cerrar o archivar. Reabrir una cerrada es de ADMIN. */
 export async function setCompetitionStatus(
   ctx: CommandContext,
@@ -92,8 +90,7 @@ export async function setCompetitionStatus(
 ): Promise<void> {
   const row = await lockedCompetition(ctx, competitionId);
   await assertOperator(actor, competitionId, ctx.tx);
-  const closed = row.status === "FINISHED" || row.status === "ARCHIVED";
-  if (closed && (status === "DRAFT" || status === "LIVE") && !actor.isAdmin) {
+  if (isClosedCompetition(row.status) && !isClosedCompetition(status) && !actor.isAdmin) {
     throw new DomainError(t("T-2793"));
   }
   if (row.status === status) return;

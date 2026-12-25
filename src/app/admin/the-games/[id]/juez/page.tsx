@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { requireCompetitionStaff } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
-import { judgeView } from "@/modules/competition";
+import { type BaseCrew, judgeView } from "@/modules/competition";
 import { AutoRefresh } from "@/modules/competition/components/AutoRefresh";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -18,13 +18,7 @@ export async function generateMetadata() {
 }
 
 /** Quién acompaña al líder en una base (ADR-101). */
-function Crew({
-  baseName,
-  crew,
-}: {
-  baseName: string;
-  crew: Record<"GRADER" | "OVERSEER" | "VAR", string[]>;
-}) {
+function Crew({ baseName, crew }: { baseName: string; crew: BaseCrew }) {
   const [, grader, overseers, vars] = tList("T-3155");
   const parts = (
     [

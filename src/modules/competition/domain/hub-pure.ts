@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { DomainError } from "@/shared/lib/errors";
 import type { MarketStatus } from "./betting-pure";
-import { POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
+import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
 import { type RouteStop, routeStopSchema } from "./route-pure";
 import { DAYS } from "./schedule-pure";
@@ -117,7 +117,7 @@ export const hubStateSchema = z.object({
     z.object({
       power: z.enum(POWER_TYPES),
       day: z.literal(DAYS),
-      status: z.enum(["ASSIGNED", "DELIVERED", "USED", "EXPIRED"]),
+      status: z.enum(GRANT_STATES).exclude(["VOIDED"]),
       use: z
         .object({
           rotation: z.number().int(),

@@ -31,7 +31,7 @@ export interface TeamRow {
   number: number;
   name: string;
   color: string | null;
-  status: "ACTIVE" | "WITHDRAWN";
+  status: (typeof competitionTeam.$inferSelect)["status"];
   submissionId: string | null;
   hasCode: boolean;
   codeLocked: boolean;

@@ -23,7 +23,8 @@ export const THE_CHALLENGE_RUBRIC: { criteria: readonly RubricCriterion[]; scale
   scale: 10,
 };
 
-export type RubricLevel = "EXCELLENT" | "GOOD" | "FAIR" | "TO_IMPROVE";
+export const RUBRIC_LEVELS = ["EXCELLENT", "GOOD", "FAIR", "TO_IMPROVE"] as const;
+export type RubricLevel = (typeof RUBRIC_LEVELS)[number];
 
 /** El total de 0 a 100, o `null` si falta calificar algún criterio. `scores[i]` es del criterio i. */
 export function rubricTotal(

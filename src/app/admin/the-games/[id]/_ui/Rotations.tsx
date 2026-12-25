@@ -4,6 +4,7 @@ import {
   DAYS,
   type Day,
   type MatchupView,
+  ROTATION_STATUSES,
   type RotationSummary,
   type RotationView,
   SCHEDULE_ISSUE_KINDS,
@@ -44,8 +45,6 @@ function importLabels(day: Day) {
     more: t("T-2922"),
   };
 }
-
-const ROTATION_STATUSES = ["PENDING", "ACTIVE", "CLOSED"] as const;
 
 /** La rotación en juego: su reloj, los ajustes de tiempo y el cierre. */
 function ActiveRotation({

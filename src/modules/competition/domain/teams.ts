@@ -7,7 +7,7 @@ import { getEnv } from "@/env";
 import { getSubmission } from "@/modules/forms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { competitionTeam } from "../schema";
+import { competitionTeam, competitionTeamStatus } from "../schema";
 import type { CompetitionActor } from "./access";
 import { generateTeamCode, hashTeamCode } from "./codes-pure";
 import { idField, openCompetition, ownedTeam } from "./command-scope";
@@ -102,12 +102,14 @@ export async function updateTeam(
   });
 }
 
+export const TEAM_STATUSES = competitionTeamStatus.enumValues;
+
 export async function setTeamStatus(
   ctx: CommandContext,
   actor: CompetitionActor,
   competitionId: string,
   teamId: string,
-  status: "ACTIVE" | "WITHDRAWN",
+  status: (typeof TEAM_STATUSES)[number],
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
   const before = await ownedTeam(ctx, competitionId, teamId);

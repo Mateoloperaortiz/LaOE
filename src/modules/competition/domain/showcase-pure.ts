@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { MARKET_STATUSES, type MarketStatus } from "./betting-pure";
+import { COMPETITION_STATUSES, type CompetitionStatus } from "./competition-status-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
-import { DAYS } from "./schedule-pure";
-import type { BaseKind, Outcome } from "./scoring-pure";
+import { DAYS, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
+import { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 
 // La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
 // personales ni ids de persona, validado antes de salir. La única excepción son los nombres de los
@@ -9,6 +11,7 @@ import type { BaseKind, Outcome } from "./scoring-pure";
 // `version`.
 
 export const SHOWCASE_VERSION = 1;
+export const ANNOUNCEMENT_LEVELS = ["INFO", "WARNING", "URGENT"] as const;
 
 const standingRowSchema = publicTeamSchema.extend({
   rank: z.number().int(),
@@ -22,7 +25,7 @@ const standingRowSchema = publicTeamSchema.extend({
 const rotationSchema = z.object({
   day: z.literal(DAYS),
   number: z.number().int(),
-  status: z.enum(["PENDING", "ACTIVE", "CLOSED"]),
+  status: z.enum(ROTATION_STATUSES),
   plannedSeconds: z.number().int(),
   startsAt: z.iso.datetime().nullable(),
   endsAt: z.iso.datetime().nullable(),
@@ -30,12 +33,12 @@ const rotationSchema = z.object({
     z.object({
       base: z.object({
         name: z.string(),
-        kind: z.enum(["NORMAL", "MACRO"]),
+        kind: z.enum(BASE_KINDS),
         location: z.string().nullable(),
       }),
       teamA: publicTeamSchema,
       teamB: publicTeamSchema,
-      outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]).nullable(),
+      outcome: z.enum(OUTCOMES).nullable(),
     }),
   ),
 });
@@ -46,7 +49,7 @@ export const showcaseSchema = z.object({
   competition: z.object({
     slug: z.string(),
     name: z.string(),
-    status: z.enum(["LIVE", "FINISHED", "ARCHIVED"]),
+    status: z.enum(COMPETITION_STATUSES).exclude(["DRAFT"]),
     rehearsal: z.boolean(),
     days: z.object({ 1: z.iso.date().nullable(), 2: z.iso.date().nullable() }),
   }),
@@ -61,7 +64,7 @@ export const showcaseSchema = z.object({
     z.object({
       id: z.string(),
       message: z.string(),
-      level: z.enum(["INFO", "WARNING", "URGENT"]),
+      level: z.enum(ANNOUNCEMENT_LEVELS),
       createdAt: z.iso.datetime(),
     }),
   ),
@@ -71,7 +74,7 @@ export const showcaseSchema = z.object({
       z.object({
         id: z.string(),
         title: z.string(),
-        state: z.enum(["OPEN", "CLOSED", "RESOLVED", "CANCELLED"]),
+        state: z.enum(MARKET_STATUSES).exclude(["DRAFT"]),
         closesAt: z.iso.datetime().nullable(),
         winner: z.number().int().nullable(),
         options: z.array(publicTeamSchema.extend({ pool: z.number().int() })),
@@ -94,7 +97,7 @@ interface ShowcaseSource {
   competition: {
     slug: string;
     name: string;
-    status: "DRAFT" | "LIVE" | "FINISHED" | "ARCHIVED";
+    status: CompetitionStatus;
     isRehearsal: boolean;
     firstDayOn: string | null;
     secondDayOn: string | null;
@@ -120,7 +123,7 @@ interface ShowcaseSource {
     {
       day: number;
       number: number;
-      status: "PENDING" | "ACTIVE" | "CLOSED";
+      status: RotationStatus;
       plannedSeconds: number;
       startsAt: Date | null;
       endsAt: Date | null;
@@ -137,13 +140,13 @@ interface ShowcaseSource {
   announcements: ReadonlyArray<{
     id: string;
     message: string;
-    level: "INFO" | "WARNING" | "URGENT";
+    level: (typeof ANNOUNCEMENT_LEVELS)[number];
     createdAt: Date;
   }>;
   markets: ReadonlyArray<{
     id: string;
     title: string;
-    status: "DRAFT" | "OPEN" | "CLOSED" | "RESOLVED" | "CANCELLED";
+    status: MarketStatus;
     closesAt: Date | null;
     winnerTeamId: string | null;
     options: readonly string[];

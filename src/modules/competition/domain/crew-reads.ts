@@ -52,7 +52,7 @@ export interface StaffRow {
   id: string;
   personId: string;
   fullName: string;
-  role: "OPERATOR" | "JUDGE";
+  role: (typeof competitionStaff.$inferSelect)["role"];
   baseId: string | null;
 }
 
@@ -129,11 +129,7 @@ export async function listStaffFor(personId: string) {
   return [...staff, ...support];
 }
 
-interface BaseCrew {
-  GRADER: string[];
-  OVERSEER: string[];
-  VAR: string[];
-}
+export type BaseCrew = Record<SupportRow["role"], string[]>;
 
 /** El apoyo de unas bases, solo con nombres. Las bases salen de las filas de juez de quien mira: el
  *  apoyo nunca decide qué se ve. */
