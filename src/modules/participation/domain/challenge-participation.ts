@@ -645,15 +645,15 @@ interface PresentialEntry {
 /** Una participación nueva pide bandera, reto abierto al momento del registro y público. */
 async function admitsCheckIn(
   ctx: CommandContext,
-  { row, checkIn: entry, settings }: PresentialEntry,
+  { row, checkIn, settings }: PresentialEntry,
   existing: ParticipationRow | null,
 ): Promise<boolean> {
-  if (!settings.enabled || challengeState(row, entry.at) !== "OPEN") {
+  if (!settings.enabled || challengeState(row, checkIn.at) !== "OPEN") {
     return false;
   }
   return (
     existing !== null ||
-    audienceIncludes(row, await resolveMemberContext(entry.personId, row.termId, ctx.tx))
+    audienceIncludes(row, await resolveMemberContext(checkIn.personId, row.termId, ctx.tx))
   );
 }
 
@@ -661,29 +661,29 @@ async function admitsCheckIn(
 // asistencia (reward CHECKIN, G-T4), no el del reto.
 async function challengeBoosts(
   ctx: CommandContext,
-  { row, checkIn: entry, now }: PresentialEntry,
+  { row, checkIn, now }: PresentialEntry,
 ): Promise<RewardBoosts> {
   const target = { challengeId: row.id };
   return {
-    booster: await findTargetedBooster(ctx.tx, entry.personId, target, now),
+    booster: await findTargetedBooster(ctx.tx, checkIn.personId, target, now),
     campaign: await activeCampaignFor(ctx.tx, target, now),
   };
 }
 
 async function insertFromCheckIn(
   ctx: CommandContext,
-  { row, checkIn: entry, now }: PresentialEntry,
-  values: { status: ParticipationStatus; decidedAt?: Date; decidedById?: string | null },
+  { row, checkIn, now }: PresentialEntry,
+  status: "PENDING" | "COMPLETED",
 ): Promise<ParticipationRow> {
   const [created] = await ctx.tx
     .insert(challengeParticipation)
     .values({
-      ...values,
       challengeId: row.id,
-      personId: entry.personId,
-      requestId: `checkin:${entry.id}`,
+      personId: checkIn.personId,
+      requestId: `checkin:${checkIn.id}`,
+      status,
       submittedAt: now,
-      checkInId: entry.id,
+      checkInId: checkIn.id,
     })
     .returning();
   if (!created) {
@@ -695,7 +695,7 @@ async function insertFromCheckIn(
 async function reserveFromCheckIn(ctx: CommandContext, entry: PresentialEntry): Promise<void> {
   const { row, settings, now } = entry;
   const boosts = await challengeBoosts(ctx, entry);
-  const created = await insertFromCheckIn(ctx, entry, { status: "PENDING" });
+  const created = await insertFromCheckIn(ctx, entry, "PENDING");
   const request = rewardInput(row, created, boosts, now);
   const { reward: reserved } = await reserveReward(ctx, request, settings.caps);
   await updateParticipation(ctx, created.id, { rewardId: reserved.id }, now);
@@ -710,13 +710,7 @@ async function completeFromCheckIn(
 ): Promise<void> {
   const { row, settings, now } = entry;
   const boosts = await challengeBoosts(ctx, entry);
-  const participation =
-    rejected ??
-    (await insertFromCheckIn(ctx, entry, {
-      status: "COMPLETED",
-      decidedAt: now,
-      decidedById: ctx.actor.personId,
-    }));
+  const participation = rejected ?? (await insertFromCheckIn(ctx, entry, "COMPLETED"));
   const request = rewardInput(row, participation, boosts, now);
   const reasons = rewardReasons(row, request);
   let granted: RewardRow;

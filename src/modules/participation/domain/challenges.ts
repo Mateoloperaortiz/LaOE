@@ -380,15 +380,7 @@ export async function cancelChallenge(
       }),
     );
   }
-  const [granted] = await ctx.tx
-    .select({ n: count() })
-    .from(challengeParticipation)
-    .where(
-      and(
-        eq(challengeParticipation.challengeId, id),
-        eq(challengeParticipation.status, "COMPLETED"),
-      ),
-    );
+  const granted = await countCompleted(ctx.tx, id);
   await ctx.tx
     .update(challenge)
     .set({
@@ -405,14 +397,10 @@ export async function cancelChallenge(
     before: { status: row.status },
     after: { status: "CANCELLED", reason: cleanReason, released: pending.length },
   });
-  return { released: pending.length, granted: granted?.n ?? 0 };
+  return { released: pending.length, granted };
 }
 
-/** Si el reto ya entregó premios, cancelarlo exige step-up (la acción lo decide). */
-export async function hasGrantedRewards(
-  challengeId: string,
-  exec: Executor = getDb(),
-): Promise<boolean> {
+async function countCompleted(exec: Executor, challengeId: string): Promise<number> {
   const [row] = await exec
     .select({ n: count() })
     .from(challengeParticipation)
@@ -422,7 +410,15 @@ export async function hasGrantedRewards(
         eq(challengeParticipation.status, "COMPLETED"),
       ),
     );
-  return (row?.n ?? 0) > 0;
+  return row?.n ?? 0;
+}
+
+/** Si el reto ya entregó premios, cancelarlo exige step-up (la acción lo decide). */
+export async function hasGrantedRewards(
+  challengeId: string,
+  exec: Executor = getDb(),
+): Promise<boolean> {
+  return (await countCompleted(exec, challengeId)) > 0;
 }
 
 /** Copia un reto a un borrador nuevo: mismas condiciones y preguntas, sin participaciones. */
@@ -629,50 +625,38 @@ export async function getChallengeAdmin(
 // Boosters y campañas que aplican a un reto: el booster lo elige el miembro sobre el reto o sobre
 // la ocasión vinculada; la campaña la activa GH sobre cualquiera de los dos.
 
-/** Booster propio, vigente y apuntado al reto (o a su ocasión): prioriza el del reto. */
+type BoostTarget = { challengeId: string } | { occasionId: string };
+
+/** Booster propio, vigente y apuntado al objetivo. */
 export async function findTargetedBooster(
   exec: Executor,
   personId: string,
-  target: { challengeId?: string; occasionId?: string },
+  target: BoostTarget,
   now = new Date(),
 ): Promise<{ id: string; kind: BoosterKind } | null> {
-  const keys = [
-    target.challengeId ? eq(boosterItem.targetChallengeId, target.challengeId) : undefined,
-    target.occasionId ? eq(boosterItem.targetOccasionId, target.occasionId) : undefined,
-  ].filter((item): item is NonNullable<typeof item> => item !== undefined);
-  for (const key of keys) {
-    const [row] = await exec
-      .select({ id: boosterItem.id, kind: boosterItem.kind })
-      .from(boosterItem)
-      .where(
-        and(
-          eq(boosterItem.personId, personId),
-          eq(boosterItem.status, "AVAILABLE"),
-          gt(boosterItem.expiresAt, now),
-          key,
-        ),
-      )
-      .limit(1);
-    if (row) {
-      return row;
-    }
-  }
-  return null;
+  const [row] = await exec
+    .select({ id: boosterItem.id, kind: boosterItem.kind })
+    .from(boosterItem)
+    .where(
+      and(
+        eq(boosterItem.personId, personId),
+        eq(boosterItem.status, "AVAILABLE"),
+        gt(boosterItem.expiresAt, now),
+        "challengeId" in target
+          ? eq(boosterItem.targetChallengeId, target.challengeId)
+          : eq(boosterItem.targetOccasionId, target.occasionId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
 
-/** Campaña vigente de mayor porcentaje sobre el reto o su ocasión. */
+/** Campaña vigente de mayor porcentaje sobre el objetivo. */
 export async function activeCampaignFor(
   exec: Executor,
-  target: { challengeId?: string; occasionId?: string },
+  target: BoostTarget,
   now = new Date(),
 ): Promise<{ id: string; percent: CampaignPercent; endsAt: Date } | null> {
-  const keys = [
-    target.challengeId ? eq(boostCampaign.challengeId, target.challengeId) : undefined,
-    target.occasionId ? eq(boostCampaign.occasionId, target.occasionId) : undefined,
-  ].filter((item): item is NonNullable<typeof item> => item !== undefined);
-  if (keys.length === 0) {
-    return null;
-  }
   const rows = await exec
     .select({ id: boostCampaign.id, percent: boostCampaign.percent, endsAt: boostCampaign.endsAt })
     .from(boostCampaign)
@@ -681,7 +665,9 @@ export async function activeCampaignFor(
         eq(boostCampaign.status, "ACTIVE"),
         lte(boostCampaign.startsAt, now),
         gt(boostCampaign.endsAt, now),
-        keys.length === 1 ? keys[0] : or(keys[0], keys[1]),
+        "challengeId" in target
+          ? eq(boostCampaign.challengeId, target.challengeId)
+          : eq(boostCampaign.occasionId, target.occasionId),
       ),
     );
   let best: { id: string; percent: CampaignPercent; endsAt: Date } | null = null;
