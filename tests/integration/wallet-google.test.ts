@@ -17,8 +17,9 @@ import * as passRecords from "@/modules/wallet/domain/passes";
 import { listPassesFor } from "@/modules/wallet/domain/passes";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import credentials from "../fixtures/wallet/toy-credentials.json";
+import { deferred } from "../helpers/locks";
 import { truncateAll } from "./db";
-import { FakeGoogleWallet, walletActor, walletBarrier } from "./wallet-fixtures";
+import { FakeGoogleWallet, walletActor } from "./wallet-fixtures";
 
 describe("emisión y reconciliación Google Wallet", () => {
   let server: FakeGoogleWallet;
@@ -203,13 +204,13 @@ describe("emisión y reconciliación Google Wallet", () => {
   it("rotar durante un PUT no espera a Google y deja otra sincronización con la nueva revisión", async () => {
     const personId = await seedMember("google-rotacion-en-vuelo@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const entered = walletBarrier();
-    const finish = walletBarrier();
+    const entered = deferred<void>();
+    const finish = deferred<void>();
     let held = false;
     server.intercept = async (call) => {
       if (!held && call.path.startsWith("/genericObject/") && call.method === "PUT") {
         held = true;
-        entered.release();
+        entered.resolve();
         await finish.promise;
       }
       return undefined;
@@ -223,7 +224,7 @@ describe("emisión y reconciliación Google Wallet", () => {
     try {
       await vi.waitFor(() => expect(rotated).toBeTypeOf("string"), { timeout: 1000 });
     } finally {
-      finish.release();
+      finish.resolve();
     }
     await Promise.all([refresh, rotation]);
     const queued = await getDb().select().from(outbox).where(eq(outbox.eventType, "wallet.sync"));
@@ -306,13 +307,13 @@ describe("emisión y reconciliación Google Wallet", () => {
   it("dar de baja durante un PUT no espera a la red y después se expira el objeto", async () => {
     const personId = await seedMember("google-baja-en-vuelo@eafit.edu.co");
     await issueGoogleSaveUrl(personId);
-    const entered = walletBarrier();
-    const finish = walletBarrier();
+    const entered = deferred<void>();
+    const finish = deferred<void>();
     let held = false;
     server.intercept = async (call) => {
       if (!held && call.path.startsWith("/genericObject/") && call.method === "PUT") {
         held = true;
-        entered.release();
+        entered.resolve();
         await finish.promise;
       }
       return undefined;
@@ -332,7 +333,7 @@ describe("emisión y reconciliación Google Wallet", () => {
     try {
       await vi.waitFor(() => expect(ended).toBe(true), { timeout: 1000 });
     } finally {
-      finish.release();
+      finish.resolve();
     }
     await Promise.all([refresh, ending]);
     await refreshGooglePass(personId);

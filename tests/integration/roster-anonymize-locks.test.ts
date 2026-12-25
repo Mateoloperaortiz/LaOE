@@ -12,7 +12,14 @@ import {
 import { anonymizePerson } from "@/modules/people/domain/membership";
 import { membership, person } from "@/modules/people/schema";
 import { seedMember, seedTerm } from "../factories";
-import { holdCommand, holdTransaction, outcome, waitingForLock, waitingOn } from "../helpers/locks";
+import {
+  firstThenSecond,
+  holdCommand,
+  holdPerson,
+  holdTransaction,
+  outcome,
+  waitingOn,
+} from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // ADR-120: el roster toma a cada persona en el orden del ciclo de membresía, primero el consultivo
@@ -91,21 +98,11 @@ describe("importar el roster y anonimizar a la misma persona", () => {
     const { admin, sale, sigue, jobId } = await escenario([`${EMAIL};Retirado`, `${OTRA};Activo`]);
     // El roster da de baja a la primera persona y se queda esperando la fila de la segunda, que
     // alguien retiene: la importación es una sola transacción y conserva lo que ya tomó.
-    const held = await holdTransaction((tx) =>
-      tx.select({ id: person.id }).from(person).where(eq(person.id, sigue)).for("update"),
+    const results = await firstThenSecond(
+      await holdPerson(sigue),
+      () => applyRosterImportAs(admin, jobId),
+      () => anonymizePersonAs(admin, sale),
     );
-    let results: PromiseSettledResult<unknown>[];
-    try {
-      const importing = applyRosterImportAs(admin, jobId);
-      await hacenCola(held.pid, 1);
-      const anonymizing = anonymizePersonAs(admin, sale);
-      await vi.waitFor(async () => expect(await waitingForLock()).toBe(2), { timeout: 5_000 });
-      held.release();
-      results = await Promise.allSettled([importing, anonymizing]);
-    } finally {
-      held.release();
-      await held.done;
-    }
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     // A quien sigue activa el roster le escribe por primera vez la fila del término: esa fila

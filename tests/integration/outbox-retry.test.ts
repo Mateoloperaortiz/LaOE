@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
@@ -6,6 +6,7 @@ import { registerHandler } from "@/jobs/registry";
 import { listOutbox, retryDeadLetterAs } from "@/modules/system";
 import { auditLog } from "@/modules/system/schema";
 import { seedPerson } from "../factories";
+import { type Held, holdTransaction, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -56,39 +57,8 @@ async function retryAudits() {
  * Otra transacción encola el mismo trabajo y todavía no confirma: ocupa la clave, y nadie más ve ese
  * evento hasta que se suelte.
  */
-async function holdEnqueue(
-  dedupeKey: string,
-): Promise<{ pid: number; release: () => Promise<void> }> {
-  let ready: (pid: number) => void = () => {};
-  let release: () => void = () => {};
-  const taken = new Promise<number>((resolve) => {
-    ready = resolve;
-  });
-  const freed = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const done = getDb().transaction(async (tx) => {
-    await enqueueEvent(tx, { type: FLAKY, payload: {}, dedupeKey });
-    const result = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-    ready(result.rows[0]?.pid ?? 0);
-    await freed;
-  });
-  return {
-    pid: await taken,
-    release: async () => {
-      release();
-      await done;
-    },
-  };
-}
-
-/** Evidencia de PostgreSQL de quién espera detrás de una transacción: se espera un hecho, no un tiempo. */
-async function blockedBy(pid: number): Promise<number[]> {
-  const result = await getDb().execute<{ pid: number }>(sql`
-    select pid from pg_stat_activity
-    where datname = current_database() and ${pid} = any(pg_blocking_pids(pid))
-  `);
-  return result.rows.map((found) => found.pid);
+function holdEnqueue(dedupeKey: string): Promise<Held> {
+  return holdTransaction((tx) => enqueueEvent(tx, { type: FLAKY, payload: {}, dedupeKey }));
 }
 
 describe("reintento de un evento en dead letter", () => {
@@ -220,9 +190,10 @@ describe("reintento de un evento en dead letter", () => {
     );
     try {
       // El reintento espera detrás de quien ocupa la clave: todavía no se sabe si ese evento queda.
-      await expect.poll(async () => blockedBy(held.pid), { timeout: 10_000 }).toHaveLength(1);
+      await expect.poll(() => waitingOn(held.pid), { timeout: 10_000 }).toBe(1);
     } finally {
-      await held.release();
+      held.release();
+      await held.done;
     }
 
     expect(await retrying).toEqual({ retried: true });

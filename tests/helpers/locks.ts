@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, runCommand, type Tx } from "@/db/tx";
+import { person } from "@/modules/people/schema";
 
 // Candados retenidos a propósito. Lanzar dos solicitudes a la vez no fija cuál entra primero: la prueba
 // deja una transacción escrita y sin confirmar, le pregunta a PostgreSQL si la otra ya hace cola y
@@ -39,6 +40,13 @@ export async function holdTransaction(take: (tx: Tx) => Promise<unknown>): Promi
   });
   void done.catch(ready.reject);
   return { pid: await ready.promise, release: () => release.resolve(), done };
+}
+
+/** Retiene la fila de la persona: quien le escriba algo a ella, o que la referencie, se detiene ahí. */
+export function holdPerson(personId: string): Promise<Held> {
+  return holdTransaction((tx) =>
+    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
+  );
 }
 
 /** Deja un comando escrito y sin confirmar hasta soltarlo: fija cuál de los dos entra primero. */
@@ -94,9 +102,29 @@ export async function waitingForLock(): Promise<number> {
   return result.rows[0]?.n ?? 0;
 }
 
+/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
+export function launch<T>(running: Promise<T>): Promise<T> {
+  void running.catch(() => undefined);
+  return running;
+}
+
+/** Espera a que `count` conexiones hagan cola por un candado; `false` si `running` termina antes. */
+export async function queuedForLock(count: number, running: Promise<unknown>): Promise<boolean> {
+  const seen = { over: false, queued: false };
+  const finish = () => {
+    seen.over = true;
+  };
+  void running.then(finish, finish);
+  await until(async () => {
+    seen.queued = !seen.over && (await waitingForLock()) >= count;
+    return seen.over || seen.queued;
+  }, `Ninguna espera llegó a ${count} conexiones en cola por un candado`);
+  return seen.queued;
+}
+
 async function until(check: () => Promise<boolean>, otherwise: string): Promise<void> {
   // Cuenta intentos y no milisegundos: hay pruebas que congelan `Date`.
-  for (let attempt = 0; attempt < 300; attempt += 1) {
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
     if (await check()) {
       return;
     }
@@ -116,19 +144,15 @@ export async function firstThenSecond<A, B>(
   second: () => Promise<B>,
 ): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
   const running: Promise<unknown>[] = [];
-  const launch = <T>(command: () => Promise<T>): Promise<T> => {
-    const promise = command();
-    void promise.catch(() => undefined);
-    running.push(promise);
-    return promise;
-  };
   try {
-    const a = launch(first);
+    const a = launch(first());
+    running.push(a);
     await until(
       async () => (await waitingOn(held.pid)) === 1,
       "El primer comando no llegó a esperar lo retenido",
     );
-    const b = launch(second);
+    const b = launch(second());
+    running.push(b);
     const early: { outcome: string | null } = { outcome: null };
     void b.then(
       () => {

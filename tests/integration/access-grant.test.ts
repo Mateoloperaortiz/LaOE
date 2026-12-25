@@ -29,10 +29,10 @@ import { seedCommittee, seedCredential, seedMembership, seedPerson, seedTerm } f
 import {
   backendPid,
   deferred,
+  firstThenSecond,
   holdCommand,
-  holdTransaction,
+  holdPerson,
   outcome,
-  waitingForLock,
   waitingOn,
   whileHeld,
 } from "../helpers/locks";
@@ -772,24 +772,11 @@ describe("enlace de acceso", () => {
       });
       // Alguien retiene la fila de la primera persona del archivo: la importación se detiene ahí,
       // con lo que ya tomó, y la emisión llega en ese momento.
-      const held = await holdTransaction((tx) =>
-        tx.select({ id: person.id }).from(person).where(eq(person.id, high)).for("update"),
+      const results = await firstThenSecond(
+        await holdPerson(high),
+        () => applyRosterImportAs(admin, jobId),
+        () => issueAccessGrantAs({ personId: low, ip: null }, { personId: high, kind: "RECOVERY" }),
       );
-      let results: PromiseSettledResult<unknown>[];
-      try {
-        const importing = applyRosterImportAs(admin, jobId);
-        await vi.waitFor(async () => expect(await waitingOn(held.pid)).toBe(1), { timeout: 5_000 });
-        const issuing = issueAccessGrantAs(
-          { personId: low, ip: null },
-          { personId: high, kind: "RECOVERY" },
-        );
-        await vi.waitFor(async () => expect(await waitingForLock()).toBe(2), { timeout: 5_000 });
-        held.release();
-        results = await Promise.allSettled([importing, issuing]);
-      } finally {
-        held.release();
-        await held.done;
-      }
 
       expect(results.map(outcome)).toEqual(["ok", "ok"]);
     });

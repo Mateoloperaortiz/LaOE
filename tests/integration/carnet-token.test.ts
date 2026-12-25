@@ -28,6 +28,7 @@ import { person } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
+import { deferred } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -35,14 +36,6 @@ import { truncateAll } from "./db";
 function actorFor(personId: string, isAdmin = false): Actor & { ip: string | null } {
   const actor = isAdmin ? adminActor(personId) : memberActor(personId);
   return { ...actor, otpVerifiedAt: new Date(0), ip: null };
-}
-
-function barrier() {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
 }
 
 async function waitForMemberLock(personId: string): Promise<void> {
@@ -227,11 +220,11 @@ describe("credenciales del carnet de billetera", () => {
 
   it("una emisión que espera el commit de la baja no puede crear una credencial nueva", async () => {
     const personId = await seedMember("carrera-baja@eafit.edu.co");
-    const entered = barrier();
-    const finish = barrier();
+    const entered = deferred<void>();
+    const finish = deferred<void>();
     const ending = runCommand(SYSTEM_ACTOR, async (ctx) => {
       await endMembership(ctx, personId, endInput);
-      entered.release();
+      entered.resolve();
       await finish.promise;
     });
     await entered.promise;
@@ -241,7 +234,7 @@ describe("credenciales del carnet de billetera", () => {
     try {
       await waitForMemberLock(personId);
     } finally {
-      finish.release();
+      finish.resolve();
     }
     await ending;
     await creation;
@@ -250,11 +243,11 @@ describe("credenciales del carnet de billetera", () => {
 
   it("la reserva y la baja comparten el lock: una credencial en vuelo queda inválida al salir", async () => {
     const personId = await seedMember("carrera-reserva@eafit.edu.co");
-    const entered = barrier();
-    const finish = barrier();
+    const entered = deferred<void>();
+    const finish = deferred<void>();
     const preparation = runCommand(SYSTEM_ACTOR, async (ctx) => {
       const credential = await getOrCreateCarnetCredential(ctx.tx, personId);
-      entered.release();
+      entered.resolve();
       await finish.promise;
       return credential;
     });
@@ -263,7 +256,7 @@ describe("credenciales del carnet de billetera", () => {
     try {
       await waitForMemberLock(personId);
     } finally {
-      finish.release();
+      finish.resolve();
     }
     const credential = await preparation;
     await ending;

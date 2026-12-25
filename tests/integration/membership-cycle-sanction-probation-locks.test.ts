@@ -10,12 +10,13 @@ import {
   requestDeletionAs,
   setProbationAs,
 } from "@/modules/people";
-import { membership, membershipTerm, person, sanction } from "@/modules/people/schema";
+import { membership, membershipTerm, sanction } from "@/modules/people/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { seedAppointment, seedMember, seedTerm } from "../factories";
 import {
   firstThenSecond,
-  holdTransaction,
+  holdPerson,
+  launch,
   outcome,
   waitingForLock,
   waitingOn,
@@ -83,21 +84,6 @@ async function stateOf(personId: string, termId: string) {
   };
 }
 
-/**
- * La importación es una sola transacción: toma los consultivos de las dos personas y se queda
- * esperando la fila de la primera, que la prueba retiene. La segunda sigue tomada hasta que confirme.
- */
-const holdPersonRow = (personId: string) =>
-  holdTransaction((tx) =>
-    tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for("update"),
-  );
-
-/** Lanza sin esperar: si la prueba cae antes de recoger el resultado, el rechazo no queda suelto. */
-function launch<T>(running: Promise<T>): Promise<T> {
-  void running.catch(() => undefined);
-  return running;
-}
-
 const COMMANDS = [
   {
     name: "registrar una suspensión",
@@ -148,11 +134,13 @@ describe("sancionar o fijar la prueba a alguien que una importación del roster 
   afterAll(() => closeDb());
 
   describe.each(COMMANDS)("$name", ({ run, leaves }) => {
+    // La importación es una sola transacción: toma los consultivos de las dos personas y se queda
+    // esperando la fila de la primera, que la prueba retiene. La segunda sigue tomada hasta que confirme.
     it("hace cola detrás de la importación detenida en otra fila y confirma después, sin tumbarla", async () => {
       const { termId, admin, stays, honorary, jobId } = await scenario();
 
       const results = await firstThenSecond(
-        await holdPersonRow(stays),
+        await holdPerson(stays),
         () => applyRosterImportAs(admin, jobId),
         () => run(admin, honorary, termId),
       );
@@ -170,7 +158,7 @@ describe("sancionar o fijar la prueba a alguien que una importación del roster 
     }) => {
       const { termId, admin, stays, honorary, jobId } = await scenario();
       await requestDeletionAs({ personId: honorary, ip: null });
-      const held = await holdPersonRow(stays);
+      const held = await holdPerson(stays);
       let results: PromiseSettledResult<unknown>[];
       try {
         const importing = launch(applyRosterImportAs(admin, jobId));

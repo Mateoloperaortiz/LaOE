@@ -59,11 +59,3 @@ export class FakeGoogleWallet {
 export function walletActor(personId: string): Actor & { ip: string | null } {
   return { ...memberActor(personId), ip: null };
 }
-
-export function walletBarrier() {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-}

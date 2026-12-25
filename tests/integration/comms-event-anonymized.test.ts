@@ -1,6 +1,5 @@
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { requestDecided } from "@/domain-events/crm";
 import { personAdmitted } from "@/domain-events/people";
 import { registerHandler } from "@/jobs/registry";
@@ -20,6 +19,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { waitingForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
@@ -45,15 +45,6 @@ let providerBusy = false;
 const mailsTo = (email: string) => mails.filter((mail) => mail.to === email);
 /** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
 const afterBackoff = () => new Date(Date.now() + 2 * MINUTE);
-
-/** Cuántas conexiones de esta base esperan un candado, de quien sea. */
-async function waitingForLock(): Promise<number> {
-  const result = await getDb().execute<{ n: number }>(sql`
-    select count(*)::int as n from pg_stat_activity
-    where datname = current_database() and wait_event_type = 'Lock'
-  `);
-  return result.rows[0]?.n ?? 0;
-}
 
 async function memberWithDevice(email: string) {
   const termId = await seedTerm();
