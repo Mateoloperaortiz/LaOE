@@ -48,10 +48,6 @@
   background: var(--color-oe-navy);
   color: var(--color-oe-paper);
 }
-.featureTitle {
-  font-size: 1.35rem;
-  font-weight: 700;
-}
 .page .featureQuestion {
   max-width: 10ch;
   margin-top: 1.2rem;

@@ -86,7 +86,6 @@
   /* Aspecto sobrio (ADR-163 reglas 4, 5 y 11): neutros nuevos, la acción, lo elegido y lo que flota. */
   --color-relleno: var(--relleno);
   --color-linea-tenue: var(--linea-tenue);
-  --color-linea-campo: var(--linea-campo);
   --color-panel: var(--panel);
   --color-tinta-sobre-fondo: var(--tinta-sobre-fondo);
   --color-superficie-borde: var(--superficie-borde);
@@ -96,8 +95,6 @@
   --color-accion-asistencia-tinta: var(--accion-asistencia-tinta);
   --color-activo: var(--activo);
   --color-activo-tinta: var(--activo-tinta);
-  /* Campos (ADR-163 regla 6): en Mi OE, superficie con sombra; en la Operación, una línea. */
-  --color-campo-borde: var(--campo-borde);
 }
 
 :root {

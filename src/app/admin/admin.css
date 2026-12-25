@@ -349,13 +349,6 @@
 .admin-nav-items a[aria-current="page"] {
   box-shadow: none;
 }
-.admin-sidebar-footer {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.5rem;
-}
 
 /* El riel: la barra recogida a iconos, a pedido de la persona o entre 1024 y 1279 px (ADR-159 regla 1).
    En el riel, cada espacio abre el menú completo en el cajón. */

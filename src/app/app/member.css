@@ -631,16 +631,6 @@ html:has(.member-shell) {
     width: 100%;
   }
 }
-.member-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-.member-section-heading > a {
-  font-size: 0.875rem;
-}
 .member-agenda-list {
   display: flex;
   flex-direction: column;
