@@ -52,10 +52,28 @@ async function scopeFor(personId: string, exec: Executor, now: Date) {
     board: seats.length > 0,
     seats: seats.flatMap(({ seat }) => (seat === "VP_ADMIN" || seat === "VP_GH" ? [seat] : [])),
     groups: new Set([
-      ...committees.map((r) => "c:" + r.committee.id),
-      ...macros.map((r) => "m:" + r.editionId),
+      ...committees.map((r) => `c:${r.committee.id}`),
+      ...macros.map((r) => `m:${r.editionId}`),
     ]),
   };
+}
+
+type Scope = Awaited<ReturnType<typeof scopeFor>>;
+
+const isInvolved = (scope: Scope, group: string | null) =>
+  scope.board || (group !== null && scope.groups.has(group));
+
+/** De qué macroevento es cada edición; las que no son de uno quedan en `null`. */
+async function macroeventsOf(editionIds: (string | null)[], exec: Executor) {
+  const ids = [...new Set(editionIds.filter((id) => id !== null))];
+  return new Map(
+    await Promise.all(
+      ids.map(async (id) => {
+        const slug = (await getMacroeventEdition(id, exec))?.eventSlug;
+        return [id, slug && isMacroeventSlug(slug) ? slug : null] as const;
+      }),
+    ),
+  );
 }
 
 async function activities(from: Date, to: Date, scope: Scope, exec: Executor): Promise<Activity[]> {
@@ -81,90 +99,74 @@ async function activities(from: Date, to: Date, scope: Scope, exec: Executor): P
       .orderBy(asc(occasion.startsAt)),
     scope.board ? listBoardEventsBetween(from, to, exec) : [],
   ]);
-  const editions = new Map(
-    await Promise.all(
-      [...new Set(rows.flatMap((r) => (r.edition ? [r.edition] : [])))].map(async (id) => {
-        const slug = (await getMacroeventEdition(id, exec))?.eventSlug;
-        return [id, slug && isMacroeventSlug(slug) ? slug : null] as const;
-      }),
-    ),
+  const macroevents = await macroeventsOf(
+    rows.map((row) => row.edition),
+    exec,
   );
-  return [
-    ...rows
-      .filter(
-        (row) =>
-          scope.board ||
-          row.status !== "DRAFT" ||
-          Boolean(row.edition && editions.get(row.edition)) ||
-          Boolean(row.committee && scope.groups.has("c:" + row.committee)),
-      )
-      .map((row) => {
-        const slug = row.edition ? editions.get(row.edition) : undefined;
-        return {
-          ref: "o:" + row.id,
-          title: row.title,
-          startsAt: row.startsAt,
-          endsAt: row.endsAt ?? row.startsAt,
-          group: row.edition ? "m:" + row.edition : row.committee ? "c:" + row.committee : null,
-          macro: slug ?? null,
-        };
-      }),
-    ...meetings
-      .filter((r) => !r.allDay)
-      .map((r) => ({
-        ref: "j:" + r.id,
-        title: r.title,
-        startsAt: r.startsAt,
-        endsAt: r.endsAt,
-        group: null,
-        macro: null,
-      })),
-  ].sort((a, b) => +a.startsAt - +b.startsAt || a.ref.localeCompare(b.ref));
+  const items: Activity[] = [];
+  for (const row of rows) {
+    const macro = row.edition ? (macroevents.get(row.edition) ?? null) : null;
+    const committee = row.committee ? `c:${row.committee}` : null;
+    // Un borrador solo lo ven la Junta y su comité; el de un macroevento cuenta para todos.
+    if (row.status === "DRAFT" && !macro && !isInvolved(scope, committee)) continue;
+    items.push({
+      ref: `o:${row.id}`,
+      title: row.title,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt ?? row.startsAt,
+      group: row.edition ? `m:${row.edition}` : committee,
+      macro,
+    });
+  }
+  for (const { id, title, startsAt, endsAt, allDay } of meetings) {
+    if (!allDay) items.push({ ref: `j:${id}`, title, startsAt, endsAt, group: null, macro: null });
+  }
+  return items.sort((a, b) => +a.startsAt - +b.startsAt || a.ref.localeCompare(b.ref));
 }
 
-type Scope = Awaited<ReturnType<typeof scopeFor>>;
-async function pairsFor(scope: Scope, day: string, exec: Executor, now: Date) {
-  const pairs = [];
+function conflictPair(a: Activity, b: Activity, endsAt: Date) {
+  const [first, second] = a.ref < b.ref ? [a, b] : [b, a];
+  const signature = [first, second].map((r) => [
+    r.ref,
+    r.startsAt.toISOString(),
+    r.endsAt.toISOString(),
+  ]);
+  const seat: Seat =
+    first.macro && second.macro && first.macro !== second.macro ? "VP_GH" : "VP_ADMIN";
+  const withBoard = first.ref.startsWith("j:") || second.ref.startsWith("j:");
+  return {
+    pairKey: createHash("sha256").update(JSON.stringify(signature)).digest("hex"),
+    firstRef: first.ref,
+    secondRef: second.ref,
+    firstTitle: first.title,
+    secondTitle: second.title,
+    // Cada posición identifica a la dirección involucrada. Las reuniones de la Junta son privadas.
+    scopeKeys: withBoard ? [] : [first.group ?? "public", second.group ?? "public"],
+    seat,
+    startsAt: b.startsAt,
+    endsAt,
+  };
+}
+
+type ConflictPair = ReturnType<typeof conflictPair>;
+
+async function pairsFor(
+  scope: Scope,
+  day: string,
+  exec: Executor,
+  now: Date,
+): Promise<ConflictPair[]> {
   if (!scope.board && !scope.groups.size) return [];
   const from = atHourIn(APP_TIME_ZONE, z.iso.date().parse(day), 0);
   const items = await activities(from, atHourIn(APP_TIME_ZONE, addDays(day, 7), 0), scope, exec);
+  const pairs: ConflictPair[] = [];
   for (const [index, a] of items.entries()) {
-    for (let j = index + 1; j < items.length; j++) {
-      const b = items[j];
-      if (!b || !calendarOverlap(a, b)) break;
+    for (const b of items.slice(index + 1)) {
+      if (!calendarOverlap(a, b)) break;
       const endsAt = new Date(Math.min(+a.endsAt, +b.endsAt));
-      if (
-        endsAt < now ||
-        (!scope.board &&
-          !(a.group && scope.groups.has(a.group)) &&
-          !(b.group && scope.groups.has(b.group)))
-      )
-        continue;
-      const [first, second] = a.ref < b.ref ? [a, b] : [b, a];
-      const signature = [first, second].map((r) => [
-        r.ref,
-        r.startsAt.toISOString(),
-        r.endsAt.toISOString(),
-      ]);
-      const pairKey = createHash("sha256").update(JSON.stringify(signature)).digest("hex");
-      const seat: Seat =
-        first.macro && second.macro && first.macro !== second.macro ? "VP_GH" : "VP_ADMIN";
-      // Cada posición identifica a la dirección involucrada. Las reuniones de la Junta son privadas.
-      const scopeKeys =
-        first.ref.startsWith("j:") || second.ref.startsWith("j:")
-          ? []
-          : [first.group ?? "public", second.group ?? "public"];
-      pairs.push({
-        pairKey,
-        firstRef: first.ref,
-        secondRef: second.ref,
-        firstTitle: first.title,
-        secondTitle: second.title,
-        scopeKeys,
-        seat,
-        startsAt: b.startsAt,
-        endsAt,
-      });
+      if (endsAt >= now && (isInvolved(scope, a.group) || isInvolved(scope, b.group))) {
+        pairs.push(conflictPair(a, b, endsAt));
+      }
     }
   }
   return pairs;
@@ -219,8 +221,7 @@ async function intervalOf(ref: string, exec: Executor) {
 
 /**
  * Avisa a quien reportó el cruce y a las direcciones de las dos actividades, salvo a quien hizo el
- * cambio (ADR-206). Una reunión de la Junta no tiene dirección de comité: el aviso va a quien la
- * reportó.
+ * cambio (ADR-206). Una reunión de la Junta no tiene dirección de comité.
  */
 async function notifyInvolved(
   ctx: CommandContext,
@@ -238,9 +239,8 @@ async function notifyInvolved(
 }
 
 /**
- * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló. Si las dos
- * actividades ya no se cruzan, con la misma regla del Calendario, el cruce se cierra solo: sale de
- * la Mesa y avisa. Corre en la transacción del cambio.
+ * Vuelve a mirar los cruces pendientes de una actividad que cambió de hora o se canceló, en la
+ * transacción del cambio. Los que ya no se cruzan se cierran solos y avisan.
  */
 export async function settleScheduleConflicts(ctx: CommandContext, ref: string, now = new Date()) {
   const pending = await ctx.tx
@@ -281,6 +281,30 @@ export function settleScheduleConflictsAs(actor: Actor, ref: string, now = new D
   return runCommand(actor, (ctx) => settleScheduleConflicts(ctx, ref, now));
 }
 
+/** Manda el cruce a la Mesa de quien lo decide. */
+async function notifyDeciders(
+  ctx: CommandContext,
+  pair: ConflictPair,
+  conflictId: string,
+  termId: string,
+  dedupeKey: string,
+) {
+  await notifyApproval(ctx, await seatDeciders(pair.seat, termId, ctx.tx), {
+    title: tList("T-5201")[0],
+    body: `${pair.firstTitle} · ${pair.secondTitle}`,
+    url: `${path}#${conflictId}`,
+    dedupeKey,
+  });
+}
+
+async function conflictIdByKey(exec: Executor, pairKey: string): Promise<string | undefined> {
+  const [row] = await exec
+    .select({ id: scheduleConflict.id })
+    .from(scheduleConflict)
+    .where(eq(scheduleConflict.pairKey, pairKey));
+  return row?.id;
+}
+
 export function reportConflictAs(
   actor: Actor,
   raw: { day: string; pairKey: string; attempts: string },
@@ -301,11 +325,14 @@ export function reportConflictAs(
       (r) => r.pairKey === input.pairKey,
     );
     if (!pair || !scope.termId) throw new DomainError(t("T-5198"));
-    const [same] = await ctx.tx
-      .select({ id: scheduleConflict.id })
-      .from(scheduleConflict)
-      .where(eq(scheduleConflict.pairKey, pair.pairKey));
-    if (same) return same.id;
+    const same = await conflictIdByKey(ctx.tx, pair.pairKey);
+    if (same) return same;
+    const values = {
+      ...pair,
+      requesterId: actor.personId,
+      attempts: input.attempts,
+      requestedAt: now,
+    };
     // El mismo par con otros intervalos reemplaza el pendiente: no nace un duplicado.
     const [pending] = await ctx.tx
       .select()
@@ -320,16 +347,7 @@ export function reportConflictAs(
       .for("update");
     if (pending) {
       if (pending.pairKey === pair.pairKey) return pending.id;
-      const replaced = {
-        ...pair,
-        requesterId: actor.personId,
-        attempts: input.attempts,
-        requestedAt: now,
-      };
-      await ctx.tx
-        .update(scheduleConflict)
-        .set(replaced)
-        .where(eq(scheduleConflict.id, pending.id));
+      await ctx.tx.update(scheduleConflict).set(values).where(eq(scheduleConflict.id, pending.id));
       await ctx.audit({
         action: "schedule.conflict-replaced",
         entityType: "schedule_conflict",
@@ -337,26 +355,19 @@ export function reportConflictAs(
         before: { pairKey: pending.pairKey, startsAt: pending.startsAt, endsAt: pending.endsAt },
         after: { pairKey: pair.pairKey, startsAt: pair.startsAt, endsAt: pair.endsAt },
       });
-      await notifyApproval(ctx, await seatDeciders(pair.seat, scope.termId, ctx.tx), {
-        title: tList("T-5201")[0],
-        body: pair.firstTitle + " · " + pair.secondTitle,
-        url: path + "#" + pending.id,
-        dedupeKey: `cruce-enviado:${pending.id}:${pair.pairKey.slice(0, 16)}`,
-      });
+      const dedupeKey = `cruce-enviado:${pending.id}:${pair.pairKey.slice(0, 16)}`;
+      await notifyDeciders(ctx, pair, pending.id, scope.termId, dedupeKey);
       return pending.id;
     }
     const [row] = await ctx.tx
       .insert(scheduleConflict)
-      .values({ ...pair, requesterId: actor.personId, attempts: input.attempts, requestedAt: now })
+      .values(values)
       .onConflictDoNothing({ target: scheduleConflict.pairKey })
       .returning({ id: scheduleConflict.id });
     if (!row) {
-      const [existing] = await ctx.tx
-        .select({ id: scheduleConflict.id })
-        .from(scheduleConflict)
-        .where(eq(scheduleConflict.pairKey, pair.pairKey));
+      const existing = await conflictIdByKey(ctx.tx, pair.pairKey);
       if (!existing) throw new DomainError(t("T-5198"));
-      return existing.id;
+      return existing;
     }
     await ctx.audit({
       action: "schedule.conflict-reported",
@@ -364,12 +375,7 @@ export function reportConflictAs(
       entityId: row.id,
       after: { first: pair.firstRef, second: pair.secondRef, seat: pair.seat },
     });
-    await notifyApproval(ctx, await seatDeciders(pair.seat, scope.termId, ctx.tx), {
-      title: tList("T-5201")[0],
-      body: pair.firstTitle + " · " + pair.secondTitle,
-      url: path + "#" + row.id,
-      dedupeKey: "cruce-enviado:" + row.id,
-    });
+    await notifyDeciders(ctx, pair, row.id, scope.termId, `cruce-enviado:${row.id}`);
     return row.id;
   });
 }

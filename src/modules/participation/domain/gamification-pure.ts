@@ -94,10 +94,8 @@ export function gameEditionFor(day: string): number {
 }
 
 /**
- * Instante (ISO) en que empieza el día civil siguiente a `day` ("AAAA-MM-DD") en la zona dada: lo que
- * un juego anuncia como su próxima partida. Recibe el día y no el instante porque una partida vencida
- * anuncia el día que siguió al suyo, no el que sigue a hoy. La medianoche la resuelve la zona: acá no
- * hay horas fijas de desfase ni días de 24 horas sumados a mano.
+ * Instante (ISO) en que empieza el día civil siguiente a `day`. Recibe el día y no el instante porque
+ * una partida vencida anuncia el día que siguió al suyo, no el que sigue a hoy.
  */
 export function nextDayAt(day: string, timeZone = GAMIFICATION_TIMEZONE): string {
   return atHourIn(timeZone, addDays(day, 1), 0).toISOString();
@@ -130,9 +128,8 @@ export function memberChallengeStatus(
   participation: { status: ParticipationStatus } | null,
 ): MemberChallengeStatus {
   if (participation) {
-    if (participation.status === "PENDING") return "PENDING";
-    if (participation.status === "COMPLETED") return "COMPLETED";
-    return "REJECTED";
+    const { status } = participation;
+    return status === "PENDING" || status === "COMPLETED" ? status : "REJECTED";
   }
   return state === "OPEN" || state === "SCHEDULED" ? "AVAILABLE" : "EXPIRED";
 }

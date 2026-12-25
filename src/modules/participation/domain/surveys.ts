@@ -11,7 +11,7 @@ import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
-import { type SurveySummary, summarizeAnswers } from "./surveys-pure";
+import { roundTo2, type SurveySummary, summarizeAnswers } from "./surveys-pure";
 
 // Encuesta anónima tras la ocasión (ADR-038): al cerrar, una invitación con token por asistente
 // aprobado; la respuesta se guarda sin persona y la invitación queda marcada como respondida. Los
@@ -30,10 +30,8 @@ interface CreatedInvite {
  * Crea las invitaciones que falten para los check-ins aprobados de una ocasión cerrada con encuesta y
  * manda el push T-191 con la URL propia de cada persona. Idempotente por (ocasión, persona).
  *
- * El enlace de una invitación solo existe acá, en memoria: la base guarda su huella. Por eso cada
- * tanda confirma sus invitaciones y el aviso que las lleva en una sola transacción (ADR-118):
- * si algo falla no queda ninguna de las dos cosas y repetir la función las vuelve a hacer; si quedó
- * hecha, sus personas ya no faltan y la repetición no las toca.
+ * El enlace solo existe acá, en memoria: la base guarda su huella. Por eso cada tanda confirma sus
+ * invitaciones y el aviso que las lleva en una sola transacción (ADR-118).
  */
 export async function createSurveyInvites(
   occasionId: string,
@@ -88,9 +86,8 @@ export async function createSurveyInvites(
       const won = new Set(inserted.map((item) => item.personId));
       const invited = batch.filter((item) => won.has(item.personId));
       if (invited.length > 0) {
-        // Sin clave en el outbox: la invitación recién insertada ya es la que impide repetir el
-        // aviso. Una clave por número de tanda chocaría con el aviso todavía en cola de una corrida
-        // anterior, cuyas tandas eran otras personas, y el outbox descartaría este en silencio.
+        // Sin clave en el outbox: la invitación recién insertada ya impide repetir el aviso, y una
+        // clave por tanda chocaría con el aviso en cola de otra corrida, que iba a otras personas.
         await ctx.emit(
           eventOf(notificationRequested, {
             kind: "SURVEY",
@@ -298,6 +295,8 @@ interface CommitteeSurveys {
   average: number | null;
 }
 
+const sumOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+
 /** Las encuestas de las ocasiones cerradas de un comité en el término, para la vista del líder. */
 export async function surveySummaryForCommittee(
   termId: string,
@@ -339,35 +338,30 @@ export async function surveySummaryForCommittee(
     const form = formId ? await getForm(formId) : null;
     forms.set(formId, form ? parseFields(form.fields) : []);
   }
-  let totalAnswered = 0;
-  let weighted = 0;
-  let weightedCount = 0;
+  const rated: { average: number; answers: number }[] = [];
   const rows = occasions.map((row) => {
     const fields = forms.get(row.surveyFormId ?? "") ?? [];
     const own = responses.filter((item) => item.occasionId === row.id).map((item) => item.answers);
-    const summary = summarizeAnswers(fields, own);
-    const rating = summary.questions.find((question) => question.type === "RATING");
-    const ratingAnswers = rating
-      ? rating.distribution.reduce((sum, item) => sum + item.count, 0)
-      : 0;
-    if (rating?.average !== null && rating?.average !== undefined) {
-      weighted += rating.average * ratingAnswers;
-      weightedCount += ratingAnswers;
+    const rating = summarizeAnswers(fields, own).questions.find(({ type }) => type === "RATING");
+    const average = rating?.average ?? null;
+    if (rating && average !== null) {
+      rated.push({ average, answers: sumOf(rating.distribution.map((item) => item.count)) });
     }
-    totalAnswered += own.length;
     return {
       occasionId: row.id,
       title: row.title,
       startsAt: row.startsAt,
       invited: invites.find((item) => item.occasionId === row.id)?.n ?? 0,
       answered: own.length,
-      average: rating?.average ?? null,
+      average,
     };
   });
+  const weighted = sumOf(rated.map((item) => item.average * item.answers));
   return {
     rows,
-    answered: totalAnswered,
-    average: weightedCount > 0 ? Math.round((weighted / weightedCount) * 100) / 100 : null,
+    answered: responses.length,
+    average:
+      rated.length > 0 ? roundTo2(weighted / sumOf(rated.map((item) => item.answers))) : null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, runCommand, type Tx } from "@/db/tx";
 import { findTermContaining, getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -103,6 +103,19 @@ export function duplicateChallengeAs(
   return runCommand(actor, (ctx) => duplicateChallenge(ctx, id));
 }
 
+/** El booster apuntado al reto y la campaña vigente, leídos con la transacción de la entrega. */
+async function boostsFor(
+  tx: Tx,
+  row: Awaited<ReturnType<typeof findChallenge>>,
+  personId: string,
+  now: Date,
+) {
+  if (!row) return { booster: null, campaign: null };
+  const target = { challengeId: row.id };
+  const booster = await findTargetedBooster(tx, personId, target, now);
+  return { booster, campaign: await activeCampaignFor(tx, target, now) };
+}
+
 interface TriviaSubmitInput {
   challengeId: string;
   requestId: string;
@@ -119,14 +132,11 @@ export async function submitTriviaAs(
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
     const now = input.now ?? new Date();
-    const booster = row
-      ? await findTargetedBooster(ctx.tx, actor.personId, { challengeId: row.id }, now)
-      : null;
-    const campaign = row ? await activeCampaignFor(ctx.tx, { challengeId: row.id }, now) : null;
+    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
     return submitTrivia(
       ctx,
       { ...input, personId: actor.personId, now },
-      { member, settings, booster, campaign },
+      { member, settings, ...boosts },
     );
   });
 }
@@ -155,8 +165,7 @@ export async function submitEvidenceAs(
   const member = row ? await resolveMemberContext(actor.personId, row.termId) : null;
   return runCommand(actor, async (ctx) => {
     // El candado de lo subido va antes del HEAD y dura hasta el commit (ADR-122): la imagen que la
-    // persona quita a la vez se borra antes, y el HEAD ya no la encuentra, o después, y ya es de la
-    // entrega. Los objetos inválidos se rechazan (y los propios se borran), como antes.
+    // persona quita a la vez se borra antes, y el HEAD no la encuentra, o después, y ya es de la entrega.
     await lockEvidenceUploads(ctx.tx, actor.personId);
     let files: Awaited<ReturnType<typeof verifyEvidenceObjects>>;
     try {
@@ -168,14 +177,11 @@ export async function submitEvidenceAs(
       throw error;
     }
     const now = input.now ?? new Date();
-    const booster = row
-      ? await findTargetedBooster(ctx.tx, actor.personId, { challengeId: row.id }, now)
-      : null;
-    const campaign = row ? await activeCampaignFor(ctx.tx, { challengeId: row.id }, now) : null;
+    const boosts = await boostsFor(ctx.tx, row, actor.personId, now);
     return submitEvidence(
       ctx,
       { ...input, personId: actor.personId, files, now },
-      { member, settings, booster, campaign },
+      { member, settings, ...boosts },
     );
   });
 }

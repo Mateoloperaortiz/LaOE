@@ -1,42 +1,23 @@
 // Aritmética del ledger y de los tableros (ADR-007, ADR-008, ADR-009, ADR-024): sin I/O.
 
-export type PointEntryKind =
-  | "CHECKIN"
-  | "ADJUSTMENT"
-  | "REVERSAL"
-  | "LEGACY"
-  | "WORDLE"
-  | "CHALLENGE"
-  | "BOOST"
-  | "GAME2048"
-  | "SUDOKU"
-  | "PANAL"
-  | "PRESENCE_STREAK"
-  | "COLOR"
-  | "PREDICTION_STAKE"
-  | "PREDICTION_PAYOUT"
-  | "PREDICTION_REFUND";
 export const POINT_ENTRY_KINDS = [
   "CHECKIN",
   "ADJUSTMENT",
   "REVERSAL",
   "LEGACY",
   "WORDLE",
-  // ADR-067: premio base y extra de la gamificación; cierran la lista T-085.
   "CHALLENGE",
   "BOOST",
-  // ADR-075: premio del 2048.
   "GAME2048",
-  // ADR-078: premio del Sudoku; cierra la lista T-085.
   "SUDOKU",
   "PANAL",
   "PRESENCE_STREAK",
   "COLOR",
-  // ADR-197: pronósticos del Athletic, que sí son GH Points.
   "PREDICTION_STAKE",
   "PREDICTION_PAYOUT",
   "PREDICTION_REFUND",
-] as const satisfies readonly PointEntryKind[];
+] as const;
+export type PointEntryKind = (typeof POINT_ENTRY_KINDS)[number];
 
 export interface Level {
   /** Posición del nivel en la lista de cortes (0 = el primero). */

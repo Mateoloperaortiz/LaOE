@@ -41,6 +41,15 @@ export async function listPresenceHistoryFor(personId: string) {
 
 // Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
 
+type People = Awaited<ReturnType<typeof getPeopleByIds>>;
+
+const nameOf = (people: People, id: string) => people.get(id)?.fullName.trim() ?? "";
+
+const contactOf = (people: People, id: string) => ({
+  personName: nameOf(people, id),
+  email: people.get(id)?.email ?? "",
+});
+
 export interface CheckInExportRow {
   id: string;
   personName: string;
@@ -62,41 +71,33 @@ export async function listCheckInsForExport(params: {
   page: number;
   pageSize: number;
 }): Promise<{ rows: CheckInExportRow[]; total: number }> {
-  const conditions = [];
-  if (params.occasionId) {
-    conditions.push(eq(checkIn.occasionId, params.occasionId));
-  }
-  if (params.termId) {
-    conditions.push(
-      inArray(
-        checkIn.occasionId,
-        getDb()
-          .select({ id: occasion.id })
-          .from(occasion)
-          .where(eq(occasion.termId, params.termId)),
-      ),
-    );
-  }
   const db = getDb();
+  const scope = and(
+    params.occasionId ? eq(checkIn.occasionId, params.occasionId) : undefined,
+    params.termId
+      ? inArray(
+          checkIn.occasionId,
+          db.select({ id: occasion.id }).from(occasion).where(eq(occasion.termId, params.termId)),
+        )
+      : undefined,
+  );
+  let where = scope;
   if (params.q) {
     // El nombre vive en `people`: la búsqueda se resuelve primero a las personas con asistencia en
     // ese alcance y después se pagina sobre ellas, para que el tope no la deje a medias (ADR-118).
-    const scope = conditions.length > 0 ? and(...conditions) : undefined;
     const candidates = await db
       .selectDistinct({ personId: checkIn.personId })
       .from(checkIn)
       .where(scope);
-    const names = await getPeopleByIds(candidates.map((item) => item.personId));
+    const personIds = candidates.map((item) => item.personId);
+    const names = await getPeopleByIds(personIds);
     const needle = params.q.toLowerCase();
-    const matching = candidates
-      .map((item) => item.personId)
-      .filter((id) => (names.get(id)?.fullName?.trim() ?? "").toLowerCase().includes(needle));
+    const matching = personIds.filter((id) => nameOf(names, id).toLowerCase().includes(needle));
     if (matching.length === 0) {
       return { rows: [], total: 0 };
     }
-    conditions.push(inArray(checkIn.personId, matching));
+    where = and(scope, inArray(checkIn.personId, matching));
   }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
   const [rows, [total]] = await Promise.all([
     db
       .select({ row: checkIn, occasionTitle: occasion.title })
@@ -111,8 +112,7 @@ export async function listCheckInsForExport(params: {
   const people = await getPeopleByIds(rows.map((item) => item.row.personId));
   const mapped = rows.map((item) => ({
     id: item.row.id,
-    personName: people.get(item.row.personId)?.fullName?.trim() ?? "",
-    email: people.get(item.row.personId)?.email ?? "",
+    ...contactOf(people, item.row.personId),
     occasionTitle: item.occasionTitle,
     occasionId: item.row.occasionId,
     at: item.row.at,
@@ -150,14 +150,10 @@ export async function listParticipationsForExport(params: {
   page: number;
   pageSize: number;
 }): Promise<{ rows: ChallengeParticipationExportRow[]; total: number }> {
-  const conditions = [];
-  if (params.termId) {
-    conditions.push(eq(challenge.termId, params.termId));
-  }
-  if (params.challengeId) {
-    conditions.push(eq(challengeParticipation.challengeId, params.challengeId));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    params.termId ? eq(challenge.termId, params.termId) : undefined,
+    params.challengeId ? eq(challengeParticipation.challengeId, params.challengeId) : undefined,
+  );
   const db = getDb();
   const [rows, terms, [total]] = await Promise.all([
     db
@@ -183,26 +179,25 @@ export async function listParticipationsForExport(params: {
       .where(where),
   ]);
   const termCode = new Map(terms.map((term) => [term.id, term.code]));
-  const peopleIds = [
-    ...rows.map((item) => item.participation.personId),
-    ...rows.map((item) => item.participation.decidedById).filter((id): id is string => id !== null),
-  ];
-  const people = await getPeopleByIds(peopleIds);
+  const people = await getPeopleByIds(
+    rows.flatMap(({ participation }) =>
+      [participation.personId, participation.decidedById].filter((id) => id !== null),
+    ),
+  );
   const mapped = rows.map((item) => ({
     id: item.participation.id,
     challengeTitle: item.challenge.title,
     kind: item.challenge.kind,
     termCode: termCode.get(item.challenge.termId) ?? "",
-    personName: people.get(item.participation.personId)?.fullName?.trim() ?? "",
-    email: people.get(item.participation.personId)?.email ?? "",
+    ...contactOf(people, item.participation.personId),
     status: item.participation.status,
     submittedAt: item.participation.submittedAt,
     base: item.reward?.baseGranted ?? null,
     extra: item.reward?.extraPoints ?? null,
-    boosterKind: item.boosterKind ?? null,
+    boosterKind: item.boosterKind,
     decidedAt: item.participation.decidedAt,
     decidedByName: item.participation.decidedById
-      ? (people.get(item.participation.decidedById)?.fullName?.trim() ?? "")
+      ? nameOf(people, item.participation.decidedById)
       : null,
     reason: item.participation.reason,
   }));
@@ -244,8 +239,7 @@ export async function listAchievementsForExport(params: {
   const people = await getPeopleByIds(rows.map((item) => item.achievement.personId));
   const mapped = rows.map((item) => ({
     id: item.achievement.id,
-    personName: people.get(item.achievement.personId)?.fullName?.trim() ?? "",
-    email: people.get(item.achievement.personId)?.email ?? "",
+    ...contactOf(people, item.achievement.personId),
     badgeCode: item.badge.code,
     badgeName: item.badge.name,
     level: item.badge.level,

@@ -1,4 +1,5 @@
-import { and, count, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, eq, isNotNull, type SQL, sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import {
   achievement,
@@ -31,6 +32,13 @@ export async function semesterSummaryFor(
 ): Promise<SemesterSummary> {
   const db = getDb();
   const one = async (query: Promise<Array<{ n: number }>>) => (await query)[0]?.n ?? 0;
+  const countWhere = (table: PgTable, ...conditions: SQL[]) =>
+    one(
+      db
+        .select({ n: count() })
+        .from(table)
+        .where(and(...conditions)),
+    );
   const [attended, points, challenges, badges, wordle, sudoku, color, panal] = await Promise.all([
     one(
       db
@@ -71,54 +79,26 @@ export async function semesterSummaryFor(
           ),
         ),
     ),
-    one(
-      db
-        .select({ n: count() })
-        .from(achievement)
-        .where(and(eq(achievement.personId, personId), eq(achievement.termId, termId))),
+    countWhere(achievement, eq(achievement.personId, personId), eq(achievement.termId, termId)),
+    countWhere(
+      wordleGame,
+      eq(wordleGame.personId, personId),
+      eq(wordleGame.termId, termId),
+      isNotNull(wordleGame.completedAt),
     ),
-    one(
-      db
-        .select({ n: count() })
-        .from(wordleGame)
-        .where(
-          and(
-            eq(wordleGame.personId, personId),
-            eq(wordleGame.termId, termId),
-            isNotNull(wordleGame.completedAt),
-          ),
-        ),
+    countWhere(
+      sudokuRun,
+      eq(sudokuRun.personId, personId),
+      eq(sudokuRun.termId, termId),
+      isNotNull(sudokuRun.finishedAt),
     ),
-    one(
-      db
-        .select({ n: count() })
-        .from(sudokuRun)
-        .where(
-          and(
-            eq(sudokuRun.personId, personId),
-            eq(sudokuRun.termId, termId),
-            isNotNull(sudokuRun.finishedAt),
-          ),
-        ),
+    countWhere(
+      colorRun,
+      eq(colorRun.personId, personId),
+      eq(colorRun.termId, termId),
+      isNotNull(colorRun.finishedAt),
     ),
-    one(
-      db
-        .select({ n: count() })
-        .from(colorRun)
-        .where(
-          and(
-            eq(colorRun.personId, personId),
-            eq(colorRun.termId, termId),
-            isNotNull(colorRun.finishedAt),
-          ),
-        ),
-    ),
-    one(
-      db
-        .select({ n: count() })
-        .from(panalGame)
-        .where(and(eq(panalGame.personId, personId), eq(panalGame.termId, termId))),
-    ),
+    countWhere(panalGame, eq(panalGame.personId, personId), eq(panalGame.termId, termId)),
   ]);
   return { attended, points, challenges, badges, games: wordle + sudoku + color + panal };
 }

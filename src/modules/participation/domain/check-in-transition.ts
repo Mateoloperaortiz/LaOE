@@ -31,15 +31,9 @@ import type { GamificationSettings, MemberContext } from "./member-context";
 import type { OccasionRow } from "./occasions";
 import { reconcilePresenceBonuses } from "./presence-streak";
 
-// Una asistencia cambia de estado por aquí y solo por aquí (ADR-119). Los cinco caminos de
-// check-ins.ts (registro propio, organizador, decidir, cancelar la ocasión y excusa) validan sus
-// condiciones de entrada, toman sus candados y llaman a `transitionCheckIn`, que vuelve a validar
-// el cambio contra la tabla de estados y aplica todo lo demás en un orden fijo: la fila, el libro
-// de puntos, la auditoría, los eventos, el booster elegido y los dos ganchos del premio. Qué efecto
-// tiene cada estado de destino lo dice una sola tabla.
-//
-// Es un módulo interno con una sola implementación (ADR-109), no una costura: quien llama no sabe
-// de créditos ni de ganchos, y nadie más que check-ins.ts lo usa.
+// Una asistencia cambia de estado por aquí y solo por aquí (ADR-119): los cinco caminos de
+// check-ins.ts validan su entrada, toman sus candados y llaman a `transitionCheckIn`. Qué efecto
+// tiene cada estado de destino lo dice una sola tabla, `EFFECTS`.
 
 // El tipo sale del schema y no de check-ins.ts: ese módulo importa este.
 type CheckInRow = typeof checkIn.$inferSelect;
@@ -56,10 +50,7 @@ export class AlreadyCheckedIn extends Error {
   }
 }
 
-/**
- * Señal para el wrapper: el booster elegido en el registro no vale. La asistencia ya estaba
- * escrita, así que la transacción se deshace entera y el wrapper responde `BOOSTER`.
- */
+/** Señal para el wrapper: el booster elegido no vale y la transacción se deshace entera. */
 export class BoosterDenied extends Error {
   constructor(message: string) {
     super(message);
@@ -84,7 +75,6 @@ function checkInEventPayload(row: OccasionRow, personId: string, source: string)
   };
 }
 
-/** Lo que llevan todos los eventos de una asistencia; la anulación y la excusa suman su motivo. */
 type CheckInEventPayload = ReturnType<typeof checkInEventPayload>;
 
 /** Lo que le pasa a todo lo demás cuando una asistencia llega a un estado. */
@@ -98,9 +88,8 @@ interface Effects {
   /** El desenlace que reciben los dos ganchos del premio (ADR-067). */
   hook: CheckInBoostOutcome;
   /**
-   * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Sin ellos reciben
-   * el motivo del cambio. Los trae la excusa (ADR-111): su motivo es texto de la persona y no se
-   * copia a otra tabla.
+   * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Los trae la excusa
+   * (ADR-111): su motivo es texto de la persona y no se copia a otra tabla.
    */
   hookReasons: ((occasion: OccasionRow) => { reason: string; rejectionReason: string }) | null;
   /** La acción con que se audita. Una pendiente solo nace, y nacer se audita como `checkin.created`. */
@@ -146,9 +135,7 @@ const EFFECTS: Record<CheckInStatus, Effects> = {
     action: "checkin.cancel",
     auditsReversal: true,
   },
-  // ADR-067 y ADR-111: la excusa cierra la asistencia sin aprobarla, así que con el premio hace lo
-  // mismo que un rechazo. El motivo del premio es el estado y el de la entrega dice que la
-  // asistencia quedó excusada.
+  // Con el premio, la excusa hace lo mismo que un rechazo: cierra la asistencia sin aprobarla.
   EXCUSED: {
     ledger: "NONE",
     event: (payload, reason) => eventOf(checkinExcused, { ...payload, reason }),
@@ -181,9 +168,8 @@ interface CheckInChange {
   /** Booster que la persona elige en su propio registro. */
   booster?: { id: string; member: MemberContext | null } | undefined;
   /**
-   * Solo lo manda la cancelación de la ocasión, que es la única que anula una pendiente (`PENDING →
-   * CANCELLED`): a una decisión, la tabla de ADR-035 no se lo admite. Con la marca el único destino
-   * es `CANCELLED`; sin ella vale la tabla, que es lo estricto.
+   * Solo lo manda la cancelación de la ocasión, la única que anula una pendiente (`PENDING →
+   * CANCELLED`): a una decisión, la tabla de ADR-035 no se lo admite.
    */
   occasionCancelled?: true | undefined;
   now: Date;
@@ -196,15 +182,132 @@ function admits(from: CheckInStatus, change: CheckInChange): boolean {
     : canTransitionCheckIn(from, change.to, change.current?.attendanceExtent);
 }
 
+/** Acredita la aprobada completa o revierte el crédito vivo. Devuelve los puntos revertidos. */
+async function moveLedger(
+  ctx: CommandContext,
+  occasion: OccasionRow,
+  row: CheckInRow,
+): Promise<number> {
+  const { ledger } = EFFECTS[row.status];
+  if (ledger === "REVERSE") {
+    return reverseCheckInCredit(ctx, row.id, row.reason ?? "");
+  }
+  if (ledger === "CREDIT" && isCompleteAttendance(row)) {
+    await creditCheckIn(ctx, {
+      checkInId: row.id,
+      personId: row.personId,
+      termId: occasion.termId,
+      points: occasion.points,
+      reason: occasion.title,
+    });
+  }
+  return 0;
+}
+
+/** Toda transición se audita con el id de la asistencia. */
+async function auditTransition(
+  ctx: CommandContext,
+  from: CheckInStatus | null,
+  row: CheckInRow,
+  source: CheckInSource,
+  reversed: number,
+): Promise<void> {
+  const { status, reason } = row;
+  const entity = { entityType: "check_in", entityId: row.id };
+  // La que nace viva se audita como creada, con su origen; la excusa que nace excusada es una decisión.
+  if (!from && status !== "EXCUSED") {
+    await ctx.audit({
+      ...entity,
+      action: "checkin.created",
+      after: {
+        occasionId: row.occasionId,
+        personId: row.personId,
+        status,
+        source,
+        attendanceExtent: row.attendanceExtent,
+        attendanceList: row.attendanceList,
+      },
+    });
+    return;
+  }
+  const { action, auditsReversal } = EFFECTS[status];
+  if (!action) {
+    throw new Error(`Una asistencia que ya existe no pasa a ${status}`);
+  }
+  await ctx.audit({
+    ...entity,
+    action,
+    before: from ? { status: from } : null,
+    after: auditsReversal ? { status, reason, reversed } : { status, reason },
+  });
+}
+
+const isApprovedPartial = (row: CheckInRow) =>
+  row.status === "APPROVED" && row.attendanceExtent === "PARTIAL";
+
+async function emitTransition(
+  ctx: CommandContext,
+  occasion: OccasionRow,
+  row: CheckInRow,
+  source: CheckInSource,
+): Promise<void> {
+  const payload = checkInEventPayload(occasion, row.personId, source);
+  if (isApprovedPartial(row)) {
+    if (row.attendanceList === null) throw new Error("Una parcial necesita su toma de asistencia");
+    await ctx.emit(
+      eventOf(checkinPartial, {
+        ...payload,
+        attendanceExtent: "PARTIAL",
+        attendanceList: row.attendanceList,
+      }),
+    );
+    return;
+  }
+  const { event, recompute } = EFFECTS[row.status];
+  if (event) {
+    await ctx.emit(event(payload, row.reason));
+  }
+  if (recompute && occasion.points > 0) {
+    await ctx.emit(
+      eventOf(scoreRecompute, { occasionId: occasion.id }, { dedupeKey: `score:${occasion.id}` }),
+    );
+  }
+}
+
+/** Apunta a la ocasión el booster que la persona eligió; si no vale, la señal deshace todo. */
+async function takeChosenBooster(
+  ctx: CommandContext,
+  { booster, occasion, personId, now }: CheckInChange,
+  checkInId: string,
+  settings: GamificationSettings,
+): Promise<BoosterRow | undefined> {
+  if (!booster) return undefined;
+  // Mismo orden que reserveReward: persona antes que booster, también en carreras con trivia.
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
+  );
+  try {
+    return await setBoosterTarget(
+      ctx,
+      {
+        personId,
+        boosterId: booster.id,
+        target: { occasionId: occasion.id },
+        now,
+        allowUnavailable: true,
+        forCheckInId: checkInId,
+      },
+      { member: booster.member, settings },
+    );
+  } catch (error) {
+    throw error instanceof DomainError ? new BoosterDenied(error.message) : error;
+  }
+}
+
 /**
- * Lleva una asistencia a su estado de destino con todos sus efectos. No toma la asistencia: eso es de
- * cada camino, que además responde su propio error si el cambio no vale. Aquí el cambio se valida otra
- * vez contra la tabla, antes de escribir, y lo que no admite rompe: un camino que olvide validar no
- * deja una excusada aprobada y con puntos. La configuración es obligatoria: sin ella los ganchos no
- * sabrían si liberar o confirmar lo reservado. Devuelve la asistencia como quedó.
- *
- * El orden es el de los candados (ADR-116): la fila, el recálculo encolado
- * y recién después el premio de la persona y el reto presencial.
+ * Lleva una asistencia, ya tomada por quien llama, a su estado de destino con todos sus efectos.
+ * Vuelve a validar el cambio y rompe si la tabla no lo admite. El orden es el de los candados
+ * (ADR-116): la fila, el recálculo encolado y recién después el premio y el reto presencial.
  */
 export async function transitionCheckIn(
   ctx: CommandContext,
@@ -233,125 +336,32 @@ export async function transitionCheckIn(
         attendanceList: change.attendanceList ?? null,
         now,
       });
-  const approvedPartial = to === "APPROVED" && row.attendanceExtent === "PARTIAL";
 
-  let reversed = 0;
-  if (effects.ledger === "CREDIT" && isCompleteAttendance(row)) {
-    await creditCheckIn(ctx, {
-      checkInId: row.id,
-      personId,
-      termId: occasion.termId,
-      points: occasion.points,
-      reason: occasion.title,
-    });
-  } else if (effects.ledger === "REVERSE") {
-    reversed = await reverseCheckInCredit(ctx, row.id, reason ?? "");
-  }
+  const reversed = await moveLedger(ctx, occasion, row);
+  await auditTransition(ctx, current?.status ?? null, row, source, reversed);
+  await emitTransition(ctx, occasion, row, source);
 
-  // Toda transición se audita con el id de la asistencia. La que nace viva (aprobada o pendiente)
-  // se audita como creada, con de dónde vino; todo lo demás es una decisión sobre la asistencia,
-  // también la excusa que la crea ya excusada.
-  const born = !current && to !== "EXCUSED";
-  if (born) {
-    await ctx.audit({
-      action: "checkin.created",
-      entityType: "check_in",
-      entityId: row.id,
-      after: {
-        occasionId: occasion.id,
-        personId,
-        status: to,
-        source,
-        attendanceExtent: row.attendanceExtent,
-        attendanceList: row.attendanceList,
-      },
-    });
-  } else {
-    if (!effects.action) {
-      throw new Error(`Una asistencia que ya existe no pasa a ${to}`);
-    }
-    await ctx.audit({
-      action: effects.action,
-      entityType: "check_in",
-      entityId: row.id,
-      before: current ? { status: current.status } : null,
-      after: effects.auditsReversal ? { status: to, reason, reversed } : { status: to, reason },
-    });
+  const selectedBooster = await takeChosenBooster(ctx, change, row.id, context.settings);
+  if (isApprovedPartial(row)) {
+    return row;
   }
-
-  if (approvedPartial) {
-    if (row.attendanceList === null) throw new Error("Una parcial necesita su toma de asistencia");
-    await ctx.emit(
-      eventOf(checkinPartial, {
-        ...checkInEventPayload(occasion, personId, source),
-        attendanceExtent: "PARTIAL",
-        attendanceList: row.attendanceList,
-      }),
-    );
-  } else if (effects.event) {
-    await ctx.emit(effects.event(checkInEventPayload(occasion, personId, source), reason));
-  }
-  if (!approvedPartial && effects.recompute && occasion.points > 0) {
-    await ctx.emit(
-      eventOf(scoreRecompute, { occasionId: occasion.id }, { dedupeKey: `score:${occasion.id}` }),
-    );
-  }
-
-  // ADR-119: el premio de la persona y el booster que eligió se toman aquí, con la asistencia ya
-  // escrita y el recálculo encolado. Si el booster no vale, la señal deshace la transacción.
-  let selectedBooster: BoosterRow | undefined;
-  if (change.booster) {
-    // Mismo orden que reserveReward: persona antes que booster, también en carreras con trivia.
-    await ctx.tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`reward:${personId}`}, 0))`,
-    );
-    try {
-      selectedBooster = await setBoosterTarget(
-        ctx,
-        {
-          personId,
-          boosterId: change.booster.id,
-          target: { occasionId: occasion.id },
-          now,
-          allowUnavailable: true,
-          forCheckInId: row.id,
-        },
-        { member: change.booster.member, settings: context.settings },
-      );
-    } catch (error) {
-      if (error instanceof DomainError) {
-        throw new BoosterDenied(error.message);
-      }
-      throw error;
-    }
-  }
-
-  // ADR-119: el booster de la ocasión se resuelve antes que el reto presencial. La que nace
-  // excusada no tenía nada reservado y no pasa por los ganchos.
-  if (!approvedPartial && (current || to !== "EXCUSED")) {
+  // El booster de la ocasión se resuelve antes que el reto presencial. La que nace excusada no
+  // tenía nada reservado y no pasa por los ganchos.
+  if (current || to !== "EXCUSED") {
     const own = effects.hookReasons?.(occasion);
-    const hookReason = own ? own.reason : reason;
-    await applyCheckInBoost(
-      ctx,
-      { checkIn: row, occasion, outcome: effects.hook, selectedBooster, reason: hookReason, now },
-      context,
-    );
-    await applyPresentialCheckIn(
-      ctx,
-      {
-        checkIn: row,
-        occasion,
-        outcome: effects.hook,
-        reason: hookReason,
-        rejectionReason: own?.rejectionReason,
-        now,
-      },
-      context,
-    );
+    const hook = {
+      checkIn: row,
+      occasion,
+      outcome: effects.hook,
+      reason: own ? own.reason : reason,
+      now,
+    };
+    await applyCheckInBoost(ctx, { ...hook, selectedBooster }, context);
+    await applyPresentialCheckIn(ctx, { ...hook, rejectionReason: own?.rejectionReason }, context);
   }
   // Una excusa sigue siendo admisible después del cierre. Su evento concilia en una transacción
   // posterior solo si los puntos siguen abiertos, sin invertir asistencia→término.
-  if ((!approvedPartial && to === "APPROVED") || to === "CANCELLED") {
+  if (to === "APPROVED" || to === "CANCELLED") {
     await reconcilePresenceBonuses(ctx, personId, occasion.termId, now);
   }
   return row;
@@ -366,27 +376,16 @@ async function rewrite(
 ): Promise<CheckInRow> {
   const attendanceExtent =
     to === "EXCUSED" && current.attendanceExtent !== "PARTIAL" ? null : current.attendanceExtent;
-  const attendanceList = attendanceExtent === "PARTIAL" ? current.attendanceList : null;
-  await ctx.tx
-    .update(checkIn)
-    .set({
-      status: to,
-      decidedById: ctx.actor.personId,
-      decidedAt: now,
-      reason,
-      attendanceExtent,
-      attendanceList,
-    })
-    .where(eq(checkIn.id, current.id));
-  return {
-    ...current,
+  const changes = {
     status: to,
     decidedById: ctx.actor.personId,
     decidedAt: now,
     reason,
     attendanceExtent,
-    attendanceList,
+    attendanceList: attendanceExtent === "PARTIAL" ? current.attendanceList : null,
   };
+  await ctx.tx.update(checkIn).set(changes).where(eq(checkIn.id, current.id));
+  return { ...current, ...changes };
 }
 
 async function insert(

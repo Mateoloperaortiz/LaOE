@@ -12,8 +12,7 @@ import { checkIn, committeeAssemblyAttendance, occasion } from "../schema";
 import { approvedCompleteAttendanceCondition } from "./attendance-query";
 
 // Asistencia de los comités a la Asamblea Directiva (Est. art. 16.2, 33.3 y 34.3; Regl. art. 14, 17
-// y 64; ADR-060): dato derivado por asamblea cerrada y la escalera de consecuencias del término. La
-// app informa; el voto y la desactivación siguen siendo decisiones de la asamblea y de la junta.
+// y 64; ADR-060). La app informa: el voto y la desactivación los deciden la asamblea y la junta.
 
 type RepresentationLadder = 0 | 1 | 2 | 3;
 
@@ -21,8 +20,7 @@ type RepresentationLadder = 0 | 1 | 2 | 3;
 export function representationLadder(unexcused: number): RepresentationLadder {
   if (unexcused <= 0) return 0;
   if (unexcused === 1) return 1;
-  if (unexcused === 2) return 2;
-  return 3;
+  return unexcused === 2 ? 2 : 3;
 }
 
 /** Máximo de faltas con excusa válida por semestre (Regl. art. 65). */
@@ -38,10 +36,8 @@ interface CommitteeAssemblyRow {
 }
 
 /**
- * Recalcula qué comités estuvieron representados en una asamblea cerrada: los comités con miembros
- * activos en el término; representado si el titular, el suplente o cualquier cargo de dirección vivo
- * registró asistencia; con excusa si alguno de ellos tiene la excusa aceptada. Devuelve cuántas
- * filas escribió (0 si la ocasión no es una asamblea cerrada).
+ * Recalcula qué comités con miembros activos estuvieron representados en una asamblea cerrada: vale
+ * el titular, el suplente o cualquier cargo de dirección vivo. Devuelve cuántas filas escribió.
  */
 export async function recomputeCommitteeAssembly(occasionId: string): Promise<number> {
   const db = getDb();
@@ -73,19 +69,12 @@ export async function recomputeCommitteeAssembly(occasionId: string): Promise<nu
       )
       .map((item) => item.committeeId),
   );
-  const candidates = new Map<string, string[]>();
-  const add = (committeeId: string, personId: string) => {
-    const list = candidates.get(committeeId) ?? [];
-    if (!list.includes(personId)) {
-      list.push(personId);
-    }
-    candidates.set(committeeId, list);
-  };
-  for (const item of representatives) add(item.committeeId, item.personId);
-  for (const item of direction) add(item.committeeId, item.personId);
+  const candidates = [...representatives, ...direction];
   const now = new Date();
   const rows: CommitteeAssemblyRow[] = [...committees].map((committeeId) => {
-    const people = candidates.get(committeeId) ?? [];
+    const people = candidates
+      .filter((item) => item.committeeId === committeeId)
+      .map((item) => item.personId);
     const representedById =
       people.find((personId) => statusOf.get(personId) === "APPROVED") ?? null;
     const excused =
@@ -193,19 +182,16 @@ export async function listCommitteeRepresentation(
       const mine = rows.filter((row) => row.committeeId === committee.id);
       const represented = mine.filter((row) => row.represented).length;
       const excused = mine.filter((row) => row.excused).length;
+      const holder = (role: RepresentativeView["role"]) =>
+        representatives.find((item) => item.committeeId === committee.id && item.role === role) ??
+        null;
       const unexcused = mine.length - represented - excused;
       return {
         committeeId: committee.id,
         committeeName: committee.name,
         committeeSlug: committee.slug,
-        titular:
-          representatives.find(
-            (item) => item.committeeId === committee.id && item.role === "TITULAR",
-          ) ?? null,
-        suplente:
-          representatives.find(
-            (item) => item.committeeId === committee.id && item.role === "SUPLENTE",
-          ) ?? null,
+        titular: holder("TITULAR"),
+        suplente: holder("SUPLENTE"),
         assemblies: mine.length,
         represented,
         unexcused,

@@ -32,22 +32,16 @@ import type { GamificationSettings, MemberContext } from "./member-context";
 import { type OccasionRow, occasionStateError } from "./occasions";
 import { verifyRotatingCode } from "./rotating-code-pure";
 
-// Check-ins (ADR-006, ADR-035): un lock compartido del término coordina el cierre; el unique
-// (ocasión, persona) decide los duplicados; el crédito nace en la misma transacción; los efectos
-// (score, línea de tiempo, onboarding) viajan por outbox con payloads autosuficientes.
+// Check-ins (ADR-006, ADR-035): el unique (ocasión, persona) decide los duplicados y los efectos
+// viajan por outbox. Cada camino valida su entrada, toma sus candados y hace una sola llamada a
+// `transitionCheckIn` (ADR-119), que escribe la fila, el crédito, la auditoría y los eventos.
 //
-// Cada camino de este archivo valida sus condiciones de entrada, toma sus candados y hace una sola
-// llamada a `transitionCheckIn` (check-in-transition.ts, ADR-119), que escribe la fila, el crédito,
-// la auditoría y los eventos y corre los ganchos del premio. Ninguno lo hace por su cuenta.
-//
-// Orden de candados (ADR-116), el mismo en todos los caminos: término (compartido) → ocasión
-// (compartido; abrir, cerrar y cancelar la toman exclusiva) → persona (compartido, solo la excusa)
-// → asistencias (fila, por id; la que nace se inserta en este lugar, ADR-119) → recálculo del
-// puntaje (`score:<ocasión>` en el outbox: un solo pendiente, el segundo que lo encola espera al
+// Orden de candados (ADR-116), el mismo en todos los caminos: término (compartido; los lotes,
+// exclusivo desde el inicio) → ocasión (compartido; abrir, cerrar y cancelar la toman exclusiva) →
+// persona (compartido, solo la excusa) → asistencias (fila, por id; la que nace se inserta aquí) →
+// recálculo del puntaje (`score:<ocasión>` en el outbox: el segundo que lo encola espera al
 // primero) → premio (`reward:<persona>`, su fila, el booster) → reto presencial y su entrega. Quien
-// toma varias asistencias las toma todas antes de encolar nada: nadie espera una fila con el
-// recálculo encolado. Los lotes toman el término exclusivo desde el inicio. La excusa comparte la
-// barrera sin exigir puntos abiertos: espera al cierre, pero sigue admitida después (ADR-131).
+// toma varias asistencias las toma todas antes de encolar nada.
 
 export type CheckInRow = typeof checkIn.$inferSelect;
 
@@ -56,12 +50,17 @@ async function readOccasion(ctx: CommandContext, id: string): Promise<OccasionRo
   return row ?? null;
 }
 
+async function requireOccasion(ctx: CommandContext, id: string): Promise<OccasionRow> {
+  const row = await readOccasion(ctx, id);
+  if (!row) {
+    throw new DomainError(t("T-032"));
+  }
+  return row;
+}
+
 /**
- * La ocasión, tomada para leer su estado. Quien crea o decide una asistencia la toma después del
- * término y valida contra lo que devuelve esto, nunca contra la lectura anterior. Abrir, cerrar y
- * cancelar la toman `for update` (`transition`, en occasions.ts): la cancelación que va en curso se
- * espera aquí y se encuentra hecha, y la que llega después espera a que la asistencia confirme y la
- * anula. `observed` es la lectura sin candado, que solo dijo de qué término era.
+ * La ocasión, tomada para leer su estado después del término: se valida contra lo que devuelve
+ * esto, nunca contra `observed`, la lectura sin candado que solo dijo de qué término era.
  */
 async function lockOccasion(ctx: CommandContext, observed: OccasionRow): Promise<OccasionRow> {
   const [row] = await ctx.tx
@@ -86,12 +85,12 @@ function assertOpenForOrganizer(row: OccasionRow, source: "HOST" | "ADMIN"): voi
   }
 }
 
-async function readCheckIn(
-  ctx: CommandContext,
+export async function findCheckIn(
   occasionId: string,
   personId: string,
+  exec: Executor = getDb(),
 ): Promise<CheckInRow | null> {
-  const [row] = await ctx.tx
+  const [row] = await exec
     .select()
     .from(checkIn)
     .where(and(eq(checkIn.occasionId, occasionId), eq(checkIn.personId, personId)))
@@ -100,12 +99,9 @@ async function readCheckIn(
 }
 
 /**
- * Asistencias que ya existen, tomadas para cambiarlas: con candado de fila y en orden de id. Toda
- * transición valida contra lo que devuelve esto y nunca contra una lectura anterior: otra decisión
- * sobre la misma asistencia espera aquí y encuentra lo que dejó la primera. La condición es
- * obligatoria: sin ella tomaría la tabla entera. `for no key update` es el candado que toma el
- * `update` que sigue: excluye a los otros caminos igual que `for update` y no frena a quien solo
- * referencia la asistencia por clave foránea.
+ * Asistencias que ya existen, tomadas para cambiarlas en orden de id. Toda transición valida contra
+ * lo que devuelve esto. La condición es obligatoria: sin ella tomaría la tabla entera. `for no key
+ * update` es el candado del `update` que sigue y no frena a quien solo la referencia por clave foránea.
  */
 async function lockCheckIns(ctx: CommandContext, where: SQL): Promise<CheckInRow[]> {
   return ctx.tx.select().from(checkIn).where(where).orderBy(asc(checkIn.id)).for("no key update");
@@ -113,6 +109,10 @@ async function lockCheckIns(ctx: CommandContext, where: SQL): Promise<CheckInRow
 
 function ofPerson(occasionId: string, personId: string): SQL {
   return sql`${eq(checkIn.occasionId, occasionId)} and ${eq(checkIn.personId, personId)}`;
+}
+
+function wrongStatusError(status: CheckInStatus): DomainError {
+  return new DomainError(t("T-676", { estado: checkInStatusLabel(status).toLowerCase() }));
 }
 
 // Check-in propio desde /a/[publicId].
@@ -152,12 +152,35 @@ export type SelfCheckInResult =
   | { ok: false; reason: SelfCheckInDenial; opensAt?: Date; message?: string }
   | { ok: false; reason: "ALREADY"; existing: CheckInRow };
 
+/** Toma el término si sus puntos siguen abiertos: haberlos cerrado es un dato del motivo, no un error. */
+async function lockTermIfOpen(ctx: CommandContext, termId: string): Promise<boolean> {
+  try {
+    await lockOpenTermPoints(ctx.tx, termId);
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && error.message === t("T-629")) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function rotatingCodeDenial(
+  row: OccasionRow,
+  code: string,
+  now: Date,
+): "CODE_REQUIRED" | "BAD_CODE" | null {
+  if (!row.requireRotatingCode) return null;
+  if (!code) return "CODE_REQUIRED";
+  return row.rotatingSecret && verifyRotatingCode(row.rotatingSecret, row.id, code, now)
+    ? null
+    : "BAD_CODE";
+}
+
 /**
- * Valida en orden: ocasión → estado → término → ventana → membresía → solo nuevos → código. De
- * estado a solo nuevos el motivo lo decide `selfCheckInEligibilityDenial` (ADR-120), con el término
- * y la ocasión ya tomados. Si otro registro ganó el índice único lanza `AlreadyCheckedIn`, y si el
- * booster elegido no vale, `BoosterDenied`: las dos señales deshacen la transacción y el wrapper
- * las responde afuera.
+ * Valida en orden: ocasión → estado → término → ventana → membresía → solo nuevos → código
+ * (`selfCheckInEligibilityDenial`, ADR-120). `AlreadyCheckedIn` y `BoosterDenied` deshacen la
+ * transacción y el wrapper las responde afuera.
  */
 export async function checkInSelf(
   ctx: CommandContext,
@@ -169,29 +192,17 @@ export async function checkInSelf(
   if (!observed) {
     return { ok: false, reason: "NOT_FOUND" };
   }
-  const existing = await readCheckIn(ctx, observed.id, input.personId);
+  const existing = await findCheckIn(observed.id, input.personId, ctx.tx);
   if (existing) {
     return { ok: false, reason: "ALREADY", existing };
   }
-  // Sobre la lectura sin candado solo se adelanta el primer peldaño, que no depende de nada más: una
-  // ocasión que no recibe registros responde sin tomar el término ni su fila.
+  // Lo único que se adelanta sobre la lectura sin candado: responde sin tomar el término ni la fila.
   const closed = closedToSelf(observed.status);
   if (closed) {
     return { ok: false, reason: closed };
   }
-  // Que el término haya cerrado sus puntos es un dato del motivo, no un error.
-  let termClosed = false;
-  try {
-    await lockOpenTermPoints(ctx.tx, observed.termId);
-  } catch (error) {
-    if (!(error instanceof DomainError && error.message === t("T-629"))) {
-      throw error;
-    }
-    termClosed = true;
-  }
-  // ADR-119: el estado se vuelve a leer con la ocasión tomada. La que se canceló o se cerró entre
-  // la primera lectura y el candado responde lo mismo que si ya lo estuviera al llegar. Con el
-  // término cerrado no se toma: nada se va a escribir.
+  const termClosed = !(await lockTermIfOpen(ctx, observed.termId));
+  // El estado se vuelve a leer con la ocasión tomada. Con el término cerrado no se toma: nada se escribe.
   const row = termClosed ? observed : await lockOccasion(ctx, observed);
   const denial = selfCheckInEligibilityDenial({
     occasion: row,
@@ -204,19 +215,13 @@ export async function checkInSelf(
       ? { ok: false, reason: denial, opensAt: row.checkInOpensAt }
       : { ok: false, reason: denial };
   }
-  // Sin el término tomado no se escribe: con los puntos cerrados siempre hay motivo, y si un día la
-  // función dejara de darlo, esto falla cerrado.
+  // Con los puntos cerrados siempre hay motivo; si un día no lo hubiera, esto falla cerrado.
   if (termClosed) {
     throw new DomainError(t("T-629"));
   }
-  if (row.requireRotatingCode) {
-    const code = input.code?.trim() ?? "";
-    if (!code) {
-      return { ok: false, reason: "CODE_REQUIRED" };
-    }
-    if (!row.rotatingSecret || !verifyRotatingCode(row.rotatingSecret, row.id, code, now)) {
-      return { ok: false, reason: "BAD_CODE" };
-    }
+  const codeDenial = rotatingCodeDenial(row, input.code?.trim() ?? "", now);
+  if (codeDenial) {
+    return { ok: false, reason: codeDenial };
   }
   const status = initialStatus("SELF_QR", row.approval);
   const created = await transitionCheckIn(
@@ -257,6 +262,40 @@ export interface HostCheckInInput {
   now?: Date;
 }
 
+function assertInvited(
+  row: OccasionRow,
+  membership: MembershipRef | null,
+  personName: string,
+): void {
+  if (!membership || !ELIGIBLE_STATUSES.includes(membership.status)) {
+    throw new DomainError(t("T-673", { nombre: personName }));
+  }
+  if (row.newMembersOnly && membership.firstTermId !== row.termId) {
+    throw new DomainError(t("T-674", { nombre: personName }));
+  }
+}
+
+/** Una parcial es de una sola toma de asistencia y solo de asamblea; una completa no lleva toma. */
+function assertAttendance(
+  row: OccasionRow,
+  extent: AttendanceExtent,
+  list: AttendanceList | null,
+): void {
+  if (extent !== "FULL" && extent !== "PARTIAL") {
+    throw new DomainError(t("T-260"), "attendanceExtent");
+  }
+  if (extent === "FULL") {
+    if (list !== null) throw new DomainError(t("T-3593"), "attendanceList");
+    return;
+  }
+  if (row.kind !== "ASSEMBLY") {
+    throw new DomainError(t("T-3591"), "attendanceExtent");
+  }
+  if (list !== "FIRST" && list !== "SECOND") {
+    throw new DomainError(t("T-3592"), "attendanceList");
+  }
+}
+
 /** El organizador da fe: nace aprobado aunque la ocasión sea de aprobación manual. Reaprueba un rechazo. */
 export async function hostCheckIn(
   ctx: CommandContext,
@@ -264,40 +303,21 @@ export async function hostCheckIn(
   context: { membership: MembershipRef | null; settings: GamificationSettings },
 ): Promise<{ checkInId: string; points: number }> {
   const now = input.now ?? new Date();
-  const observed = await readOccasion(ctx, input.occasionId);
-  if (!observed) {
-    throw new DomainError(t("T-032"));
-  }
+  const observed = await requireOccasion(ctx, input.occasionId);
+  // Lo que el escáner encoló sin conexión no aprovecha el permiso de la consola sobre lo cerrado.
+  const openFor = input.scan === "QUEUED" ? "HOST" : input.source;
   if (input.scan && observed.status === "CLOSED") {
-    const previous = await readCheckIn(ctx, observed.id, input.personId);
+    const previous = await findCheckIn(observed.id, input.personId, ctx.tx);
     if (previous?.status === "APPROVED") return { checkInId: previous.id, points: observed.points };
   }
-  assertOpenForOrganizer(observed, input.scan === "QUEUED" ? "HOST" : input.source);
-  if (!context.membership || !ELIGIBLE_STATUSES.includes(context.membership.status)) {
-    throw new DomainError(t("T-673", { nombre: input.personName }));
-  }
-  if (observed.newMembersOnly && context.membership.firstTermId !== observed.termId) {
-    throw new DomainError(t("T-674", { nombre: input.personName }));
-  }
+  assertOpenForOrganizer(observed, openFor);
+  assertInvited(observed, context.membership, input.personName);
   await lockOpenTermPoints(ctx.tx, observed.termId);
-  // ADR-119: el estado que vale es el de la ocasión tomada.
   const row = await lockOccasion(ctx, observed);
-  assertOpenForOrganizer(row, input.scan === "QUEUED" ? "HOST" : input.source);
+  assertOpenForOrganizer(row, openFor);
   const extent = input.attendanceExtent ?? "FULL";
   const list = input.attendanceList ?? null;
-  if (extent !== "FULL" && extent !== "PARTIAL") {
-    throw new DomainError(t("T-260"), "attendanceExtent");
-  }
-  if (extent === "PARTIAL") {
-    if (row.kind !== "ASSEMBLY") {
-      throw new DomainError(t("T-3591"), "attendanceExtent");
-    }
-    if (list !== "FIRST" && list !== "SECOND") {
-      throw new DomainError(t("T-3592"), "attendanceList");
-    }
-  } else if (list !== null) {
-    throw new DomainError(t("T-3593"), "attendanceList");
-  }
+  assertAttendance(row, extent, list);
   const [existing] = await lockCheckIns(ctx, ofPerson(row.id, input.personId));
   if (existing) {
     if (input.scan && existing.status === "APPROVED") {
@@ -334,10 +354,7 @@ export async function hostCheckIn(
 
 // Decisiones sobre un check-in (aprobar, rechazar, anular).
 
-/**
- * `current` llega de `lockCheckIns` y `row` de `lockOccasion`, con el término ya tomado: se valida
- * contra las dos filas retenidas.
- */
+/** Valida contra las filas retenidas: `current` de `lockCheckIns` y `row` de `lockOccasion`. */
 async function decide(
   ctx: CommandContext,
   current: CheckInRow,
@@ -349,14 +366,13 @@ async function decide(
 ): Promise<void> {
   const target = statusForDecision(decision);
   if (!canTransitionCheckIn(current.status, target)) {
-    throw new DomainError(t("T-676", { estado: checkInStatusLabel(current.status).toLowerCase() }));
+    throw wrongStatusError(current.status);
   }
   const cleanReason = reason?.trim() || null;
   if (decision === "CANCEL" && !cleanReason) {
     throw new DomainError(t("T-609"), "reason");
   }
-  // ADR-119: en una ocasión cancelada ninguna asistencia vuelve a quedar aprobada. Rechazar y
-  // anular siguen valiendo: solo cierran.
+  // En una ocasión cancelada ninguna asistencia vuelve a quedar aprobada; rechazar y anular solo cierran.
   if (target === "APPROVED" && row.status === "CANCELLED") {
     throw occasionStateError(row.status);
   }
@@ -376,28 +392,21 @@ async function decide(
 
 export interface DecideInput {
   checkInId: string;
-  /**
-   * La ocasión desde cuya consola se decide (ADR-122). Es obligatoria y el comando la compara con
-   * la de la asistencia: la de otra ocasión responde igual que una que no existe.
-   */
+  /** La ocasión desde cuya consola se decide; la asistencia de otra responde como inexistente (ADR-122). */
   occasionId: string;
   decision: CheckInDecision;
   reason?: string | null | undefined;
   /**
-   * El estado que mostraba la fila a quien decide. Cuando viene, la fila tomada debe seguir en él:
-   * quien aprueba una pendiente que otro acaba de rechazar recibe el error de transición en vez de
-   * reaprobarla sin enterarse. La consola lo manda siempre.
+   * El estado que mostraba la fila a quien decide: si la fila tomada ya no sigue en él, recibe el
+   * error de transición en vez de reaprobar sin enterarse lo que otro acaba de rechazar.
    */
   seenStatus?: CheckInStatus | undefined;
   now?: Date | undefined;
 }
 
 /**
- * Decide una asistencia por su id, desde la consola de su ocasión. La primera lectura va sin
- * candado y solo dice de qué ocasión es, que no cambia: si no es la de la consola, la decisión
- * termina ahí, sin tomar nada de la otra ocasión. El estado de la ocasión y el de la asistencia se
- * leen con sus filas tomadas, después del término, y la ocasión se compara otra vez con la fila
- * tomada.
+ * Decide una asistencia por su id. La primera lectura va sin candado y solo dice de qué ocasión es,
+ * que no cambia: si no es la de la consola, termina sin tomar nada de la otra.
  */
 export async function decideCheckIn(
   ctx: CommandContext,
@@ -408,15 +417,11 @@ export async function decideCheckIn(
     .select({ occasionId: checkIn.occasionId })
     .from(checkIn)
     .where(eq(checkIn.id, input.checkInId));
-  // Falla cerrado: sin ocasión, o con una que no es la de la asistencia, no hay nada que decidir.
   const consoleOccasionId = asScopeId(input.occasionId);
   if (!found || consoleOccasionId === null || found.occasionId !== consoleOccasionId) {
     throw new DomainError(t("T-032"));
   }
-  const observed = await readOccasion(ctx, found.occasionId);
-  if (!observed) {
-    throw new DomainError(t("T-032"));
-  }
+  const observed = await requireOccasion(ctx, found.occasionId);
   await lockOpenTermPoints(ctx.tx, observed.termId);
   const row = await lockOccasion(ctx, observed);
   const [current] = await lockCheckIns(ctx, eq(checkIn.id, input.checkInId));
@@ -424,7 +429,7 @@ export async function decideCheckIn(
     throw new DomainError(t("T-032"));
   }
   if (input.seenStatus !== undefined && current.status !== input.seenStatus) {
-    throw new DomainError(t("T-676", { estado: checkInStatusLabel(current.status).toLowerCase() }));
+    throw wrongStatusError(current.status);
   }
   await decide(
     ctx,
@@ -441,15 +446,10 @@ export async function decideCheckIn(
 export type BatchDecision = Exclude<CheckInDecision, "CANCEL">;
 
 /**
- * Lote de la consola («Aprobar todos») de una ocasión, que es obligatoria: la primera lectura va
- * sin candado y solo dice de qué ocasión es cada asistencia, que no cambia. Si alguna no es de la
- * ocasión de la consola, el lote entero responde como si no existiera y termina ahí, sin tomar nada
- * de la otra ocasión; se compara otra vez con las filas tomadas. La lista llega leída antes de la
- * transacción, así que el lote decide con las filas tomadas cuáles siguen pendientes: la que otra
- * persona decidió en el medio se deja como quedó, sin reaprobarla en silencio y sin tumbar a las
- * demás. Toma todas las filas de una vez, en el orden de id de `lockCheckIns`, antes de decidir
- * ninguna: aprobar la primera encola el recálculo del puntaje de la ocasión, y quien decide otra
- * del lote desde su fila la tendría tomada y esperaría ese recálculo. Devuelve cuántas decidió.
+ * Lote de la consola («Aprobar todos») de una ocasión: con una sola asistencia ajena, el lote entero
+ * responde como si no existiera. La lista llega leída antes de la transacción: la que otra persona
+ * decidió en el medio se deja como quedó. Toma todas las filas antes de decidir ninguna, porque
+ * aprobar la primera encola el recálculo del puntaje. Devuelve cuántas decidió.
  */
 export async function decideMany(
   ctx: CommandContext,
@@ -459,7 +459,6 @@ export async function decideMany(
   reason: string | null | undefined,
   context: { settings: GamificationSettings },
 ): Promise<number> {
-  // Falla cerrado: sin la ocasión de la consola no hay lote, ni siquiera uno vacío.
   const consoleOccasionId = asScopeId(occasionId);
   if (consoleOccasionId === null) {
     throw new DomainError(t("T-032"));
@@ -476,15 +475,11 @@ export async function decideMany(
   if (found.length !== ids.length || found.some((item) => item.occasionId !== consoleOccasionId)) {
     throw new DomainError(t("T-032"));
   }
-  const observed = await readOccasion(ctx, consoleOccasionId);
-  if (!observed) {
-    throw new DomainError(t("T-032"));
-  }
+  const observed = await requireOccasion(ctx, consoleOccasionId);
+  // El lote puede tomar rewards en otro orden que las asistencias: se excluye desde el término, para
+  // no cruzarse con otro lote ni con la conciliación del semestre.
   await lockParticipationBatch(ctx.tx);
   await lockOpenTermPoints(ctx.tx, observed.termId, "exclusive");
-  // El lote puede tomar rewards en otro orden que las asistencias; se excluye desde el término,
-  // antes de ocasión y filas, para no cruzarse con otro lote ni con la conciliación del semestre.
-  // La ocasión antes que sus asistencias.
   const row = await lockOccasion(ctx, observed);
   const rows = await lockCheckIns(ctx, inArray(checkIn.id, ids));
   if (rows.length !== ids.length || rows.some((item) => item.occasionId !== consoleOccasionId)) {
@@ -514,9 +509,6 @@ export async function cancelOccasionCheckIns(
   const rows = (await lockCheckIns(ctx, eq(checkIn.occasionId, row.id))).filter((item) =>
     canCancelWithOccasion(item.status),
   );
-  // Con todas tomadas, la primera que se anula encola el recálculo de la ocasión y las demás
-  // encuentran su clave en cola: sale uno solo, después de las asistencias y antes del premio y del
-  // reto, en el mismo lugar del orden de candados que en `decide`.
   for (const current of rows) {
     await transitionCheckIn(
       ctx,
@@ -557,18 +549,16 @@ export async function excuseCheckIn(
     throw new DomainError(t("T-2227"));
   }
   const now = input.now ?? new Date();
-  // La foto de constancia ahora sí depende de las excusas. Compartir la barrera sin exigir abierto
-  // conserva la excusa tardía y hace que el cierre vea la excusa completa o conserve su foto previa.
+  // Compartir la barrera sin exigir puntos abiertos admite la excusa tardía (ADR-131) y hace que el
+  // cierre vea la excusa completa o conserve su foto previa.
   await lockTermPoints(ctx.tx, row.termId);
-  // ADR-114: el motivo es texto de la persona y no se escribe si ya fue anonimizada, ni en la
-  // asistencia, ni en la auditoría, ni en el evento. Se mira con candado dentro de la transacción:
-  // una anonimización que llegue ahora espera, y su aviso borra lo que aquí quede escrito.
+  // ADR-114: el motivo es texto de la persona y no se escribe si ya fue anonimizada. Se mira con
+  // candado: una anonimización que llegue ahora espera, y su aviso borra lo que aquí quede escrito.
   const who = await lockPersonAnonymization(ctx.tx, input.personId);
   if (!who) {
     throw new DomainError(t("T-032"));
   }
   const reason = who.anonymized ? null : input.reason.trim() || null;
-  // La persona va antes que la asistencia; la excusa no escribe en el ledger ni reabre puntos.
   const [current] = await lockCheckIns(ctx, ofPerson(row.id, input.personId));
   if (current?.status === "EXCUSED") {
     return;
@@ -592,8 +582,7 @@ export async function excuseCheckIn(
       context,
     );
   } catch (error) {
-    // ADR-119: un registro confirmó mientras la excusa creaba la asistencia. Responde lo mismo que
-    // si la hubiera encontrado; la transacción quedó abortada y no se reintenta aquí.
+    // Un registro confirmó mientras la excusa creaba la asistencia: responde como si la hubiera encontrado.
     if (error instanceof AlreadyCheckedIn) {
       throw new DomainError(t("T-2223"));
     }
@@ -602,9 +591,8 @@ export async function excuseCheckIn(
 }
 
 /**
- * Retiro de datos personales (ADR-114): vacía el motivo de las asistencias excusadas de la persona,
- * que es su causal y su texto. La asistencia sigue excusada, con quién y cuándo la decidió; el
- * motivo de un rechazo o de una anulación lo escribió GH y no se toca. Devuelve cuántas tocó.
+ * Retiro de datos personales (ADR-114): vacía el motivo de las asistencias excusadas, que es texto
+ * de la persona; el de un rechazo o una anulación lo escribió GH y no se toca.
  */
 export async function clearExcuseReasonsFor(personId: string): Promise<number> {
   const rows = await getDb()
@@ -616,18 +604,6 @@ export async function clearExcuseReasonsFor(personId: string): Promise<number> {
 }
 
 // Lecturas.
-
-export async function findCheckIn(
-  occasionId: string,
-  personId: string,
-): Promise<CheckInRow | null> {
-  const [row] = await getDb()
-    .select()
-    .from(checkIn)
-    .where(and(eq(checkIn.occasionId, occasionId), eq(checkIn.personId, personId)))
-    .limit(1);
-  return row ?? null;
-}
 
 /** Check-ins de una ocasión, del más reciente al más viejo; con `statuses` acota por estado. */
 export async function listCheckIns(
@@ -697,34 +673,34 @@ export async function listCheckInsForPerson(personId: string): Promise<CheckInRo
     .orderBy(desc(checkIn.at));
 }
 
-// Lecturas para permanencia (ADR-036): check-ins aprobados del término, sin más columnas.
+// Lecturas para permanencia (ADR-036): solo de quién es la asistencia y en qué ocasión.
 
-interface ApprovedCheckIn {
+interface CheckInRef {
   personId: string;
   occasionId: string;
+}
+
+function termCheckIns(exec: Executor, termId: string, condition: SQL | undefined) {
+  return exec
+    .select({ personId: checkIn.personId, occasionId: checkIn.occasionId })
+    .from(checkIn)
+    .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
+    .where(and(eq(occasion.termId, termId), condition));
 }
 
 export async function listApprovedCheckInsForTerm(
   termId: string,
   exec: Executor = getDb(),
-): Promise<ApprovedCheckIn[]> {
-  return exec
-    .select({ personId: checkIn.personId, occasionId: checkIn.occasionId })
-    .from(checkIn)
-    .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
-    .where(and(eq(occasion.termId, termId), approvedCompleteAttendanceCondition()));
+): Promise<CheckInRef[]> {
+  return termCheckIns(exec, termId, approvedCompleteAttendanceCondition());
 }
 
 /** Ocasiones del término con excusa aceptada, por persona. */
 export async function listExcusedCheckInsForTerm(
   termId: string,
   exec: Executor = getDb(),
-): Promise<ApprovedCheckIn[]> {
-  return exec
-    .select({ personId: checkIn.personId, occasionId: checkIn.occasionId })
-    .from(checkIn)
-    .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
-    .where(and(eq(occasion.termId, termId), eq(checkIn.status, "EXCUSED")));
+): Promise<CheckInRef[]> {
+  return termCheckIns(exec, termId, eq(checkIn.status, "EXCUSED"));
 }
 
 export async function listExcusedCheckInsForPersonInTerm(
@@ -732,18 +708,8 @@ export async function listExcusedCheckInsForPersonInTerm(
   termId: string,
   exec: Executor = getDb(),
 ): Promise<string[]> {
-  const rows = await exec
-    .select({ occasionId: checkIn.occasionId })
-    .from(checkIn)
-    .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
-    .where(
-      and(
-        eq(occasion.termId, termId),
-        eq(checkIn.personId, personId),
-        eq(checkIn.status, "EXCUSED"),
-      ),
-    );
-  return rows.map((row) => row.occasionId);
+  const excused = and(eq(checkIn.personId, personId), eq(checkIn.status, "EXCUSED"));
+  return (await termCheckIns(exec, termId, excused)).map((row) => row.occasionId);
 }
 
 export async function listApprovedCheckInsForPersonInTerm(
@@ -751,16 +717,6 @@ export async function listApprovedCheckInsForPersonInTerm(
   termId: string,
   exec: Executor = getDb(),
 ): Promise<string[]> {
-  const rows = await exec
-    .select({ occasionId: checkIn.occasionId })
-    .from(checkIn)
-    .innerJoin(occasion, eq(occasion.id, checkIn.occasionId))
-    .where(
-      and(
-        eq(occasion.termId, termId),
-        eq(checkIn.personId, personId),
-        approvedCompleteAttendanceCondition(),
-      ),
-    );
-  return rows.map((row) => row.occasionId);
+  const approved = and(eq(checkIn.personId, personId), approvedCompleteAttendanceCondition());
+  return (await termCheckIns(exec, termId, approved)).map((row) => row.occasionId);
 }
