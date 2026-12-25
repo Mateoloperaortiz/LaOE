@@ -329,9 +329,7 @@ export function Game2048({ initial, onStart, onFinish }: Props) {
       {done ? (
         <p className="text-sm font-semibold">
           {done.points > 0
-            ? t("T-2651", {
-                premio: prizeLabel(done.points),
-              })
+            ? t("T-2651", { premio: prizeLabel(done.points) })
             : creditedToday
               ? t("T-2653")
               : t("T-2652")}
