@@ -2,19 +2,9 @@ import { posix } from "node:path";
 import ts from "typescript";
 import { parse, type TextFile } from "./test-suite-metrics";
 
-// La lectura de lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129).
-// No es una medida de `npm run audit:metrics`: la usa solo
-// `tests/unit/module-index-loads-without-next.test.ts`, para saber qué archivos de `src` carga la
-// E2E por fuera del `index.ts` de un módulo, y por eso vive acá y no con las medidas de
-// `scripts/lib/test-suite-metrics.ts`, de donde toma cómo se lee un archivo. Solo lee texto: quien
-// llama decide qué archivos le pasa.
-//
-// Cuenta lo que queda después de compilar: el `import` y el `export … from` con algún nombre que no
-// sea un tipo, el `import "…"` suelto, el `export * from` y el `import("…")` escrito con un texto. No
-// cuenta el `import type`, el `export type … from` ni el `import { type A }` que solo trae tipos, que
-// el compilador borra, ni un tipo escrito `import("…").Nombre`. Sí cuenta el `import` de un nombre
-// que el archivo usa solo como tipo: para saber que se borra hay que resolver los nombres, y contar
-// uno de más carga un archivo de más, que no esconde nada.
+// Lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129). Cuenta lo que
+// queda después de compilar: un import solo de tipos no cuenta, pero sí el de un nombre que el archivo
+// usa solo como tipo, porque contar un archivo de más no esconde nada.
 
 /** Una carga que la lectura no pudo llevar a un archivo. */
 interface UnreadImport {

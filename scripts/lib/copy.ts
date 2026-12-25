@@ -121,6 +121,41 @@ ${body}
 `;
 }
 
+/** El objeto literal que declara `const textos = {…}`, sin el `as const` de encima. */
+function catalogIn(statement: ts.Statement): ts.ObjectLiteralExpression | null {
+  const [declaration] = ts.isVariableStatement(statement)
+    ? statement.declarationList.declarations
+    : [];
+  if (!declaration || !ts.isIdentifier(declaration.name) || declaration.name.text !== "textos") {
+    return null;
+  }
+  let catalog = declaration.initializer;
+  while (catalog && (ts.isAsExpression(catalog) || ts.isSatisfiesExpression(catalog))) {
+    catalog = catalog.expression;
+  }
+  return catalog && ts.isObjectLiteralExpression(catalog) ? catalog : null;
+}
+
+function readEntry(entry: ts.ObjectLiteralElementLike): [code: string, text: string] {
+  if (
+    !ts.isPropertyAssignment(entry) ||
+    !ts.isStringLiteralLike(entry.name) ||
+    !ts.isObjectLiteralExpression(entry.initializer)
+  ) {
+    throw new Error(`${COPY_TARGET} trae una entrada que no se pudo leer`);
+  }
+  const text = entry.initializer.properties.find(
+    (property): property is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(property) &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === "text",
+  );
+  if (!text || !ts.isStringLiteralLike(text.initializer)) {
+    throw new Error(`${COPY_TARGET} trae ${entry.name.text} sin su texto`);
+  }
+  return [entry.name.text, text.initializer.text];
+}
+
 /**
  * Los textos del catálogo generado, por código, leídos de su fuente: el archivo lleva `server-only`
  * y un script no lo puede importar. Lanza si lo que le pasan no trae el catálogo.
@@ -128,43 +163,10 @@ ${body}
 export function generatedTexts(source: string): Record<string, string> {
   const file = ts.createSourceFile(COPY_TARGET, source, ts.ScriptTarget.ES2022, false);
   for (const statement of file.statements) {
-    const [declaration] = ts.isVariableStatement(statement)
-      ? statement.declarationList.declarations
-      : [];
-    let catalog = declaration?.initializer;
-    while (catalog && (ts.isAsExpression(catalog) || ts.isSatisfiesExpression(catalog))) {
-      catalog = catalog.expression;
+    const catalog = catalogIn(statement);
+    if (catalog) {
+      return Object.fromEntries(catalog.properties.map(readEntry));
     }
-    if (
-      !declaration ||
-      !ts.isIdentifier(declaration.name) ||
-      declaration.name.text !== "textos" ||
-      !catalog ||
-      !ts.isObjectLiteralExpression(catalog)
-    ) {
-      continue;
-    }
-    const texts: Record<string, string> = {};
-    for (const entry of catalog.properties) {
-      if (
-        !ts.isPropertyAssignment(entry) ||
-        !ts.isStringLiteralLike(entry.name) ||
-        !ts.isObjectLiteralExpression(entry.initializer)
-      ) {
-        throw new Error(`${COPY_TARGET} trae una entrada que no se pudo leer`);
-      }
-      const text = entry.initializer.properties.find(
-        (property): property is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(property) &&
-          ts.isIdentifier(property.name) &&
-          property.name.text === "text",
-      );
-      if (!text || !ts.isStringLiteralLike(text.initializer)) {
-        throw new Error(`${COPY_TARGET} trae ${entry.name.text} sin su texto`);
-      }
-      texts[entry.name.text] = text.initializer.text;
-    }
-    return texts;
   }
   throw new Error(`${COPY_TARGET} no trae el catálogo \`textos\``);
 }

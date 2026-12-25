@@ -21,13 +21,9 @@ export function readJournalMigrations(migrationsFolder: string): JournalMigratio
 }
 
 /**
- * Empareja cada entrada del diario con una fila de la tabla y devuelve las que quedan sin fila
- * (`missing`) y las que solo tienen una con otro hash (`changed`).
- *
- * Una entrada se empareja con una fila por su marca de tiempo: es lo que el migrador escribe y lo único
- * que mira para decidir, y no cambia si alguien edita el archivo. El hash solo desempata. Cada fila
- * sirve para una sola entrada, así que una con la marca de otra ya aplicada también falta, y las filas
- * que sobran no cuentan.
+ * Las entradas del diario sin fila (`missing`) y las que solo tienen una con otro hash (`changed`).
+ * Se emparejan por la marca de tiempo, que es lo único que mira el migrador; el hash desempata, y cada
+ * fila sirve para una sola entrada.
  */
 function pairJournalWithApplied(
   journal: JournalMigration[],

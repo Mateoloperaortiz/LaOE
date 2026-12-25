@@ -21,8 +21,8 @@ function count(value: string | undefined, fallback?: number): number | undefined
   return result;
 }
 
-async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({
+function readArguments() {
+  return parseArgs({
     options: {
       source: { type: "string" },
       output: { type: "string" },
@@ -42,6 +42,60 @@ async function main(): Promise<void> {
     },
     allowPositionals: true,
   });
+}
+type Values = ReturnType<typeof readArguments>["values"];
+
+async function prepare(values: Values, output: string, concurrency: number): Promise<void> {
+  const { source, collection, title, description, banner, highlights } = values;
+  if (
+    !source ||
+    !collection ||
+    !title ||
+    !description ||
+    !banner ||
+    values.publish ||
+    values["actor-id"]
+  )
+    throw new GalleryImportError(HELP);
+  const expectedSourceCount = count(values["expected-source"]);
+  const expectedUniqueCount = count(values["expected-unique"]);
+  const maxPhotos = count(values["max-photos"]);
+  await prepareGallery({
+    source,
+    output: resolve(output),
+    collection: { slug: collection, title, description },
+    banner,
+    concurrency,
+    ...(highlights ? { highlights } : {}),
+    ...(expectedSourceCount ? { expectedSourceCount } : {}),
+    ...(expectedUniqueCount ? { expectedUniqueCount } : {}),
+    ...(maxPhotos ? { maxPhotos } : {}),
+  });
+}
+
+async function importOrVerify(
+  values: Values,
+  output: string,
+  concurrency: number,
+  verifyOnly: boolean,
+): Promise<void> {
+  const { "actor-id": actorId, "target-origin": targetOrigin, publish } = values;
+  if (!actorId || !targetOrigin || values.source || values["max-photos"] || (verifyOnly && publish))
+    throw new GalleryImportError(HELP);
+  // Preparar no requiere credenciales: lo que consulta la base se carga solo acá.
+  const { importGallery } = await import("./gallery-import-remote");
+  await importGallery({
+    output: resolve(output),
+    actorId,
+    targetOrigin,
+    publish,
+    concurrency,
+    verifyOnly,
+  });
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = readArguments();
   if (values.help) {
     process.stdout.write(HELP);
     return;
@@ -51,43 +105,9 @@ async function main(): Promise<void> {
   if (!values.output || positionals.length !== 1 || concurrency > (mode === "preparar" ? 8 : 4))
     throw new GalleryImportError(HELP);
   if (mode === "preparar") {
-    if (
-      !values.source ||
-      !values.collection ||
-      !values.title ||
-      !values.description ||
-      !values.banner ||
-      values.publish ||
-      values["actor-id"]
-    )
-      throw new GalleryImportError(HELP);
-    const expectedSourceCount = count(values["expected-source"]);
-    const expectedUniqueCount = count(values["expected-unique"]);
-    const maxPhotos = count(values["max-photos"]);
-    await prepareGallery({
-      source: values.source,
-      output: resolve(values.output),
-      collection: { slug: values.collection, title: values.title, description: values.description },
-      banner: values.banner,
-      concurrency,
-      ...(values.highlights ? { highlights: values.highlights } : {}),
-      ...(expectedSourceCount ? { expectedSourceCount } : {}),
-      ...(expectedUniqueCount ? { expectedUniqueCount } : {}),
-      ...(maxPhotos ? { maxPhotos } : {}),
-    });
+    await prepare(values, values.output, concurrency);
   } else if (mode === "importar" || mode === "verificar") {
-    if (!values["actor-id"] || !values["target-origin"] || values.source || values["max-photos"])
-      throw new GalleryImportError(HELP);
-    if (mode === "verificar" && values.publish) throw new GalleryImportError(HELP);
-    const { importGallery } = await import("./gallery-import-remote");
-    await importGallery({
-      output: resolve(values.output),
-      actorId: values["actor-id"],
-      targetOrigin: values["target-origin"],
-      publish: values.publish,
-      concurrency,
-      verifyOnly: mode === "verificar",
-    });
+    await importOrVerify(values, values.output, concurrency, mode === "verificar");
   } else throw new GalleryImportError(HELP);
 }
 

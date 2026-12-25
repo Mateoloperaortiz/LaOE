@@ -84,142 +84,131 @@ function publicRobotsRules(body: string): Array<{ directive: string; path: strin
   return rules;
 }
 
+/** GET de solo lectura: exige un 200 sin redirección y el tipo de contenido esperado. */
+async function read({ base }: SmokeOptions, path: string, contentType: RegExp) {
+  const response = await fetch(new URL(path, base), {
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+    headers: { "cache-control": "no-cache" },
+  });
+  assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
+  assert.match(
+    response.headers.get("content-type") ?? "",
+    contentType,
+    `${path}: tipo de contenido`,
+  );
+  return { response, body: await response.text() };
+}
+
+async function checkHealth(options: SmokeOptions): Promise<void> {
+  const { response, body } = await read(options, "/api/health", /application\/json/i);
+  const health = JSON.parse(body);
+  assert.equal(health.status, "ok", "Postgres no está disponible");
+  assert.equal(health.commit, options.expectedSha, "El SHA desplegado difiere del candidato");
+  assert.match(response.headers.get("cache-control") ?? "", /no-store/i);
+}
+
+async function checkHeaders(options: SmokeOptions): Promise<void> {
+  const { response } = await read(options, "/", /text\/html/i);
+  const hsts = response.headers.get("strict-transport-security") ?? "";
+  assert(Number(/max-age=(\d+)/i.exec(hsts)?.[1]) >= 31_536_000, "HSTS insuficiente");
+  assert.match(hsts, /includeSubDomains/i);
+  const csp = response.headers.get("content-security-policy") ?? "";
+  const directives = new Map(
+    csp.split(";").map((value) => {
+      const [name = "", ...tokens] = value.trim().split(/\s+/);
+      return [name, tokens];
+    }),
+  );
+  for (const name of ["connect-src", "img-src"]) {
+    assert(directives.get(name)?.includes(options.bucketOrigin), `${name} no incluye el bucket`);
+  }
+  assert(
+    directives.get("script-src")?.some((token) => token.startsWith("'nonce-")),
+    "Falta nonce CSP",
+  );
+  assert(directives.get("frame-ancestors")?.includes("'none'"), "Falta frame-ancestors");
+  if (new URL(options.base).protocol === "https:") {
+    assert(directives.has("upgrade-insecure-requests"), "Falta la actualización CSP a HTTPS");
+  }
+  const noindex = /\bnoindex\b/i.test(response.headers.get("x-robots-tag") ?? "");
+  assert.equal(noindex, !options.indexing, "X-Robots-Tag no coincide con la indexación esperada");
+}
+
+async function checkRobots(options: SmokeOptions): Promise<void> {
+  const { body } = await read(options, "/robots.txt", /text\/plain/i);
+  const rules = publicRobotsRules(body);
+  const rootAllowed = rules.some((rule) => rule.directive === "allow" && rule.path === "/");
+  const rootDisallowed =
+    !rootAllowed && rules.some((rule) => rule.directive === "disallow" && rule.path === "/");
+  assert.equal(
+    rootDisallowed,
+    !options.indexing,
+    "robots.txt no coincide con la indexación esperada",
+  );
+  if (options.indexing) {
+    assert(rootAllowed, "Falta Allow: / para User-agent: *");
+    assert(
+      body
+        .split(/\r?\n/)
+        .some((line) => line.trim() === `Sitemap: ${options.canonicalBase}/sitemap.xml`),
+      "Sitemap canónico incorrecto en robots",
+    );
+  }
+}
+
+async function checkSitemap(options: SmokeOptions): Promise<void> {
+  const { body } = await read(options, "/sitemap.xml", /(?:application|text)\/xml/i);
+  assert.match(body, /<urlset\b/);
+  assert.match(body, /<\/urlset>/);
+  const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] as string);
+  assert(locations.includes(`${options.canonicalBase}/`), "Falta portada canónica en sitemap");
+  assert(
+    locations.every((location) => new URL(location).origin === options.canonicalBase),
+    "El sitemap mezcla orígenes",
+  );
+}
+
+async function checkManifest(options: SmokeOptions): Promise<void> {
+  const { body } = await read(
+    options,
+    "/manifest.webmanifest",
+    /application\/(?:manifest\+)?json/i,
+  );
+  const manifest = JSON.parse(body);
+  assert.equal(manifest.start_url, "/app");
+  assert.equal(manifest.display, "standalone");
+  assert(Array.isArray(manifest.icons), "Faltan iconos PWA");
+  for (const size of ["192x192", "512x512"]) {
+    assert(
+      manifest.icons.some((icon: { sizes?: string }) => icon.sizes === size),
+      `Falta icono ${size}`,
+    );
+  }
+}
+
+async function checkCalendar(options: SmokeOptions): Promise<void> {
+  const { body } = await read(options, "/api/ics/publico.ics", /text\/calendar/i);
+  assert.match(body, /^BEGIN:VCALENDAR\r?\n/);
+  assert.match(body, /^VERSION:2\.0\r?$/m);
+  assert.match(body, /\r?\nEND:VCALENDAR\s*$/);
+}
+
+const CHECKS: [string, (options: SmokeOptions) => Promise<void>][] = [
+  ["salud y SHA", checkHealth],
+  ["HTTPS, CSP e indexación", checkHeaders],
+  ["robots.txt", checkRobots],
+  ["sitemap.xml", checkSitemap],
+  ["manifest PWA", checkManifest],
+  ["calendario público", checkCalendar],
+];
+
 /** HTTP de solo lectura; nunca abre sesiones, importa datos ni consume una respuesta de usuario. */
 export async function runSmoke(options: SmokeOptions): Promise<SmokeResult[]> {
-  const read = async (path: string, contentType: RegExp) => {
-    const response = await fetch(new URL(path, options.base), {
-      redirect: "manual",
-      signal: AbortSignal.timeout(15_000),
-      headers: { "cache-control": "no-cache" },
-    });
-    assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
-    assert.match(
-      response.headers.get("content-type") ?? "",
-      contentType,
-      `${path}: tipo de contenido`,
-    );
-    return { response, body: await response.text() };
-  };
-  const checks: Array<[string, () => Promise<void>]> = [
-    [
-      "salud y SHA",
-      async () => {
-        const { response, body } = await read("/api/health", /application\/json/i);
-        const health = JSON.parse(body);
-        assert.equal(health.status, "ok", "Postgres no está disponible");
-        assert.equal(health.commit, options.expectedSha, "El SHA desplegado difiere del candidato");
-        assert.match(response.headers.get("cache-control") ?? "", /no-store/i);
-      },
-    ],
-    [
-      "HTTPS, CSP e indexación",
-      async () => {
-        const { response } = await read("/", /text\/html/i);
-        const hsts = response.headers.get("strict-transport-security") ?? "";
-        assert(Number(/max-age=(\d+)/i.exec(hsts)?.[1]) >= 31_536_000, "HSTS insuficiente");
-        assert.match(hsts, /includeSubDomains/i);
-        const csp = response.headers.get("content-security-policy") ?? "";
-        const directives = new Map(
-          csp.split(";").map((value) => {
-            const [name = "", ...tokens] = value.trim().split(/\s+/);
-            return [name, tokens];
-          }),
-        );
-        for (const name of ["connect-src", "img-src"]) {
-          assert(
-            directives.get(name)?.includes(options.bucketOrigin),
-            `${name} no incluye el bucket`,
-          );
-        }
-        assert(
-          directives.get("script-src")?.some((token) => token.startsWith("'nonce-")),
-          "Falta nonce CSP",
-        );
-        assert(directives.get("frame-ancestors")?.includes("'none'"), "Falta frame-ancestors");
-        if (new URL(options.base).protocol === "https:") {
-          assert(directives.has("upgrade-insecure-requests"), "Falta la actualización CSP a HTTPS");
-        }
-        const noindex = /\bnoindex\b/i.test(response.headers.get("x-robots-tag") ?? "");
-        assert.equal(
-          noindex,
-          !options.indexing,
-          "X-Robots-Tag no coincide con la indexación esperada",
-        );
-      },
-    ],
-    [
-      "robots.txt",
-      async () => {
-        const { body } = await read("/robots.txt", /text\/plain/i);
-        const rules = publicRobotsRules(body);
-        const rootAllowed = rules.some((rule) => rule.directive === "allow" && rule.path === "/");
-        const rootDisallowed =
-          !rootAllowed && rules.some((rule) => rule.directive === "disallow" && rule.path === "/");
-        assert.equal(
-          rootDisallowed,
-          !options.indexing,
-          "robots.txt no coincide con la indexación esperada",
-        );
-        if (options.indexing) {
-          assert(rootAllowed, "Falta Allow: / para User-agent: *");
-          assert(
-            body
-              .split(/\r?\n/)
-              .some((line) => line.trim() === `Sitemap: ${options.canonicalBase}/sitemap.xml`),
-            "Sitemap canónico incorrecto en robots",
-          );
-        }
-      },
-    ],
-    [
-      "sitemap.xml",
-      async () => {
-        const { body } = await read("/sitemap.xml", /(?:application|text)\/xml/i);
-        assert.match(body, /<urlset\b/);
-        assert.match(body, /<\/urlset>/);
-        const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-          (match) => match[1] as string,
-        );
-        assert(
-          locations.includes(`${options.canonicalBase}/`),
-          "Falta portada canónica en sitemap",
-        );
-        assert(
-          locations.every((location) => new URL(location).origin === options.canonicalBase),
-          "El sitemap mezcla orígenes",
-        );
-      },
-    ],
-    [
-      "manifest PWA",
-      async () => {
-        const { body } = await read("/manifest.webmanifest", /application\/(?:manifest\+)?json/i);
-        const manifest = JSON.parse(body);
-        assert.equal(manifest.start_url, "/app");
-        assert.equal(manifest.display, "standalone");
-        assert(Array.isArray(manifest.icons), "Faltan iconos PWA");
-        for (const size of ["192x192", "512x512"]) {
-          assert(
-            manifest.icons.some((icon: { sizes?: string }) => icon.sizes === size),
-            `Falta icono ${size}`,
-          );
-        }
-      },
-    ],
-    [
-      "calendario público",
-      async () => {
-        const { body } = await read("/api/ics/publico.ics", /text\/calendar/i);
-        assert.match(body, /^BEGIN:VCALENDAR\r?\n/);
-        assert.match(body, /^VERSION:2\.0\r?$/m);
-        assert.match(body, /\r?\nEND:VCALENDAR\s*$/);
-      },
-    ],
-  ];
   const results: SmokeResult[] = [];
-  for (const [check, execute] of checks) {
+  for (const [check, execute] of CHECKS) {
     try {
-      await execute();
+      await execute(options);
       results.push({ check, ok: true });
     } catch (error) {
       results.push({

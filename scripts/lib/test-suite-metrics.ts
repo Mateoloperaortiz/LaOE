@@ -1,10 +1,8 @@
 import ts from "typescript";
 
-// Las tres medidas de la base de pruebas que suma `npm run audit:metrics` (spec #244): cuánto del
-// vaciado está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de
-// simultaneidad no usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué
-// archivos les pasa. Una lectura de `tests/` que no es una medida no vive acá: la de las cargas de
-// `src` sin nombre está en `scripts/lib/test-source-loads.ts`.
+// Las medidas de la base de pruebas que suma `npm run audit:metrics` (spec #244): cuánto del vaciado
+// está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no
+// usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
 
 export interface TextFile {
   path: string;
@@ -20,6 +18,12 @@ const WORD = /(?<![A-Za-z0-9_-])[a-z][a-z0-9_]*(?![A-Za-z0-9_-])/g;
 
 export function parse(file: TextFile): ts.SourceFile {
   return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
+}
+
+/** El renglón de un nodo, contando desde uno. */
+export function lineOf(node: ts.Node): number {
+  const source = node.getSourceFile();
+  return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 }
 
 /** El texto de cada cadena del código, con los tramos fijos de las plantillas; los imports no cuentan. */

@@ -4,6 +4,8 @@ import { parseArgs } from "node:util";
 import { loadGhEvidence, sha256 } from "./lib/ghpoints-files";
 import {
   GhImportError,
+  type GhManifest,
+  type GhPlan,
   type GhSnapshot,
   ghManifestSchema,
   planGhImport,
@@ -47,9 +49,7 @@ if (values.help) {
       const snapshot = JSON.parse(await readFile(values.snapshot, "utf8")) as GhSnapshot;
       if (snapshot.environment !== values.environment)
         throw new GhImportError("El entorno de la consulta no coincide");
-      const plan = planGhImport(manifest, snapshot);
-      await writeFile(values.out, `${JSON.stringify(plan, null, 2)}\n`, { mode: 0o600 });
-      print(JSON.stringify({ mode: "PREVIEW", ...plan.summary, planHash: plan.planHash }));
+      await savePreview(values.out, planGhImport(manifest, snapshot));
     } else {
       const { getDb, closeDb } = await import("@/db/client");
       close = closeDb;
@@ -57,43 +57,22 @@ if (values.help) {
         "./lib/ghpoints-db"
       );
       const plan = await previewGhImport(manifest, values.environment);
-      if (!values.apply) {
-        await writeFile(values.out, `${JSON.stringify(plan, null, 2)}\n`, { mode: 0o600 });
-        print(JSON.stringify({ mode: "PREVIEW", ...plan.summary, planHash: plan.planHash }));
-      } else {
+      if (!values.apply) await savePreview(values.out, plan);
+      else {
         const actorId = values["actor-id"];
-        const reviewedHash = values["plan-hash"];
-        if (!actorId || !reviewedHash) throw new GhImportError("Falta la autorización de carga");
-        if (plan.planHash !== reviewedHash)
-          throw new GhImportError("Cambió la vista previa; regenerala");
-        if (
-          plan.activities.some((a) => a.action === "BLOCKED") ||
-          plan.ruleChanges.some((r) => r.action === "BLOCKED") ||
-          (plan.summary.rowsBlocked && !values["skip-blocked"])
-        )
-          throw new GhImportError("La vista previa tiene retenciones o conflictos sin resolver");
+        const planHash = values["plan-hash"];
+        if (!actorId || !planHash) throw new GhImportError("Falta la autorización de carga");
+        const skipBlocked = values["skip-blocked"];
+        requireAppliablePlan(plan, planHash, skipBlocked);
         await requireGhImportAdmin(getDb(), actorId);
-        const { putObject } = await import("@/shared/adapters/storage");
-        const evidenceKeys: Record<string, string> = {};
-        for (const source of manifest.sources) {
-          const file = files.get(source.key);
-          if (!file) throw new GhImportError("Falta evidencia");
-          const key = `imports/ghpoints/${manifest.batchId}/${source.sha256}${path.extname(file.path).toLowerCase()}`;
-          await putObject(key, file.bytes, file.contentType);
-          evidenceKeys[source.key] = key;
-        }
-        const manifestBody = stableJson(manifest);
-        const manifestKey = `imports/ghpoints/${manifest.batchId}/${sha256(manifestBody)}.json`;
-        await putObject(manifestKey, manifestBody, "application/json");
         const result = await applyGhImport(manifest, {
           actorId,
           environment: values.environment,
-          planHash: reviewedHash,
-          skipBlocked: Boolean(values["skip-blocked"]),
-          evidenceKeys,
-          manifestKey,
+          planHash,
+          skipBlocked,
+          ...(await uploadEvidence(manifest, files)),
         });
-        await writeFile(values.out, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
+        await writePrivateJson(values.out, result);
         print(JSON.stringify(result));
       }
     }
@@ -107,4 +86,44 @@ if (values.help) {
 
 function print(value: string) {
   process.stdout.write(`${value}\n`);
+}
+
+function writePrivateJson(out: string, value: unknown) {
+  return writeFile(out, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+}
+
+async function savePreview(out: string, plan: GhPlan) {
+  await writePrivateJson(out, plan);
+  print(JSON.stringify({ mode: "PREVIEW", ...plan.summary, planHash: plan.planHash }));
+}
+
+/** El rechazo temprano, antes de subir nada al bucket; la transacción vuelve a comprobarlo. */
+function requireAppliablePlan(plan: GhPlan, reviewedHash: string, skipBlocked: boolean) {
+  if (plan.planHash !== reviewedHash) throw new GhImportError("Cambió la vista previa; regenerala");
+  if (
+    plan.activities.some((a) => a.action === "BLOCKED") ||
+    plan.ruleChanges.some((r) => r.action === "BLOCKED") ||
+    (plan.summary.rowsBlocked && !skipBlocked)
+  )
+    throw new GhImportError("La vista previa tiene retenciones o conflictos sin resolver");
+}
+
+async function uploadEvidence(
+  manifest: GhManifest,
+  files: Awaited<ReturnType<typeof loadGhEvidence>>,
+) {
+  const { putObject } = await import("@/shared/adapters/storage");
+  const folder = `imports/ghpoints/${manifest.batchId}`;
+  const evidenceKeys: Record<string, string> = {};
+  for (const source of manifest.sources) {
+    const file = files.get(source.key);
+    if (!file) throw new GhImportError("Falta evidencia");
+    const key = `${folder}/${source.sha256}${path.extname(file.path).toLowerCase()}`;
+    await putObject(key, file.bytes, file.contentType);
+    evidenceKeys[source.key] = key;
+  }
+  const manifestBody = stableJson(manifest);
+  const manifestKey = `${folder}/${sha256(manifestBody)}.json`;
+  await putObject(manifestKey, manifestBody, "application/json");
+  return { evidenceKeys, manifestKey };
 }

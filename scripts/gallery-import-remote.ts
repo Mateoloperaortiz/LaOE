@@ -1,6 +1,5 @@
-import { readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile, realpath, rm } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import sharp from "sharp";
 import { z } from "zod";
 import { closeDb } from "@/db/client";
@@ -35,11 +34,15 @@ import {
   sourceIndexSchema,
 } from "./gallery-import-model";
 import {
+  failedWith,
   galleryHash,
+  IMAGE_OPTIONS,
+  isInRepository,
   optionalGalleryJson,
   readGalleryJson,
   readPreparedGalleryPhoto,
   writeGalleryJson,
+  writeLock,
 } from "./gallery-import-prepare";
 
 export interface ImportGalleryOptions {
@@ -64,6 +67,7 @@ const progressSchema = z.object({
 type ImportProgress = z.infer<typeof progressSchema>;
 type ImportActor = Awaited<ReturnType<typeof requireImportActor>>;
 type RemoteVariants = Parameters<typeof registerGalleryPhotoAs>[1]["variants"];
+type AlbumPlace = { slug: string; title: string; sortOrder: number };
 type ExistingPhoto = Awaited<ReturnType<typeof findGalleryPhotoForImportAs>>;
 const remoteVariantsSchema = z.record(
   z.string(),
@@ -106,52 +110,73 @@ export function galleryTargetHash(
   );
 }
 
+function coversInventory(plan: Preparation, entries: SourceEntry[], uniqueCount: number): boolean {
+  return (
+    plan.complete &&
+    plan.preparedCount === plan.uniqueCount &&
+    plan.sourceCount === entries.length &&
+    plan.uniqueCount === uniqueCount &&
+    (plan.expectedSourceCount ?? entries.length) === entries.length &&
+    (plan.expectedUniqueCount ?? uniqueCount) === uniqueCount &&
+    new Set(entries.map((entry) => entry.relativePath)).size === entries.length
+  );
+}
+
+function isIncludedPath(relativePath: string): boolean {
+  const path = safeRelativePath(relativePath);
+  return (
+    path === relativePath &&
+    isGalleryPhotoPath(path) &&
+    !path.split("/").some((part) => part.startsWith(".") || isExcludedGalleryDirectory(part))
+  );
+}
+
+function selectionIsValid(plan: Preparation, hashes: ReadonlyMap<string, unknown>): boolean {
+  const featured = plan.featuredSourceHashes;
+  return (
+    new Set(plan.albums.map((album) => album.slug)).size === plan.albums.length &&
+    hashes.has(plan.heroSourceHash) &&
+    featured.length <= 96 &&
+    new Set(featured).size === featured.length &&
+    featured.every((hash) => hashes.has(hash))
+  );
+}
+
+function sameAlbumPhotos(
+  album: Preparation["albums"][number],
+  expected: Preparation["albums"][number] | undefined,
+): boolean {
+  const hashes = new Set(album.sourceHashes);
+  return (
+    expected !== undefined &&
+    hashes.size === album.sourceHashes.length &&
+    hashes.size === expected.sourceHashes.length &&
+    expected.sourceHashes.every((hash) => hashes.has(hash)) &&
+    hashes.has(album.coverSourceHash)
+  );
+}
+
 /** El plan completo debe concordar con el inventario, también después de una reanudación. */
 export function validateGalleryImportPlan(plan: Preparation, entries: SourceEntry[]): void {
   const groups = groupGallerySources(entries);
-  if (
-    !plan.complete ||
-    plan.preparedCount !== plan.uniqueCount ||
-    plan.sourceCount !== entries.length ||
-    plan.uniqueCount !== groups.size ||
-    (plan.expectedSourceCount !== undefined && plan.expectedSourceCount !== entries.length) ||
-    (plan.expectedUniqueCount !== undefined && plan.expectedUniqueCount !== groups.size) ||
-    new Set(entries.map((entry) => entry.relativePath)).size !== entries.length
-  ) {
+  if (!coversInventory(plan, entries, groups.size)) {
     throw new GalleryImportError(
       "El manifiesto no acredita una preparación completa del inventario",
     );
   }
-  for (const entry of entries) {
-    const path = safeRelativePath(entry.relativePath);
-    if (
-      path !== entry.relativePath ||
-      !isGalleryPhotoPath(path) ||
-      path.split("/").some((part) => part.startsWith(".") || isExcludedGalleryDirectory(part))
-    ) {
-      throw new GalleryImportError("El inventario contiene una ruta excluida o insegura");
-    }
+  if (!entries.every((entry) => isIncludedPath(entry.relativePath))) {
+    throw new GalleryImportError("El inventario contiene una ruta excluida o insegura");
   }
   const expectedAlbums = planGalleryAlbums(entries);
-  if (
-    new Set(plan.albums.map((album) => album.slug)).size !== plan.albums.length ||
-    plan.albums.length !== expectedAlbums.length ||
-    !groups.has(plan.heroSourceHash) ||
-    plan.featuredSourceHashes.length > 96 ||
-    new Set(plan.featuredSourceHashes).size !== plan.featuredSourceHashes.length ||
-    plan.featuredSourceHashes.some((hash) => !groups.has(hash))
-  ) {
+  if (plan.albums.length !== expectedAlbums.length || !selectionIsValid(plan, groups)) {
     throw new GalleryImportError("Los álbumes o la selección no coinciden con el inventario");
   }
   for (const album of plan.albums) {
-    const expected = expectedAlbums.find((item) => item.slug === album.slug);
-    const hashes = new Set(album.sourceHashes);
     if (
-      !expected ||
-      hashes.size !== album.sourceHashes.length ||
-      hashes.size !== expected.sourceHashes.length ||
-      expected.sourceHashes.some((hash) => !hashes.has(hash)) ||
-      !hashes.has(album.coverSourceHash)
+      !sameAlbumPhotos(
+        album,
+        expectedAlbums.find((item) => item.slug === album.slug),
+      )
     ) {
       throw new GalleryImportError("Una pertenencia o portada no coincide con su álbum");
     }
@@ -178,6 +203,25 @@ async function requireImportActor(personId: string) {
   return { personId, ip: null, isAdmin: true, membershipStatus: membership.status };
 }
 
+/** Si una copia es un WebP sin metadatos, con las medidas del manifiesto y la proporción del original. */
+async function isCleanWebp(
+  path: string,
+  variant: PreparedPhoto["variants"][number],
+  photo: PreparedPhoto,
+): Promise<boolean> {
+  const metadata = await sharp(await readFile(path), IMAGE_OPTIONS).metadata();
+  const height = Math.round((photo.height * variant.width) / photo.width);
+  return (
+    variant.byteSize <= 20 * 1024 * 1024 &&
+    metadata.format === "webp" &&
+    metadata.width === variant.width &&
+    metadata.height === variant.height &&
+    Math.abs(variant.height - height) <= 1 &&
+    !(metadata.exif || metadata.xmp || metadata.iptc) &&
+    (metadata.orientation ?? 1) === 1
+  );
+}
+
 export async function validatePreparedGalleryPhoto(
   output: string,
   entry: SourceEntry,
@@ -199,22 +243,10 @@ export async function validatePreparedGalleryPhoto(
     if (!path.startsWith(`${folder}${sep}`)) {
       throw new GalleryImportError("Una variante resuelve fuera de su carpeta privada");
     }
-    const metadata = await sharp(await readFile(path), {
-      failOn: "warning",
-      limitInputPixels: 80_000_000,
-    }).metadata();
     if (
+      !(await isCleanWebp(path, variant, photo)) ||
       !widths.has(variant.width) ||
-      variant.key !== galleryObjectKey(collectionSlug, entry.sourceHash, variant.width) ||
-      variant.byteSize > 20 * 1024 * 1024 ||
-      metadata.format !== "webp" ||
-      metadata.width !== variant.width ||
-      metadata.height !== variant.height ||
-      Math.abs(variant.height - Math.round((photo.height * variant.width) / photo.width)) > 1 ||
-      metadata.exif ||
-      metadata.xmp ||
-      metadata.iptc ||
-      (metadata.orientation !== undefined && metadata.orientation !== 1)
+      variant.key !== galleryObjectKey(collectionSlug, entry.sourceHash, variant.width)
     ) {
       throw new GalleryImportError(
         "Una copia no es WebP saneada o no coincide con sus dimensiones",
@@ -226,19 +258,18 @@ export async function validatePreparedGalleryPhoto(
 
 async function lockImport(path: string): Promise<void> {
   try {
-    await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
+    await writeLock(path);
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+    if (!failedWith(error, "EEXIST")) throw error;
     const pid = Number(await readFile(path, "utf8"));
     if (!Number.isSafeInteger(pid) || pid < 1)
       throw new GalleryImportError("El bloqueo de importación no es válido");
     try {
       process.kill(pid, 0);
     } catch (failure) {
-      if (!(failure instanceof Error && "code" in failure && failure.code === "ESRCH"))
-        throw failure;
+      if (!failedWith(failure, "ESRCH")) throw failure;
       await rm(path);
-      await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
+      await writeLock(path);
       return;
     }
     throw new GalleryImportError("Hay otra carga activa para este destino");
@@ -269,6 +300,29 @@ async function importBatch<T>(
     }),
   );
   if (failed) throw failure;
+}
+
+/** Recorre las fotos en lotes de 25: el ADMIN y su membresía se reconsultan al abrir cada uno. */
+async function eachPhoto(
+  options: ImportGalleryOptions,
+  photos: PreparedPhoto[],
+  doneLabel: string,
+  action: (photo: PreparedPhoto, actor: ImportActor) => Promise<void>,
+): Promise<void> {
+  for (let offset = 0; offset < photos.length; offset += 25) {
+    const actor = await requireImportActor(options.actorId);
+    await importBatch(photos.slice(offset, offset + 25), options.concurrency, (photo) =>
+      action(photo, actor),
+    );
+    process.stdout.write(
+      `${doneLabel}: ${Math.min(offset + 25, photos.length)}/${photos.length}.\n`,
+    );
+  }
+}
+
+async function isStored(key: string, byteSize: number): Promise<boolean> {
+  const object = await headObject(key);
+  return object?.contentType === "image/webp" && object.byteSize === byteSize;
 }
 
 function localVariantsFor(photo: PreparedPhoto): RemoteVariants {
@@ -346,44 +400,45 @@ function alreadyRegistered(
   });
 }
 
+async function uploadVariant(
+  output: string,
+  key: string,
+  local: PreparedPhoto["variants"][number],
+): Promise<void> {
+  const bytes = await readFile(resolve(output, local.path));
+  if (bytes.length !== local.byteSize || galleryHash(bytes) !== local.sha256) {
+    throw new GalleryImportError("Una copia preparada cambió antes de subirla");
+  }
+  await putObject(key, bytes, "image/webp");
+  if (!(await isStored(key, bytes.length))) {
+    throw new GalleryImportError("El bucket no confirmó la variante subida");
+  }
+}
+
 async function importPhoto(
   actor: ImportActor,
   output: string,
-  collectionId: string,
   photo: PreparedPhoto,
-  albums: { slug: string; title: string; sortOrder: number }[],
-  collectionTitle: string,
+  collection: { id: string; title: string },
+  albums: AlbumPlace[],
 ): Promise<string> {
-  const existing = await findGalleryPhotoForImportAs(actor, photo.sourceHash, collectionId);
+  const existing = await findGalleryPhotoForImportAs(actor, photo.sourceHash, collection.id);
   const variants = remoteVariantsFor(photo, existing);
   for (const variant of Object.values(variants)) {
     const local = photo.variants.find((item) => item.width === variant.width);
     if (!local) throw new GalleryImportError("Falta una variante local verificada");
-    const stored = existing ? await headObject(variant.key) : null;
-    if (!stored || stored.contentType !== "image/webp" || stored.byteSize !== local.byteSize) {
-      const bytes = await readFile(resolve(output, local.path));
-      if (bytes.length !== local.byteSize || galleryHash(bytes) !== local.sha256) {
-        throw new GalleryImportError("Una copia preparada cambió antes de subirla");
-      }
-      await putObject(variant.key, bytes, "image/webp");
-      const confirmed = await headObject(variant.key);
-      if (
-        !confirmed ||
-        confirmed.contentType !== "image/webp" ||
-        confirmed.byteSize !== bytes.length
-      ) {
-        throw new GalleryImportError("El bucket no confirmó la variante subida");
-      }
+    if (!existing || !(await isStored(variant.key, local.byteSize))) {
+      await uploadVariant(output, variant.key, local);
     }
   }
   const primary = albums[0];
   if (!primary) throw new GalleryImportError("Una foto no pertenece a ningún álbum");
-  const alt = `${collectionTitle} · ${primary.title} · ${primary.sortOrder + 1}`;
+  const alt = `${collection.title} · ${primary.title} · ${primary.sortOrder + 1}`;
   const relations = albums.map(({ slug, sortOrder }) => ({ slug, sortOrder }));
   // Se compara el estado vivo completo, después de confirmar o reparar todos sus objetos.
   if (alreadyRegistered(existing, photo, alt, relations)) return existing.id;
   const saved = await registerGalleryPhotoAs(actor, {
-    collectionId,
+    collectionId: collection.id,
     sourceHash: photo.sourceHash,
     width: photo.width,
     height: photo.height,
@@ -394,38 +449,85 @@ async function importPhoto(
   return saved.id;
 }
 
+type PublishedAlbum = NonNullable<
+  Awaited<ReturnType<typeof getGalleryCollection>>
+>["albums"][number];
+type PhotoIds = ReadonlyMap<string, string>;
+
+/** Si las fotos publicadas son las de esos SHA256, en el mismo orden. */
+function samePhotos(photos: { id: string }[], hashes: string[], ids: PhotoIds): boolean {
+  return (
+    JSON.stringify(photos.map((photo) => photo.id)) ===
+    JSON.stringify(hashes.map((hash) => ids.get(hash)))
+  );
+}
+
+/** El id publicado de cada foto del inventario, con sus objetos comprobados en el bucket. */
+async function verifyPhotos(
+  options: ImportGalleryOptions,
+  photos: Map<string, PreparedPhoto>,
+): Promise<PhotoIds> {
+  const ids = new Map<string, string>();
+  const label = "Fotos comprobadas sin escritura";
+  await eachPhoto(options, [...photos.values()], label, async (photo, actor) => {
+    const existing = await findGalleryPhotoForImportAs(actor, photo.sourceHash);
+    if (!existing)
+      throw new GalleryImportError("Una foto del inventario no está registrada en destino");
+    for (const variant of Object.values(remoteVariantsFor(photo, existing))) {
+      if (!(await isStored(variant.key, variant.byteSize))) {
+        throw new GalleryImportError(
+          "Una variante remota está ausente o no coincide con el inventario",
+        );
+      }
+    }
+    ids.set(photo.sourceHash, existing.id);
+  });
+  return ids;
+}
+
+async function verifyAlbum(
+  options: ImportGalleryOptions,
+  collectionSlug: string,
+  album: PublishedAlbum | undefined,
+  expected: Preparation["albums"][number],
+  ids: PhotoIds,
+): Promise<void> {
+  const hashes = expected.sourceHashes;
+  if (
+    !album ||
+    album.title !== expected.title ||
+    album.caption !== expected.caption ||
+    album.cover?.id !== ids.get(expected.coverSourceHash) ||
+    album.photoCount !== hashes.length
+  ) {
+    throw new GalleryImportError("Un álbum publicado no coincide con el inventario");
+  }
+  const pageSize = 96;
+  const totalPages = Math.ceil(hashes.length / pageSize);
+  for (let page = 1; page <= totalPages; page++) {
+    await requireImportActor(options.actorId);
+    const view = await getGalleryAlbum(collectionSlug, expected.slug, { page, pageSize });
+    if (
+      !view ||
+      view.page !== page ||
+      view.pageSize !== pageSize ||
+      view.totalPages !== totalPages ||
+      view.photoCount !== hashes.length ||
+      !samePhotos(view.photos, hashes.slice((page - 1) * pageSize, page * pageSize), ids)
+    ) {
+      throw new GalleryImportError(
+        "La paginación o las pertenencias de un álbum no coinciden con el plan",
+      );
+    }
+  }
+}
+
 async function verifyGallery(
   options: ImportGalleryOptions,
   plan: Preparation,
   photos: Map<string, PreparedPhoto>,
 ): Promise<void> {
-  const ids = new Map<string, string>();
-  const ordered = [...photos.values()];
-  for (let offset = 0; offset < ordered.length; offset += 25) {
-    const actor = await requireImportActor(options.actorId);
-    await importBatch(ordered.slice(offset, offset + 25), options.concurrency, async (photo) => {
-      const existing = await findGalleryPhotoForImportAs(actor, photo.sourceHash);
-      if (!existing)
-        throw new GalleryImportError("Una foto del inventario no está registrada en destino");
-      const variants = remoteVariantsFor(photo, existing);
-      for (const variant of Object.values(variants)) {
-        const object = await headObject(variant.key);
-        if (
-          !object ||
-          object.contentType !== "image/webp" ||
-          object.byteSize !== variant.byteSize
-        ) {
-          throw new GalleryImportError(
-            "Una variante remota está ausente o no coincide con el inventario",
-          );
-        }
-      }
-      ids.set(photo.sourceHash, existing.id);
-    });
-    process.stdout.write(
-      `Fotos comprobadas sin escritura: ${Math.min(offset + 25, ordered.length)}/${ordered.length}.\n`,
-    );
-  }
+  const ids = await verifyPhotos(options, photos);
   await requireImportActor(options.actorId);
   const collection = await getGalleryCollection(plan.collection.slug);
   if (
@@ -434,8 +536,7 @@ async function verifyGallery(
     collection.description !== plan.collection.description ||
     collection.hero?.id !== ids.get(plan.heroSourceHash) ||
     collection.albums.length !== plan.albums.length ||
-    JSON.stringify(collection.featured.map((photo) => photo.id)) !==
-      JSON.stringify(plan.featuredSourceHashes.map((hash) => ids.get(hash)))
+    !samePhotos(collection.featured, plan.featuredSourceHashes, ids)
   ) {
     throw new GalleryImportError(
       "La colección publicada o su selección no coincide con el manifiesto",
@@ -443,42 +544,123 @@ async function verifyGallery(
   }
   for (const expected of plan.albums) {
     const album = collection.albums.find((item) => item.slug === expected.slug);
-    if (
-      !album ||
-      album.title !== expected.title ||
-      album.caption !== expected.caption ||
-      album.cover?.id !== ids.get(expected.coverSourceHash) ||
-      album.photoCount !== expected.sourceHashes.length
-    ) {
-      throw new GalleryImportError("Un álbum publicado no coincide con el inventario");
-    }
-    const totalPages = Math.ceil(expected.sourceHashes.length / 96);
-    for (let page = 1; page <= totalPages; page++) {
-      await requireImportActor(options.actorId);
-      const view = await getGalleryAlbum(plan.collection.slug, expected.slug, {
-        page,
-        pageSize: 96,
-      });
-      const expectedIds = expected.sourceHashes
-        .slice((page - 1) * 96, page * 96)
-        .map((hash) => ids.get(hash));
-      if (
-        !view ||
-        view.page !== page ||
-        view.pageSize !== 96 ||
-        view.totalPages !== totalPages ||
-        view.photoCount !== expected.sourceHashes.length ||
-        JSON.stringify(view.photos.map((photo) => photo.id)) !== JSON.stringify(expectedIds)
-      ) {
-        throw new GalleryImportError(
-          "La paginación o las pertenencias de un álbum no coinciden con el plan",
-        );
-      }
-    }
+    await verifyAlbum(options, plan.collection.slug, album, expected, ids);
   }
   process.stdout.write(
     `Verificación completa: ${plan.uniqueCount} fotos y ${plan.albums.length} álbumes publicados; no se modificó la base ni el bucket.\n`,
   );
+}
+
+async function readPreparation(
+  output: string,
+): Promise<{ plan: Preparation; entries: SourceEntry[] }> {
+  const plan = await readGalleryJson(join(output, "manifest.json"), preparationSchema);
+  const index = await readGalleryJson(join(output, "source-index.json"), sourceIndexSchema);
+  if (!index.complete || index.sourceRoot !== plan.sourceRoot)
+    throw new GalleryImportError(
+      "El índice del origen no está completo o pertenece a otra carpeta",
+    );
+  validateGalleryImportPlan(plan, index.entries);
+  return { plan, entries: index.entries };
+}
+
+/** Abre el checkpoint del destino y devuelve cómo guardar en él cada cambio, uno detrás de otro. */
+async function openCheckpoint(path: string, targetHash: string, plan: Preparation) {
+  const planHash = galleryHash(Buffer.from(JSON.stringify(plan)));
+  const previous = await optionalGalleryJson(path, progressSchema);
+  if (previous && (previous.targetHash !== targetHash || previous.planHash !== planHash)) {
+    throw new GalleryImportError("El checkpoint remoto pertenece a otro destino o plan");
+  }
+  const progress: ImportProgress = previous ?? {
+    version: GALLERY_PREPARATION_VERSION,
+    targetHash,
+    planHash,
+    collectionId: "",
+    registered: {},
+    configured: false,
+    published: false,
+    updatedAt: now(),
+  };
+  let writes = Promise.resolve();
+  const save = (change: Partial<ImportProgress>) => {
+    Object.assign(progress, change);
+    writes = writes.then(() => writeGalleryJson(path, progress));
+    return writes;
+  };
+  return { registered: progress.registered, save };
+}
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+async function verifyLocalCopies(
+  output: string,
+  plan: Preparation,
+  entries: SourceEntry[],
+): Promise<Map<string, PreparedPhoto>> {
+  const photos = new Map<string, PreparedPhoto>();
+  const groups = groupGallerySources(entries);
+  process.stdout.write(`Verificación de copias locales: ${groups.size} fotos únicas.\n`);
+  for (const [hash, copies] of groups) {
+    const source = copies[0];
+    if (!source) throw new GalleryImportError("Una foto del inventario no tiene origen");
+    photos.set(hash, await validatePreparedGalleryPhoto(output, source, plan.collection.slug));
+    if (photos.size % 250 === 0)
+      process.stdout.write(`Copias verificadas: ${photos.size}/${groups.size}.\n`);
+  }
+  return photos;
+}
+
+async function upsertStructure(options: ImportGalleryOptions, plan: Preparation): Promise<string> {
+  const actor = await requireImportActor(options.actorId);
+  const { id: collectionId } = await upsertGalleryCollectionAs(actor, plan.collection);
+  for (const { slug, title, caption, sortOrder } of plan.albums) {
+    await upsertGalleryAlbumAs(actor, { collectionId, slug, title, caption, sortOrder });
+  }
+  return collectionId;
+}
+
+function albumsByPhoto(plan: Preparation): Map<string, AlbumPlace[]> {
+  const places = new Map<string, AlbumPlace[]>();
+  for (const { slug, title, sourceHashes } of plan.albums) {
+    for (const [sortOrder, hash] of sourceHashes.entries()) {
+      const entries = places.get(hash) ?? [];
+      entries.push({ slug, title, sortOrder });
+      places.set(hash, entries);
+    }
+  }
+  return places;
+}
+
+async function configureCollection(
+  options: ImportGalleryOptions,
+  collectionId: string,
+  plan: Preparation,
+): Promise<void> {
+  await configureGalleryCollectionAs(await requireImportActor(options.actorId), {
+    collectionId,
+    heroSourceHash: plan.heroSourceHash,
+    albumCovers: Object.fromEntries(
+      plan.albums.map((album) => [album.slug, album.coverSourceHash]),
+    ),
+    featuredSourceHashes: plan.featuredSourceHashes,
+  });
+}
+
+async function publishCollection(
+  options: ImportGalleryOptions,
+  collectionId: string,
+  plan: Preparation,
+): Promise<void> {
+  await publishGalleryCollectionAs(await requireImportActor(options.actorId), {
+    collectionId,
+    expectedAlbumCounts: Object.fromEntries(
+      plan.albums.map((album) => [album.slug, album.sourceHashes.length]),
+    ),
+    expectedPhotoCount: plan.uniqueCount,
+    expectedFeaturedCount: plan.featuredSourceHashes.length,
+  });
 }
 
 export async function importGallery(options: ImportGalleryOptions): Promise<void> {
@@ -489,127 +671,42 @@ export async function importGallery(options: ImportGalleryOptions): Promise<void
   )
     throw new GalleryImportError("La carga admite entre una y cuatro fotos concurrentes");
   const output = await realpath(resolve(options.output));
-  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  if (output === repoRoot || output.startsWith(`${repoRoot}${sep}`)) {
+  if (isInRepository(output)) {
     throw new GalleryImportError("Los checkpoints privados deben quedar fuera del repositorio");
   }
   const targetHash = galleryTargetHash(options.targetOrigin, getEnv());
   const lockPath = join(output, `import-${targetHash}.lock`);
   await lockImport(lockPath);
   try {
-    const plan = await readGalleryJson(join(output, "manifest.json"), preparationSchema);
-    const index = await readGalleryJson(join(output, "source-index.json"), sourceIndexSchema);
-    if (!index.complete || index.sourceRoot !== plan.sourceRoot)
-      throw new GalleryImportError(
-        "El índice del origen no está completo o pertenece a otra carpeta",
-      );
-    validateGalleryImportPlan(plan, index.entries);
-    const planHash = galleryHash(Buffer.from(JSON.stringify(plan)));
-    const progressPath = join(output, `import-${targetHash}.json`);
-    const previous = await optionalGalleryJson(progressPath, progressSchema);
-    if (previous && (previous.targetHash !== targetHash || previous.planHash !== planHash)) {
-      throw new GalleryImportError("El checkpoint remoto pertenece a otro destino o plan");
-    }
-    const photos = new Map<string, PreparedPhoto>();
-    const groups = groupGallerySources(index.entries);
-    process.stdout.write(`Verificación de copias locales: ${groups.size} fotos únicas.\n`);
-    for (const [hash, copies] of groups) {
-      const source = copies[0];
-      if (!source) throw new GalleryImportError("Una foto del inventario no tiene origen");
-      photos.set(hash, await validatePreparedGalleryPhoto(output, source, plan.collection.slug));
-      if (photos.size % 250 === 0)
-        process.stdout.write(`Copias verificadas: ${photos.size}/${groups.size}.\n`);
-    }
+    const { plan, entries } = await readPreparation(output);
+    const checkpoint = await openCheckpoint(
+      join(output, `import-${targetHash}.json`),
+      targetHash,
+      plan,
+    );
+    const photos = await verifyLocalCopies(output, plan, entries);
     if (options.verifyOnly) {
       await verifyGallery(options, plan, photos);
       return;
     }
-    // El ADMIN y la membresía se reconsultan al abrir cada lote de como máximo 25 fotos.
-    let actor = await requireImportActor(options.actorId);
-    const collection = await upsertGalleryCollectionAs(actor, plan.collection);
-    for (const album of plan.albums) {
-      await upsertGalleryAlbumAs(actor, {
-        collectionId: collection.id,
-        slug: album.slug,
-        title: album.title,
-        caption: album.caption,
-        sortOrder: album.sortOrder,
-      });
-    }
-    const progress: ImportProgress = previous ?? {
-      version: GALLERY_PREPARATION_VERSION,
-      targetHash,
-      planHash,
-      collectionId: collection.id,
-      registered: {},
-      configured: false,
-      published: false,
-      updatedAt: new Date().toISOString(),
-    };
+    const collectionId = await upsertStructure(options, plan);
     // El JSON no salta fotos: la base y HEAD se reconsultan incluso si el proceso anterior terminó.
-    progress.collectionId = collection.id;
-    progress.configured = false;
-    progress.published = false;
-    let writes = Promise.resolve();
-    const saveProgress = () => {
-      writes = writes.then(() => writeGalleryJson(progressPath, progress));
-      return writes;
-    };
-    await saveProgress();
-    const memberships = new Map<string, { slug: string; title: string; sortOrder: number }[]>();
-    for (const album of plan.albums) {
-      for (const [sortOrder, hash] of album.sourceHashes.entries()) {
-        const entries = memberships.get(hash) ?? [];
-        entries.push({ slug: album.slug, title: album.title, sortOrder });
-        memberships.set(hash, entries);
-      }
-    }
-    const ordered = [...photos.values()];
-    for (let offset = 0; offset < ordered.length; offset += 25) {
-      actor = await requireImportActor(options.actorId);
-      await importBatch(ordered.slice(offset, offset + 25), options.concurrency, async (photo) => {
-        const id = await importPhoto(
-          actor,
-          output,
-          collection.id,
-          photo,
-          memberships.get(photo.sourceHash) ?? [],
-          plan.collection.title,
-        );
-        // Solo la confirmación de la transacción de registro acredita progreso remoto.
-        progress.registered[photo.sourceHash] = id;
-        progress.updatedAt = new Date().toISOString();
-        await saveProgress();
-      });
-      process.stdout.write(
-        `Fotos verificadas en destino: ${Math.min(offset + 25, ordered.length)}/${ordered.length}.\n`,
-      );
-    }
-    actor = await requireImportActor(options.actorId);
-    await configureGalleryCollectionAs(actor, {
-      collectionId: collection.id,
-      heroSourceHash: plan.heroSourceHash,
-      albumCovers: Object.fromEntries(
-        plan.albums.map((album) => [album.slug, album.coverSourceHash]),
-      ),
-      featuredSourceHashes: plan.featuredSourceHashes,
+    await checkpoint.save({ collectionId, configured: false, published: false });
+    const places = albumsByPhoto(plan);
+    const collection = { id: collectionId, title: plan.collection.title };
+    const label = "Fotos verificadas en destino";
+    await eachPhoto(options, [...photos.values()], label, async (photo, actor) => {
+      const albums = places.get(photo.sourceHash) ?? [];
+      const id = await importPhoto(actor, output, photo, collection, albums);
+      // Solo la confirmación de la transacción de registro acredita progreso remoto.
+      checkpoint.registered[photo.sourceHash] = id;
+      await checkpoint.save({ updatedAt: now() });
     });
-    progress.configured = true;
-    progress.updatedAt = new Date().toISOString();
-    await saveProgress();
+    await configureCollection(options, collectionId, plan);
+    await checkpoint.save({ configured: true, updatedAt: now() });
     if (options.publish) {
-      actor = await requireImportActor(options.actorId);
-      await publishGalleryCollectionAs(actor, {
-        collectionId: collection.id,
-        expectedAlbumCounts: Object.fromEntries(
-          plan.albums.map((album) => [album.slug, album.sourceHashes.length]),
-        ),
-        expectedPhotoCount: plan.uniqueCount,
-        expectedFeaturedCount: plan.featuredSourceHashes.length,
-      });
-      progress.published = true;
-      progress.updatedAt = new Date().toISOString();
-      await saveProgress();
+      await publishCollection(options, collectionId, plan);
+      await checkpoint.save({ published: true, updatedAt: now() });
     }
     process.stdout.write(
       `Carga completa: ${plan.uniqueCount} fotos únicas en ${plan.albums.length} álbumes; colección ${options.publish ? "publicada para integrantes" : "en borrador privado"}.\n`,
