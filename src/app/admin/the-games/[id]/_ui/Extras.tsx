@@ -1,4 +1,5 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
   type ExtraView,
   type listLedger,
@@ -8,13 +9,13 @@ import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
   type TeamRow,
+  teamLabel,
 } from "@/modules/competition";
 import { ImportJury } from "@/modules/competition/components/ImportJury";
 import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { importJuryAction } from "../actions";
 import {
   activeTeams,
@@ -143,7 +144,7 @@ function JuryRankingRow({
         ) : null}
       </td>
       <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal">
-        {team ? `${team.number} ${team.name}` : ""}
+        {team ? teamLabel(team) : ""}
         {podium !== undefined ? (
           <span className="ml-1 block text-xs font-semibold">
             {t("T-3177", { puntos: formatPoints(podium) })}

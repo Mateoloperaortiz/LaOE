@@ -1,5 +1,6 @@
-import { type CaptainsTeam, resolveTeam } from "./captains-pure";
+import { type NumberedTeam, resolveTeam } from "./captains-pure";
 import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
+import { teamLabel } from "./public-team-pure";
 import { cellWords, cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
 import { DAYS, type Day, type RotationStatus } from "./schedule-pure";
 import { type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
@@ -313,7 +314,7 @@ export function parseDay(cell: string): Day | undefined {
 function readGrant(
   line: number,
   cells: readonly string[],
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
 ): ParsedGrant | PowerSheetProblem {
   const [teamCell = "", powerCell = "", dayCell = ""] = cells;
   if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
@@ -334,7 +335,7 @@ function readGrant(
  *  ya tiene la competencia, para los límites por equipo. */
 export function parsePowerSheet(
   text: string,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   existing: ReadonlyArray<{ teamId: string; day: number }> = [],
 ): { grants: ParsedGrant[] | null; problems: PowerSheetProblem[] } {
   const problems: PowerSheetProblem[] = [];
@@ -349,7 +350,7 @@ export function parsePowerSheet(
   }
   const label = (teamId: string) => {
     const team = teams.find((item) => item.id === teamId);
-    return team ? `${team.number} ${team.name}` : teamId;
+    return team ? teamLabel(team) : teamId;
   };
   for (const problem of checkGrantLimits(existing, grants)) {
     problems.push(

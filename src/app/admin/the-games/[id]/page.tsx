@@ -47,25 +47,10 @@ import { OperationsRoom, StandingsPanel } from "./_ui/Standings";
 import type { PanelContext } from "./_ui/shared";
 import { Teams } from "./_ui/Teams";
 import { Tracking } from "./_ui/Tracking";
+import { AREAS, type Area } from "./areas";
 
 // Panel del operador de The Games (ADR-089, ADR-091): una pestaña por área, como la ficha de un
 // macroevento. Solo se leen los datos de la pestaña abierta. Seguimiento va de última (ADR-105).
-
-const AREAS = [
-  "resumen",
-  "equipos",
-  "bases",
-  "personal",
-  "rotaciones",
-  "resultados",
-  "posiciones",
-  "extras",
-  "anuncios",
-  "apuestas",
-  "poderes",
-  "seguimiento",
-] as const;
-type Area = (typeof AREAS)[number];
 
 export async function generateMetadata() {
   return { title: t("T-2763") };
@@ -123,7 +108,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       listStaff(id),
       listSupport(id),
       listBases(id),
-      listActiveMemberRefs(true),
+      listActiveMemberRefs({ includeHonorary: true }),
       actor.isAdmin
         ? false
         : isMacroeventDirector(actor.personId, competition.editionId, THE_GAMES_ROLE_CODE),

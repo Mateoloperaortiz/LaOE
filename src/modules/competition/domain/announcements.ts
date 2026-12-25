@@ -7,8 +7,6 @@ import type { CompetitionActor } from "./access";
 import { inCompetition, openCompetition } from "./command-scope";
 import { ANNOUNCEMENT_LEVELS } from "./showcase-pure";
 
-// --- Anuncios ------------------------------------------------------------------------------------
-
 const announcementInputSchema = z.object({
   message: z.string().trim().min(1).max(280),
   level: z.enum(ANNOUNCEMENT_LEVELS).default("INFO"),

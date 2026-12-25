@@ -9,8 +9,6 @@ import type { CompetitionActor } from "./access";
 import { inCompetition, openCompetition } from "./command-scope";
 import { nextPendingRotation } from "./schedule-pure";
 
-// --- Rotaciones ----------------------------------------------------------------------------------
-
 async function ownedRotation(ctx: CommandContext, competitionId: string, rotationId: string) {
   return requireRow(
     ctx.tx

@@ -18,7 +18,7 @@ async function build(slug: string): Promise<ShowcaseBody | null> {
       listTeams(row.id),
       listStandings(row.id),
       getLiveRotations(row.id),
-      listAnnouncements(row.id, true),
+      listAnnouncements(row.id, { onlyActive: true }),
       row.bettingEnabled ? listMarkets(row.id) : Promise.resolve([]),
       row.bettingEnabled ? creditBalances(row.id) : Promise.resolve(new Map<string, number>()),
       // Los nombres de los capitanes solo se leen si están publicados (ADR-095).

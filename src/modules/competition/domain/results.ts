@@ -18,8 +18,6 @@ import { type PowerUseInput, resolvePowers } from "./powers-pure";
 import { activePowerUses } from "./powers-reads";
 import { OUTCOMES, type Outcome, pointsFor } from "./scoring-pure";
 
-// --- Resultados ----------------------------------------------------------------------------------
-
 const resultInputSchema = z.object({
   matchupId: idField,
   outcome: z.enum(OUTCOMES),

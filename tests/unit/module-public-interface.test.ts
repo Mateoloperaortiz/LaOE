@@ -90,7 +90,6 @@ const EXCEPTIONS: Exceptions = {
       RotationMatchupsResult
       RouteStop
       RubricLevel
-      SCHEDULE_ERROR_KINDS
       SHOWCASE_VERSION
       Showcase
       StaffPreviewBase
@@ -100,14 +99,10 @@ const EXCEPTIONS: Exceptions = {
       TeamRoute
       listTeamBetReturns
       normalizeTeamCode
-      pairCountKey
-      pairCounts
       showcaseSchema
       teamRouteSchema
-      updateTeamAs
     `,
     "solo-pruebas": `
-      ImportStaffResult
       clearRouteMemo
       clearShowcaseMemo
       getHubTeam

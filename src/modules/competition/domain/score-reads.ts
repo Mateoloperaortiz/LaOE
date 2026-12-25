@@ -21,8 +21,6 @@ import type { Day } from "./schedule-pure";
 import type { Outcome } from "./scoring-pure";
 import { computeStandings, type StandingRow } from "./standings-pure";
 
-// --- Posiciones, extras y libro ------------------------------------------------------------------
-
 export interface Standings {
   overall: StandingRow[];
   day1: StandingRow[];

@@ -48,7 +48,13 @@ export {
 } from "./domain/hub-pure";
 export { matchupStage, rivalOf, rivalStartsAt, teamOn } from "./domain/judge-pure";
 export { type JuryTeamResult, PODIUM_POINTS, podiumTie } from "./domain/jury-pure";
-export { dayName, OUTCOME_BUTTON_ORDER, outcomeLabel, powerName } from "./domain/labels";
+export {
+  dayName,
+  OUTCOME_BUTTON_ORDER,
+  outcomeLabel,
+  powerName,
+  scheduleIssueText,
+} from "./domain/labels";
 export {
   creditBalances,
   listMarkets,
@@ -77,6 +83,7 @@ export {
   type PowerBoardTeam,
   type PowerBoardUse,
 } from "./domain/powers-reads";
+export { teamLabel } from "./domain/public-team-pure";
 export {
   type AnnouncementRow,
   type BaseRow,
@@ -104,10 +111,7 @@ export type { ImportDayResult } from "./domain/schedule-import";
 export {
   DAYS,
   type Day,
-  pairCountKey,
-  pairCounts,
   ROTATION_STATUSES,
-  SCHEDULE_ERROR_KINDS,
   SCHEDULE_ISSUE_KINDS,
   type ScheduleIssue,
   type ScheduleReport,

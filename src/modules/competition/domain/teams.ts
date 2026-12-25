@@ -12,8 +12,6 @@ import type { CompetitionActor } from "./access";
 import { generateTeamCode, hashTeamCode } from "./codes-pure";
 import { idField, openCompetition, ownedTeam } from "./command-scope";
 
-// --- Equipos -------------------------------------------------------------------------------------
-
 const teamInputSchema = z.object({
   number: z.coerce.number().int().min(1).max(99),
   name: z.string().trim().min(1).max(60),
@@ -27,19 +25,6 @@ const teamInputSchema = z.object({
   submissionId: idField.nullable().default(null),
 });
 type TeamInput = z.input<typeof teamInputSchema>;
-
-function teamConflict(error: unknown, input: { number: number; name: string }): never {
-  if (isUniqueViolation(error, "competition_team_number_unique")) {
-    throw new DomainError(t("T-2766", { n: input.number }), "number");
-  }
-  if (isUniqueViolation(error, "competition_team_name_unique")) {
-    throw new DomainError(t("T-2767", { nombre: input.name }), "name");
-  }
-  if (isUniqueViolation(error, "competition_team_submission_unique")) {
-    throw new DomainError(t("T-2768"), "submissionId");
-  }
-  throw error;
-}
 
 /** Un equipo nuevo, a mano o a partir de una respuesta del formulario de inscripción. */
 export async function createTeam(
@@ -71,35 +56,17 @@ export async function createTeam(
     });
     return team;
   } catch (error) {
-    teamConflict(error, input);
+    if (isUniqueViolation(error, "competition_team_number_unique")) {
+      throw new DomainError(t("T-2766", { n: input.number }), "number");
+    }
+    if (isUniqueViolation(error, "competition_team_name_unique")) {
+      throw new DomainError(t("T-2767", { nombre: input.name }), "name");
+    }
+    if (isUniqueViolation(error, "competition_team_submission_unique")) {
+      throw new DomainError(t("T-2768"), "submissionId");
+    }
+    throw error;
   }
-}
-
-const teamUpdateSchema = teamInputSchema.omit({ submissionId: true });
-type TeamUpdateInput = z.input<typeof teamUpdateSchema>;
-
-export async function updateTeam(
-  ctx: CommandContext,
-  actor: CompetitionActor,
-  competitionId: string,
-  teamId: string,
-  raw: TeamUpdateInput,
-): Promise<void> {
-  await openCompetition(ctx, actor, competitionId);
-  const before = await ownedTeam(ctx, competitionId, teamId);
-  const input = teamUpdateSchema.parse(raw);
-  try {
-    await ctx.tx.update(competitionTeam).set(input).where(eq(competitionTeam.id, teamId));
-  } catch (error) {
-    teamConflict(error, input);
-  }
-  await ctx.audit({
-    action: "competition.team.update",
-    entityType: "competition_team",
-    entityId: teamId,
-    before: { number: before.number, name: before.name, color: before.color },
-    after: input,
-  });
 }
 
 export const TEAM_STATUSES = competitionTeamStatus.enumValues;

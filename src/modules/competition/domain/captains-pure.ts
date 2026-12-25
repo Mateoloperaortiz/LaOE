@@ -1,3 +1,4 @@
+import { teamLabel } from "./public-team-pure";
 import { cleanTeamName, sheetRows, teamKey } from "./schedule-import-pure";
 
 // Los capitanes de la hoja de inscripción de la OE (ADR-095): tres columnas, Equipo, Nombre y
@@ -18,7 +19,7 @@ export type CaptainsProblem =
   | { kind: "TOO_MANY"; line: number; team: string }
   | { kind: "EMPTY" };
 
-export interface CaptainsTeam {
+export interface NumberedTeam {
   id: string;
   number: number;
   name: string;
@@ -45,8 +46,8 @@ export function normalizePhone(value: string): string | null | undefined {
 /** El equipo de una celda: por número («7» o «Equipo 7») o por nombre. */
 export function resolveTeam(
   cell: string,
-  teams: readonly CaptainsTeam[],
-): CaptainsTeam | undefined {
+  teams: readonly NumberedTeam[],
+): NumberedTeam | undefined {
   const match = /^(?:equipo\s*)?(\d{1,2})$/i.exec(cleanTeamName(cell));
   if (match?.[1]) return teams.find((team) => team.number === Number(match[1]));
   const key = teamKey(cell);
@@ -56,8 +57,8 @@ export function resolveTeam(
 function readCaptain(
   line: number,
   cells: readonly string[],
-  teams: readonly CaptainsTeam[],
-): { team: CaptainsTeam; name: string; phone: string | null } | CaptainsProblem {
+  teams: readonly NumberedTeam[],
+): { team: NumberedTeam; name: string; phone: string | null } | CaptainsProblem {
   const [teamCell = "", nameCell = "", phoneCell = ""] = cells;
   if (cells.length > 3) return { kind: "EXTRA_COLUMNS", line };
   const name = cleanTeamName(nameCell);
@@ -74,7 +75,7 @@ function readCaptain(
  *  línea: entra la hoja completa o nada. */
 export function parseCaptainsSheet(
   text: string,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
 ): { captains: ParsedCaptain[] | null; problems: CaptainsProblem[] } {
   const problems: CaptainsProblem[] = [];
   const captains: ParsedCaptain[] = [];
@@ -91,7 +92,7 @@ export function parseCaptainsSheet(
     const position = (perTeam.get(team.id) ?? 0) + 1;
     perTeam.set(team.id, position);
     if (position > MAX_CAPTAINS_PER_TEAM) {
-      problems.push({ kind: "TOO_MANY", line, team: `${team.number} ${team.name}` });
+      problems.push({ kind: "TOO_MANY", line, team: teamLabel(team) });
       continue;
     }
     captains.push({ teamId: team.id, position, name, phone });

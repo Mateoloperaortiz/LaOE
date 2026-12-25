@@ -6,14 +6,12 @@ import {
   competitionMarket,
   competitionMarketOption,
 } from "../schema";
-import { marketState, poolByOption } from "./betting-pure";
-
-// --- Apuestas ------------------------------------------------------------------------------------
+import { type BetReturn, type MarketStatus, marketState, poolByOption } from "./betting-pure";
 
 export interface MarketView {
   id: string;
   title: string;
-  status: (typeof competitionMarket.$inferSelect)["status"];
+  status: MarketStatus;
   closesAt: Date | null;
   matchupId: string | null;
   winnerTeamId: string | null;
@@ -63,7 +61,7 @@ export async function listMarkets(competitionId: string, now = new Date()): Prom
 export async function listTeamBetReturns(
   competitionId: string,
   teamId: string,
-): Promise<Map<string, { kind: "PAYOUT" | "REFUND"; amount: number }>> {
+): Promise<Map<string, BetReturn>> {
   const rows = await getDb()
     .select({
       betId: competitionCreditEntry.betId,
@@ -78,7 +76,7 @@ export async function listTeamBetReturns(
         inArray(competitionCreditEntry.kind, ["PAYOUT", "REFUND"]),
       ),
     );
-  const returns = new Map<string, { kind: "PAYOUT" | "REFUND"; amount: number }>();
+  const returns = new Map<string, BetReturn>();
   for (const row of rows) {
     if (row.betId && (row.kind === "PAYOUT" || row.kind === "REFUND")) {
       returns.set(row.betId, { kind: row.kind, amount: row.amount });

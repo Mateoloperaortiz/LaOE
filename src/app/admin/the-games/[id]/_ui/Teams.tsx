@@ -1,4 +1,5 @@
 import { TextField } from "@/app/admin/_kit/fields";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
   type CaptainRow,
   hubAddress,
@@ -10,7 +11,6 @@ import { TeamCodeCards } from "@/modules/competition/components/TeamCodeCards";
 import { AdminField, inputClass } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { importCaptainsAction, issueCodesAction } from "../actions";
 import {
   OperationForm,

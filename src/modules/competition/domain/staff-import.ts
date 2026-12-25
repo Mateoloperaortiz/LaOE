@@ -255,7 +255,7 @@ export async function importStaffSheet(
 ): Promise<ImportStaffResult> {
   const row = await openCompetition(ctx, actor, competitionId);
   await assertDirector(ctx, actor, row.editionId);
-  if (typeof raw.text === "string" && raw.text.length > MAX_STAFF_TEXT) {
+  if (raw.text.length > MAX_STAFF_TEXT) {
     throw new DomainError(t("T-3152"), "text");
   }
   const input = importStaffInputSchema.parse(raw);

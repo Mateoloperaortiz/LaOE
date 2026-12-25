@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSeedSchedule,
   type Day,
   dayOneRounds,
   dayTwoRounds,
   findStarterAdders,
   nextPendingRotation,
-  pairCountKey,
-  pairCounts,
   type ScheduleRotation,
   type SeedPairing,
   STARTER_ADDERS_15,
@@ -90,8 +87,7 @@ describe("jornada 2 y las dos jornadas juntas", () => {
   });
 
   it("con 15 rotaciones el jueves, cada equipo tiene exactamente una revancha (la inevitable)", () => {
-    const schedule = buildSeedSchedule(15, { day1: 15, day2: 15 });
-    const all = [...schedule[1], ...schedule[2]];
+    const all = [...dayOneRounds(15), ...dayTwoRounds(15, 15)];
     const perTeam = rematchesPerTeam(all);
     expect(perTeam.size).toBe(30);
     expect([...perTeam.values()].every((times) => times === 1)).toBe(true);
@@ -101,15 +97,14 @@ describe("jornada 2 y las dos jornadas juntas", () => {
 
   it("con menos de 15 rotaciones el jueves no hay ninguna revancha", () => {
     for (const r1 of [1, 4, 6, 8, 10, 14]) {
-      const schedule = buildSeedSchedule(15, { day1: r1, day2: 15 });
-      expect(rematchesPerTeam([...schedule[1], ...schedule[2]]).size).toBe(0);
+      const all = [...dayOneRounds(15, r1), ...dayTwoRounds(15, r1)];
+      expect(rematchesPerTeam(all).size).toBe(0);
     }
   });
 
   it("es determinista", () => {
-    expect(buildSeedSchedule(15, { day1: 15, day2: 15 })).toEqual(
-      buildSeedSchedule(15, { day1: 15, day2: 15 }),
-    );
+    expect(dayOneRounds(15)).toEqual(dayOneRounds(15));
+    expect(dayTwoRounds(15, 15)).toEqual(dayTwoRounds(15, 15));
   });
 
   it("la búsqueda encuentra construcciones para otros tamaños impares, salvo 9", () => {
@@ -192,8 +187,12 @@ describe("validador", () => {
     expect(report.errors).toEqual([]);
     const kinds = report.warnings.map((issue) => issue.kind);
     expect(kinds.filter((kind) => kind === "TEAM_IDLE")).toHaveLength(2);
-    expect(kinds).toContain("REPEATED_PAIR");
-    expect(pairCounts(rotations).get(pairCountKey("t2", "t1"))).toBe(2);
+    expect(report.warnings).toContainEqual({
+      kind: "REPEATED_PAIR",
+      teamAId: "t1",
+      teamBId: "t2",
+      times: 2,
+    });
   });
 
   it("un equipo que repite base en la jornada es error: todos juegan todas las bases (ADR-093)", () => {

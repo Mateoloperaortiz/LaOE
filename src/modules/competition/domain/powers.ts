@@ -30,6 +30,7 @@ import {
   type PowerSheetProblem,
   parsePowerSheet,
 } from "./powers-pure";
+import { teamLabel } from "./public-team-pure";
 import { currentResult, lockedMatchup, rescoreMatchup } from "./results";
 import type { Day } from "./schedule-pure";
 
@@ -134,7 +135,7 @@ export async function addPowerGrant(
   await openCompetition(ctx, actor, competitionId);
   const input = addPowerInputSchema.parse(raw);
   const team = await ownedTeam(ctx, competitionId, input.teamId);
-  const label = `${team.number} ${team.name}`;
+  const label = teamLabel(team);
   const [problem] = checkGrantLimits(await activeGrants(ctx, competitionId, input.teamId), [
     { teamId: input.teamId, day: input.day },
   ]);

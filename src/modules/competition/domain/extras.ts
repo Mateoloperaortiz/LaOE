@@ -20,9 +20,6 @@ import {
   rubricTotal,
   THE_CHALLENGE_RUBRIC,
 } from "./rubric-pure";
-import { extraDelta } from "./scoring-pure";
-
-// --- Competencias extra y ajustes ----------------------------------------------------------------
 
 export const EXTRA_KINDS = ["DIRECT", "THE_CHALLENGE_RUBRIC"] as const;
 
@@ -108,7 +105,7 @@ async function applyExtraTotal(
     .where(
       and(eq(competitionPointEntry.extraId, extra.id), eq(competitionPointEntry.teamId, teamId)),
     );
-  const delta = extraDelta(current?.total ?? 0, target);
+  const delta = target - (current?.total ?? 0);
   if (delta === 0) return 0;
   await ctx.tx.insert(competitionPointEntry).values({
     competitionId,

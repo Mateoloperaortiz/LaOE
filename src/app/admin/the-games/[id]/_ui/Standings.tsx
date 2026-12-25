@@ -1,8 +1,8 @@
+import { HeadCells } from "@/app/admin/_kit/table";
 import type { CompetitionRow, Standings } from "@/modules/competition";
 import { LiveStandings } from "@/modules/competition/components/LiveStandings";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { HeadCells } from "../../../_kit/table";
 import { type PanelContext, Section, TeamChip, ViewLinks, VisibilityForm } from "./shared";
 
 const STANDING_SCOPES = ["overall", "day1", "day2"] as const;

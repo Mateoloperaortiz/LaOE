@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { DomainError } from "@/shared/lib/errors";
-import type { MarketStatus } from "./betting-pure";
+import type { BetReturn, MarketStatus } from "./betting-pure";
 import { GRANT_STATES, POWER_EFFECTS, POWER_TYPES } from "./powers-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
 import { type RouteStop, routeStopSchema } from "./route-pure";
@@ -158,14 +158,14 @@ interface HubSource {
     pools: ReadonlyMap<string, number>;
     bets: ReadonlyArray<{ id: string; teamId: string; pickTeamId: string; stake: number }>;
   }>;
-  returns: ReadonlyMap<string, { kind: "PAYOUT" | "REFUND"; amount: number }>;
+  returns: ReadonlyMap<string, BetReturn>;
   route: readonly RouteStop[];
   powers: HubState["powers"];
 }
 
 function betResult(
   status: MarketStatus,
-  received: "PAYOUT" | "REFUND" | undefined,
+  received: BetReturn["kind"] | undefined,
 ): HubState["bets"][number]["result"] {
   if (status === "CANCELLED") return "CANCELLED";
   if (status !== "RESOLVED") return "PENDING";

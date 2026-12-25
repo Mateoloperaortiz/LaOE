@@ -44,7 +44,7 @@ import {
   staffSheetEmails,
 } from "./staff-import";
 import { type StaffDirectory, SUPPORT_STATUSES } from "./staff-import-pure";
-import { createTeam, issueTeamCodes, setTeamStatus, updateTeam } from "./teams";
+import { createTeam, issueTeamCodes, setTeamStatus } from "./teams";
 
 // Comandos de The Games (ADR-089, ADR-091): cada uno corre en runCommand con auditoría e IP. Quién
 // puede llamarlos lo decide src/app, y el dominio lo relee dentro de la transacción (ADR-072).
@@ -62,7 +62,6 @@ export const updateCompetitionSettingsAs = asCommand(updateCompetitionSettings);
 export const setCompetitionStatusAs = asCommand(setCompetitionStatus);
 
 export const createTeamAs = asCommand(createTeam);
-export const updateTeamAs = asCommand(updateTeam);
 export const setTeamStatusAs = asCommand(setTeamStatus);
 export const issueTeamCodesAs = asCommand(issueTeamCodes);
 

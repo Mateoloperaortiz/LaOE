@@ -13,6 +13,7 @@ import {
   dayName,
   declarePowerAs,
   formatTeamCode,
+  type ImportStaffResult,
   type IssuedCode,
   importCaptainsAs,
   importDayScheduleAs,
@@ -35,30 +36,17 @@ import type {
 } from "@/modules/competition/components/ImportStaff";
 import { t, tList } from "@/shared/copy";
 import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
+import { AREAS, type Area } from "./areas";
 import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
 
 // Acciones del panel de The Games (ADR-089, ADR-091): cada POST vuelve a comprobar el rol en la
 // competencia y el dominio lo relee dentro de la transacción. Vuelven a la pestaña de origen con
 // `?guardado=1` o `?error=…`.
 
-const AREAS = [
-  "resumen",
-  "equipos",
-  "bases",
-  "personal",
-  "rotaciones",
-  "resultados",
-  "posiciones",
-  "extras",
-  "anuncios",
-  "apuestas",
-  "poderes",
-] as const;
-type Area = (typeof AREAS)[number];
-
+// Seguimiento solo muestra datos: ningún formulario vuelve a esa pestaña.
 const inputSchema = z.object({
   competitionId: generatedIdSchema,
-  area: z.enum(AREAS).default("resumen"),
+  area: z.enum(AREAS).exclude(["seguimiento"]).default("resumen"),
   operation: z.custom<OperationName>((name) => Object.hasOwn(OPERATIONS, String(name))),
 });
 
@@ -265,10 +253,9 @@ export async function importPowersAction(
 
 /** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
 function staffPreviewState(
-  result: Awaited<ReturnType<typeof importStaffSheetAs>>,
+  { preview, summary }: ImportStaffResult,
   day: Day,
 ): StaffPreviewState | null {
-  const { preview, summary } = result;
   if (!preview) return null;
   const [leader, grader, overseers, vars] = tList("T-3155");
   const empty = t("T-3159");

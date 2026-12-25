@@ -28,8 +28,6 @@ import {
 } from "./schedule-pure";
 import { scheduleRows } from "./schedule-reads";
 
-// --- Calendario ----------------------------------------------------------------------------------
-
 const generateDayInputSchema = z.object({
   day: dayField,
   rotations: z.coerce.number().int().min(1).max(99),

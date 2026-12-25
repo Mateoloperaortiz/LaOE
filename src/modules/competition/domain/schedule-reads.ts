@@ -243,7 +243,7 @@ export async function listPendingMatchups(competitionId: string): Promise<Matchu
   return matchups.filter((matchup) => matchup.outcome === null);
 }
 
-/** Las rotaciones de una competencia con sus enfrentamientos, para el validador y los mapas de calor. */
+/** Las rotaciones de una competencia con sus enfrentamientos, para el validador. */
 export async function scheduleRows(competitionId: string, exec: Executor = getDb()) {
   const rotations = await exec
     .select()
@@ -263,7 +263,7 @@ export async function scheduleRows(competitionId: string, exec: Executor = getDb
   return { rotations, matchups };
 }
 
-/** El calendario completo como lo leen el validador y los mapas de calor. */
+/** El calendario completo como lo lee el validador. */
 export async function getScheduleForValidation(competitionId: string) {
   const { rotations, matchups } = await scheduleRows(competitionId);
   const teams = await listTeams(competitionId);
@@ -321,7 +321,6 @@ export async function judgeView(competitionId: string, personId: string) {
   return {
     bases,
     current,
-    next,
     currentMatchups,
     nextMatchups: mine(next),
     powers,

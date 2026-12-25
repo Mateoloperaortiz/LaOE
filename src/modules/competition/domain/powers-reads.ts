@@ -11,6 +11,7 @@ import {
   competitionRotation,
   competitionTeam,
 } from "../schema";
+import type { HubState } from "./hub-pure";
 import {
   finishedDays,
   type GrantState,
@@ -339,17 +340,7 @@ export async function listPowerBoard(competitionId: string): Promise<PowerBoard>
 
 // --- Hub de capitanes ----------------------------------------------------------------------------
 
-interface TeamPower {
-  power: Power;
-  day: Day;
-  status: Exclude<GrantState, "VOIDED">;
-  use: {
-    rotation: number;
-    base: string;
-    rival: { number: number; name: string };
-    effect: PowerEffect | "PENDING";
-  } | null;
-}
+type TeamPower = HubState["powers"][number];
 
 /** El rival de un equipo en cada una de esas rotaciones. */
 async function rivalsOf(teamId: string, rotationIds: string[]) {

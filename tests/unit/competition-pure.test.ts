@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  balanceOf,
   marketState,
   poolByOption,
   settleParimutuel,
@@ -14,7 +13,7 @@ import {
   TEAM_CODE_LOCK_MS,
   teamCodeMatches,
 } from "@/modules/competition/domain/codes-pure";
-import { extraDelta, isOutcome, pointsFor } from "@/modules/competition/domain/scoring-pure";
+import { pointsFor } from "@/modules/competition/domain/scoring-pure";
 import { computeStandings } from "@/modules/competition/domain/standings-pure";
 
 // Reglas de The Games sin I/O (ADR-089, ADR-091): puntos, posiciones, bolsa y códigos.
@@ -26,14 +25,6 @@ describe("puntos por enfrentamiento", () => {
     expect(pointsFor("NORMAL", "DRAW")).toEqual({ a: 500, b: 500 });
     expect(pointsFor("MACRO", "A_WIN")).toEqual({ a: 2000, b: 0 });
     expect(pointsFor("MACRO", "DRAW")).toEqual({ a: 1000, b: 1000 });
-  });
-
-  it("solo acepta los tres desenlaces y la competencia extra inserta la diferencia", () => {
-    expect(isOutcome("DRAW")).toBe(true);
-    expect(isOutcome("draw")).toBe(false);
-    expect(extraDelta(300, 500)).toBe(200);
-    expect(extraDelta(500, 500)).toBe(0);
-    expect(extraDelta(500, 200)).toBe(-300);
   });
 });
 
@@ -164,14 +155,13 @@ describe("apuestas", () => {
     expect(settleParimutuel(tie, "x").map((row) => row.amount)).toEqual([2, 1]);
   });
 
-  it("rechaza valores inválidos y suma saldos y bolsas", () => {
+  it("rechaza valores inválidos y suma bolsas", () => {
     expect(() =>
       settleParimutuel(
         [{ id: "1", teamId: "a", pickTeamId: "x", stake: 0, createdAt: at(1) }],
         "x",
       ),
     ).toThrow(RangeError);
-    expect(balanceOf([{ amount: 1000 }, { amount: -200 }, { amount: 350 }])).toBe(1150);
     expect(
       poolByOption([
         { pickTeamId: "x", stake: 10 },

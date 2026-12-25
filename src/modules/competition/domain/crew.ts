@@ -15,8 +15,6 @@ import {
 import type { CompetitionActor } from "./access";
 import { assertDirector, idField, inCompetition, openCompetition } from "./command-scope";
 
-// --- Personal ------------------------------------------------------------------------------------
-
 export const STAFF_ROLES = competitionStaffRole.enumValues;
 
 const staffInputSchema = z.object({

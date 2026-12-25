@@ -1,4 +1,5 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
   DAYS,
   dayName,
@@ -16,7 +17,6 @@ import { ImportSheet } from "@/modules/competition/components/ImportSheet";
 import { AdminCheckbox } from "@/shared/admin-kit/AdminFields";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { importPowersAction } from "../actions";
 import { PowerMedal } from "./Judge";
 import { OperationForm, type PanelContext, Section, Submit, TeamChip } from "./shared";

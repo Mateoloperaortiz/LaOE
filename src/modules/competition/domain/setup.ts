@@ -11,11 +11,8 @@ import { assertOperator, type CompetitionActor } from "./access";
 import { idField, lockedCompetition, openCompetition, purgeCaptains } from "./command-scope";
 import { type CompetitionStatus, isClosedCompetition } from "./competition-status-pure";
 
-// Preparación de The Games (ADR-089): la competencia, sus equipos y códigos, bases, personal,
-// anuncios, competencias extra y ajustes. Cada comando recibe el alcance `competitionId` y relee
-// quién opera dentro de la transacción (ADR-072).
-
-// --- Competencia ---------------------------------------------------------------------------------
+// La competencia de The Games (ADR-089): crearla, sus ajustes, su estado y si la tabla es pública. Cada
+// comando recibe el alcance `competitionId` y relee quién opera dentro de la transacción (ADR-072).
 
 const competitionInputSchema = z.object({
   editionId: idField,

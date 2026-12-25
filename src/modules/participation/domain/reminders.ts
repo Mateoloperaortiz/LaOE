@@ -21,7 +21,10 @@ interface Audience {
 }
 
 async function loadAudience(termId: string): Promise<Audience> {
-  const [members, roster] = await Promise.all([listActiveMemberRefs(true), listTermRoster(termId)]);
+  const [members, roster] = await Promise.all([
+    listActiveMemberRefs({ includeHonorary: true }),
+    listTermRoster(termId),
+  ]);
   const reachable = members.filter((item) => !item.anonymized);
   const eligible = new Set(reachable.map((item) => item.personId));
   const byCommittee = new Map<string, Set<string>>();

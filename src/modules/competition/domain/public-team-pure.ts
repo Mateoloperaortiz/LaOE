@@ -8,6 +8,10 @@ export const publicTeamSchema = z.object({
 });
 export type PublicTeam = z.infer<typeof publicTeamSchema>;
 
+/** Un equipo en una línea: «7 Los Héroes». */
+export const teamLabel = ({ number, name }: { number: number; name: string }) =>
+  `${number} ${name}`;
+
 /** Busca equipos por id y los devuelve como salen al público; uno desconocido queda en 0. */
 export function publicTeamLookup(
   teams: ReadonlyArray<PublicTeam & { id: string }>,

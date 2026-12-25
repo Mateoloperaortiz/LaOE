@@ -1,13 +1,14 @@
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
   type BaseState,
   DAYS,
   type RecordingTracker,
   type TrackerBase,
+  teamLabel,
 } from "@/modules/competition";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
-import { HeadCells } from "../../../_kit/table";
 import { Section, ViewLinks } from "./shared";
 
 // El seguimiento del registro (ADR-105): qué bases ya registraron la rotación en curso, qué resultados
@@ -83,8 +84,8 @@ function Debts({ debts }: { debts: RecordingTracker["debts"] }) {
               </span>
               <span className="text-sm text-tinta-suave">
                 {t("T-2883", {
-                  a: `${debt.teamA.number} ${debt.teamA.name}`,
-                  b: `${debt.teamB.number} ${debt.teamB.name}`,
+                  a: teamLabel(debt.teamA),
+                  b: teamLabel(debt.teamB),
                 })}
               </span>
               <span className="text-sm">{crewLine(debt.base)}</span>

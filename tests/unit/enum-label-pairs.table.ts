@@ -13,6 +13,7 @@ import { APPROVAL_KINDS } from "@/app/admin/avales/_ui/kinds";
 import { areaLabel } from "@/app/admin/comites/[slug]/_ui/Areas";
 import { INVENTORY_TABS } from "@/app/admin/inventario/_ui/tabs";
 import { END_REASONS, TABS, TIMELINE_FILTERS } from "@/app/admin/personas/[id]/_ui/person-tabs";
+import { AREAS } from "@/app/admin/the-games/[id]/areas";
 import { boardApprovalStatus } from "@/db/enums";
 import {
   campaignStatusLabel,
@@ -839,7 +840,7 @@ export const PAIRS: readonly LabelPair[] = [
       poderes: 10,
       seguimiento: 11,
     },
-    copies: ["src/app/admin/the-games/[id]/page.tsx"],
+    canonical: AREAS,
   },
   {
     code: "T-2834",

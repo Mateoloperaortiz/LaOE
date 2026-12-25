@@ -1,4 +1,5 @@
-import { type CaptainsTeam, resolveTeam } from "./captains-pure";
+import { type NumberedTeam, resolveTeam } from "./captains-pure";
+import { teamLabel } from "./public-team-pure";
 import {
   RUBRIC_MAX_SCORE,
   RUBRIC_MIN_SCORE,
@@ -39,9 +40,9 @@ function cellNumber(cell: string): number | undefined {
 function readJuryRow(
   line: number,
   cells: readonly string[],
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   count: number,
-): { team: CaptainsTeam; scores: number[] } | JuryProblem | null {
+): { team: NumberedTeam; scores: number[] } | JuryProblem | null {
   const [first = "", ...rest] = cells.map(cleanTeamName);
   if (first === "" || teamKey(first).startsWith("promedio")) return null;
   const numbers = rest.flatMap((cell) => {
@@ -68,7 +69,7 @@ function readJuryRow(
  *  ignoran. Entra la tabla completa o nada. */
 export function parseJurySheet(
   text: string,
-  teams: readonly CaptainsTeam[],
+  teams: readonly NumberedTeam[],
   count: number,
 ): { rows: JuryRow[] | null; problems: JuryProblem[] } {
   const problems: JuryProblem[] = [];
@@ -84,7 +85,7 @@ export function parseJurySheet(
     const { team, scores } = row;
     const other = seen.get(team.id);
     if (other !== undefined) {
-      problems.push({ kind: "TWICE", line, team: `${team.number} ${team.name}`, other });
+      problems.push({ kind: "TWICE", line, team: teamLabel(team), other });
       continue;
     }
     seen.set(team.id, line);
