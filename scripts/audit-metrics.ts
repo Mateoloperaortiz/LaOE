@@ -11,12 +11,10 @@ import {
 } from "./lib/test-suite-metrics";
 import { nodesIn, parse, type TextFile } from "./lib/ts-source";
 
-// Línea base de la auditoría de código (docs/auditoria-codigo-2026-09-19.md, tramo V0). Solo lee: imprime
-// una tabla Markdown con las métricas que cada tramo de refactor debe mover. Se corre al cerrar un tramo
-// y la fila nueva se anota en ese documento.
+// Las métricas de la deuda del código (ADR-109). Solo lee: imprime una tabla Markdown. Se corre al
+// cerrar un ciclo y la tabla se anota en docs/20-deuda-tecnica.md.
 
 const GENERATED = "src/shared/copy/textos.generated.ts";
-const ACTION_HELPERS = ["requireAdmin", "text", "withQuery", "safeBack", "back", "single"];
 const RAW_ELEMENTS = ["input", "select", "table", "button"];
 // La base de pruebas (spec #244): dónde se vacía. La fábrica que siembra vive en `tests/factories`,
 // fuera de `tests/integration`: el conteo de insert sueltos no tiene que apartarla.
@@ -121,13 +119,6 @@ const { functions, topLevelNames } = analyze([...src, ...scripts]);
 const linesOf = (files: SourceFile[]) => files.reduce((total, file) => total + file.lines, 0);
 const longer = (limit: number) => functions.filter((fn) => fn.length > limit).length;
 const bigger = (limit: number) => [...src, ...scripts].filter((file) => file.lines > limit).length;
-const helperCopies = ACTION_HELPERS.map((name) => {
-  // El kit de `src/app/_lib` es la definición; se cuentan las copias fuera de él.
-  const owners = [...(topLevelNames.get(name) ?? [])].filter(
-    (path) => path.startsWith("src/app/") && !path.startsWith("src/app/_lib/"),
-  );
-  return `${name} ${owners.length}`;
-}).join(" · ");
 
 // La interfaz pública de los módulos (spec #238): la misma cuenta que la prueba
 // `tests/unit/module-public-interface.test.ts` compara con su lista de excepciones.
@@ -182,7 +173,6 @@ const rows: [string, string | number][] = [
       (owners) => [...owners].filter((path) => path.startsWith("src/")).length >= 2,
     ).length,
   ],
-  ["Copias locales de helpers de actions en `src/app`", helperCopies],
   ["`as unknown as` en `src`", count(src, /\bas unknown as\b/g)],
   [
     '`tList(` · accesos posicionales `[n] ?? ""` en `src`',
