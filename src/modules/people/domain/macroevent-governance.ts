@@ -82,7 +82,7 @@ async function annualBoard(eventId: string, year: number, exec: Executor) {
     )
     .where(eq(appointment.kind, "MACROEVENT_DIRECTOR"));
   const editions = await listEditionRefs(
-    [...new Set(rows.flatMap((row) => (row.editionId ? [row.editionId] : [])))],
+    rows.map((row) => row.editionId),
     exec,
   );
   return rows.flatMap((row) => {

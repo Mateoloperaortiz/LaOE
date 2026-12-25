@@ -97,3 +97,13 @@ export async function seatDeciders(
   if (holders.length > 0 || seat === "PRESIDENT") return holders;
   return operatingHolders(termId, "PRESIDENT", exec);
 }
+
+/** Lo mismo en el término vigente; sin término no decide nadie. */
+export async function currentSeatDeciders(
+  seat: BoardSeat,
+  now: Date,
+  exec: Executor,
+): Promise<string[]> {
+  const current = await getCurrentTerm(now, exec);
+  return current ? seatDeciders(seat, current.id, exec) : [];
+}

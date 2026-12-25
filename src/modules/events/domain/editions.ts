@@ -230,24 +230,21 @@ const refColumns = {
   startsAt: eventEdition.startsAt,
 };
 
-/** Nombre y evento de varias ediciones por id (para etiquetar cargos de macroevento, ADR-060). */
+/** Nombre y evento de estas ediciones, cuyos ids pueden venir repetidos o nulos (ADR-060). */
 export async function listEditionRefs(
-  ids: readonly string[],
+  ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, EditionRef>> {
-  const map = new Map<string, EditionRef>();
-  if (ids.length === 0) {
-    return map;
+  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  if (wanted.length === 0) {
+    return new Map();
   }
   const rows = await exec
     .select(refColumns)
     .from(eventEdition)
     .innerJoin(event, eq(event.id, eventEdition.eventId))
-    .where(inArray(eventEdition.id, [...ids]));
-  for (const row of rows) {
-    map.set(row.id, row);
-  }
-  return map;
+    .where(inArray(eventEdition.id, wanted));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 export async function getEdition(id: string): Promise<EditionListRow | null> {

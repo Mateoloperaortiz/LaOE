@@ -30,6 +30,7 @@ export {
   type BoardDecision,
   boardApprovalLabel,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
 } from "./domain/board-approval";
@@ -49,6 +50,7 @@ export {
   BOARD_SEATS,
   type BoardSeat,
   currentSeatAuthority,
+  currentSeatDeciders,
   type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,

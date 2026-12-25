@@ -121,8 +121,7 @@ export interface AppointmentView {
 
 /** "Evento · Edición" por id de edición, para etiquetar cargos de macroevento. */
 export async function editionLabelsFor(ids: Iterable<string | null>): Promise<Map<string, string>> {
-  const unique = [...new Set([...ids].filter((id): id is string => id !== null))];
-  const refs = await listEditionRefs(unique);
+  const refs = await listEditionRefs(ids);
   return new Map([...refs.values()].map((ref) => [ref.id, `${ref.eventName} · ${ref.name}`]));
 }
 

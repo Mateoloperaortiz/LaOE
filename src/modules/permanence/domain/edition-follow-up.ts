@@ -241,7 +241,7 @@ interface MyEditionHandover {
  */
 export async function myEditionHandovers(personId: string): Promise<MyEditionHandover[]> {
   const seats = await listMyMacroeventSeats(personId);
-  const labels = await listEditionRefs([...new Set(seats.map((seat) => seat.editionId))]);
+  const labels = await listEditionRefs(seats.map((seat) => seat.editionId));
   return Promise.all(
     seats.map(async (seat) => {
       const [questions, own, closure, previous] = await Promise.all([

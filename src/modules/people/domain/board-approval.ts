@@ -6,7 +6,7 @@ import { eventOf } from "@/domain-events/define";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { APPOINTMENT_KINDS } from "./appointment-kinds";
-import { type BoardSeat, currentSeatAuthority } from "./board-seats";
+import { type BoardSeat, currentSeatAuthority, currentSeatDeciders } from "./board-seats";
 
 const approvalDecision = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
@@ -34,10 +34,18 @@ export async function requireApprovalAuthority(ctx: CommandContext, seat: BoardS
   return authority;
 }
 
+interface ApprovalNotice {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+  dedupeKey: string;
+}
+
 export async function notifyApproval(
   ctx: CommandContext,
   personIds: readonly string[],
-  notice: { title: string; body: string; url: string; tag?: string; dedupeKey: string },
+  notice: ApprovalNotice,
 ) {
   if (personIds.length === 0) return;
   await ctx.emit(
@@ -47,4 +55,14 @@ export async function notifyApproval(
       ...notice,
     }),
   );
+}
+
+/** Avisa a quien decide hoy por el cargo; si no hay nadie, el aval espera sin aviso. */
+export async function notifySeat(
+  ctx: CommandContext,
+  seat: BoardSeat,
+  now: Date,
+  notice: ApprovalNotice,
+) {
+  await notifyApproval(ctx, await currentSeatDeciders(seat, now, ctx.tx), notice);
 }

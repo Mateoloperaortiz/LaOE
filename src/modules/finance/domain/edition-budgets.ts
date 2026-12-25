@@ -10,12 +10,11 @@ import {
   currentSeatAuthority,
   getMembershipRef,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
   requireEditionOfficer,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -74,9 +73,7 @@ async function notifyVP(
   id: string,
   body: string,
 ) {
-  const term = await getCurrentTerm(now, ctx.tx);
-  if (!term) throw wrongState();
-  await notifyApproval(ctx, await seatDeciders("VP_FINANCE", term.id, ctx.tx), {
+  await notifySeat(ctx, "VP_FINANCE", now, {
     title: t("T-6042"),
     body,
     url: reviewUrl(budgetId),

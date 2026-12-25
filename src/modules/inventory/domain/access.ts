@@ -9,9 +9,7 @@ import {
   listLogisticsSources,
   lockMembershipCycles,
   lockPersonAnonymization,
-  notifyApproval,
   resolveLogisticsSource,
-  seatDeciders,
 } from "@/modules/people";
 import { hasCmlMembershipInTerm } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
@@ -119,16 +117,6 @@ export function repeatsDecision(
     row.decidedById === actor.personId &&
     row.decisionNote === input.note
   );
-}
-
-/** Avisa a quien ejerce la VP Administrativa en el semestre vigente, el mismo que decide. */
-export async function notifyManagers(
-  ctx: CommandContext,
-  now: Date,
-  notice: Parameters<typeof notifyApproval>[2],
-): Promise<void> {
-  const term = await getCurrentTerm(now, ctx.tx);
-  if (term) await notifyApproval(ctx, await seatDeciders("VP_ADMIN", term.id, ctx.tx), notice);
 }
 
 async function hasReservationGrant(

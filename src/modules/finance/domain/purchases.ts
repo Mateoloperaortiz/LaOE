@@ -2,17 +2,17 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { writtenRow } from "@/db/rows";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
-import { notifyApproval, requireApprovalAuthority } from "@/modules/people";
+import {
+  notifyApproval,
+  notifySeat,
+  requireApprovalAuthority,
+  type SeatAuthority,
+} from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { budgetApproval, budgetApprovalCancellation, budgetExpense } from "../schema";
-import {
-  lockFinancialApproval,
-  notifyVpFinance,
-  proposalTitle,
-  submitFinancialApproval,
-} from "./budget-approvals";
+import { lockFinancialApproval, proposalTitle, submitFinancialApproval } from "./budget-approvals";
 import { lockCommitteeBudget } from "./budget-lock";
 import { committeeFinanceUrl } from "./committees";
 import { type MovementScope, purchaseRequestSchema, validatePurchase } from "./movements";
@@ -168,7 +168,7 @@ async function cancelPurchase(
   row: Approval,
   change: {
     kind: NonNullable<Approval["cancellation"]>;
-    as: "HOLDER" | "PRESIDENCY" | null;
+    as: SeatAuthority | null;
     note: string;
     now: Date;
   },
@@ -201,7 +201,7 @@ async function cancelPurchase(
     });
     return;
   }
-  await notifyVpFinance(ctx, change.now, {
+  await notifySeat(ctx, "VP_FINANCE", change.now, {
     title: change.kind === "WITHDRAWN" ? withdrawn : cancelled,
     body,
     url: "/admin/avales",

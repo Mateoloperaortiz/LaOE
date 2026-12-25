@@ -210,17 +210,21 @@ export function toCommitteeRef(
   };
 }
 
-export const listCommitteesByIds = cache(async (ids: string[]): Promise<CommitteeRef[]> => {
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await getDb()
-    .select(committeeRefColumns)
-    .from(committee)
-    .where(inArray(committee.id, ids))
-    .orderBy(asc(committee.name));
-  return rows.map(toCommitteeRef);
-});
+/** Los comités de estos ids, que pueden venir repetidos o nulos. */
+export const listCommitteesByIds = cache(
+  async (ids: ReadonlyArray<string | null>): Promise<CommitteeRef[]> => {
+    const wanted = [...new Set(ids)].filter((id) => id !== null);
+    if (wanted.length === 0) {
+      return [];
+    }
+    const rows = await getDb()
+      .select(committeeRefColumns)
+      .from(committee)
+      .where(inArray(committee.id, wanted))
+      .orderBy(asc(committee.name));
+    return rows.map(toCommitteeRef);
+  },
+);
 
 export const getPublishedCommittee = cache(
   async (slug: string): Promise<PublicCommittee | null> => {

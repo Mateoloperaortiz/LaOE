@@ -7,11 +7,10 @@ import {
   boardApprovalLabel,
   getPeopleByIds,
   notifyApproval,
+  notifySeat,
   readBoardDecision,
   requireApprovalAuthority,
-  seatDeciders,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -98,13 +97,7 @@ export async function budgetApprovalHistory(
     .from(budgetApproval)
     .where(and(eq(budgetApproval.budgetId, budgetId), eq(budgetApproval.committeeId, committeeId)))
     .orderBy(desc(budgetApproval.requestedAt));
-  const people = await getPeopleByIds([
-    ...new Set(
-      rows.flatMap((row) =>
-        [row.decidedById, row.cancelledById].filter((id): id is string => id !== null),
-      ),
-    ),
-  ]);
+  const people = await getPeopleByIds(rows.flatMap((row) => [row.decidedById, row.cancelledById]));
   return rows.map((row) => ({
     ...row,
     decidedByName: people.get(row.decidedById ?? "")?.fullName,
@@ -166,23 +159,13 @@ export async function submitFinancialApproval(
     entityId: row.id,
     after: { budgetId: budget.id, proposal },
   });
-  await notifyVpFinance(ctx, now, {
+  await notifySeat(ctx, "VP_FINANCE", now, {
     title: tList("T-5162")[0],
     body: proposalTitle(proposal),
     url: `/admin/avales?finanzas=${row.id}`,
     dedupeKey: `aval-financiero-pedido:${row.id}`,
   });
   return row;
-}
-
-/** El aviso a quien decide por la VP Financiera; sin semestre no hay a quién. */
-export async function notifyVpFinance(
-  ctx: CommandContext,
-  now: Date,
-  message: Parameters<typeof notifyApproval>[2],
-): Promise<void> {
-  const term = await getCurrentTerm(now, ctx.tx);
-  if (term) await notifyApproval(ctx, await seatDeciders("VP_FINANCE", term.id, ctx.tx), message);
 }
 
 export function requestTransferAs(

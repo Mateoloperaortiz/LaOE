@@ -3,16 +3,15 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
-import { notificationRequested } from "@/domain-events/comms";
-import { eventOf } from "@/domain-events/define";
 import {
-  APPOINTMENT_KINDS,
   assertNotSuspended,
-  currentSeatAuthority,
+  type BoardDecision,
+  currentSeatDeciders,
   listCommitteesByIds,
-  seatDeciders,
+  notifyApproval,
+  readBoardDecision,
+  requireApprovalAuthority,
 } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDay, todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -47,13 +46,6 @@ export type ApprovalRequestInput = z.input<typeof approvalRequestSchema>;
 export const approvalVersionSchema = z.object(versionFields);
 
 export type ApprovalVersionInput = z.input<typeof approvalVersionSchema>;
-
-const approvalDecisionSchema = z.object({
-  decision: z.enum(["APPROVED", "REJECTED"]),
-  note: z.string().trim().max(500).default(""),
-});
-
-export type ApprovalDecisionInput = z.input<typeof approvalDecisionSchema>;
 
 const approvalReturnSchema = z.object({
   note: z.string().trim().max(1000).default(""),
@@ -115,16 +107,6 @@ async function assertBudgetFits(
   }
 }
 
-/** Solo la Presidencia titular decide, devuelve y cambia el semáforo (ADR-195). */
-async function assertPresidency(ctx: CommandContext, now: Date) {
-  const authority = ctx.actor.personId
-    ? await currentSeatAuthority(ctx.actor.personId, "PRESIDENT", ctx.tx, now)
-    : null;
-  if (authority !== "HOLDER") {
-    throw new DomainError(t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT }));
-  }
-}
-
 async function lockApproval(ctx: CommandContext, id: string): Promise<EventApprovalRow> {
   return requireRow(
     ctx.tx.select().from(eventApproval).where(eq(eventApproval.id, id)).for("update"),
@@ -178,15 +160,7 @@ async function notifyCommittee(
   const personIds = new Set([row.requestedById, last?.authorId].filter((id) => id != null));
   if (personIds.size === 0) return;
   const url = await committeeFinanceUrl(row.committeeId);
-  await ctx.emit(
-    eventOf(notificationRequested, {
-      kind: "TRANSACTIONAL",
-      recipients: [...personIds].map((personId) => ({ personId })),
-      ...message,
-      url,
-      tag: `aval-${row.id}`,
-    }),
-  );
+  await notifyApproval(ctx, [...personIds], { ...message, url, tag: `aval-${row.id}` });
 }
 
 /** El aviso a la Presidencia de que hay algo que revisar. */
@@ -194,28 +168,23 @@ async function notifyPresidency(
   ctx: CommandContext,
   row: { id: string; committeeId: string; title: string; eventOn: string; version: number },
 ) {
-  const term = await getCurrentTerm();
   // Sin Presidencia activa nadie lo recibe y el aval espera.
-  const deciders = term ? await seatDeciders("PRESIDENT", term.id, ctx.tx) : [];
+  const deciders = await currentSeatDeciders("PRESIDENT", new Date(), ctx.tx);
   if (deciders.length === 0) return;
   const [committee] = await listCommitteesByIds([row.committeeId]);
   const [title, body] = tList(row.version === 1 ? "T-5090" : "T-5111");
-  await ctx.emit(
-    eventOf(notificationRequested, {
-      kind: "TRANSACTIONAL",
-      recipients: deciders.map((personId) => ({ personId })),
-      title,
-      body: body
-        .replace("{comité}", committee?.name ?? "")
-        .replace("{evento}", row.title)
-        .replace("{fecha}", formatDay(row.eventOn))
-        .replace("{versión}", String(row.version)),
-      url: `/admin/avales?aval=${row.id}`,
-      tag: `aval-${row.id}`,
-      dedupeKey:
-        row.version === 1 ? `aval-evento:${row.id}` : `aval-evento:${row.id}:v${row.version}`,
-    }),
-  );
+  await notifyApproval(ctx, deciders, {
+    title,
+    body: body
+      .replace("{comité}", committee?.name ?? "")
+      .replace("{evento}", row.title)
+      .replace("{fecha}", formatDay(row.eventOn))
+      .replace("{versión}", String(row.version)),
+    url: `/admin/avales?aval=${row.id}`,
+    tag: `aval-${row.id}`,
+    dedupeKey:
+      row.version === 1 ? `aval-evento:${row.id}` : `aval-evento:${row.id}:v${row.version}`,
+  });
 }
 
 export async function requestEventApproval(
@@ -260,7 +229,7 @@ export async function returnEventApproval(
   now = new Date(),
 ): Promise<void> {
   const input = approvalReturnSchema.parse(raw);
-  await assertPresidency(ctx, now);
+  await requireApprovalAuthority(ctx, "PRESIDENT", now);
   if (input.note.length < 2) {
     throw new DomainError(guard(2), "note");
   }
@@ -344,7 +313,7 @@ export async function changeEventApprovalRisk(
   now = new Date(),
 ): Promise<void> {
   const input = approvalRiskSchema.parse(raw);
-  await assertPresidency(ctx, now);
+  await requireApprovalAuthority(ctx, "PRESIDENT", now);
   if (input.note.length < 2) {
     throw new DomainError(guard(3), "note");
   }
@@ -392,14 +361,11 @@ export async function changeEventApprovalRisk(
 export async function decideEventApproval(
   ctx: CommandContext,
   id: string,
-  raw: ApprovalDecisionInput,
+  raw: BoardDecision,
   now = new Date(),
 ): Promise<void> {
-  const input = approvalDecisionSchema.parse(raw);
-  await assertPresidency(ctx, now);
-  if (input.decision === "REJECTED" && input.note.length < 2) {
-    throw new DomainError(t("T-5087"), "note");
-  }
+  await requireApprovalAuthority(ctx, "PRESIDENT", now);
+  const input = readBoardDecision(raw);
   const row = await lockPendingApproval(ctx, id);
   if (input.decision === "APPROVED" && row.eventOn <= todayKey(now)) {
     throw new DomainError(t("T-2330"));

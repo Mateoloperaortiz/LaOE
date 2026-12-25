@@ -5,7 +5,6 @@ import { requireRow, writtenRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { sanctionRecorded, sanctionRevoked } from "@/domain-events/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -18,7 +17,7 @@ import {
   readBoardDecision,
   requireApprovalAuthority,
 } from "./board-approval";
-import { seatDeciders } from "./board-seats";
+import { currentSeatDeciders } from "./board-seats";
 import { getPeopleByIds } from "./people-reads";
 import {
   COMMITTEE_SANCTION_KINDS,
@@ -166,8 +165,7 @@ async function notifyPendingSanction(
   row: SanctionRecord,
   now: Date,
 ): Promise<void> {
-  const term = await getCurrentTerm(now, ctx.tx);
-  const deciders = term ? await seatDeciders("VP_GH", term.id, ctx.tx) : [];
+  const deciders = await currentSeatDeciders("VP_GH", now, ctx.tx);
   if (deciders.length === 0) {
     return;
   }
@@ -477,11 +475,7 @@ async function withNames(
   rows: Array<{ row: SanctionRecord; committeeName: string | null }>,
   onKey: string,
 ): Promise<SanctionListRow[]> {
-  const names = await getPeopleByIds([
-    ...new Set(
-      rows.flatMap(({ row }) => [row.personId, ...(row.issuedById ? [row.issuedById] : [])]),
-    ),
-  ]);
+  const names = await getPeopleByIds(rows.flatMap(({ row }) => [row.personId, row.issuedById]));
   return rows.map(({ row, committeeName }) => ({
     ...toView(row, committeeName, onKey),
     personName: names.get(row.personId)?.fullName ?? "",

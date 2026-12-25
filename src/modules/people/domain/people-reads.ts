@@ -35,14 +35,16 @@ function named<Row extends { fullName: string | null }>(row: Row): Row & { fullN
   return { ...row, fullName: row.fullName ?? "" };
 }
 
+/** Las personas de estos ids, que pueden venir repetidos o nulos. */
 export async function getPeopleByIds(
-  ids: string[],
+  ids: Iterable<string | null>,
   exec: Executor = getDb(),
 ): Promise<Map<string, PersonRef>> {
-  if (ids.length === 0) {
+  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  if (wanted.length === 0) {
     return new Map();
   }
-  const rows = await exec.select(refColumns).from(person).where(inArray(person.id, ids));
+  const rows = await exec.select(refColumns).from(person).where(inArray(person.id, wanted));
   return new Map(rows.map((row) => [row.id, named(row)]));
 }
 

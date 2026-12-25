@@ -69,9 +69,7 @@ export async function myCandidacies(personId: string, now = new Date()) {
           .orderBy(asc(committeeRole.sortOrder))
       : [],
   ]);
-  const deciders = await getPeopleByIds([
-    ...new Set(rows.flatMap((row) => (row.decidedById ? [row.decidedById] : []))),
-  ]);
+  const deciders = await getPeopleByIds(rows.map((row) => row.decidedById));
   const history = rows.map((row) => ({
     ...row,
     // Pedida en un semestre que ya no es el vigente y sin decidir: venció y no admite decisión.

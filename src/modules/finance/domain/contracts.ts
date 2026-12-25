@@ -237,15 +237,9 @@ export async function listContracts(filter: ContractFilter) {
     .where(matching(filter))
     .orderBy(desc(financeContract.requestedAt), desc(financeContract.id));
   const [committees, editions, people] = await Promise.all([
-    listCommitteesByIds([...new Set(rows.flatMap((r) => (r.committeeId ? [r.committeeId] : [])))]),
-    listEditionRefs([...new Set(rows.flatMap((r) => (r.editionId ? [r.editionId] : [])))]),
-    getPeopleByIds([
-      ...new Set(
-        rows.flatMap((r) =>
-          [r.decidedById, r.requestedById].filter((id): id is string => id !== null),
-        ),
-      ),
-    ]),
+    listCommitteesByIds(rows.map((r) => r.committeeId)),
+    listEditionRefs(rows.map((r) => r.editionId)),
+    getPeopleByIds(rows.flatMap((r) => [r.decidedById, r.requestedById])),
   ]);
   const names = new Map(committees.map((c) => [c.id, c.name]));
   return rows.map((row) => {
