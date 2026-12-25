@@ -34,6 +34,7 @@ import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { commandAt } from "./commands";
 import {
   dots,
   emblem,
@@ -44,6 +45,7 @@ import {
   type MobileScreen,
   type MobileSection,
   rowsOr,
+  termsSection,
   textRow,
 } from "./model";
 import {
@@ -59,6 +61,9 @@ const [base, challengesPath, boostersPath, collection] = HREFS;
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
 type Committees = Loaded<typeof rankCommittees>;
+type Term = Loaded<typeof listAllTerms>[number];
+type Cutoffs = ReturnType<typeof levelCutoffsForTerm>;
+type Position = Loaded<ReturnType<typeof peopleBoards>["position"]>;
 type Collection = Loaded<typeof collectionFor>;
 
 function unseenSection(items: Loaded<typeof unseenBadgesFor>): MobileSection[] {
@@ -249,6 +254,28 @@ async function committeeRanking(committees: Committees): Promise<MobileRow[]> {
   }));
 }
 
+function balanceSection(
+  term: Term,
+  balance: number,
+  position: Position | null,
+  cutoffs: Cutoffs,
+): MobileSection {
+  const standing = term.pointsClosedAt
+    ? t("T-549", { fecha: formatDate(term.pointsClosedAt) })
+    : levelText(levelFor(balance, cutoffs));
+  return {
+    id: "balance",
+    style: "feature",
+    rows: [
+      textRow("balance", t("T-081", { n: balance }), standing),
+      textRow(
+        "rank",
+        position?.rank ? t("T-540", { puesto: position.rank, total: position.of }) : t("T-541"),
+      ),
+    ],
+  };
+}
+
 async function points(actor: Actor, url: URL, enabled: boolean): Promise<MobileScreen> {
   const id = actor.personId;
   const [terms, current, member, config] = await Promise.all([
@@ -288,34 +315,12 @@ async function points(actor: Actor, url: URL, enabled: boolean): Promise<MobileS
     eyebrow: term.code,
     sections: [
       ...unseenSection(unseen),
-      {
-        id: "balance",
-        style: "feature",
-        rows: [
-          textRow(
-            "balance",
-            t("T-081", { n: balance }),
-            term.pointsClosedAt
-              ? t("T-549", { fecha: formatDate(term.pointsClosedAt) })
-              : levelText(levelFor(balance, cutoffs)),
-          ),
-          textRow(
-            "rank",
-            position?.rank ? t("T-540", { puesto: position.rank, total: position.of }) : t("T-541"),
-          ),
-        ],
-      },
-      ...(terms.length > 1
-        ? [
-            {
-              id: "semester",
-              title: t("T-550"),
-              rows: terms.map((item) =>
-                link(`${base}?semestre=${item.id}&tablero=${board ?? "nuevos"}`, item.code),
-              ),
-            },
-          ]
-        : []),
+      balanceSection(term, balance, position, cutoffs),
+      ...termsSection(
+        "semester",
+        terms,
+        ({ id }) => `${base}?semestre=${id}&tablero=${board ?? "nuevos"}`,
+      ),
       ...rewardsSection(rewards, balance),
       {
         id: "levels",
@@ -444,14 +449,10 @@ async function badges(actor: Actor, url: URL): Promise<MobileScreen> {
 
 export const rewardsActions: Record<string, MobileCommand> = {
   ...challengeActions,
-  "rewards.claim": {
-    path: base,
-    async run(actor, v) {
-      if (!v.rewardId || v.rewardId.length > 64) throw new DomainError(t("T-032"));
-      await claimRewardAs(await actorContext(actor), v.rewardId);
-      return base;
-    },
-  },
+  "rewards.claim": commandAt(base, async (who, v) => {
+    if (!v.rewardId || v.rewardId.length > 64) throw new DomainError(t("T-032"));
+    await claimRewardAs(who, v.rewardId);
+  }),
   "rewards.feature": {
     path: collection,
     async run(actor, v) {
@@ -466,16 +467,12 @@ export const rewardsActions: Record<string, MobileCommand> = {
       return collection + (v.semester ? `?semestre=${encodeURIComponent(v.semester)}` : "");
     },
   },
-  "rewards.seen": {
-    path: collection,
-    async run(actor, v) {
-      if (!v.achievementId) throw new DomainError(t("T-032"));
-      await markSeenAs(await actorContext(actor), [v.achievementId]);
-      revalidatePath(collection);
-      revalidatePath(base);
-      return collection;
-    },
-  },
+  "rewards.seen": commandAt(collection, async (who, v) => {
+    if (!v.achievementId) throw new DomainError(t("T-032"));
+    await markSeenAs(who, [v.achievementId]);
+    revalidatePath(collection);
+    revalidatePath(base);
+  }),
 };
 export async function resolveRewardsScreen(actor: Actor, url: URL): Promise<MobileScreen | null> {
   if (url.pathname === "/app/permanencia") return permanenceScreen(actor, url);

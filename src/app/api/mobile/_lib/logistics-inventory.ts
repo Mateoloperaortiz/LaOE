@@ -17,9 +17,17 @@ import {
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
+import { commandAt, invalid } from "./commands";
 import { deliveryPath } from "./field-operations";
-import { dots, lines, link, type MobileAction, type MobileCommand, type MobileRow } from "./model";
+import {
+  dots,
+  filledSection,
+  lines,
+  link,
+  type MobileAction,
+  type MobileCommand,
+  type MobileRow,
+} from "./model";
 
 const path = "/app/inventario";
 function reservation(row: Reservation, own: boolean): MobileRow {
@@ -126,6 +134,40 @@ async function approvalRow(row: Approval, sources: Source[]): Promise<MobileRow>
   };
 }
 
+function ownSection(personId: string, mine: Reservation[]) {
+  return {
+    id: "own",
+    title: t("T-4405"),
+    rows: mine.map((row) => ({
+      ...reservation(row, row.requesterId === personId),
+      ...(row.status === "OUT"
+        ? { loanReminder: { personId, endsAt: row.endsAt.toISOString() } }
+        : {}),
+    })),
+  };
+}
+
+/** Lo que el formulario de reserva necesita del rango elegido. */
+function reservationForm(d: MemberInventory, canReserve: boolean) {
+  return {
+    kind: "inventory" as const,
+    valid: !!d.range,
+    startsAt: d.startsAt,
+    endsAt: d.endsAt,
+    items: d.items.map(({ id, name, location, box, available }) => ({
+      id,
+      name,
+      location,
+      box,
+      available,
+    })),
+    sources: canReserve
+      ? d.sources.map(({ value, label, macro, events }) => ({ value, label, macro, events }))
+      : [],
+    requestKey: createId(),
+  };
+}
+
 export async function inventoryScreen(actor: Actor, url: URL) {
   if (url.pathname !== path) return null;
   const context = await getInventoryContext(actor.personId);
@@ -135,16 +177,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
     url.searchParams.get("desde"),
     url.searchParams.get("hasta"),
   );
-  const own = {
-    id: "own",
-    title: t("T-4405"),
-    rows: d.mine.map((row) => ({
-      ...reservation(row, row.requesterId === actor.personId),
-      ...(row.status === "OUT"
-        ? { loanReminder: { personId: actor.personId, endsAt: row.endsAt.toISOString() } }
-        : {}),
-    })),
-  };
+  const own = ownSection(actor.personId, d.mine);
   if (url.searchParams.get("devoluciones") === "1")
     return {
       title: own.title,
@@ -168,15 +201,11 @@ export async function inventoryScreen(actor: Actor, url: URL) {
               rows: [link("/app/ajustes", t("T-4105"))],
             },
           ]),
-      ...(d.ownApprovals.length
-        ? [
-            {
-              id: "approvals",
-              title: tList("T-5189")[0],
-              rows: await Promise.all(d.ownApprovals.map((row) => approvalRow(row, d.sources))),
-            },
-          ]
-        : []),
+      ...filledSection(
+        "approvals",
+        tList("T-5189")[0],
+        await Promise.all(d.ownApprovals.map((row) => approvalRow(row, d.sources))),
+      ),
       {
         id: "calendar",
         title: t("T-4320"),
@@ -192,23 +221,7 @@ export async function inventoryScreen(actor: Actor, url: URL) {
       ...(context.canManage ? [{ id: manage, title: t("T-4303"), href: manage }] : []),
       ...(context.canOperate ? [{ id: deliveryPath, title: t("T-4301"), href: deliveryPath }] : []),
     ],
-    logistics: {
-      kind: "inventory" as const,
-      valid: !!d.range,
-      startsAt: d.startsAt,
-      endsAt: d.endsAt,
-      items: d.items.map(({ id, name, location, box, available }) => ({
-        id,
-        name,
-        location,
-        box,
-        available,
-      })),
-      sources: context.canReserve
-        ? d.sources.map(({ value, label, macro, events }) => ({ value, label, macro, events }))
-        : [],
-      requestKey: createId(),
-    },
+    logistics: reservationForm(d, context.canReserve),
   };
 }
 
@@ -225,14 +238,14 @@ function materialInputs(values: Record<string, string>) {
   try {
     raw = JSON.parse(values.lines ?? "");
   } catch {
-    throw new DomainError(t("T-4357"));
+    throw invalid();
   }
   const lines = z
     .array(z.object({ itemId: z.string().min(1).max(80), quantity: z.number().int().positive() }))
     .min(1)
     .max(100)
     .safeParse(raw);
-  if (extra || !source.success || !range || !lines.success) throw new DomainError(t("T-4357"));
+  if (extra || !source.success || !range || !lines.success) throw invalid();
   return {
     ...source.data,
     startsAt: range.start.toISOString(),
@@ -250,17 +263,13 @@ function refreshReservations() {
   revalidatePath("/admin/mesa");
 }
 export const inventoryActions: Record<string, MobileCommand> = {
-  "inventory.cancel": {
-    path,
-    async run(actor, v) {
-      await cancelReservationAs(await actorContext(actor), {
-        reservationId: v.reservationId ?? "",
-        reason: v.reason ?? "",
-      });
-      refreshReservations();
-      return path;
-    },
-  },
+  "inventory.cancel": commandAt(path, async (who, v) => {
+    await cancelReservationAs(who, {
+      reservationId: v.reservationId ?? "",
+      reason: v.reason ?? "",
+    });
+    refreshReservations();
+  }),
   "inventory.reserve": {
     path,
     async run(actor, v) {
@@ -280,7 +289,7 @@ export const inventoryActions: Record<string, MobileCommand> = {
     async run(actor, v) {
       const material = materialInputs(v);
       const purpose = z.enum(LOAN_PURPOSES).safeParse(v.purpose);
-      if (!purpose.success) throw new DomainError(t("T-4357"));
+      if (!purpose.success) throw invalid();
       await requestLoanApprovalAs(await actorContext(actor), {
         ...material,
         id: v.requestKey ?? "",

@@ -4,6 +4,7 @@ import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { actorContext } from "@/app/_lib/actor";
 import { getFieldDay, isLate } from "@/app/admin/campo/data";
+import { canRegisterByHand } from "@/app/admin/ocasiones/[id]/manual-check-in";
 import { decideRequestAs, getRequest } from "@/modules/crm";
 import type { Actor } from "@/modules/identity";
 import { decideCheckInAs, getOccasion, hostCheckInAs, listCheckIns } from "@/modules/participation";
@@ -12,8 +13,16 @@ import { getPeopleByIds, searchMembersByName } from "@/modules/people";
 import { t, tList } from "@/shared/copy";
 import { formatDateRange, formatTime } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { commandAt, denied, invalid } from "./commands";
 import { deliveryPath } from "./field-operations";
-import { dots, link, type MobileCommand, type MobileScreen, type MobileSection } from "./model";
+import {
+  actionRow,
+  dots,
+  link,
+  type MobileCommand,
+  type MobileScreen,
+  type MobileSection,
+} from "./model";
 
 const base = "/admin/campo";
 const hostPath = (id: string) => `/admin/ocasiones/${id}/anfitrion`;
@@ -21,10 +30,6 @@ export async function fieldOccasion(actor: Actor, id: string) {
   if (!/^[a-z0-9-]{1,64}$/.test(id)) return null;
   const [occasion, roles] = await Promise.all([getOccasion(id), adminAreaRoles(actor)]);
   return occasion && roles.any && (await canOperateOccasion(actor, occasion)) ? occasion : null;
-}
-/** Se registra a mano con la actividad abierta; ADMIN también después de cerrarla. */
-export function canRegister(actor: Actor, occasion: { status: string }) {
-  return occasion.status === "OPEN" || (actor.isAdmin && occasion.status === "CLOSED");
 }
 type FieldDay = Awaited<ReturnType<typeof getFieldDay>>;
 type Roles = Awaited<ReturnType<typeof adminAreaRoles>>;
@@ -138,7 +143,7 @@ export async function fieldScreen(actor: Actor, url: URL): Promise<MobileScreen 
 async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileScreen | null> {
   const occasion = await fieldOccasion(actor, id);
   if (!occasion) return null;
-  const registers = canRegister(actor, occasion);
+  const registers = canRegisterByHand(actor, occasion);
   const [results, recent, pending] = await Promise.all([
     q && registers ? searchMembersByName(q) : [],
     listCheckIns(id, ["APPROVED"]),
@@ -153,15 +158,13 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
     sections.push({
       id: "results",
       rows: results.length
-        ? results.map((p) => ({
-            id: p.id,
-            title: p.fullName.trim(),
-            action: {
+        ? results.map((p) =>
+            actionRow(p.id, p.fullName.trim(), {
               id: "field.register",
               label: tList("T-598")[1],
               values: { occasionId: id, personId: p.id },
-            },
-          }))
+            }),
+          )
         : [{ id: "empty", title: t("T-600") }],
     });
   if (pending.length)
@@ -169,15 +172,13 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
       id: "pending",
       title: `${t("T-591")} · ${pending.length}`,
       rows: pending.flatMap((c) =>
-        (["APPROVE", "REJECT"] as const).map((decision) => ({
-          id: c.id + decision,
-          title: nameOf(c),
-          action: {
+        (["APPROVE", "REJECT"] as const).map((decision) =>
+          actionRow(c.id + decision, nameOf(c), {
             id: "field.decide",
             label: decision === "APPROVE" ? approve : reject,
             values: { occasionId: id, checkInId: c.id, decision },
-          },
-        })),
+          }),
+        ),
       ),
     });
   sections.push({
@@ -213,7 +214,7 @@ async function hostScreen(actor: Actor, id: string, q: string): Promise<MobileSc
 }
 async function requireFieldOccasion(actor: Actor, values: Record<string, string>) {
   const id = values.occasionId ?? "";
-  if (!(await fieldOccasion(actor, id))) throw new DomainError(t("T-412"));
+  if (!(await fieldOccasion(actor, id))) throw denied();
   return id;
 }
 export const fieldActions: Record<string, MobileCommand> = {
@@ -240,8 +241,7 @@ export const fieldActions: Record<string, MobileCommand> = {
     path: base,
     async run(actor, v) {
       const id = await requireFieldOccasion(actor, v);
-      if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT"))
-        throw new DomainError(t("T-412"));
+      if (!actor.isAdmin || (v.decision !== "APPROVE" && v.decision !== "REJECT")) throw denied();
       await decideCheckInAs(await actorContext(actor), {
         occasionId: id,
         checkInId: v.checkInId ?? "",
@@ -253,16 +253,12 @@ export const fieldActions: Record<string, MobileCommand> = {
       return hostPath(id);
     },
   },
-  "field.excuse": {
-    path: base,
-    async run(actor, v) {
-      if (!(await adminAreaRoles(actor)).isAdmin) throw new DomainError(t("T-412"));
-      const row = await getRequest(v.requestId ?? "");
-      if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || isLate(row.payload))
-        throw new DomainError(t("T-4357"));
-      await decideRequestAs(await actorContext(actor), row.id, { decision: "APPROVED" });
-      revalidatePath("/admin/solicitudes");
-      return base;
-    },
-  },
+  "field.excuse": commandAt(base, async (who, v, actor) => {
+    if (!(await adminAreaRoles(actor)).isAdmin) throw denied();
+    const row = await getRequest(v.requestId ?? "");
+    if (!row || row.kind !== "EXCUSE" || row.status !== "PENDING" || isLate(row.payload))
+      throw invalid();
+    await decideRequestAs(who, row.id, { decision: "APPROVED" });
+    revalidatePath("/admin/solicitudes");
+  }),
 };

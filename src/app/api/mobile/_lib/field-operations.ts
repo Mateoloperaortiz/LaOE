@@ -10,10 +10,18 @@ import {
 } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 import type { DeliveryItem } from "@/shared/lib/mobile-delivery";
+import { denied } from "./commands";
 import { judgeActions, judgeScreen } from "./field-judge";
-import { dots, link, type MobileCommand, type MobileScreen, rowsOr } from "./model";
+import {
+  actionRow,
+  dots,
+  link,
+  type MobileCommand,
+  type MobileRow,
+  type MobileScreen,
+  rowsOr,
+} from "./model";
 
 export const deliveryPath = "/admin/inventario/entregas";
 const deliveryLink = (id: string) => `${deliveryPath}?reserva=${encodeURIComponent(id)}`;
@@ -24,6 +32,26 @@ export function refreshDeliveries() {
   revalidatePath("/admin/inventario", "layout");
   revalidatePath("/admin/campo");
   revalidatePath("/app", "layout");
+}
+
+type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
+
+function deliveryRow(r: Reservation): MobileRow {
+  const detail = `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`;
+  return { ...link(deliveryLink(r.id), r.scopeLabel, detail), meta: statusLabel(r) };
+}
+
+/** Lo que se entrega o se recibe, unidad por unidad si el material lleva código propio. */
+async function deliveryItems({ lines, status }: Reservation): Promise<DeliveryItem[]> {
+  const catalog = await readCatalog();
+  const places = new Map(catalog.map((item) => [item.id, dots(item.location, item.box)]));
+  return lines.flatMap<DeliveryItem>((line) => {
+    const item = { name: line.itemName, place: places.get(line.itemId) ?? "", lineId: line.id };
+    if (line.mode === "UNIT")
+      return line.units.map((u) => ({ ...item, code: u.barcode, unitId: u.id, quantity: 1 }));
+    const quantity = status === "OUT" ? line.outstanding : line.quantity;
+    return [{ ...item, code: line.barcode, unitId: null, quantity }];
+  });
 }
 
 async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> {
@@ -37,22 +65,7 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
     return {
       title,
       subtitle: t("T-4382"),
-      sections: [
-        {
-          id: "reservations",
-          rows: rowsOr(
-            operable.map((r) => ({
-              ...link(
-                deliveryLink(r.id),
-                r.scopeLabel,
-                `${t("T-4324")} · ${r.collectorName} · ${formatDateTime(r.startsAt)}`,
-              ),
-              meta: statusLabel(r),
-            })),
-            t("T-4321"),
-          ),
-        },
-      ],
+      sections: [{ id: "reservations", rows: rowsOr(operable.map(deliveryRow), t("T-4321")) }],
     };
   }
   const screen: MobileScreen = {
@@ -78,43 +91,24 @@ async function deliveries(actor: Actor, url: URL): Promise<MobileScreen | null> 
     ],
   };
   if (selected.status === "CONFIRMED" || selected.status === "OUT") {
-    const catalog = await readCatalog();
-    const places = new Map(catalog.map((item) => [item.id, dots(item.location, item.box)]));
-    const items = selected.lines.flatMap<DeliveryItem>((line) => {
-      const item = { name: line.itemName, place: places.get(line.itemId) ?? "", lineId: line.id };
-      return line.mode === "UNIT"
-        ? line.units.map((u) => ({ ...item, code: u.barcode, unitId: u.id, quantity: 1 }))
-        : [
-            {
-              ...item,
-              code: line.barcode,
-              unitId: null,
-              quantity: selected.status === "OUT" ? line.outstanding : line.quantity,
-            },
-          ];
-    });
     screen.delivery = {
       scope: actor.personId,
       id: selected.id,
       status: selected.status,
       collectorId: selected.collectorId,
-      items,
+      items: await deliveryItems(selected),
     };
   }
   if (selected.status === "OUT" || selected.status === "RETURNED")
     screen.sections.push({
       id: "incident",
       rows: [
-        {
-          id: "incident",
-          title: t("T-4381"),
-          action: {
-            id: "delivery.incident",
-            label: t("T-4381"),
-            values: { reservationId: selected.id },
-            fields: [{ name: "note", label: t("T-4380"), type: "multiline", required: true }],
-          },
-        },
+        actionRow("incident", t("T-4381"), {
+          id: "delivery.incident",
+          label: t("T-4381"),
+          values: { reservationId: selected.id },
+          fields: [{ name: "note", label: t("T-4380"), type: "multiline", required: true }],
+        }),
       ],
     });
   return screen;
@@ -132,7 +126,7 @@ export const fieldOperationActions: Record<string, MobileCommand> = {
   "delivery.incident": {
     path: deliveryPath,
     async run(actor, v) {
-      if (!(await mayDeliver(actor))) throw new DomainError(t("T-412"));
+      if (!(await mayDeliver(actor))) throw denied();
       const reservationId = v.reservationId ?? "";
       await recordIncidentAs(await actorContext(actor), { reservationId, note: v.note ?? "" });
       refreshDeliveries();

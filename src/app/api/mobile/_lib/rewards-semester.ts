@@ -23,11 +23,13 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, formatDay } from "@/shared/lib/dates";
 import {
   emptySection,
+  filledSection,
   link,
   type MobileRow,
   type MobileScreen,
   type MobileSection,
   rowsOr,
+  termsSection,
   textRow,
 } from "./model";
 
@@ -46,44 +48,39 @@ export async function semesterScreen(actor: Actor, url: URL): Promise<MobileScre
   ]);
   const groups = history.find((by) => by.termId === term.id)?.items ?? [],
     labels = tLabels("T-4962", SEMESTER_CARDS);
-  const sections: MobileSection[] = [
-    {
-      id: "summary",
-      style: "feature",
-      rows: semesterCards(summary).map((card) =>
-        textRow(card.key, String(card.value), labels[card.key]),
-      ),
-    },
-  ];
-  if (groups.length)
-    sections.push({
-      id: "committees",
-      title: t("T-4963"),
-      rows: groups.map((g) =>
-        textRow(
-          g.id,
-          g.roles.length
-            ? t("T-4950", {
-                cargo: g.roles.map((r) => r.roleLabel).join(" y "),
-                comité: g.committeeName,
-              })
-            : t("T-4949", { comité: g.committeeName }),
-        ),
-      ),
-    });
-  if (closed.length > 1)
-    sections.push({
-      id: "terms",
-      title: t("T-550"),
-      rows: closed.map((term) =>
-        link(`/app/semestre?semestre=${encodeURIComponent(term.code)}`, term.code),
-      ),
-    });
   return {
     title,
     eyebrow: term.code,
     subtitle: t("T-4961", { término: term.code }).split(" · ")[1],
-    sections,
+    sections: [
+      {
+        id: "summary",
+        style: "feature",
+        rows: semesterCards(summary).map((card) =>
+          textRow(card.key, String(card.value), labels[card.key]),
+        ),
+      },
+      ...filledSection(
+        "committees",
+        t("T-4963"),
+        groups.map((g) =>
+          textRow(
+            g.id,
+            g.roles.length
+              ? t("T-4950", {
+                  cargo: g.roles.map((r) => r.roleLabel).join(" y "),
+                  comité: g.committeeName,
+                })
+              : t("T-4949", { comité: g.committeeName }),
+          ),
+        ),
+      ),
+      ...termsSection(
+        "terms",
+        closed,
+        ({ code }) => `/app/semestre?semestre=${encodeURIComponent(code)}`,
+      ),
+    ],
   };
 }
 
@@ -251,6 +248,30 @@ function sanctionsSection(
   return [{ id: "sanctions", title: t("T-2235"), rows: rowsOr(live, t("T-2245")) }];
 }
 
+/** Los avisos vivos y, si la hay, la suspensión de derechos. */
+function alertRows(
+  actor: Actor,
+  notices: Permanence["notices"],
+  suspendedUntil: string | null,
+  committees: Names,
+): MobileRow[] {
+  const live =
+    actor.membershipStatus === "ON_LEAVE" ? [] : notices.filter((n) => n.kind !== "TERM_CLOSED");
+  return [
+    ...live.map((n, i) => textRow(`notice-${i}`, noticeText(n, committees))),
+    ...(suspendedUntil
+      ? [textRow("rights", t("T-2237", { fecha: formatDay(suspendedUntil) }))]
+      : []),
+  ];
+}
+
+function onboardingSection(steps: Awaited<ReturnType<typeof getOnboarding>>): MobileSection[] {
+  const pending = steps.filter((s) => !s.doneAt).map((s) => textRow(s.key, s.label));
+  if (!pending.length) return [];
+  const rows = [...pending, link("/app", tList("T-061")[0])];
+  return [{ id: "onboarding", title: t("T-066"), rows }];
+}
+
 export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileScreen> {
   const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
   const term = terms.find((item) => item.id === url.searchParams.get("semestre")) ?? current;
@@ -270,13 +291,7 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
   const committeeNames = new Map(committees.map((c) => [c.id, c.name])),
     names = new Map([...people.values()].map((p) => [p.id, p.fullName]));
   const closed = term.permanenceClosedAt !== null;
-  const notices = (actor.membershipStatus === "ON_LEAVE" ? [] : (view?.notices ?? [])).filter(
-    (n) => n.kind !== "TERM_CLOSED",
-  );
-  const alerts = notices.map((n, i) => textRow(`notice-${i}`, noticeText(n, committeeNames)));
-  if (state.suspendedUntil)
-    alerts.push(textRow("rights", t("T-2237", { fecha: formatDay(state.suspendedUntil) })));
-  const steps = (onboarding ?? []).filter((s) => !s.doneAt).map((s) => textRow(s.key, s.label));
+  const alerts = alertRows(actor, view?.notices ?? [], state.suspendedUntil, committeeNames);
   const sections: MobileSection[] = [
     {
       id: "terms",
@@ -285,23 +300,14 @@ export async function permanenceScreen(actor: Actor, url: URL): Promise<MobileSc
     },
     ...(alerts.length ? [{ id: "notices", rows: alerts }] : []),
     ...sanctionsSection(sanctions),
-    ...(steps.length
-      ? [
-          {
-            id: "onboarding",
-            title: t("T-066"),
-            rows: [...steps, link("/app", tList("T-061")[0])],
-          },
-        ]
-      : []),
+    ...onboardingSection(onboarding ?? []),
     ...resultSections(result, closed, committeeNames, names),
+    ...filledSection(
+      "history",
+      t("T-697"),
+      history.map((h) => textRow(h.id, h.summary, formatDateTime(h.occurredAt))),
+    ),
   ];
-  if (history.length)
-    sections.push({
-      id: "history",
-      title: t("T-697"),
-      rows: history.map((h) => textRow(h.id, h.summary, formatDateTime(h.occurredAt))),
-    });
   if (view?.computedAt)
     sections.push({
       id: "computed",
