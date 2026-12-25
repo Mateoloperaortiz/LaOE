@@ -37,7 +37,6 @@ export function RequestForm({
   successHref: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const { state, action, blocked, onSubmit } = useRequestAction(
     createRequestAction,
     successHref,
@@ -45,10 +44,6 @@ export function RequestForm({
   );
   const errors = state.fieldErrors ?? {};
   const waiting = pendingNotice !== null;
-
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     if (state.error) {
@@ -66,27 +61,13 @@ export function RequestForm({
       aria-labelledby="request-title"
       className="member-request-form flex min-w-0 flex-col gap-5 rounded-2xl border border-borde bg-fondo p-4 sm:p-6"
     >
-      <header className="flex flex-col gap-3">
-        <Link
-          href={closeHref}
-          aria-disabled={blocked}
-          onClick={(event) => {
-            if (blocked) event.preventDefault();
-          }}
-          className="inline-flex min-h-11 items-center self-start text-sm font-semibold underline underline-offset-4"
-        >
-          {t("T-1582")}
-        </Link>
-        <h2 id="request-title" ref={headingRef} tabIndex={-1} className="text-2xl">
-          {title}
-        </h2>
-        <p id="request-explanation" className="max-w-prose text-sm leading-relaxed">
-          {explanation}
-        </p>
-        {kind === "EXCUSE" ? (
-          <p className="max-w-prose text-sm text-tinta-suave">{t("T-3590")}</p>
-        ) : null}
-      </header>
+      <RequestHeader
+        kind={kind}
+        title={title}
+        explanation={explanation}
+        closeHref={closeHref}
+        blocked={blocked}
+      />
       {waiting && !state.success ? (
         <p className="rounded-xl border border-borde bg-fondo-suave p-3 text-sm">
           {pendingNotice}{" "}
@@ -167,6 +148,48 @@ export function RequestForm({
         </fieldset>
       </ActionForm>
     </section>
+  );
+}
+
+function RequestHeader({
+  kind,
+  title,
+  explanation,
+  closeHref,
+  blocked,
+}: {
+  kind: RequestKind;
+  title: string;
+  explanation: string;
+  closeHref: string;
+  blocked: boolean;
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+  return (
+    <header className="flex flex-col gap-3">
+      <Link
+        href={closeHref}
+        aria-disabled={blocked}
+        onClick={(event) => {
+          if (blocked) event.preventDefault();
+        }}
+        className="inline-flex min-h-11 items-center self-start text-sm font-semibold underline underline-offset-4"
+      >
+        {t("T-1582")}
+      </Link>
+      <h2 id="request-title" ref={headingRef} tabIndex={-1} className="text-2xl">
+        {title}
+      </h2>
+      <p id="request-explanation" className="max-w-prose text-sm leading-relaxed">
+        {explanation}
+      </p>
+      {kind === "EXCUSE" ? (
+        <p className="max-w-prose text-sm text-tinta-suave">{t("T-3590")}</p>
+      ) : null}
+    </header>
   );
 }
 

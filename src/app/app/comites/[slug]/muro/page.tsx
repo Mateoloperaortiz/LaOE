@@ -3,21 +3,14 @@ import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { listCommitteeRecognitions } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import {
-  APPLAUSE_MAX,
-  dayKeyFor,
-  listActiveGoals,
-  listCommitteeApplause,
-} from "@/modules/participation";
+import { dayKeyFor, listActiveGoals, listCommitteeApplause } from "@/modules/participation";
 import { listCommitteeMates, listInternalRoster } from "@/modules/people";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { GoalProgress } from "../../../_ui/GoalProgress";
-import { applaudAction, deleteApplauseAction } from "./actions";
+import { ApplauseCard } from "./_ui/ApplauseCard";
+import { ApplauseForm } from "./_ui/ApplauseForm";
 
 // El muro del comité (ADR-176): lo ven sus miembros del semestre. Trae los aplausos entre personas
 // con la actividad prendida (ADR-175), los reconocimientos formales del comité y sus metas.
@@ -45,17 +38,7 @@ export default async function MuroPage({
     listCommitteeMates(committee.id, term.id),
   ]);
   const committeeGoals = goals.filter((goal) => goal.committeeId === committee.id);
-  const [
-    aplaudir,
-    aQuien,
-    mensaje,
-    aplausosTitulo,
-    reconocimientosTitulo,
-    metasTitulo,
-    sinAplausos,
-    borrar,
-  ] = tList("T-4972");
-  const error = single(search.error);
+  const [applaud, , , applauseTitle, recognitionsTitle, goalsTitle, noApplause] = tList("T-4972");
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <h1 className="titulo-pantalla">{t("T-4967", { comité: committee.name })}</h1>
@@ -65,56 +48,21 @@ export default async function MuroPage({
         className="flex flex-col gap-3 rounded-tarjeta bg-superficie p-4"
       >
         <h2 id="muro-aplaudir" className="titulo-seccion">
-          {aplaudir}
+          {applaud}
         </h2>
         <DoneNotice>{single(search.aplauso) === "1" ? t("T-259") : null}</DoneNotice>
-        <ErrorNotice>{error}</ErrorNotice>
-        <ActionForm action={applaudAction} className="flex flex-col gap-3">
-          <input type="hidden" name="slug" value={slug} />
-          <input type="hidden" name="committeeId" value={committee.id} />
-          <div className="flex flex-col gap-1">
-            <label htmlFor="aplauso-a-quien" className="text-sm font-semibold">
-              {aQuien}
-            </label>
-            <select
-              id="aplauso-a-quien"
-              name="toPersonId"
-              required
-              className="rounded-xl border border-borde bg-fondo px-3 py-2"
-            >
-              {mates
-                .filter((mate) => mate.id !== actor.personId)
-                .map((mate) => (
-                  <option key={mate.id} value={mate.id}>
-                    {mate.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="aplauso-mensaje" className="text-sm font-semibold">
-              {mensaje}
-            </label>
-            <textarea
-              id="aplauso-mensaje"
-              name="message"
-              required
-              minLength={2}
-              maxLength={APPLAUSE_MAX}
-              rows={2}
-              className="rounded-xl border border-borde bg-fondo px-3 py-2"
-            />
-          </div>
-          <AdminSubmitButton type="submit" className="boton-primario self-start">
-            {aplaudir}
-          </AdminSubmitButton>
-        </ActionForm>
+        <ErrorNotice>{single(search.error)}</ErrorNotice>
+        <ApplauseForm
+          slug={slug}
+          committeeId={committee.id}
+          mates={mates.filter((mate) => mate.id !== actor.personId)}
+        />
       </section>
 
       {committeeGoals.length > 0 ? (
         <section aria-labelledby="muro-metas" className="flex flex-col gap-3">
           <h2 id="muro-metas" className="titulo-seccion">
-            {metasTitulo}
+            {goalsTitle}
           </h2>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {committeeGoals.map((goal) => (
@@ -129,34 +77,19 @@ export default async function MuroPage({
 
       <section aria-labelledby="muro-aplausos" className="flex flex-col gap-3">
         <h2 id="muro-aplausos" className="titulo-seccion">
-          {aplausosTitulo}
+          {applauseTitle}
         </h2>
         {applause.length === 0 ? (
-          <p className="text-tinta-secundaria">{sinAplausos}</p>
+          <p className="text-tinta-secundaria">{noApplause}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {applause.map((item) => (
-              <li key={item.id} className="flex flex-col gap-1 rounded-tarjeta bg-superficie p-4">
-                <span className="font-semibold">
-                  {t("T-4973", { de: item.fromName, a: item.toName })}
-                </span>
-                <span>{item.message}</span>
-                <span className="text-secundario text-tinta-secundaria">
-                  {formatDateTime(item.createdAt)}
-                </span>
-                {item.fromPersonId === actor.personId ? (
-                  <ActionForm action={deleteApplauseAction}>
-                    <input type="hidden" name="slug" value={slug} />
-                    <input type="hidden" name="id" value={item.id} />
-                    <AdminSubmitButton
-                      type="submit"
-                      className="boton-secundario min-h-9 px-3 py-1 text-sm"
-                    >
-                      {borrar}
-                    </AdminSubmitButton>
-                  </ActionForm>
-                ) : null}
-              </li>
+              <ApplauseCard
+                key={item.id}
+                applause={item}
+                slug={slug}
+                own={item.fromPersonId === actor.personId}
+              />
             ))}
           </ul>
         )}
@@ -165,7 +98,7 @@ export default async function MuroPage({
       {recognitions.length > 0 ? (
         <section aria-labelledby="muro-reconocimientos" className="flex flex-col gap-3">
           <h2 id="muro-reconocimientos" className="titulo-seccion">
-            {reconocimientosTitulo}
+            {recognitionsTitle}
           </h2>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {recognitions.map((item) => (

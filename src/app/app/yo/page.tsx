@@ -21,8 +21,8 @@ import { IdIcon } from "@/shared/ui/icons/IdIcon";
 import { StarIcon } from "@/shared/ui/icons/StarIcon";
 import { UsersGroupIcon } from "@/shared/ui/icons/UsersGroupIcon";
 
-// «Yo» (ADR-160): recoge lo que estaba en «Más», más GH Points con su saldo y el enlace a la
-// Operación para quien tiene un rol (ADR-049). Solo enlaces: cada destino conserva su pantalla.
+// «Yo» (ADR-160): solo enlaces, cada destino conserva su pantalla. El de la Operación sale para quien
+// tiene un rol (ADR-049).
 
 export const metadata: Metadata = { title: tList("T-5052")[4] };
 
@@ -74,17 +74,17 @@ export default async function YoPage() {
   const actor = await requireActor("/app/yo");
   const [mine, roles, achievements, applause, canAccessBrands, offices] = await Promise.all([
     getMyMembership(actor.personId),
-
     adminAreaRoles(actor),
     listAchievementsForPerson(actor.personId),
     listApplauseReceived(actor.personId, 5),
     canAccessBrandCommitments(actor.personId),
     myEditionOffices(actor.personId),
   ]);
-  const [aplausosTitulo] = tList("T-4974");
-  const recentBadges = achievements.slice(0, 6);
-  const [insigniasTitulo, verColeccion] = tList("T-4946");
   const [trayectoria, empalme, semestre] = tList("T-4953");
+  const hasMacroevents =
+    offices.length > 0 ||
+    roles.isAdmin ||
+    roles.boardSeats.some((row) => row.seat === "VP_FINANCE");
   const saldo = mine.term ? await balanceFor(actor.personId, mine.term.id) : null;
   const [
     ,
@@ -151,11 +151,7 @@ export default async function YoPage() {
           icon={<BriefcaseIcon size={22} />}
           rows={[
             { href: "/app/disponibilidad", label: t("T-4600") },
-            ...(offices.length ||
-            roles.isAdmin ||
-            roles.boardSeats.some((row) => row.seat === "VP_FINANCE")
-              ? [{ href: "/app/macroeventos", label: t("T-6041") }]
-              : []),
+            ...(hasMacroevents ? [{ href: "/app/macroeventos", label: t("T-6041") }] : []),
             ...(canAccessBrands ? [{ href: "/app/marcas", label: t("T-5561") }] : []),
             { href: "/app/mercadeo", label: tList("T-5186")[0] },
             { href: "/app/coordinacion", label: tList("T-5195")[0] },
@@ -175,7 +171,6 @@ export default async function YoPage() {
               href: `/app/comites/${item.committeeSlug}/muro`,
               label: t("T-4967", { comité: item.committeeName }),
             })),
-            // El directorio institucional (ADR-197): lo ve toda la OE.
             { href: "/app/directorio-institucional", label: tList("T-5141")[0] },
             { href: "/app/fotos", label: fotos },
           ]}
@@ -198,42 +193,56 @@ export default async function YoPage() {
           }
         />
       </div>
-      {recentBadges.length > 0 ? (
-        <section aria-labelledby="yo-insignias" className="flex flex-col gap-2">
-          <h2 id="yo-insignias" className="titulo-seccion">
-            {insigniasTitulo}
-          </h2>
-          <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
-            {recentBadges.map((item) => (
-              <li key={item.id} className="flex w-24 flex-col items-center gap-1 text-center">
-                <BadgeArt family={item.badge.family} level={item.badge.level} unlocked />
-                <span className="text-secundario">{item.badge.name}</span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/app/gh-points/coleccion"
-            className="self-start text-sm font-semibold underline"
-          >
-            {verColeccion}
-          </Link>
-        </section>
-      ) : null}
-      {applause.length > 0 ? (
-        <section aria-labelledby="yo-aplausos" className="flex flex-col gap-2">
-          <h2 id="yo-aplausos" className="titulo-seccion">
-            {aplausosTitulo}
-          </h2>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {applause.map((item) => (
-              <li key={item.id} className="rounded-tarjeta bg-superficie p-3">
-                <span className="font-semibold">{item.fromName}</span>
-                <span className="block">{item.message}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {achievements.length > 0 ? <RecentBadges achievements={achievements.slice(0, 6)} /> : null}
+      {applause.length > 0 ? <ApplauseReceived applause={applause} /> : null}
     </div>
+  );
+}
+
+function RecentBadges({
+  achievements,
+}: {
+  achievements: Awaited<ReturnType<typeof listAchievementsForPerson>>;
+}) {
+  const [title, seeAll] = tList("T-4946");
+  return (
+    <section aria-labelledby="yo-insignias" className="flex flex-col gap-2">
+      <h2 id="yo-insignias" className="titulo-seccion">
+        {title}
+      </h2>
+      <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
+        {achievements.map((item) => (
+          <li key={item.id} className="flex w-24 flex-col items-center gap-1 text-center">
+            <BadgeArt family={item.badge.family} level={item.badge.level} unlocked />
+            <span className="text-secundario">{item.badge.name}</span>
+          </li>
+        ))}
+      </ul>
+      <Link href="/app/gh-points/coleccion" className="self-start text-sm font-semibold underline">
+        {seeAll}
+      </Link>
+    </section>
+  );
+}
+
+function ApplauseReceived({
+  applause,
+}: {
+  applause: Awaited<ReturnType<typeof listApplauseReceived>>;
+}) {
+  return (
+    <section aria-labelledby="yo-aplausos" className="flex flex-col gap-2">
+      <h2 id="yo-aplausos" className="titulo-seccion">
+        {tList("T-4974")[0]}
+      </h2>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {applause.map((item) => (
+          <li key={item.id} className="rounded-tarjeta bg-superficie p-3">
+            <span className="font-semibold">{item.fromName}</span>
+            <span className="block">{item.message}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

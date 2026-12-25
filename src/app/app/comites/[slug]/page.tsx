@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { canReadCreativeBoard } from "@/app/_authz/creative";
 import { listCommitteeAnnouncements } from "@/modules/content";
-import { listRecognitionsByPeople, monthName, type RecognitionView } from "@/modules/crm";
+import { listRecognitionsByPeople, type RecognitionView } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listInternalRoster } from "@/modules/people";
 import { BarraTitulo, Cartel } from "@/shared/brand";
@@ -11,6 +11,7 @@ import { formatDate } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { cargoEnComite, PersonaTarjeta } from "../../_ui/PersonaTarjeta";
+import { recognitionBadges } from "../../_ui/recognition-badges";
 import { Vacio } from "../../_ui/Vacio";
 
 // Comité interno (06-mapa-del-sitio.md): presentación, contacto y quiénes están este semestre, con la
@@ -39,12 +40,8 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
           members.map((member) => member.personId),
           term.id,
         )
-      : Promise.resolve(new Map<string, RecognitionView[]>()),
+      : new Map<string, RecognitionView[]>(),
   ]);
-  const insigniasDe = (personId: string) =>
-    (recognitions.get(personId) ?? [])
-      .filter((item) => item.announcementId !== null && item.kind === "MEMBER_OF_MONTH")
-      .map((item) => t("T-703", { mes: monthName(item.month) }));
   return (
     <div className="flex flex-col gap-10">
       <Cartel
@@ -121,7 +118,7 @@ export default async function ComiteInternoPage({ params }: PageProps<"/app/comi
                   estado={member.status}
                   comites={[cargoEnComite(member, committee.name)]}
                   cargos={[]}
-                  insignias={insigniasDe(member.personId)}
+                  insignias={recognitionBadges(recognitions.get(member.personId))}
                 />
               </li>
             ))}
