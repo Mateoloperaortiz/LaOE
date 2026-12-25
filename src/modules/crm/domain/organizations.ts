@@ -96,19 +96,14 @@ async function tagsFor(ids: string[]): Promise<Map<string, string[]>> {
 export async function listOrganizations(
   params: OrganizationListParams,
 ): Promise<{ rows: OrganizationListRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(organization.name, `%${params.q}%`));
-  }
-  if ((ORGANIZATION_KINDS as readonly string[]).includes(params.kind ?? "")) {
-    conditions.push(eq(organization.kind, params.kind as OrganizationKind));
-  }
-  if (params.tagId) {
-    conditions.push(
-      sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`,
-    );
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const kind = ORGANIZATION_KINDS.find((item) => item === params.kind);
+  const where = and(
+    params.q ? ilike(organization.name, `%${params.q}%`) : undefined,
+    kind && eq(organization.kind, kind),
+    params.tagId
+      ? sql`exists (select 1 from organization_tag ot where ot.organization_id = organization.id and ot.tag_id = ${params.tagId})`
+      : undefined,
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -204,7 +199,7 @@ interface OrganizationRef {
 
 /** Búsqueda por similitud (pg_trgm) para la paleta ⌘K y los buscadores de sujeto. */
 export async function searchOrganizations(q: string, limit = 8): Promise<OrganizationRef[]> {
-  const rows = await getDb()
+  return getDb()
     .select({ id: organization.id, name: organization.name, kind: organization.kind, contactCount })
     .from(organization)
     .where(
@@ -212,7 +207,6 @@ export async function searchOrganizations(q: string, limit = 8): Promise<Organiz
     )
     .orderBy(sql`similarity(${organization.name}, ${q}) desc`, asc(organization.name))
     .limit(limit);
-  return rows;
 }
 
 /** Opciones para selectores (nueva tarjeta, filtros). */
@@ -232,31 +226,33 @@ function toValues(input: OrganizationInput) {
   };
 }
 
+function rethrowDuplicateName(error: unknown): never {
+  if (isUniqueViolation(error, "organization_name_unique")) {
+    throw new DomainError(t("T-950"), "name");
+  }
+  throw error;
+}
+
 export async function createOrganization(
   ctx: CommandContext,
   input: OrganizationInput,
 ): Promise<{ id: string }> {
-  try {
-    const [row] = await ctx.tx
-      .insert(organization)
-      .values({ ...toValues(input), createdById: ctx.actor.personId })
-      .returning({ id: organization.id });
-    if (!row) {
-      throw new Error("No se pudo crear la organización");
-    }
-    await ctx.audit({
-      action: "organization.created",
-      entityType: "organization",
-      entityId: row.id,
-      after: toValues(input),
-    });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_name_unique")) {
-      throw new DomainError(t("T-950"), "name");
-    }
-    throw error;
+  const values = toValues(input);
+  const [row] = await ctx.tx
+    .insert(organization)
+    .values({ ...values, createdById: ctx.actor.personId })
+    .returning({ id: organization.id })
+    .catch(rethrowDuplicateName);
+  if (!row) {
+    throw new Error("No se pudo crear la organización");
   }
+  await ctx.audit({
+    action: "organization.created",
+    entityType: "organization",
+    entityId: row.id,
+    after: values,
+  });
+  return row;
 }
 
 export async function updateOrganization(
@@ -269,14 +265,11 @@ export async function updateOrganization(
     throw new DomainError(t("T-032"));
   }
   const values = toValues(input);
-  try {
-    await ctx.tx.update(organization).set(values).where(eq(organization.id, id));
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_name_unique")) {
-      throw new DomainError(t("T-950"), "name");
-    }
-    throw error;
-  }
+  await ctx.tx
+    .update(organization)
+    .set(values)
+    .where(eq(organization.id, id))
+    .catch(rethrowDuplicateName);
   await ctx.audit({
     action: "organization.updated",
     entityType: "organization",
@@ -285,6 +278,12 @@ export async function updateOrganization(
     after: values,
   });
 }
+
+const contactOf = (organizationId: string, personId: string) =>
+  and(
+    eq(organizationContact.organizationId, organizationId),
+    eq(organizationContact.personId, personId),
+  );
 
 async function clearPrimary(ctx: CommandContext, organizationId: string): Promise<void> {
   await ctx.tx
@@ -318,32 +317,31 @@ async function addContact(
   if (input.isPrimary) {
     await clearPrimary(ctx, organizationId);
   }
-  try {
-    const [row] = await ctx.tx
-      .insert(organizationContact)
-      .values({
-        organizationId,
-        personId: input.personId,
-        role: input.role?.trim() ? input.role.trim() : null,
-        isPrimary: input.isPrimary,
-      })
-      .returning({ id: organizationContact.id });
-    if (!row) {
-      throw new Error("No se pudo agregar el contacto");
-    }
-    await ctx.audit({
-      action: "organization.contact-added",
-      entityType: "organization",
-      entityId: organizationId,
-      after: { personId: input.personId, role: input.role ?? null, isPrimary: input.isPrimary },
+  const [row] = await ctx.tx
+    .insert(organizationContact)
+    .values({
+      organizationId,
+      personId: input.personId,
+      role: input.role?.trim() || null,
+      isPrimary: input.isPrimary,
+    })
+    .returning({ id: organizationContact.id })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error, "organization_contact_unique")) {
+        throw new DomainError(t("T-957"), "personId");
+      }
+      throw error;
     });
-    return row;
-  } catch (error) {
-    if (isUniqueViolation(error, "organization_contact_unique")) {
-      throw new DomainError(t("T-957"), "personId");
-    }
-    throw error;
+  if (!row) {
+    throw new Error("No se pudo agregar el contacto");
   }
+  await ctx.audit({
+    action: "organization.contact-added",
+    entityType: "organization",
+    entityId: organizationId,
+    after: { personId: input.personId, role: input.role ?? null, isPrimary: input.isPrimary },
+  });
+  return row;
 }
 
 /** Crea la persona externa y la vincula en la misma transacción. */
@@ -375,12 +373,7 @@ async function removeContact(
 ): Promise<boolean> {
   const deleted = await ctx.tx
     .delete(organizationContact)
-    .where(
-      and(
-        eq(organizationContact.organizationId, organizationId),
-        eq(organizationContact.personId, personId),
-      ),
-    )
+    .where(contactOf(organizationId, personId))
     .returning({ id: organizationContact.id });
   if (deleted.length > 0) {
     await ctx.audit({
@@ -402,12 +395,7 @@ async function setPrimaryContact(
   await ctx.tx
     .update(organizationContact)
     .set({ isPrimary: true })
-    .where(
-      and(
-        eq(organizationContact.organizationId, organizationId),
-        eq(organizationContact.personId, personId),
-      ),
-    );
+    .where(contactOf(organizationId, personId));
   await ctx.audit({
     action: "organization.primary-set",
     entityType: "organization",

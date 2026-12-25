@@ -124,8 +124,8 @@ export async function listOpportunities(params: {
 }
 
 export async function getOpportunity(id: string): Promise<OpportunityRow | null> {
-  const [row] = await rowsQuery().where(eq(opportunity.id, id));
-  return row ? (flatten([row])[0] ?? null) : null;
+  const rows = await rowsQuery().where(eq(opportunity.id, id));
+  return flatten(rows)[0] ?? null;
 }
 
 /**

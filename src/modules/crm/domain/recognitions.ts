@@ -94,37 +94,47 @@ interface RecognitionResult {
   announcementId: string | null;
 }
 
+/**
+ * ADR-122: un reconocimiento con comité es de alguien que está en el roster de ese comité en ese
+ * término; quien no está responde como uno que no existe. El destacado del mes siempre es de un
+ * comité: sin él no hay roster contra el que comprobarlo y no procede.
+ */
+async function assertInRoster(ctx: CommandContext, input: RecognitionInput): Promise<void> {
+  const { personId, committeeId, termId } = input;
+  const allowed = committeeId
+    ? await isInInternalRoster(ctx.tx, personId, { committeeId, termId })
+    : input.kind !== "MEMBER_OF_MONTH";
+  if (!allowed) {
+    throw new DomainError(t("T-032"));
+  }
+}
+
+function recognitionTitle(input: RecognitionInput, nombre: string, mes: string): string {
+  if (input.title) {
+    return input.title;
+  }
+  switch (input.kind) {
+    case "MEMBER_OF_MONTH":
+      return t("T-783", { mes, nombre });
+    case "OE_AWARD":
+      return awardLabel(input.award ?? null);
+    case "OTHER":
+      return "";
+  }
+}
+
 async function grantRecognition(
   ctx: CommandContext,
   input: RecognitionInput,
   context: RecognitionContext,
 ): Promise<RecognitionResult> {
-  // ADR-122: un reconocimiento que llega con comité es de alguien que está en el roster de ese
-  // comité en ese término. Lo lee el comando; quien no está responde como uno que no existe. Va
-  // antes que el bloqueo de beneficios: T-2331 de una persona ajena le diría a quien llama que está
-  // en periodo de prueba o con los derechos suspendidos. Falla cerrado: el destacado del mes es de
-  // un comité, así que sin comité no hay roster contra el que comprobarlo y no procede.
-  if (input.kind === "MEMBER_OF_MONTH" && !input.committeeId) {
-    throw new DomainError(t("T-032"));
-  }
-  if (
-    input.committeeId &&
-    !(await isInInternalRoster(ctx.tx, input.personId, {
-      committeeId: input.committeeId,
-      termId: input.termId,
-    }))
-  ) {
-    throw new DomainError(t("T-032"));
-  }
+  // El roster va antes que el bloqueo de beneficios: T-2331 de una persona ajena le diría a quien
+  // llama que está en periodo de prueba o con los derechos suspendidos.
+  await assertInRoster(ctx, input);
   await assertBenefitsAvailable(ctx.tx, input.personId, input.termId);
+  const ofMonth = input.kind === "MEMBER_OF_MONTH";
   const mes = monthName(input.month ?? null);
-  const title =
-    input.title ||
-    (input.kind === "MEMBER_OF_MONTH"
-      ? t("T-783", { mes, nombre: context.personName })
-      : input.kind === "OE_AWARD"
-        ? awardLabel(input.award ?? null)
-        : "");
+  const title = recognitionTitle(input, context.personName, mes);
   if (!title) {
     throw new DomainError(t("T-260"), "title");
   }
@@ -132,10 +142,9 @@ async function grantRecognition(
   if (context.publish && input.committeeId) {
     const created = await createAnnouncement(ctx, {
       title,
-      body:
-        input.kind === "MEMBER_OF_MONTH"
-          ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
-          : title,
+      body: ofMonth
+        ? t("T-784", { comité: context.committeeName, nombre: context.personName, mes })
+        : title,
       audience: "MEMBERS",
       pinned: false,
       committeeId: input.committeeId,
@@ -143,28 +152,26 @@ async function grantRecognition(
     await publishAnnouncement(ctx, created.id);
     announcementId = created.id;
   }
-  let row: { id: string } | undefined;
-  try {
-    [row] = await ctx.tx
-      .insert(recognition)
-      .values({
-        personId: input.personId,
-        kind: input.kind,
-        committeeId: input.committeeId ?? null,
-        termId: input.termId,
-        month: input.month ?? null,
-        title,
-        award: input.award ?? null,
-        announcementId,
-        grantedById: ctx.actor.personId,
-      })
-      .returning({ id: recognition.id });
-  } catch (error) {
-    if (isUniqueViolation(error, "recognition_month_unique")) {
-      throw new DomainError(t("T-780", { comité: context.committeeName, mes }), "month");
-    }
-    throw error;
-  }
+  const [row] = await ctx.tx
+    .insert(recognition)
+    .values({
+      personId: input.personId,
+      kind: input.kind,
+      committeeId: input.committeeId ?? null,
+      termId: input.termId,
+      month: input.month ?? null,
+      title,
+      award: input.award ?? null,
+      announcementId,
+      grantedById: ctx.actor.personId,
+    })
+    .returning({ id: recognition.id })
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error, "recognition_month_unique")) {
+        throw new DomainError(t("T-780", { comité: context.committeeName, mes }), "month");
+      }
+      throw error;
+    });
   if (!row) {
     throw new Error("sin reconocimiento");
   }
@@ -185,8 +192,7 @@ async function grantRecognition(
     actorId: ctx.actor.personId,
     refType: "recognition",
     refId: row.id,
-    summary:
-      input.kind === "MEMBER_OF_MONTH" ? t("T-833", { mes, comité: context.committeeName }) : title,
+    summary: ofMonth ? t("T-833", { mes, comité: context.committeeName }) : title,
     metadata: { event: recognitionGranted.type, recognitionId: row.id, announcementId },
   });
   // Publicado: comms manda T-192 a los miembros del comité (ADR-038).
@@ -218,7 +224,7 @@ export async function grantRecognitionAs(
 ): Promise<RecognitionResult & { published: boolean }> {
   const [people, committees, consent] = await Promise.all([
     getPeopleByIds([input.personId]),
-    input.committeeId ? listCommitteesByIds([input.committeeId]) : Promise.resolve([]),
+    input.committeeId ? listCommitteesByIds([input.committeeId]) : [],
     hasLiveConsent(input.personId, "DIRECTORY_PHOTO"),
   ]);
   const context: RecognitionContext = {

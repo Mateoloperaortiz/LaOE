@@ -137,7 +137,7 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/competition/domain/staff-import.ts": [1, 0, 0, 0],
   "src/modules/content/components/DocumentReader.tsx": [1, 0, 0, 0],
   "src/modules/content/components/DocumentUploader.tsx": [1, 0, 0, 0],
-  "src/modules/crm/admin.ts": [9, 0, 0, 4],
+  "src/modules/crm/admin.ts": [4, 0, 0, 2],
   "src/modules/crm/domain/recognitions.ts": [1, 0, 0, 0],
   "src/modules/crm/domain/requests.ts": [3, 0, 0, 0],
   "src/modules/finance/domain/approvals.ts": [2, 0, 0, 0],

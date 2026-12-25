@@ -36,7 +36,6 @@ function kindMatches(filter: TimelineFilter): SQL | undefined {
   if (typeof filter === "string") {
     return eq(interaction.kind, filter);
   }
-  // Sin tipos que descartar no hay condición que escribir.
   return filter.except.length > 0 ? notInArray(interaction.kind, [...filter.except]) : undefined;
 }
 
@@ -69,7 +68,7 @@ async function listWhere(where: SQL | undefined, limit: number): Promise<Interac
     kind: row.kind,
     occurredAt: row.occurredAt,
     actorId: row.actorId,
-    actorName: row.actorId ? (people.get(row.actorId)?.fullName?.trim() ?? null) : null,
+    actorName: row.actorId ? (people.get(row.actorId)?.fullName.trim() ?? null) : null,
     summary: row.summary,
     body: row.body,
     editedAt: row.editedAt,
@@ -129,8 +128,7 @@ async function insertNote(
   const [row] = await ctx.tx
     .insert(interaction)
     .values({
-      personId: subject.personId,
-      organizationId: subject.organizationId,
+      ...subject,
       kind: "NOTE",
       actorId: ctx.actor.personId,
       summary: excerpt(body),
@@ -150,9 +148,8 @@ async function insertNote(
 }
 
 /**
- * Solo su autor edita una nota; queda `editedAt` (02-crm.md, regla 3). Se edita desde la ficha de
- * su persona, que es obligatoria (ADR-122): la nota de otra persona responde como una que no
- * existe.
+ * Solo su autor edita una nota (02-crm.md, regla 3), desde la ficha de su persona, que es obligatoria
+ * (ADR-122): la nota de otra persona responde como una que no existe.
  */
 export async function editNote(
   ctx: CommandContext,

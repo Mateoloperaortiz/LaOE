@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import type { z } from "zod";
 import { getDb } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
@@ -82,40 +83,45 @@ export function excuseDeadline(startsAt: Date): Date {
   return addBusinessDays(startsAt, EXCUSE_BUSINESS_DAYS);
 }
 
-async function describe(
-  kind: RequestKind,
-  payload: Record<string, unknown>,
-  occasionId: string | null,
-): Promise<string> {
-  if (kind === "EXCUSE") {
-    const parsed = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.safeParse(payload);
-    const title = occasionId ? (await getOccasionsByIds([occasionId])).get(occasionId)?.title : "";
-    return t("T-2216", {
-      ocasión: title ?? "",
-      causal: parsed.success ? excuseCauseLabel(parsed.data.cause) : t("T-1015"),
-    });
-  }
-  if (kind === "LEAVE") {
-    const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
-    const [conFecha, sinFecha] = tList("T-1010");
-    return parsed.success && parsed.data.until
-      ? conFecha.replace("{fecha}", formatDate(new Date(`${parsed.data.until}T12:00:00Z`)))
-      : sinFecha;
-  }
-  if (kind === "RESIGNATION") {
-    return t("T-1012");
-  }
-  const parsed = REQUEST_PAYLOAD_SCHEMAS.TRANSFER.safeParse(payload);
-  const ids = parsed.success
-    ? [...parsed.data.leaveCommitteeIds, ...parsed.data.joinCommitteeIds]
-    : [];
-  const committees = new Map((await listCommitteesByIds(ids)).map((row) => [row.id, row.name]));
-  const names = (list: string[]) =>
-    list.map((id) => committees.get(id) ?? id).join(", ") || t("T-1015");
-  return t("T-1011", {
-    deja: parsed.success ? names(parsed.data.leaveCommitteeIds) : t("T-1015"),
-    entra: parsed.success ? names(parsed.data.joinCommitteeIds) : t("T-1015"),
+async function describeExcuse(payload: unknown, occasionId: string | null): Promise<string> {
+  const parsed = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.safeParse(payload);
+  const occasion = occasionId ? (await getOccasionsByIds([occasionId])).get(occasionId) : undefined;
+  return t("T-2216", {
+    ocasión: occasion?.title ?? "",
+    causal: parsed.success ? excuseCauseLabel(parsed.data.cause) : t("T-1015"),
   });
+}
+
+function describeLeave(payload: unknown): string {
+  const parsed = REQUEST_PAYLOAD_SCHEMAS.LEAVE.safeParse(payload);
+  const [conFecha, sinFecha] = tList("T-1010");
+  return parsed.success && parsed.data.until
+    ? conFecha.replace("{fecha}", formatDate(new Date(`${parsed.data.until}T12:00:00Z`)))
+    : sinFecha;
+}
+
+async function describeTransfer(payload: unknown): Promise<string> {
+  const parsed = REQUEST_PAYLOAD_SCHEMAS.TRANSFER.safeParse(payload);
+  const leaving = parsed.success ? parsed.data.leaveCommitteeIds : [];
+  const joining = parsed.success ? parsed.data.joinCommitteeIds : [];
+  const committees = await listCommitteesByIds([...leaving, ...joining]);
+  const nameById = new Map(committees.map((row) => [row.id, row.name]));
+  const names = (ids: string[]) =>
+    ids.map((id) => nameById.get(id) ?? id).join(", ") || t("T-1015");
+  return t("T-1011", { deja: names(leaving), entra: names(joining) });
+}
+
+async function describe(row: RequestRecord): Promise<string> {
+  switch (row.kind) {
+    case "EXCUSE":
+      return describeExcuse(row.payload, row.occasionId);
+    case "LEAVE":
+      return describeLeave(row.payload);
+    case "RESIGNATION":
+      return t("T-1012");
+    case "TRANSFER":
+      return describeTransfer(row.payload);
+  }
 }
 
 async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
@@ -130,7 +136,7 @@ async function toViews(rows: RequestRecord[]): Promise<RequestView[]> {
       personEmail: people.get(row.personId)?.email ?? "",
       kindLabel: requestKindLabel(row.kind),
       statusLabel: requestStatusLabel(row.status),
-      detail: await describe(row.kind, row.payload, row.occasionId),
+      detail: await describe(row),
       decidedByName: row.decidedById ? (people.get(row.decidedById)?.fullName ?? null) : null,
     })),
   );
@@ -149,17 +155,13 @@ interface RequestListParams {
 export async function listRequests(
   params: RequestListParams,
 ): Promise<{ rows: RequestView[]; total: number }> {
-  const conditions = [];
-  if ((REQUEST_STATUSES as readonly string[]).includes(params.status ?? "")) {
-    conditions.push(eq(request.status, params.status as RequestStatus));
-  }
-  if ((REQUEST_KINDS as readonly string[]).includes(params.kind ?? "")) {
-    conditions.push(eq(request.kind, params.kind as RequestKind));
-  }
-  if (params.personId) {
-    conditions.push(eq(request.personId, params.personId));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const status = REQUEST_STATUSES.find((item) => item === params.status);
+  const kind = REQUEST_KINDS.find((item) => item === params.kind);
+  const where = and(
+    status && eq(request.status, status),
+    kind && eq(request.kind, kind),
+    params.personId ? eq(request.personId, params.personId) : undefined,
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -175,13 +177,13 @@ export async function listRequests(
 }
 
 export async function getRequest(id: string): Promise<RequestView | null> {
-  const [row] = await getDb().select().from(request).where(eq(request.id, id)).limit(1);
-  return row ? ((await toViews([row]))[0] ?? null) : null;
+  const rows = await getDb().select().from(request).where(eq(request.id, id)).limit(1);
+  return (await toViews(rows))[0] ?? null;
 }
 
 export async function getRequestByTask(taskId: string): Promise<RequestView | null> {
-  const [row] = await getDb().select().from(request).where(eq(request.taskId, taskId)).limit(1);
-  return row ? ((await toViews([row]))[0] ?? null) : null;
+  const rows = await getDb().select().from(request).where(eq(request.taskId, taskId)).limit(1);
+  return (await toViews(rows))[0] ?? null;
 }
 
 /** Las solicitudes de una persona, de la más reciente a la más vieja (Mi OE y Persona 360). */
@@ -210,6 +212,79 @@ async function committeeLimits(): Promise<{ min: number; max: number }> {
   return { min, max };
 }
 
+/** El contenido ya validado de una solicitud nueva, con su tipo. */
+type SubmittedRequest = {
+  [K in RequestKind]: { kind: K; payload: z.infer<(typeof REQUEST_PAYLOAD_SCHEMAS)[K]> };
+}[RequestKind];
+
+function parseSubmitted(kind: RequestKind, raw: unknown): SubmittedRequest {
+  const parsed = REQUEST_PAYLOAD_SCHEMAS[kind].safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const code = issue?.message.startsWith("T-") ? issue.message : "T-880";
+    throw new DomainError(t(code as "T-880"), String(issue?.path[0] ?? ""));
+  }
+  return { kind, payload: parsed.data } as SubmittedRequest;
+}
+
+/** El regreso de una licencia va desde mañana y hasta un año (Est. art. 5.4). */
+function assertLeaveWindow({ until }: LeavePayload): void {
+  const today = todayKey();
+  const error = leaveUntilError(until, today);
+  if (error) {
+    const fecha = formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`));
+    throw new DomainError(t(error, { fecha }), "until");
+  }
+}
+
+async function assertTransferable(personId: string, payload: TransferPayload): Promise<void> {
+  const mine = await getMyMembership(personId);
+  const limits = await committeeLimits();
+  const change = resultingCommittees(mine.committees, payload, limits);
+  if (change.error) {
+    throw new DomainError(t(change.error, limits), "joinCommitteeIds");
+  }
+  // El id llega del cliente (ADR-072): un comité desactivado no recibe a nadie (ADR-073).
+  const joining = await listCommitteesByIds(payload.joinCommitteeIds);
+  const inactive = joining.find((item) => !item.live);
+  if (inactive) {
+    throw new DomainError(t("T-2618", { comité: inactive.name }), "joinCommitteeIds");
+  }
+}
+
+/**
+ * La ocasión de la excusa: del término, no cancelada, sin asistencia registrada y a más tardar tres
+ * días hábiles después (Anexo 1, parágrafo 1).
+ */
+async function requireExcusableOccasion(
+  personId: string,
+  termId: string,
+  excuse: ExcusePayload,
+): Promise<string> {
+  const row = (await getOccasionsByIds([excuse.occasionId])).get(excuse.occasionId);
+  if (!row || row.termId !== termId || row.status === "CANCELLED" || row.status === "DRAFT") {
+    throw new DomainError(t("T-2227"), "occasionId");
+  }
+  if (excuseDeadline(row.startsAt) < new Date() && !excuse.lateSubmission) {
+    throw new DomainError(t("T-2219"), "occasionId");
+  }
+  if (!canRequestExcuse(await findCheckIn(row.id, personId))) {
+    throw new DomainError(t("T-2223"), "occasionId");
+  }
+  return row.id;
+}
+
+/** Una pendiente por persona y tipo, y una excusa pendiente por ocasión: lo cuida la base. */
+function rethrowPendingDuplicate(error: unknown, kindLabel: string): never {
+  if (isUniqueViolation(error, "request_pending_unique")) {
+    throw new DomainError(t("T-891", { tipo: kindLabel }));
+  }
+  if (isUniqueViolation(error, "request_excuse_pending_unique")) {
+    throw new DomainError(t("T-2220"), "occasionId");
+  }
+  throw error;
+}
+
 /**
  * Desde Mi OE: solo un miembro activo; valida el payload por tipo y, en un cambio de comité, el
  * conjunto resultante; abre la tarea para GH en la misma transacción y emite `request.created`.
@@ -223,87 +298,35 @@ export async function createRequestAs(
   if (!membership || membership.status !== "ACTIVE") {
     throw new DomainError(t("T-892"));
   }
-  const parsed = REQUEST_PAYLOAD_SCHEMAS[kind].safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const code = issue?.message.startsWith("T-") ? issue.message : "T-880";
-    throw new DomainError(t(code as "T-880"), String(issue?.path[0] ?? ""));
+  const submitted = parseSubmitted(kind, raw);
+  const { payload } = submitted;
+  if (submitted.kind === "LEAVE") {
+    assertLeaveWindow(submitted.payload);
   }
-  const payload = parsed.data;
-  // Licencia: el regreso va desde mañana y hasta un año (Est. art. 5.4).
-  if (kind === "LEAVE") {
-    const today = todayKey();
-    const error = leaveUntilError((payload as LeavePayload).until, today);
-    if (error) {
-      throw new DomainError(
-        t(error, { fecha: formatDate(new Date(`${leaveWindow(today).max}T12:00:00Z`)) }),
-        "until",
-      );
-    }
-  }
-  if (kind === "TRANSFER") {
-    const mine = await getMyMembership(actor.personId);
-    const change = resultingCommittees(
-      mine.committees,
-      payload as TransferPayload,
-      await committeeLimits(),
-    );
-    if (change.error) {
-      const limits = await committeeLimits();
-      throw new DomainError(t(change.error, limits), "joinCommitteeIds");
-    }
-    // El id llega del cliente (ADR-072): un comité desactivado no recibe a nadie (ADR-073).
-    const joining = (payload as TransferPayload).joinCommitteeIds ?? [];
-    if (joining.length > 0) {
-      const inactive = (await listCommitteesByIds(joining)).find((item) => !item.live);
-      if (inactive) {
-        throw new DomainError(t("T-2618", { comité: inactive.name }), "joinCommitteeIds");
-      }
-    }
+  if (submitted.kind === "TRANSFER") {
+    await assertTransferable(actor.personId, submitted.payload);
   }
   const [term, who] = await Promise.all([getCurrentTerm(), getPersonRecord(actor.personId)]);
   if (!term || !who) {
     throw new DomainError(t("T-989"));
   }
   const kindLabel = requestKindLabel(kind);
-  // Excusa: una ocasión del término, no cancelada, sin asistencia registrada y antes de la ocasión
-  // o hasta tres días hábiles después (Anexo 1, parágrafo 1).
-  let occasionId: string | null = null;
-  if (kind === "EXCUSE") {
-    const excuse = payload as ExcusePayload;
-    const row = (await getOccasionsByIds([excuse.occasionId])).get(excuse.occasionId);
-    if (!row || row.termId !== term.id || row.status === "CANCELLED" || row.status === "DRAFT") {
-      throw new DomainError(t("T-2227"), "occasionId");
-    }
-    if (excuseDeadline(row.startsAt) < new Date() && !excuse.lateSubmission) {
-      throw new DomainError(t("T-2219"), "occasionId");
-    }
-    const existing = await findCheckIn(row.id, actor.personId);
-    if (!canRequestExcuse(existing)) {
-      throw new DomainError(t("T-2223"), "occasionId");
-    }
-    occasionId = row.id;
-  }
+  const occasionId =
+    submitted.kind === "EXCUSE"
+      ? await requireExcusableOccasion(actor.personId, term.id, submitted.payload)
+      : null;
+  const givesConsent =
+    submitted.kind === "RESIGNATION" &&
+    (submitted.payload.memorialConsent || submitted.payload.contactConsent);
   return runCommand(actor, async (ctx) => {
-    if (kind === "RESIGNATION") {
-      const resignation = REQUEST_PAYLOAD_SCHEMAS.RESIGNATION.parse(payload);
-      if (resignation.memorialConsent || resignation.contactConsent) {
-        await requirePrivacyPolicyVersion(ctx);
-      }
+    if (givesConsent) {
+      await requirePrivacyPolicyVersion(ctx);
     }
     const [created] = await ctx.tx
       .insert(request)
       .values({ personId: actor.personId, kind, termId: term.id, occasionId, payload })
       .returning({ id: request.id })
-      .catch((error: unknown) => {
-        if (isUniqueViolation(error, "request_pending_unique")) {
-          throw new DomainError(t("T-891", { tipo: kindLabel }));
-        }
-        if (isUniqueViolation(error, "request_excuse_pending_unique")) {
-          throw new DomainError(t("T-2220"), "occasionId");
-        }
-        throw error;
-      });
+      .catch((error: unknown) => rethrowPendingDuplicate(error, kindLabel));
     if (!created) {
       throw new Error("No se pudo crear la solicitud");
     }
@@ -382,6 +405,36 @@ interface DecisionInput {
   reason?: string | undefined;
 }
 
+async function sentAfterDeadline(row: RequestRecord): Promise<boolean> {
+  const occasion = row.occasionId
+    ? (await getOccasionsByIds([row.occasionId])).get(row.occasionId)
+    : undefined;
+  return occasion !== undefined && row.createdAt > excuseDeadline(occasion.startsAt);
+}
+
+/** La solicitud por decidir; rechazar exige motivo, y aprobar una excusa tardía también. */
+async function requireDecidable(
+  requestId: string,
+  approved: boolean,
+  reason: string,
+): Promise<RequestView> {
+  const lacksReason = reason.length < 2;
+  if (!approved && lacksReason) {
+    throw new DomainError(t("T-1003"), "reason");
+  }
+  const current = await getRequest(requestId);
+  if (!current) {
+    throw new DomainError(t("T-032"));
+  }
+  if (current.status !== "PENDING") {
+    throw new DomainError(t("T-1007"));
+  }
+  if (approved && lacksReason && current.kind === "EXCUSE" && (await sentAfterDeadline(current))) {
+    throw new DomainError(t("T-2337"), "reason");
+  }
+  return current;
+}
+
 /**
  * GH decide (ADMIN): aprobar ejecuta el comando de `people` en la misma transacción (licencia, baja
  * con motivo retiro, o comités del término siguiente con transferencia); rechazar exige motivo.
@@ -392,23 +445,9 @@ export async function decideRequestAs(
   requestId: string,
   input: DecisionInput,
 ): Promise<void> {
+  const approved = input.decision === "APPROVED";
   const reason = input.reason?.trim() ?? "";
-  if (input.decision === "REJECTED" && reason.length < 2) {
-    throw new DomainError(t("T-1003"), "reason");
-  }
-  const current = await getRequest(requestId);
-  if (!current) {
-    throw new DomainError(t("T-032"));
-  }
-  if (current.status !== "PENDING") {
-    throw new DomainError(t("T-1007"));
-  }
-  if (input.decision === "APPROVED" && current.kind === "EXCUSE" && current.occasionId) {
-    const occasion = (await getOccasionsByIds([current.occasionId])).get(current.occasionId);
-    if (occasion && current.createdAt > excuseDeadline(occasion.startsAt) && reason.length < 2) {
-      throw new DomainError(t("T-2337"), "reason");
-    }
-  }
+  const current = await requireDecidable(requestId, approved, reason);
   // Lecturas cruzadas antes de la transacción (people, terms y participation por getDb()). Los
   // comités de quien pide un cambio de comité no van acá: se leen adentro, bajo candado (ADR-121).
   const [who, term, limits, gamification] = await Promise.all([
@@ -416,9 +455,7 @@ export async function decideRequestAs(
     getCurrentTerm(),
     committeeLimits(),
     // La excusa libera el premio reservado de una asistencia pendiente (ADR-067).
-    input.decision === "APPROVED" && current.kind === "EXCUSE"
-      ? loadGamificationSettings()
-      : Promise.resolve(null),
+    approved && current.kind === "EXCUSE" ? loadGamificationSettings() : null,
   ]);
   if (!who) {
     throw new DomainError(t("T-032"));
@@ -432,10 +469,7 @@ export async function decideRequestAs(
     if (!row || row.status !== "PENDING") {
       throw new DomainError(t("T-1007"));
     }
-    let appliedTerm: TermRow | null = null;
-    if (input.decision === "APPROVED") {
-      appliedTerm = await apply(ctx, row, { term, limits, gamification });
-    }
+    const appliedTermId = approved ? await apply(ctx, row, { term, limits, gamification }) : null;
     await ctx.tx
       .update(request)
       .set({
@@ -449,14 +483,14 @@ export async function decideRequestAs(
       await completeTask(ctx, row.taskId);
     }
     await ctx.audit({
-      action: input.decision === "APPROVED" ? "request.approved" : "request.rejected",
+      action: approved ? "request.approved" : "request.rejected",
       entityType: "request",
       entityId: requestId,
       before: { status: "PENDING" },
       after: {
         status: input.decision,
         reason: reason || null,
-        appliedTermId: appliedTerm?.id ?? null,
+        appliedTermId,
       },
     });
     await ctx.emit(
@@ -475,72 +509,97 @@ export async function decideRequestAs(
   });
 }
 
-async function apply(
+interface ApplyContext {
+  term: TermRow | null;
+  limits: { min: number; max: number };
+  gamification: GamificationSettings | null;
+}
+
+async function applyExcuse(
   ctx: CommandContext,
   row: RequestRecord,
-  context: {
-    term: TermRow | null;
-    limits: { min: number; max: number };
-    gamification: GamificationSettings | null;
-  },
-): Promise<TermRow | null> {
-  if (row.kind === "EXCUSE") {
-    const payload = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.parse(row.payload);
-    if (!row.occasionId) {
-      throw new DomainError(t("T-2227"));
-    }
-    if (!context.gamification) {
-      throw new Error("Falta la configuración de gamificación para aplicar la excusa");
-    }
-    await excuseCheckIn(
-      ctx,
-      {
-        occasionId: row.occasionId,
-        personId: row.personId,
-        reason: `${excuseCauseLabel(payload.cause)}: ${payload.reason}`,
-      },
-      { settings: context.gamification },
-    );
-    return null;
+  settings: GamificationSettings | null,
+): Promise<void> {
+  const payload = REQUEST_PAYLOAD_SCHEMAS.EXCUSE.parse(row.payload);
+  if (!row.occasionId) {
+    throw new DomainError(t("T-2227"));
   }
-  if (row.kind === "LEAVE") {
-    const payload = REQUEST_PAYLOAD_SCHEMAS.LEAVE.parse(row.payload);
-    await changeMembershipStatus(ctx, row.personId, {
-      to: "ON_LEAVE",
-      reason: payload.reason,
-      leaveUntil: payload.until,
-    });
-    return null;
+  if (!settings) {
+    throw new Error("Falta la configuración de gamificación para aplicar la excusa");
   }
-  if (row.kind === "RESIGNATION") {
-    const payload = REQUEST_PAYLOAD_SCHEMAS.RESIGNATION.parse(row.payload);
-    await endMembership(ctx, row.personId, {
-      endReason: "RESIGNATION",
-      note: payload.reason,
-      memorialConsent: payload.memorialConsent,
-      contactConsent: payload.contactConsent,
-      personalEmail: payload.personalEmail,
-      consentSource: "SELF",
-    });
-    return null;
-  }
+  await excuseCheckIn(
+    ctx,
+    {
+      occasionId: row.occasionId,
+      personId: row.personId,
+      reason: `${excuseCauseLabel(payload.cause)}: ${payload.reason}`,
+    },
+    { settings },
+  );
+}
+
+async function applyLeave(ctx: CommandContext, row: RequestRecord): Promise<void> {
+  const payload = REQUEST_PAYLOAD_SCHEMAS.LEAVE.parse(row.payload);
+  await changeMembershipStatus(ctx, row.personId, {
+    to: "ON_LEAVE",
+    reason: payload.reason,
+    leaveUntil: payload.until,
+  });
+}
+
+async function applyResignation(ctx: CommandContext, row: RequestRecord): Promise<void> {
+  const { reason, ...consent } = REQUEST_PAYLOAD_SCHEMAS.RESIGNATION.parse(row.payload);
+  await endMembership(ctx, row.personId, {
+    endReason: "RESIGNATION",
+    note: reason,
+    ...consent,
+    consentSource: "SELF",
+  });
+}
+
+/** Deja los comités del término siguiente y devuelve ese término. */
+async function applyTransfer(
+  ctx: CommandContext,
+  row: RequestRecord,
+  { term, limits }: ApplyContext,
+): Promise<string> {
   const payload = REQUEST_PAYLOAD_SCHEMAS.TRANSFER.parse(row.payload);
-  if (!context.term) {
+  if (!term) {
     throw new DomainError(t("T-989"));
   }
   // El término siguiente va primero: si hay que crearlo toma el candado del calendario, y ese se
   // toma antes que la fila de una membresía, como hace el roster.
-  const next = await ensureNextTerm(ctx, context.term);
-  // Los comités se leen con la fila de la membresía tomada. Leídos antes de la transacción, un
-  // cambio de comités que confirmara en el medio quedaba fuera del término siguiente.
+  const next = await ensureNextTerm(ctx, term);
+  // Los comités se leen con la fila de la membresía tomada: leídos antes de la transacción, un
+  // cambio de comités que confirmara en el medio quedaría fuera del término siguiente.
   const mine = await getMyMembershipForUpdate(ctx.tx, row.personId);
-  // Los cargos vivos de cada comité que sigue, no el principal derivado (ADR-118).
-  const change = resultingCommittees(mine.committees, payload, context.limits);
+  const change = resultingCommittees(mine.committees, payload, limits);
   if (change.error) {
-    throw new DomainError(t(change.error, context.limits));
+    throw new DomainError(t(change.error, limits));
   }
   await setCommitteeMemberships(ctx, row.personId, next.id, change.rows);
-  return { ...context.term, id: next.id, code: next.code };
+  return next.id;
+}
+
+/** Ejecuta lo aprobado; un cambio de comité devuelve el término en el que quedó. */
+async function apply(
+  ctx: CommandContext,
+  row: RequestRecord,
+  context: ApplyContext,
+): Promise<string | null> {
+  switch (row.kind) {
+    case "EXCUSE":
+      await applyExcuse(ctx, row, context.gamification);
+      return null;
+    case "LEAVE":
+      await applyLeave(ctx, row);
+      return null;
+    case "RESIGNATION":
+      await applyResignation(ctx, row);
+      return null;
+    case "TRANSFER":
+      return applyTransfer(ctx, row, context);
+  }
 }
 
 // Excusas por comité: quien tiene PERMANENCE en el comité decide las excusas sobre las ocasiones de

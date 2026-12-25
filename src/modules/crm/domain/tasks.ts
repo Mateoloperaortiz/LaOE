@@ -10,11 +10,9 @@ import { DomainError } from "@/shared/lib/errors";
 import { organization, task } from "../schema";
 import { type PersonScope, scopedPersonId } from "./person-scope";
 
-// Tareas (02-crm.md): pendiente con responsable y vencimiento sobre una persona; sin responsable la
-// ven todos los ADMIN. Hay dos entradas (ADR-115): `createTask`, la que una persona crea a mano
-// desde una ficha, y `openTaskForReason`, la que abre el sistema por un motivo, una sola por motivo
-// y sujeto mientras siga abierta. Fuera de esas dos, la aplicación no inserta en `task`; el seed de
-// demostración (`scripts/lib/seed-fase5.ts`) sí escribe las suyas, directo y sin clave.
+// Tareas (02-crm.md): sin responsable las ven todos los ADMIN. La aplicación inserta en `task` solo
+// por dos entradas (ADR-115): `createTask`, a mano desde una ficha, y `openTaskForReason`, la que
+// abre el sistema, una sola por motivo y sujeto mientras siga abierta.
 
 const TASK_KINDS = [
   "GENERAL",
@@ -69,7 +67,7 @@ interface TaskListParams {
   pageSize: number;
 }
 
-async function organizationNames(ids: string[]): Promise<Map<string, string>> {
+export async function organizationNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) {
     return new Map();
   }
@@ -88,7 +86,7 @@ async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow
   const organizations = await organizationNames(
     rows.flatMap((row) => (row.organizationId ? [row.organizationId] : [])),
   );
-  const name = (id: string | null) => (id ? (people.get(id)?.fullName?.trim() ?? null) : null);
+  const name = (id: string | null) => (id ? (people.get(id)?.fullName.trim() ?? null) : null);
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
@@ -110,31 +108,26 @@ async function withNames(rows: Array<typeof task.$inferSelect>): Promise<TaskRow
   }));
 }
 
+function assignedTo({ assignee, actorId }: TaskListParams): SQL | undefined {
+  if (assignee === "mine") {
+    return actorId ? eq(task.assigneeId, actorId) : sql`false`;
+  }
+  return assignee === "unassigned" ? isNull(task.assigneeId) : undefined;
+}
+
 export async function listTasks(
   params: TaskListParams,
 ): Promise<{ rows: TaskRow[]; total: number }> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(ilike(task.title, `%${params.q}%`));
-  }
-  if (params.status === "OPEN" || params.status === "DONE") {
-    conditions.push(eq(task.status, params.status));
-  }
-  if (params.personId) {
-    conditions.push(eq(task.personId, params.personId));
-  }
-  if (params.organizationId) {
-    conditions.push(eq(task.organizationId, params.organizationId));
-  }
-  if (params.overdue) {
-    conditions.push(eq(task.status, "OPEN"), lt(task.dueAt, new Date()));
-  }
-  if (params.assignee === "mine") {
-    conditions.push(params.actorId ? eq(task.assigneeId, params.actorId) : sql`false`);
-  } else if (params.assignee === "unassigned") {
-    conditions.push(isNull(task.assigneeId));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(
+    params.q ? ilike(task.title, `%${params.q}%`) : undefined,
+    params.status === "OPEN" || params.status === "DONE"
+      ? eq(task.status, params.status)
+      : undefined,
+    params.personId ? eq(task.personId, params.personId) : undefined,
+    params.organizationId ? eq(task.organizationId, params.organizationId) : undefined,
+    params.overdue ? and(eq(task.status, "OPEN"), lt(task.dueAt, new Date())) : undefined,
+    assignedTo(params),
+  );
   const db = getDb();
   const [rows, [total]] = await Promise.all([
     db
@@ -150,8 +143,8 @@ export async function listTasks(
 }
 
 export async function getTask(id: string): Promise<TaskRow | null> {
-  const [row] = await getDb().select().from(task).where(eq(task.id, id)).limit(1);
-  return row ? ((await withNames([row]))[0] ?? null) : null;
+  const rows = await getDb().select().from(task).where(eq(task.id, id)).limit(1);
+  return (await withNames(rows))[0] ?? null;
 }
 
 export async function createTask(ctx: CommandContext, input: TaskInput): Promise<{ id: string }> {
@@ -305,7 +298,6 @@ function reasonSpec(reason: TaskReason, title: string): ReasonSpec {
         organizationId: requireId(reason.type, reason.organizationId),
         cardId: reason.cardId,
       };
-    // Una inscripción aceptada que no entró a su grupo (ADR-116): una por persona y convocatoria.
     case "INVENTORY_INCIDENT":
       return {
         ...none,
@@ -313,6 +305,7 @@ function reasonSpec(reason: TaskReason, title: string): ReasonSpec {
         kind: "INVENTORY_INCIDENT",
         personId: requireId(reason.type, reason.personId),
       };
+    // Una inscripción aceptada que no entró a su grupo (ADR-116): una por persona y convocatoria.
     case "GROUP_ADMISSION_FAILED": {
       const personId = requireId(reason.type, reason.personId);
       return {
@@ -362,9 +355,7 @@ async function dueInstant(
 
 /**
  * Abre la tarea de un motivo, o devuelve la que ya está abierta por ese motivo y ese sujeto. Busca
- * y escribe bajo un candado consultivo por clave, que dura lo que la transacción: dos aperturas a
- * la vez de la misma tarea dejan una. Siempre audita la que crea, con lo que la identifica y sin su
- * título.
+ * y escribe bajo un candado consultivo por clave: dos aperturas a la vez dejan una sola.
  */
 export async function openTaskForReason(
   ctx: CommandContext,
@@ -398,8 +389,8 @@ export async function openTaskForReason(
   if (existing) {
     return { id: existing.id, created: false };
   }
-  // Lo que identifica a la tarea. El título no va a la auditoría: nombra a la persona, y la auditoría
-  // de una tarea se queda cuando la anonimización borra la fila (ADR-030).
+  // El título no va a la auditoría: nombra a la persona, y la auditoría de una tarea se queda
+  // cuando la anonimización borra la fila (ADR-030).
   const facts = {
     kind: spec.kind,
     assigneeId: input.assigneeId,
@@ -444,8 +435,7 @@ export async function completeTask(ctx: CommandContext, id: string): Promise<voi
 
 /**
  * Completa una tarea desde la ficha de su persona, que es obligatoria (ADR-122): la tarea sobre
- * otra persona responde como una que no existe. `completeTask` queda para quien trae el id de su
- * propia fila (la solicitud que cierra su tarea) y para la bandeja de tareas, que no tiene ficha.
+ * otra persona responde como una que no existe.
  */
 export async function completePersonTask(
   ctx: CommandContext,
