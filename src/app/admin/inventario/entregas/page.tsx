@@ -9,7 +9,7 @@ import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
 import { ResultBanner } from "../../_kit/ResultBanner";
 import { reservationTone, statusLabel } from "../_ui/estado";
-import { ConsolaEntrega } from "./_ui/ConsolaEntrega";
+import { HandoverConsole } from "./_ui/HandoverConsole";
 import { checkoutAction, recordIncidentAction, returnAction } from "./actions";
 
 // Entregas y devoluciones (ADR-150, ADR-191): la pantalla de campo del CML y de la VP. Sin una
@@ -46,7 +46,7 @@ export default async function EntregasPage({
         <>
           <ReservationSummary reservation={selected} />
           {selected.status === "CONFIRMED" || selected.status === "OUT" ? (
-            <ConsolaEntrega
+            <HandoverConsole
               reservation={{
                 id: selected.id,
                 status: selected.status,

@@ -12,7 +12,6 @@ export const FALLBACKS_BY_FILE: Record<
   readonly [raw: number, empty: number, other: number, none: number]
 > = {
   "src/app/a/[publicId]/view.ts": [1, 0, 0, 1],
-  "src/app/admin/inventario/_ui/Marco.tsx": [0, 0, 0, 2],
   "src/app/admin/inventario/novedades/page.tsx": [0, 0, 0, 1],
   "src/app/admin/junta/composicion/page.tsx": [0, 0, 0, 2],
   "src/app/admin/avales/_ui/AvalList.tsx": [0, 0, 0, 1],
@@ -163,4 +162,5 @@ export const FALLBACKS_BY_FILE: Record<
   "src/modules/permanence/components/TeamParticipations.tsx": [0, 0, 0, 1],
   "src/modules/permanence/domain/team-areas.ts": [1, 0, 0, 0],
   "src/modules/predictions/domain/predictions.ts": [2, 0, 0, 0],
+  "src/app/admin/inventario/_ui/InventoryFrame.tsx": [0, 0, 0, 2],
 };

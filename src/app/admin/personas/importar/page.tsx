@@ -44,7 +44,7 @@ function columnLabel(column: RosterColumn): string {
   return HEADER_ALIASES[column][0] ?? column;
 }
 
-function Mapeo({ preview }: { preview: RosterPreview }) {
+function ColumnMapping({ preview }: { preview: RosterPreview }) {
   return (
     <RecordForm
       action={remapAction}
@@ -100,16 +100,16 @@ function committeesText(row: PreviewRow): string {
     .join(", ");
 }
 
-function Grupo({
-  titulo,
+function RowGroup({
+  title,
   rows,
   showChanges,
 }: {
-  titulo: string;
+  title: string;
   rows: PreviewRow[];
   showChanges: boolean;
 }) {
-  const campos = tList("T-427");
+  const fields = tList("T-427");
   const result = showChanges ? tList("T-482")[1] : t("T-260");
   if (rows.length === 0) {
     return null;
@@ -118,29 +118,29 @@ function Grupo({
     <section className="flex flex-col gap-3">
       <h3 className="flex items-center gap-3 text-display-md">
         <Numeral valor={rows.length} className="text-2xl" />
-        {titulo}
+        {title}
       </h3>
       <div className="overflow-x-auto rounded-[var(--radius-cartel)] border border-borde">
         <table className="admin-data-table w-full text-left text-sm">
-          <TableHead columns={["#", campos[0], campos[2], t("T-431"), campos[9], result]} />
+          <TableHead columns={["#", fields[0], fields[2], t("T-431"), fields[9], result]} />
           <tbody>
             {rows.map((row) => (
               <tr key={row.row} className="border-t border-borde align-top">
                 <td data-label="#" className="px-3 py-2 text-tinta-suave">
                   {t("T-491", { n: row.row })}
                 </td>
-                <td data-label={campos[0]} className="px-3 py-2 font-semibold">
+                <td data-label={fields[0]} className="px-3 py-2 font-semibold">
                   {[row.firstName ?? row.values.firstName, row.lastName ?? row.values.lastName]
                     .filter(Boolean)
                     .join(" ")}
                 </td>
-                <td data-label={campos[2]} className="px-3 py-2">
+                <td data-label={fields[2]} className="px-3 py-2">
                   {row.email ?? row.values.email}
                 </td>
                 <td data-label={t("T-431")} className="px-3 py-2">
                   {committeesText(row) || row.values.committees}
                 </td>
-                <td data-label={campos[9]} className="px-3 py-2">
+                <td data-label={fields[9]} className="px-3 py-2">
                   {row.status ? statusLabel(row.status) : row.values.status}
                   {row.probation ? ` · ${t("T-449")}` : ""}
                 </td>
@@ -173,7 +173,7 @@ function Grupo({
   );
 }
 
-function Resumen({ preview }: { preview: RosterPreview }) {
+function PreviewSummary({ preview }: { preview: RosterPreview }) {
   return (
     <div className="admin-surface flex flex-col gap-2 rounded-xl border border-borde bg-fondo-suave p-4">
       <h3 className="text-sm font-semibold">{t("T-1483")}</h3>
@@ -189,13 +189,13 @@ function Resumen({ preview }: { preview: RosterPreview }) {
   );
 }
 
-function Revision({ preview }: { preview: RosterPreview }) {
-  const grupos = tList("T-482");
+function ReviewStep({ preview }: { preview: RosterPreview }) {
+  const groups = tList("T-482");
   const byGroup = (group: PreviewRow["group"]) => preview.rows.filter((row) => row.group === group);
   const canApply = preview.rows.some(isPending);
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <Resumen preview={preview} />
+      <PreviewSummary preview={preview} />
       <div className="flex flex-col gap-2 text-sm">
         {preview.updateMode ? <p>{t("T-489")}</p> : null}
         {preview.missingRequired.includes("email") ? (
@@ -210,10 +210,10 @@ function Revision({ preview }: { preview: RosterPreview }) {
           <p>{t("T-486", { lista: preview.unknownRoles.join(", ") })}</p>
         ) : null}
       </div>
-      <Grupo titulo={grupos[3]} rows={byGroup("ERROR")} showChanges={false} />
-      <Grupo titulo={grupos[0]} rows={byGroup("NEW")} showChanges />
-      <Grupo titulo={grupos[1]} rows={byGroup("CHANGED")} showChanges />
-      <Grupo titulo={grupos[2]} rows={byGroup("UNCHANGED")} showChanges />
+      <RowGroup title={groups[3]} rows={byGroup("ERROR")} showChanges={false} />
+      <RowGroup title={groups[0]} rows={byGroup("NEW")} showChanges />
+      <RowGroup title={groups[1]} rows={byGroup("CHANGED")} showChanges />
+      <RowGroup title={groups[2]} rows={byGroup("UNCHANGED")} showChanges />
       {!canApply ? <p className="text-sm text-tinta-suave">{t("T-1482")}</p> : null}
       <div className="flex flex-wrap gap-3">
         {canApply ? (
@@ -232,7 +232,7 @@ function Revision({ preview }: { preview: RosterPreview }) {
   );
 }
 
-function Confirmacion({
+function ConfirmStep({
   preview,
   policyReady,
   selectedIndexes,
@@ -245,7 +245,7 @@ function Confirmacion({
   const canApply = preview.rows.some(isPending);
   return (
     <div className="flex flex-col gap-5">
-      <Resumen preview={preview} />
+      <PreviewSummary preview={preview} />
       <p className="max-w-prose text-sm text-tinta-suave">{t("T-1479")}</p>
       <RecordForm
         action={applyAction}
@@ -304,7 +304,7 @@ function jobHref(jobId: string, step: string, extra: Record<string, string> = {}
   return `/admin/personas/importar?${new URLSearchParams({ job: jobId, paso: step, ...extra })}`;
 }
 
-function Aplicada({ preview }: { preview: RosterPreview }) {
+function AppliedSummary({ preview }: { preview: RosterPreview }) {
   const summary = preview.summary as {
     created?: number;
     updated?: number;
@@ -390,22 +390,22 @@ function jobStep(
   policyReady: boolean,
 ): { step: number; content: ReactNode } {
   if (preview.status === "APPLIED") {
-    return { step: 3, content: <Aplicada preview={preview} /> };
+    return { step: 3, content: <AppliedSummary preview={preview} /> };
   }
   if (preview.status !== "PREVIEW") {
     return { step: 3, content: <p className="text-tinta-suave">{tList("T-493")[2]}</p> };
   }
   if (requested === "revision") {
-    return { step: 2, content: <Revision preview={preview} /> };
+    return { step: 2, content: <ReviewStep preview={preview} /> };
   }
   if (requested !== "confirmacion") {
-    return { step: 1, content: <Mapeo preview={preview} /> };
+    return { step: 1, content: <ColumnMapping preview={preview} /> };
   }
   requireStepUp(actor, jobHref(preview.jobId, "confirmacion", selection.query));
   return {
     step: 3,
     content: (
-      <Confirmacion
+      <ConfirmStep
         preview={preview}
         policyReady={policyReady}
         selectedIndexes={selection.indexes}

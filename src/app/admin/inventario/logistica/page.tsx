@@ -16,7 +16,7 @@ import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { EmptyState } from "@/shared/ui/States";
 import { Surface } from "@/shared/ui/Surface";
 import { WorkTable } from "@/shared/ui/WorkTable";
-import { InventarioMarco } from "../_ui/Marco";
+import { InventoryFrame } from "../_ui/InventoryFrame";
 import { directorAction, grantAction } from "../actions";
 
 // Las direcciones logísticas y los permisos para reservar (ADR-150): la VP nombra y retira solo
@@ -46,7 +46,7 @@ export default async function InventarioLogisticaPage({
       }),
   );
   return (
-    <InventarioMarco active="logistica" managerRole={context.managerRole} query={query}>
+    <InventoryFrame active="logistica" managerRole={context.managerRole} query={query}>
       <DirectorForm committees={committees} editions={eligibleEditions} members={members} />
       <section aria-labelledby="permisos" className="flex flex-col gap-3">
         <h2 id="permisos" className="titulo-seccion">
@@ -81,7 +81,7 @@ export default async function InventarioLogisticaPage({
           empty={<EmptyState title={t("T-4394")} />}
         />
       </section>
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }
 

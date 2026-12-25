@@ -9,12 +9,12 @@ import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { issueGrantAction } from "./acceso-actions";
 import { type IssueGrantState, initialIssueGrantState, issueGrantRejected } from "./acceso-state";
 
-function Emitido({ state }: { state: IssueGrantState }) {
+function IssuedGrant({ state }: { state: IssueGrantState }) {
   const [copied, setCopied] = useState(false);
   if (!state.url) {
     return null;
   }
-  const vence = state.expiresAt
+  const expiresAt = state.expiresAt
     ? new Intl.DateTimeFormat("es-CO", {
         hour: "2-digit",
         minute: "2-digit",
@@ -23,7 +23,7 @@ function Emitido({ state }: { state: IssueGrantState }) {
     : "";
   return (
     <div className="flex flex-col gap-4 rounded-xl border-2 border-titulo p-4">
-      <p className="font-semibold">{t("T-2122", { hora: vence })}</p>
+      <p className="font-semibold">{t("T-2122", { hora: expiresAt })}</p>
       {state.qrSvg ? (
         <div
           className="mx-auto w-full max-w-[15rem] [&>svg]:h-auto [&>svg]:w-full"
@@ -91,7 +91,7 @@ export function IssueGrantPanel({ personId, returnTo }: { personId: string; retu
           {state.error}
         </p>
       ) : null}
-      <Emitido state={state} />
+      <IssuedGrant state={state} />
     </div>
   );
 }

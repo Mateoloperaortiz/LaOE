@@ -10,8 +10,8 @@ import { buttonClass } from "@/shared/ui/Button";
 import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
+import { InventoryFrame } from "./_ui/InventoryFrame";
 import { ItemPanel, modeLabel, NewItemPanel } from "./_ui/ItemPanels";
-import { InventarioMarco } from "./_ui/Marco";
 import { RecordLink } from "./_ui/RecordLink";
 import { ReferredIncident } from "./_ui/ReferredIncident";
 import { INVENTORY_PATHS } from "./_ui/tabs";
@@ -40,7 +40,7 @@ export default async function InventarioMaterialesPage({
   const creating = !selected && single(query.nuevo) === "1";
 
   return (
-    <InventarioMarco
+    <InventoryFrame
       active="materiales"
       managerRole={context.managerRole}
       query={query}
@@ -87,6 +87,6 @@ export default async function InventarioMaterialesPage({
         }
         detail={selected ? <ItemPanel item={selected} /> : creating ? <NewItemPanel /> : null}
       />
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }

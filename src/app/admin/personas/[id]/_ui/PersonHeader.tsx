@@ -67,7 +67,7 @@ function isAdmissible({ person, membership }: Person360): boolean {
 }
 
 /** Quién es, en qué está y qué se puede hacer con ella. */
-export function Cabecera({
+export function PersonHeader({
   data,
   my,
   permissions,

@@ -8,9 +8,9 @@ import { SplitView } from "@/shared/ui/SplitView";
 import { EmptyState } from "@/shared/ui/States";
 import { WorkTable } from "@/shared/ui/WorkTable";
 import { reservationTone, statusLabel } from "../_ui/estado";
-import { LineaDeTiempo } from "../_ui/LineaDeTiempo";
-import { InventarioMarco } from "../_ui/Marco";
+import { InventoryFrame } from "../_ui/InventoryFrame";
 import { RecordLink } from "../_ui/RecordLink";
+import { ReservationTimeline } from "../_ui/ReservationTimeline";
 import { INVENTORY_PATHS } from "../_ui/tabs";
 import { buildTimeline, timelineDays } from "../_ui/timeline";
 import { LoanRequest } from "./_ui/LoanRequest";
@@ -44,14 +44,14 @@ export default async function InventarioPrestamosPage({
   const selected = reservations.find((row) => row.id === single(query.reserva));
 
   return (
-    <InventarioMarco active="prestamos" managerRole={context.managerRole} query={query}>
+    <InventoryFrame active="prestamos" managerRole={context.managerRole} query={query}>
       <section className="grid gap-3">
         <h2>{tList("T-5189")[0]}</h2>
         {(await listLoanApprovals({ pendingOnly: false })).map((row) => (
           <LoanRequest key={row.id} row={row} />
         ))}
       </section>
-      <LineaDeTiempo
+      <ReservationTimeline
         rows={timeline}
         days={days}
         today={today}
@@ -95,6 +95,6 @@ export default async function InventarioPrestamosPage({
         }
         detail={selected ? <ReservationPanel reservation={selected} /> : null}
       />
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }

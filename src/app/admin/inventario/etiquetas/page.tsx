@@ -4,7 +4,7 @@ import { single } from "@/app/_lib/search";
 import { readCatalog } from "@/modules/inventory";
 import { t } from "@/shared/copy";
 import { PrintButton } from "@/shared/ui/PrintButton";
-import { InventarioMarco } from "../_ui/Marco";
+import { InventoryFrame } from "../_ui/InventoryFrame";
 
 // Las etiquetas para imprimir (ADR-150): un Code 128 por unidad identificada, o uno por material
 // cuando se lleva por cantidades. Al imprimir solo quedan las etiquetas.
@@ -17,7 +17,7 @@ export default async function InventarioEtiquetasPage({
   const material = single(query.material);
   const items = (await readCatalog()).filter((item) => !material || item.id === material);
   return (
-    <InventarioMarco
+    <InventoryFrame
       active="etiquetas"
       managerRole={context.managerRole}
       query={query}
@@ -53,6 +53,6 @@ export default async function InventarioEtiquetasPage({
           ));
         })}
       </div>
-    </InventarioMarco>
+    </InventoryFrame>
   );
 }
