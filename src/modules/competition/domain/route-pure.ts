@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { COMPETITION_STATUSES } from "./competition-status-pure";
 import { type PublicTeam, publicTeamSchema } from "./public-team-pure";
-import { DAYS, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
+import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
 import { BASE_KINDS, type BaseKind, type Outcome, pointsFor } from "./scoring-pure";
 
 // El recorrido de un equipo (ADR-097), sin I/O: una parada por rotación en la que juega, con la base,
@@ -43,7 +43,7 @@ interface RouteSource {
   teamId: string;
   rotations: ReadonlyArray<{
     id: string;
-    day: number;
+    day: Day;
     number: number;
     status: RotationStatus;
   }>;
@@ -85,7 +85,7 @@ export function toRouteStops(source: RouteSource): RouteStop[] {
       const rival = isA ? teamB : teamA;
       return [
         {
-          day: rotation.day === 2 ? 2 : 1,
+          day: rotation.day,
           rotation: rotation.number,
           status: rotation.status,
           base: { name: base.name, kind: base.kind, location: base.location },

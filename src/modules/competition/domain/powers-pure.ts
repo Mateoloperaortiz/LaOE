@@ -182,12 +182,12 @@ export function powerNotices<T extends PowerUseInput>(
 
 type GrantLimitProblem =
   | { kind: "TEAM_TOTAL"; teamId: string }
-  | { kind: "TEAM_DAY"; teamId: string; day: number };
+  | { kind: "TEAM_DAY"; teamId: string; day: Day };
 
 /** Los equipos que pasarían de 5 tarjetas activas o de 3 en una jornada si se suman `added`. */
 export function checkGrantLimits(
-  existing: ReadonlyArray<{ teamId: string; day: number }>,
-  added: ReadonlyArray<{ teamId: string; day: number }>,
+  existing: ReadonlyArray<{ teamId: string; day: Day }>,
+  added: ReadonlyArray<{ teamId: string; day: Day }>,
 ): GrantLimitProblem[] {
   const totals = new Map<string, number>();
   const perDay = new Map<string, number>();
@@ -221,7 +221,7 @@ export function isCompleteSplit(dayOne: number, dayTwo: number): boolean {
  *  la 2. Sale de las rotaciones, no del reloj. */
 export function finishedDays(
   competitionStatus: CompetitionStatus,
-  rotations: ReadonlyArray<{ day: number; status: RotationStatus }>,
+  rotations: ReadonlyArray<{ day: Day; status: RotationStatus }>,
 ): Set<number> {
   if (isClosedCompetition(competitionStatus)) return new Set(DAYS);
   const finished = new Set<number>();
@@ -245,7 +245,7 @@ export type GrantState = (typeof GRANT_STATES)[number];
 export type GrantStatus = Exclude<GrantState, "USED" | "EXPIRED">;
 
 export function grantState(
-  grant: { status: GrantStatus; day: number },
+  grant: { status: GrantStatus; day: Day },
   used: boolean,
   finished: ReadonlySet<number>,
 ): GrantState {
@@ -266,7 +266,7 @@ export type PowerSheetProblem =
   | { kind: "POWER"; line: number; power: string }
   | { kind: "DAY"; line: number; day: string }
   | { kind: "TEAM_TOTAL"; team: string }
-  | { kind: "TEAM_DAY"; team: string; day: number }
+  | { kind: "TEAM_DAY"; team: string; day: Day }
   | { kind: "EMPTY" };
 
 interface ParsedGrant {
@@ -336,7 +336,7 @@ function readGrant(
 export function parsePowerSheet(
   text: string,
   teams: readonly NumberedTeam[],
-  existing: ReadonlyArray<{ teamId: string; day: number }> = [],
+  existing: ReadonlyArray<{ teamId: string; day: Day }> = [],
 ): { grants: ParsedGrant[] | null; problems: PowerSheetProblem[] } {
   const problems: PowerSheetProblem[] = [];
   const grants: ParsedGrant[] = [];

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MARKET_STATUSES, type MarketStatus } from "./betting-pure";
 import { COMPETITION_STATUSES, type CompetitionStatus } from "./competition-status-pure";
 import { type PublicTeam, publicTeamLookup, publicTeamSchema } from "./public-team-pure";
-import { DAYS, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
+import { DAYS, type Day, ROTATION_STATUSES, type RotationStatus } from "./schedule-pure";
 import { BASE_KINDS, type BaseKind, OUTCOMES, type Outcome } from "./scoring-pure";
 
 // La vitrina pública de The Games (ADR-090): lo que lee dias.oeeafit.com. JSON versionado, sin datos
@@ -121,7 +121,7 @@ interface ShowcaseSource {
   rotations: Record<
     "current" | "next",
     {
-      day: number;
+      day: Day;
       number: number;
       status: RotationStatus;
       plannedSeconds: number;
@@ -164,7 +164,7 @@ function toRotation(
   teamOf: TeamLookup,
 ): NonNullable<Showcase["currentRotation"]> {
   return {
-    day: source.day === 2 ? 2 : 1,
+    day: source.day,
     number: source.number,
     status: source.status,
     plannedSeconds: source.plannedSeconds,

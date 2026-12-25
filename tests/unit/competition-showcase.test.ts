@@ -47,7 +47,7 @@ function source(overrides: Partial<Parameters<typeof toShowcase>[0]> = {}) {
     },
     rotations: {
       current: {
-        day: 1,
+        day: 1 as const,
         number: 1,
         status: "ACTIVE" as const,
         plannedSeconds: 1200,
