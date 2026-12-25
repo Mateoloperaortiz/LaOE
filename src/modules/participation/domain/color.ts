@@ -108,8 +108,6 @@ export async function startColorAs(actor: MemberActor, input: unknown): Promise<
   return runCommand(actor, async (ctx): Promise<ColorResult> => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
       personId: actor.personId,
-      now: () => new Date(),
-      expectedDay: null,
     });
     if (!start.ok) return { ok: false, reason: start.reason };
     const { day, term, now, open } = start;

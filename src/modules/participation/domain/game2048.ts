@@ -132,8 +132,6 @@ export async function startGame2048As(
   return runCommand(actor, async (ctx) => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
       personId: actor.personId,
-      now: () => new Date(),
-      expectedDay: null,
     });
     if (!start.ok) {
       return { ok: false, reason: start.reason };

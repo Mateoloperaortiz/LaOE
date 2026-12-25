@@ -102,8 +102,6 @@ export async function startWordleAs(actor: MemberActor): Promise<WordleResult> {
   return runCommand(actor, async (ctx) => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
       personId: actor.personId,
-      now: () => new Date(),
-      expectedDay: null,
     });
     if (!start.ok) return { ok: false, reason: start.reason };
     const { day, term, open, now } = start;

@@ -212,7 +212,6 @@ export async function startPanalAs(actor: MemberActor, expectedDay: string): Pro
   return runCommand(actor, async (ctx): Promise<PanalResult> => {
     const start = await startDailyGame(ctx, DAILY_RULES, {
       personId: actor.personId,
-      now: () => new Date(),
       expectedDay,
     });
     if (!start.ok) return { ok: false, reason: start.reason };

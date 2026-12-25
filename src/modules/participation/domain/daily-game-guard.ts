@@ -145,25 +145,29 @@ async function lockOwn(ctx: CommandContext, key: string, subject: string): Promi
 export async function startDailyGame(
   ctx: CommandContext,
   rules: DailyGameRules,
-  input: {
+  {
+    personId,
+    now: clock = () => new Date(),
+    expectedDay = null,
+  }: {
     personId: string;
-    now: () => Date;
-    /** El día que la pantalla mostraba, si el juego lo manda (el Panal); `null` si no. */
-    expectedDay: string | null;
+    now?: () => Date;
+    /** El día que la pantalla mostraba, si el juego lo manda (el Panal). */
+    expectedDay?: string | null;
   },
 ): Promise<DailyGameStart> {
-  const day = dayKeyFor(input.now());
+  const day = dayKeyFor(clock());
   const current = await findTermContaining(day, ctx.tx);
   if (!current) {
     return { ok: false, reason: "NO_TERM" };
   }
   const open = await lockTerm(ctx, current.id);
-  await lockOwn(ctx, rules.lock.key, rules.lock.per === "DAY" ? day : input.personId);
-  const now = input.now();
-  if (dayKeyFor(now) !== day || (input.expectedDay !== null && input.expectedDay !== day)) {
+  await lockOwn(ctx, rules.lock.key, rules.lock.per === "DAY" ? day : personId);
+  const now = clock();
+  if (dayKeyFor(now) !== day || (expectedDay !== null && expectedDay !== day)) {
     return { ok: false, reason: "EXPIRED" };
   }
-  if (!(await isEligibleToPlay(input.personId, ctx.tx))) {
+  if (!(await isEligibleToPlay(personId, ctx.tx))) {
     return { ok: false, reason: "NOT_ELIGIBLE" };
   }
   if (!open && rules.startWhenClosed === "REFUSE") {
