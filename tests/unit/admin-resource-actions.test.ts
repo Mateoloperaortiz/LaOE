@@ -3,6 +3,7 @@ import { z } from "zod";
 import { rowActionAction, saveResourceAction } from "@/app/admin/_kit/actions";
 import type { FormState } from "@/shared/admin-kit/types";
 import { t } from "@/shared/copy";
+import { IP } from "../helpers/admin-session";
 import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
@@ -60,7 +61,7 @@ beforeEach(() => {
 
 // El actor que el kit le entrega a un recurso: quién y desde dónde, armado con `actorContext`, y
 // nada más de la sesión (ADR-082, ADR-116).
-const kitActor = { personId: "admin-sintetico", ip: "203.0.113.7" };
+const kitActor = { personId: "admin-sintetico", ip: IP };
 
 describe("edición de recursos y valores inmutables", () => {
   it("rechaza la escritura de un ADMIN en licencia antes de consultar sus datos", async () => {

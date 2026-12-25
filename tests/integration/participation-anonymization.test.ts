@@ -12,6 +12,7 @@ import { person } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
+import { anonymize } from "../helpers/gh";
 import { queuedForLock } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
@@ -97,8 +98,7 @@ describe("anonimización en participación", () => {
     expect(before?.reason).toContain(tList("T-2215")[2]);
     expect(before?.reason).toContain("cirugía de rodilla");
 
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
 
     // La asistencia sigue excusada, con quién y cuándo la decidió, y sin el texto.
@@ -155,8 +155,7 @@ describe("anonimización en participación", () => {
       reason: "Cita de control que no se pudo reprogramar",
     });
     await decideRequestAs(asGh, created.id, { decision: "APPROVED" });
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
     const first = await findCheckIn(assembly.id, leaving);
     expect(first).toMatchObject({ status: "EXCUSED", reason: null });
@@ -181,8 +180,7 @@ describe("anonimización en participación", () => {
       reason: "Incapacidad de tres días por una cirugía de rodilla",
     });
     // Se anonimiza con la solicitud todavía pendiente: no hay asistencia que limpiar.
-    await requestDeletionAs({ personId: leaving, ip: null });
-    await anonymizePersonAs(asGh, leaving);
+    await anonymize(leaving, asGh);
     await drainOutbox();
     expect(await findCheckIn(assembly.id, leaving)).toBeNull();
 

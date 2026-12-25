@@ -3,8 +3,9 @@ import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { checkoutAs, readCatalog } from "@/modules/inventory";
 import { sendReturnReminders } from "@/modules/inventory/domain/reminders";
+import { actor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { actor, inventoryWorld, seedCables } from "../helpers/inventory";
+import { inventoryWorld, seedCables } from "../helpers/inventory";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 

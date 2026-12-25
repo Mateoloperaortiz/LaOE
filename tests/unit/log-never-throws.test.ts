@@ -7,7 +7,7 @@ import {
   withoutQueryValues,
 } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
-import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
+import { QUERY, queryError, untyped, VALUE, withCode } from "../helpers/log-fixtures";
 import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
 
 // DT-390, ADR-128: el registro no lanza por lo que le piden anotar. Lanzaba con un `Error` cuyo
@@ -204,9 +204,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
   });
 
   it("un error congelado se escribe como cualquier otro", async () => {
-    const lines = await logged(() =>
-      Object.freeze(Object.assign(new Error("congelado"), { code: "57P01" })),
-    );
+    const lines = await logged(() => Object.freeze(withCode("congelado", "57P01")));
 
     expect(lines.map(({ record }) => record.msg)).toEqual(["falló", "congelado", "congelado"]);
     for (const line of lines) {
@@ -290,7 +288,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
   it("no le cambia nada al error que le pasan", async () => {
     const wrapped = Object.assign(
       new Error("mensaje de origen", {
-        cause: Object.assign(new Error("dentro"), { code: "57P01" }),
+        cause: withCode("dentro", "57P01"),
       }),
       { message: 42 },
     );
@@ -589,10 +587,8 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
     expect(errorCode(unreadable())).toBeUndefined();
     expect(errorCode(new Error("fuera", { cause: unreadable() }))).toBeUndefined();
     // Y el que se deja leer sigue dando el suyo, o el de su causa.
-    expect(errorCode(Object.assign(new Error("falló"), { code: "57P01" }))).toBe("57P01");
-    expect(
-      errorCode(new Error("fuera", { cause: Object.assign(new Error("dentro"), { code: -61 }) })),
-    ).toBe(-61);
+    expect(errorCode(withCode("falló", "57P01"))).toBe("57P01");
+    expect(errorCode(new Error("fuera", { cause: withCode("dentro", -61) }))).toBe(-61);
   });
 
   // `onRequestError` registra solo el error de consulta (`src/instrumentation.ts`). Qué más registra es

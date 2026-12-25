@@ -40,10 +40,9 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
+import { manager } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
-
-const manager = (personId: string) => ({ personId, isAdmin: false, ip: null });
 
 async function fixture() {
   const termId = await seedTerm("2026-2");

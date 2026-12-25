@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { retryOutboxAction } from "@/app/admin/sistema/jobs/actions";
-import { ADMIN_SESSION, resolveActor } from "../helpers/admin-session";
+import { ADMIN_SESSION, IP, resolveActor } from "../helpers/admin-session";
 
 const state = vi.hoisted(() => ({
   retry: vi.fn(),
@@ -55,10 +55,7 @@ describe("reintento de un evento en dead letter desde la pantalla de jobs", () =
   it("reintenta el evento con quien ejecuta y su IP, y refresca la pantalla de jobs", async () => {
     await expect(retry(eventId)).resolves.toBeUndefined();
     // La action entrega al dominio quién ejecuta y desde dónde (ADR-082), no el actor de sesión.
-    expect(state.retry).toHaveBeenCalledWith(
-      { personId: ADMIN_SESSION.personId, ip: "203.0.113.7" },
-      eventId,
-    );
+    expect(state.retry).toHaveBeenCalledWith({ personId: ADMIN_SESSION.personId, ip: IP }, eventId);
     expect(state.revalidate).toHaveBeenCalledWith(path);
   });
 });

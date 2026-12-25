@@ -10,11 +10,9 @@ import {
 import { closeOccasion } from "@/modules/participation/domain/occasions";
 import { committeeAssemblyAttendance } from "@/modules/participation/schema";
 import {
-  anonymizePersonAs,
   endMembershipAs,
   leaveCommitteeAs,
   listRepresentatives,
-  requestDeletionAs,
   setCommitteeMembershipsAs,
   setRepresentativeAs,
 } from "@/modules/people";
@@ -36,6 +34,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { anonymize } from "../helpers/gh";
 import { heldThenSettled, holdCommand, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows } from "../helpers/records";
@@ -226,8 +225,7 @@ describe("representación en la asamblea", () => {
     [
       "pide que borren sus datos",
       async ({ gh, holder }) => {
-        await requestDeletionAs({ personId: holder, ip: null });
-        await anonymizePersonAs(gh, holder);
+        await anonymize(holder, gh);
       },
     ],
   ];
@@ -244,19 +242,19 @@ describe("representación en la asamblea", () => {
     await seedCommitteeMembership(holder, a3, termId);
     await seedCommitteeMembership(staying, a3, termId);
     await setRepresentativeAs(gh, { committeeId: a3, termId, role: "TITULAR", personId: holder });
-    const meeting = await assembly(termId, "Asamblea", 1);
-    await seedCheckIn(meeting.id, holder);
+    const ordinary = await assembly(termId, "Asamblea", 1);
+    await seedCheckIn(ordinary.id, holder);
 
     await leave({ gh, holder: holder, a3, pixel, termId });
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => closeOccasion(ctx, meeting.id));
-    await recomputeCommitteeAssembly(meeting.id);
+    await runCommand(SYSTEM_ACTOR, (ctx) => closeOccasion(ctx, ordinary.id));
+    await recomputeCommitteeAssembly(ordinary.id);
     const [row] = await db()
       .select()
       .from(committeeAssemblyAttendance)
       .where(
         and(
-          eq(committeeAssemblyAttendance.occasionId, meeting.id),
+          eq(committeeAssemblyAttendance.occasionId, ordinary.id),
           eq(committeeAssemblyAttendance.committeeId, a3),
         ),
       );

@@ -12,3 +12,14 @@ export function elements(node: ReactNode): AnyElement[] {
   }
   return [node, ...elements(node.props.children as ReactNode)];
 }
+
+/** El texto de lo pintado, con el de los elementos que lleva adentro. */
+export function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join("");
+  }
+  return isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : "";
+}

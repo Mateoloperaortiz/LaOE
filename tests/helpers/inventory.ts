@@ -12,9 +12,10 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { actor } from "../factories/actor";
 
-/** El actor que piden los comandos del inventario. */
-export const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
+/** Quien cambia la dirección logística: ese comando pregunta además si es ADMIN, y acá no lo es. */
+export const manager = (personId: string) => ({ ...actor(personId), isAdmin: false });
 
 /** La VP, un comité con logística que puede reservar, su delegado con carnet y quien entrega por el CML. */
 export async function inventoryWorld() {

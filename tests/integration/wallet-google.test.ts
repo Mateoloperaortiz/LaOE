@@ -16,6 +16,7 @@ import { listPassesFor } from "@/modules/wallet/domain/passes";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import credentials from "../fixtures/wallet/toy-credentials.json";
 import { deferred } from "../helpers/locks";
+import { withCode } from "../helpers/log-fixtures";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 import { FakeGoogleWallet, walletActor } from "./wallet-fixtures";
@@ -265,7 +266,7 @@ describe("emisión y reconciliación Google Wallet", () => {
 
     server.intercept = undefined;
     vi.spyOn(passRecords, "recordPassIssued").mockRejectedValueOnce(
-      Object.assign(new Error("oe2.secreto-local"), { code: "57P01" }),
+      withCode("oe2.secreto-local", "57P01"),
     );
     expect(await failureOf()).toEqual({
       reason: "UNEXPECTED",

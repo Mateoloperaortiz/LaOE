@@ -1,15 +1,14 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { deliverNotification, listSubscriptionsFor, setPushSenderForTests } from "@/modules/comms";
-import { message } from "@/modules/comms/schema";
 import { seedMember } from "../factories";
 import { DEVICE_KEYS, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
+import { messagesOf } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
 // Lo que queda de un push que el servicio rechaza (ADR-118). Antes, un 401 por una clave VAPID mala
@@ -49,7 +48,7 @@ const rejectedWith =
 const accepted: PushSender = async () => ({ ok: true, statusCode: 201 });
 
 async function messageOf(personId: string) {
-  const [row] = await db().select().from(message).where(eq(message.personId, personId));
+  const [row] = await messagesOf(personId);
   return row;
 }
 

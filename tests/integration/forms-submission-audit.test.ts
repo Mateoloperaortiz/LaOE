@@ -12,8 +12,6 @@ import { truncateAll } from "./db";
 // así que la anonimización, que solo limpia la auditoría de la entidad `person` (ADR-030), no la
 // toca: lo que guarde junto al id de la persona se queda.
 
-const admin = { personId: null, ip: null };
-
 /** Lo que quedó en `after` de cada `submission.received`. */
 async function receivedAudits(): Promise<unknown[]> {
   const rows = await auditRows("submission.received");

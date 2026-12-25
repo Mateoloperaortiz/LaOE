@@ -37,9 +37,9 @@ import {
   seedEvent,
   seedVeteran,
 } from "../factories";
-import { memberActor } from "../factories/actor";
+import { actor, memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { actor, inventoryWorld, seedCables } from "../helpers/inventory";
+import { inventoryWorld, manager, seedCables } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
@@ -211,12 +211,12 @@ describe("inventario y préstamos de la OE", () => {
   it("una fuente retirada y reemplazada no hereda su permiso anterior", async () => {
     const f = await inventoryWorld();
     await setLogisticsDirectorAs(
-      actor(f.vp),
+      manager(f.vp),
       { kind: "COMMITTEE", committeeId: f.committeeId, termId: f.termId },
       { personId: f.director, assigned: false, coDirector: false },
     );
     await setLogisticsDirectorAs(
-      actor(f.vp),
+      manager(f.vp),
       { kind: "COMMITTEE", committeeId: f.committeeId, termId: f.termId },
       { personId: f.director, assigned: true, coDirector: false },
     );
@@ -537,7 +537,7 @@ describe("inventario y préstamos de la OE", () => {
       startsAt: new Date("2026-11-20T12:00:00Z"),
     });
     await setLogisticsDirectorAs(
-      actor(f.vp),
+      manager(f.vp),
       { kind: "MACROEVENT", editionId },
       { personId: f.director, assigned: true, coDirector: true },
     );

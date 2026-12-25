@@ -2,7 +2,7 @@ import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { serializeError, withoutQueryValues } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
-import { QUERY, queryError, untyped, VALUE } from "../helpers/log-fixtures";
+import { QUERY, queryError, untyped, VALUE, withCode } from "../helpers/log-fixtures";
 import { errOf, type LoggedLine, written } from "../helpers/logs";
 
 // DT-381, incisos (c) y (d), ADR-128: dos formas de error por las que los valores de una consulta
@@ -435,7 +435,7 @@ describe("lo que cuelga de un error registrado se recorta como un error (DT-399)
   });
 
   it("dos errores que se nombran uno al otro salen una vez cada uno, como los escribe pino, y recortados", async () => {
-    const first = Object.assign(new Error("primero"), { code: "57P01" });
+    const first = withCode("primero", "57P01");
     const second = Object.assign(queryError(), { other: first });
     Object.assign(first, { other: second });
     const [entry] = await written(() => error({ err: first }, "falló"));

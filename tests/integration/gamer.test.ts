@@ -17,7 +17,6 @@ import {
 } from "@/modules/participation/domain/gamer";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import { pointEntry } from "@/modules/participation/schema";
-import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
 import { membership } from "@/modules/people/schema";
 import { closeTermPoints } from "@/modules/terms";
 import { term } from "@/modules/terms/schema";
@@ -33,6 +32,7 @@ import {
   seedWordleGame,
 } from "../factories";
 import { creditGameOf } from "../helpers/gamification";
+import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
 import { db, truncateAll } from "./db";
 
@@ -297,8 +297,7 @@ describe("temporada gamer persistida", () => {
     expect(standing?.stats.pointsAwarded).toBe(0);
     expect(await balanceFor(lastId, termId)).toBe(0);
 
-    await requestDeletionAs({ personId: firstId, ip: null });
-    await anonymizePersonAs({ personId: lastId, ip: null }, firstId);
+    await anonymize(firstId, { personId: lastId, ip: null });
     await drainOutbox();
     expect((await getTermStanding(termId))?.topGamer[0]).toMatchObject({
       personId: firstId,

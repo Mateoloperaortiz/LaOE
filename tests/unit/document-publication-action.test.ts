@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { publicationAction } from "@/app/admin/documentos/actions";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { ADMIN_SESSION, resolveActor } from "../helpers/admin-session";
+import { ADMIN_SESSION, IP, resolveActor } from "../helpers/admin-session";
 import { formData } from "../helpers/next";
 
 const state = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock("@/modules/identity/domain/session", () => import("../helpers/admin-sess
 
 const documentId = "documentosintetico123";
 // La action entrega al dominio quién ejecuta y desde dónde (ADR-082), no el actor de sesión.
-const commandActor = { personId: ADMIN_SESSION.personId, ip: "203.0.113.7" };
+const commandActor = { personId: ADMIN_SESSION.personId, ip: IP };
 function publication(checksum: string | null) {
   const form = formData({ id: documentId, intent: "publish" });
   if (checksum !== null) form.set("contentSha256", checksum);

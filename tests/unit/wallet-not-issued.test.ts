@@ -5,6 +5,7 @@ import { ForbiddenError } from "@/modules/identity/domain/errors";
 import { issueError } from "@/modules/wallet/domain/failure";
 import { WalletError } from "@/shared/adapters/wallet-error";
 import { DomainError } from "@/shared/lib/errors";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, type LoggedLine } from "../helpers/logs";
 
 // Lo que deja en el registro una ruta de billetera que no entregó el carnet (ADR-120), por la
@@ -75,9 +76,7 @@ describe.each(
   });
 
   it("si lo que se cae es la base, la línea trae la clase del error y su código, sin la consulta ni sus valores", async () => {
-    const down = Object.assign(new Error("terminating connection due to administrator command"), {
-      code: "57P01",
-    });
+    const down = withCode("terminating connection due to administrator command", "57P01");
     const lines = await linesOf(
       platform,
       new DrizzleQueryError("select 1 where $1", ["valor.privado@eafit.edu.co"], down),

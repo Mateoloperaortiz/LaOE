@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { IP } from "../helpers/admin-session";
 import { DIAS, hubRequest, hubSession } from "../helpers/hub";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, type LoggedLine } from "../helpers/logs";
 import { formData } from "../helpers/next";
 
@@ -41,7 +43,7 @@ vi.mock("@/modules/identity", () => ({
 vi.mock("next/headers", () => import("../helpers/admin-session"));
 
 /** Un fallo interno cualquiera, con el código que trae un error de Postgres. */
-const boom = () => Object.assign(new Error("la base no respondió (sintético)"), { code: "57P01" });
+const boom = () => withCode("la base no respondió (sintético)", "57P01");
 
 /** Lo que manda DÍAS con la cookie de un equipo. */
 const teamRequest = (path: string, init: Parameters<typeof hubRequest>[1] = {}) =>
@@ -268,7 +270,7 @@ describe("crear una competencia desde el admin", async () => {
       "redirect:/admin/the-games/comp1abcdefgh",
     );
     expect(competitionModule.createCompetitionAs).toHaveBeenCalledWith(
-      { personId: "admin-sintetico", isAdmin: true, ip: "203.0.113.7" },
+      { personId: "admin-sintetico", isAdmin: true, ip: IP },
       {
         editionId: "edicion-sintetica",
         slug: "the-games-2026",
