@@ -112,61 +112,58 @@ export async function setLoanReminder(personId: string, loan: ReturnLoan, enable
     }
   });
 }
-async function synchronize(personId: string | null, signal: AbortSignal) {
-  const selected = await atomic(async () => {
-    if (signal.aborted || activeOwner !== personId) return [];
-    const ids = await read();
-    const mine = personId ? ids.filter((id) => id.startsWith(prefix(personId))) : [];
-    const others = ids.filter((id) => !mine.includes(id));
-    if (others.length) {
-      for (const id of others) await cancel(id);
-      await save(mine);
-    }
-    return mine;
-  });
-  if (!personId || !selected.length || signal.aborted) return;
-  let loans: ReturnLoan[];
+/** Cancela los avisos de otras cuentas y devuelve los de esta. */
+async function keepOwn(personId: string | null) {
+  const ids = await read();
+  const mine = personId ? ids.filter((id) => id.startsWith(prefix(personId))) : [];
+  const others = ids.filter((id) => !mine.includes(id));
+  if (others.length) {
+    for (const id of others) await cancel(id);
+    await save(mine);
+  }
+  return mine;
+}
+async function outstandingLoans(personId: string, signal: AbortSignal) {
   try {
     const data = await request<{ personId: string; loans: ReturnLoan[] }>(
       "/api/mobile/inventory/returns",
       { signal },
     );
-    if (data.personId !== personId) return;
-    loans = data.loans;
+    return data.personId === personId ? data.loans : null;
   } catch (error) {
     // Una pérdida de acceso confirmada retira los avisos; un fallo de red conserva la última fecha.
-    if (!(error instanceof ApiError && [403, 428].includes(error.status))) throw error;
-    loans = [];
+    if (error instanceof ApiError && [403, 428].includes(error.status)) return [];
+    throw error;
   }
-  if (signal.aborted) return;
+}
+async function reconcile(scope: string, selected: string[], loans: ReturnLoan[]) {
+  const current = await read();
+  // Un cambio que el usuario hizo mientras viajaba la consulta tiene prioridad.
+  const checked = current.filter((id) => selected.includes(id)).map((id) => id.slice(scope.length));
+  if (!checked.length) return;
+  const n = await import("expo-notifications");
+  const pending = (await n.getAllScheduledNotificationsAsync()).filter((r) =>
+    r.identifier.startsWith(scope),
+  );
+  const plan = returnSchedule(
+    checked,
+    loans,
+    new Map(pending.map((r) => [r.identifier.slice(scope.length), r.content.data?.endsAt])),
+    Date.now(),
+  );
+  for (const id of plan.cancel) await cancel(scope + id);
+  for (const loan of plan.schedule) await schedule(scope + loan.id, loan.endsAt);
+  const closed = checked.filter((id) => !plan.keep.includes(id)).map((id) => scope + id);
+  if (closed.length) await save(current.filter((id) => !closed.includes(id)));
+}
+async function synchronize(personId: string | null, signal: AbortSignal) {
+  const current = () => activeOwner === personId && !signal.aborted;
+  const selected = await atomic(async () => (current() ? keepOwn(personId) : []));
+  if (!personId || !selected.length || signal.aborted) return;
+  const loans = await outstandingLoans(personId, signal);
+  if (!loans || signal.aborted) return;
   await atomic(async () => {
-    if (activeOwner !== personId || signal.aborted) return;
-    const current = await read();
-    const scope = prefix(personId);
-    // Un cambio que el usuario hizo mientras viajaba la consulta tiene prioridad.
-    const checked = current
-      .filter((id) => selected.includes(id))
-      .map((id) => id.slice(scope.length));
-    if (!checked.length) return;
-    const n = await import("expo-notifications");
-    const pending = (await n.getAllScheduledNotificationsAsync()).filter((r) =>
-      r.identifier.startsWith(scope),
-    );
-    const plan = returnSchedule(
-      checked,
-      loans,
-      new Map(pending.map((r) => [r.identifier.slice(scope.length), r.content.data?.endsAt])),
-      Date.now(),
-    );
-    for (const id of plan.cancel) await cancel(scope + id);
-    for (const loan of plan.schedule) await schedule(scope + loan.id, loan.endsAt);
-    if (plan.keep.length !== checked.length)
-      await save(
-        current.filter(
-          (id) =>
-            !checked.includes(id.slice(scope.length)) || plan.keep.includes(id.slice(scope.length)),
-        ),
-      );
+    if (current()) await reconcile(prefix(personId), selected, loans);
   });
 }
 /** undefined conserva los avisos al abrir sin red; null corresponde a una sesión cerrada o sin acceso. */
