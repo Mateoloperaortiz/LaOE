@@ -6,7 +6,7 @@ import {
   findRequest,
   listRequests,
   REQUEST_KINDS,
-  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
   type RequestView,
 } from "@/modules/crm";
 import { type Actor, canOperate } from "@/modules/identity";
@@ -108,14 +108,15 @@ function selectedSection(
 
 function filterSections(filters: Record<string, string>): MobileSection[] {
   const [, kindTitle, , , statusTitle] = tList("T-998");
-  const statuses = [...REQUEST_STATUSES, "ALL"] as const;
-  const labels = tLabels("T-999", statuses);
+  const labels = tLabels("T-999", REQUEST_STATUSES_AND_ALL);
   const kinds = tLabels("T-1057", REQUEST_KINDS);
   return [
     {
       id: "status",
       title: statusTitle,
-      rows: statuses.map((s) => link(href({ ...filters, estado: s, pagina: "" }), labels[s])),
+      rows: REQUEST_STATUSES_AND_ALL.map((s) =>
+        link(href({ ...filters, estado: s, pagina: "" }), labels[s]),
+      ),
     },
     {
       id: "kind",

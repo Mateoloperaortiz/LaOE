@@ -147,7 +147,7 @@ export {
   EXCUSE_CAUSES,
   REQUEST_KINDS,
   REQUEST_PAYLOAD_SCHEMAS,
-  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
   type RequestKind,
 } from "./domain/requests-pure";
 export {

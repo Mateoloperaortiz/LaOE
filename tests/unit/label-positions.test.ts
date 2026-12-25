@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { MARKET_STATUSES } from "@/modules/competition/domain/betting-pure";
-import { REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
 import {
   challengeParticipationStatus,
   occasionApproval,
@@ -628,9 +627,8 @@ describe("lo que la regla deja pasar", () => {
 const TABLE = [...PAIRS, ...UNSEEN_PAIRS];
 
 // Los órdenes que el código nombra distinto que la tabla y que no están escritos en el archivo que
-// los usa: acá va la tupla de verdad, y lo que se compara son sus valores. Con `path`, el nombre es
-// de ese archivo y de ningún otro.
-const NAMED_OTHERWISE: { order: string; path?: string; tuple: readonly string[] }[] = [
+// los usa: acá va la tupla de verdad, y lo que se compara son sus valores.
+const NAMED_OTHERWISE: { order: string; tuple: readonly string[] }[] = [
   { order: "COMPLIANCE_STATES", tuple: COMPLIANCE_STATES },
   { order: "MARKET_STATUSES", tuple: MARKET_STATUSES },
   {
@@ -640,17 +638,10 @@ const NAMED_OTHERWISE: { order: string; path?: string; tuple: readonly string[] 
   { order: "rewardStatus.enumValues", tuple: rewardStatus.enumValues },
   { order: "occasionApproval.enumValues", tuple: occasionApproval.enumValues },
   { order: "reconciliationStatus.enumValues", tuple: reconciliationStatus.enumValues },
-  {
-    order: "statusValues",
-    path: "src/app/admin/solicitudes/page.tsx",
-    tuple: [...REQUEST_STATUSES, "ALL"],
-  },
 ];
 
 const namedOtherwise = (call: LabelCall) =>
-  NAMED_OTHERWISE.find(
-    (other) => other.order === call.order && (!other.path || other.path === call.path),
-  );
+  NAMED_OTHERWISE.find((other) => other.order === call.order);
 
 function paired(call: LabelCall): boolean {
   const values = call.values ?? namedOtherwise(call)?.tuple;

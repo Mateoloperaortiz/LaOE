@@ -49,7 +49,12 @@ import {
   requestKindLabel,
   requestStatusLabel,
 } from "@/modules/crm/domain/request-reads";
-import { EXCUSE_CAUSES, REQUEST_KINDS, REQUEST_STATUSES } from "@/modules/crm/domain/requests-pure";
+import {
+  EXCUSE_CAUSES,
+  REQUEST_KINDS,
+  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
+} from "@/modules/crm/domain/requests-pure";
 import { BRAND_STATUSES, BRAND_UPDATES } from "@/modules/crm/schema";
 import { approvalStatusLabel, riskLevelLabel } from "@/modules/finance/domain/approvals";
 import {
@@ -1282,7 +1287,7 @@ export const UNSEEN_PAIRS: readonly LabelPair[] = [
     code: "T-999",
     order: "REQUEST_STATUSES_AND_ALL",
     positions: { PENDING: 0, APPROVED: 1, REJECTED: 2, WITHDRAWN: 3, ALL: 4 },
-    canonical: [...REQUEST_STATUSES, "ALL"],
+    canonical: REQUEST_STATUSES_AND_ALL,
   },
   {
     code: "T-1057",

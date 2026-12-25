@@ -6,7 +6,7 @@ import {
   findRequest,
   listRequests,
   REQUEST_KINDS,
-  REQUEST_STATUSES,
+  REQUEST_STATUSES_AND_ALL,
   requestStatusLabel,
 } from "@/modules/crm";
 import { requireAdminActor } from "@/modules/identity";
@@ -105,13 +105,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
 
 function RequestFilters({ status, kind }: { status: string; kind: string }) {
   const columns = tList("T-998");
-  const statusValues = [...REQUEST_STATUSES, "ALL"] as const;
-  const statusFilters = tLabels("T-999", statusValues);
+  const statusFilters = tLabels("T-999", REQUEST_STATUSES_AND_ALL);
   const kindFilters = tLabels("T-1057", REQUEST_KINDS);
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
       <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
-        {statusValues.map((value) => (
+        {REQUEST_STATUSES_AND_ALL.map((value) => (
           <Link
             key={value}
             href={buildHref(BASE, { estado: value, tipo: kind })}

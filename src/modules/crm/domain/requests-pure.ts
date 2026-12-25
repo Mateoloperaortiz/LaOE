@@ -9,6 +9,8 @@ export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 export const REQUEST_STATUSES = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+/** Los estados y «todas», para los filtros. */
+export const REQUEST_STATUSES_AND_ALL = [...REQUEST_STATUSES, "ALL"] as const;
 
 const reason = z.string().trim().min(2).max(500);
 const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));

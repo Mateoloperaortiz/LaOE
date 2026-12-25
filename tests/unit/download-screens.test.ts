@@ -169,6 +169,7 @@ vi.mock("@/modules/content", () => {
     MEDIA_LIMITS: { types: [], minBytes: 0 },
     PHOTO_MAX_BYTES: 0,
     chaptersOf: () => [],
+    imageAssetIds: () => [],
     getMedia: async () => null,
     getDocumentWithArticles: async () => detail,
     getPublishedDocumentWithArticles: async () => detail,
