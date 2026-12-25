@@ -166,7 +166,7 @@ export interface AchievementExportRow {
 export async function listAchievementsForExport(
   params: PageRequest & { termId?: string | undefined },
 ): Promise<Page<AchievementExportRow>> {
-  const where = params.termId ? eq(achievement.termId, params.termId) : undefined;
+  const where = filterBy(achievement.termId, params.termId);
   const db = getDb();
   const { rows, total } = await readPage(
     params,
