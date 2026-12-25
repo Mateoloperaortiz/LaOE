@@ -13,35 +13,59 @@ interface LogDestination {
 }
 
 /**
- * Corre `run` y devuelve lo que el logger de la aplicación escribió mientras tanto: las líneas ya
- * serializadas y redactadas, que es lo que llega a los registros del despliegue. Le cambia el destino
- * al logger real por uno en memoria y se lo devuelve al terminar, sin tocar `src/shared/log.ts`.
- * Mientras captura deja pasar todos los niveles, para no depender del `LOG_LEVEL` del `.env`.
- * `run` recibe las líneas que van saliendo, por si tiene que esperar a que salga alguna.
+ * Le manda a `write` lo que escribe el logger de la aplicación, en todos los niveles para no depender
+ * del `LOG_LEVEL` del `.env`, hasta que se llame a la función que devuelve.
+ */
+export function redirectLogger(write: LogDestination["write"]): () => void {
+  const target = logger as unknown as Record<symbol, LogDestination | undefined>;
+  const original = target[pino.symbols.streamSym];
+  if (!original) {
+    throw new Error("redirectLogger: el logger no tiene un destino que reemplazar");
+  }
+  const level = logger.level;
+  target[pino.symbols.streamSym] = { write };
+  logger.level = "debug";
+  return () => {
+    logger.level = level;
+    target[pino.symbols.streamSym] = original;
+  };
+}
+
+/**
+ * Corre `run` y devuelve lo que el logger escribió mientras tanto: las líneas ya serializadas y
+ * redactadas, que es lo que llega a los registros del despliegue. `run` recibe las líneas que van
+ * saliendo, por si tiene que esperar a que salga alguna.
  */
 export async function captureLogs<T>(
   run: (written: LoggedLine[]) => Promise<T>,
 ): Promise<{ result: T; lines: LoggedLine[] }> {
-  const target = logger as unknown as Record<symbol, LogDestination | undefined>;
-  const original = target[pino.symbols.streamSym];
-  if (!original) {
-    throw new Error("captureLogs: el logger no tiene un destino que reemplazar");
-  }
-  const level = logger.level;
   const lines: LoggedLine[] = [];
-  target[pino.symbols.streamSym] = {
-    write(line) {
-      lines.push({ line, record: JSON.parse(line) as Record<string, unknown> });
-    },
-  };
-  logger.level = "debug";
+  const restore = redirectLogger((line) => {
+    lines.push({ line, record: JSON.parse(line) as Record<string, unknown> });
+  });
   try {
     const result = await run(lines);
     return { result, lines };
   } finally {
-    logger.level = level;
-    target[pino.symbols.streamSym] = original;
+    restore();
   }
+}
+
+/**
+ * El texto de las líneas que deja `run`, para las que pueden no ser JSON: `captureLogs` lanza al
+ * leerlas, y el registro escribe su aviso en lugar de la línea.
+ */
+export function rawLines(run: () => void): string[] {
+  const lines: string[] = [];
+  const restore = redirectLogger((line) => {
+    lines.push(line);
+  });
+  try {
+    run();
+  } finally {
+    restore();
+  }
+  return lines;
 }
 
 /** Lo que una línea trae bajo `err`, o un objeto vacío si no trae nada. */

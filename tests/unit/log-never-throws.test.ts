@@ -1,4 +1,4 @@
-import pino from "pino";
+import type pino from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   carriesQueryError,
@@ -8,7 +8,7 @@ import {
 } from "@/shared/lib/error-sanitizer";
 import { logger } from "@/shared/log";
 import { QUERY, queryError, untyped, VALUE, withCode } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, type LoggedLine, rawLines, redirectLogger, written } from "../helpers/logs";
 
 // El registro no lanza por lo que le piden anotar (ADR-128). El recorte de los nombres de la conexión
 // configurada solo trabaja con `DATABASE_URL` escrita, que en producción es siempre y en la suite
@@ -54,7 +54,7 @@ function unreadable(): Error {
 
 /** Las tres formas en que un error llega a una línea: bajo `err` con mensaje, solo, y bajo `err` sin mensaje. */
 async function logged(make: () => Error): Promise<LoggedLine[]> {
-  const { lines } = await captureLogs(async () => {
+  const lines = await written(() => {
     logger.error({ err: make(), evento: "ev-1" }, "falló");
     error(make());
     error({ err: make() });
@@ -206,7 +206,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
   });
 
   it("un error que no se deja leer sale oculto bajo `err`, y la línea conserva su mensaje y lo demás", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error({ err: unreadable(), evento: "ev-1" }, "falló");
       // Pino recorre los errores agrupados antes del paso propio: con uno ilegible no queda ninguno.
       logger.error(
@@ -228,7 +228,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
   });
 
   it("la línea que no se puede revisar o que no se deja escribir no lanza: sale un aviso en su lugar, con su nivel", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       error(unreadable());
       error({ err: unreadable() });
       info(
@@ -251,19 +251,15 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
   });
 
   it("si lo que falla es el destino y no lo que se pidió anotar, ese fallo sale", () => {
-    const target = logger as unknown as Record<symbol, { write(line: string): void } | undefined>;
-    const original = target[pino.symbols.streamSym];
     const attempts: string[] = [];
-    target[pino.symbols.streamSym] = {
-      write(line) {
-        attempts.push(line);
-        throw new Error("el destino está cerrado");
-      },
-    };
+    const restore = redirectLogger((line) => {
+      attempts.push(line);
+      throw new Error("el destino está cerrado");
+    });
     try {
       expect(() => logger.error({ evento: "ev-1" }, "falló")).toThrow("el destino está cerrado");
     } finally {
-      target[pino.symbols.streamSym] = original;
+      restore();
     }
 
     // La línea, y después el aviso que habría salido en su lugar.
@@ -281,7 +277,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
       query: QUERY,
       params: [VALUE],
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error({ err: wrapped }, "falló");
       logger.error({ err: failedQuery }, "falló");
     });
@@ -315,7 +311,7 @@ describe("con `DATABASE_URL` escrita, un error cuyo `message` no es un texto se 
     expect(printableError(unreadable()).message).toBe(HIDDEN);
   });
   it("interpolado donde va un texto sale como ya salía: su nombre y su texto", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       for (const message of [42, { a: 1 }, null]) {
         logger.warn("falló %s", withMessage(message));
       }
@@ -350,27 +346,6 @@ describe("sin `DATABASE_URL`, un error cuyo `message` no es un texto se escribe 
     }
   });
 });
-
-/**
- * Lo que el logger escribe mientras corre `run`, como texto. `captureLogs` lee cada línea como JSON, y
- * con un destino que lanza sale el aviso en su lugar: acá el destino guarda el texto y lo lee la prueba.
- */
-function rawLines(run: () => void): string[] {
-  const target = logger as unknown as Record<symbol, { write(line: string): void } | undefined>;
-  const original = target[pino.symbols.streamSym];
-  const lines: string[] = [];
-  target[pino.symbols.streamSym] = {
-    write(line) {
-      lines.push(line);
-    },
-  };
-  try {
-    run();
-  } finally {
-    target[pino.symbols.streamSym] = original;
-  }
-  return lines;
-}
 
 // Pino pasa el símbolo tal cual a la línea, que saldría con `"msg":undefined` y no sería JSON (ADR-129).
 describe("un símbolo donde va el mensaje de la línea", () => {
@@ -422,7 +397,7 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   });
 
   it("`logger.child` no lanza con un objeto sin prototipo, con una clave que lanza al leerla ni con un `Proxy`: fija lo que se deja leer, y oculto lo que no", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       child(logger, Object.assign(Object.create(null), { pedido: "p-1" })).warn("sin prototipo");
       child(logger, withUnreadableKey()).warn("una clave que lanza");
       child(logger, unreadableObject()).warn("un proxy");
@@ -446,7 +421,7 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   });
 
   it("`setBindings`, que fija por el mismo camino, tampoco lanza", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       const fixed = child(logger, { pedido: "p-1" });
       fixed.setBindings(withUnreadableKey());
       fixed.warn("sigue");
@@ -458,7 +433,7 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   });
 
   it("una clave `hasOwnProperty` en lo que le piden fijar no tumba a `child` ni a `setBindings`: esa clave no se fija, y las demás sí", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       child(logger, { hasOwnProperty: "x", pedido: "p-1" }).warn("un hijo");
       // Un objeto llano que se deja leer, como llega de un texto de afuera.
       child(logger, JSON.parse('{"hasOwnProperty":1,"pedido":"p-2"}')).warn("de un texto");
@@ -525,7 +500,7 @@ describe("un logger hijo y las dos lecturas del error tampoco lanzan", () => {
   });
 
   it("lo que un hijo fija y se deja leer sale como salía: el error recortado, las claves ocultas y las que pino reserva", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       child(logger, {
         pedido: "p-1",
         err: Object.assign(new Error(`Failed query: ${QUERY}\nparams: ${VALUE}`), {

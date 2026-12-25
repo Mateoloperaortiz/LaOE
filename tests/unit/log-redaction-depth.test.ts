@@ -2,7 +2,7 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
 import { withCode } from "../helpers/log-fixtures";
-import { captureLogs, errOf, type LoggedLine } from "../helpers/logs";
+import { errOf, type LoggedLine, written } from "../helpers/logs";
 
 // Lo que el registro oculta se oculta a cualquier profundidad (ADR-120), y las rutas de pino no
 // alcanzan para eso. Las líneas se leen ya serializadas, como llegan a los registros del despliegue.
@@ -24,9 +24,9 @@ function nested(depth: number, leaf: Record<string, unknown>): Record<string, un
 }
 
 function expectNoSecret(lines: LoggedLine[]): void {
-  const written = lines.map((entry) => entry.line).join("\n");
+  const text = lines.map((entry) => entry.line).join("\n");
   for (const value of ["481516", "234200", "108642", "sintetic"]) {
-    expect(written).not.toContain(value);
+    expect(text).not.toContain(value);
   }
 }
 
@@ -34,7 +34,7 @@ describe("la redacción del registro a cualquier profundidad", () => {
   it.each([
     3, 4, 5, 8, 20,
   ])("un código, una clave, un token o un secreto a %i niveles salen ocultos", async (depth) => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.info(nested(depth, { ...SECRETS, otro: "se-queda" }), "ingreso");
     });
     expect(lines).toHaveLength(1);
@@ -44,7 +44,7 @@ describe("la redacción del registro a cualquier profundidad", () => {
   });
 
   it("también con un arreglo en el camino, en lo que fija un logger hijo y en lo que un objeto escribe con su `toJSON`", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.info({ lote: [{ entrega: [{ token: SECRETS.token, intento: 2 }] }] }, "lote");
       logger.child({ contexto: { pedido: { cuerpo: { code: "234200" } } } }).info("ingreso");
       logger.info(
@@ -71,7 +71,7 @@ describe("la redacción del registro a cualquier profundidad", () => {
       code: "EAUTH",
       response: { data: { token: SECRETS.token, detalle: { code: "108642" }, estado: 401 } },
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error({ err: aggregate }, "el poller falló");
       logger.error({ err: provider }, "correo no enviado");
       logger.error(
@@ -98,7 +98,7 @@ describe("la redacción del registro a cualquier profundidad", () => {
   });
 
   it("el código de un error se deja leer solo si es un texto o un número: otra cosa bajo esa clave sale oculta", async () => {
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.error(
         {
           err: Object.assign(new Error("falló"), {
@@ -130,7 +130,7 @@ describe("la redacción del registro a cualquier profundidad", () => {
       lista: [1, "code", { nombre: "token" }],
       nota: 'la palabra "code": no es una clave',
     });
-    const { lines } = await captureLogs(async () => {
+    const lines = await written(() => {
       logger.info(payload, "evento");
       logger.info({ evento: "ev-1", duracionMs: 12 }, "procesado");
     });
