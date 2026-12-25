@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  type InputHTMLAttributes,
-  type ReactNode,
-  type SubmitEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
+import { useSingleSubmitAction } from "../_ui/use-single-submit-action";
 import {
   type ContactState,
   type PreferencesState,
@@ -24,33 +17,22 @@ const inputClass = "w-full rounded-xl border border-borde bg-fondo px-3 py-2 tex
 
 type FormState = { status: "idle" | "done" | "error"; message?: string };
 
-/** Guarda sin dobles envíos y, si algo falla, lleva el foco al campo con error o al aviso. */
+/** Guarda y, si algo falla, lleva el foco al campo con error o al aviso. */
 function useSettingsForm<State extends FormState>(
   save: (previous: State, data: FormData) => Promise<State>,
   initial: State,
 ) {
   const ref = useRef<HTMLFormElement>(null);
-  const busy = useRef(false);
-  const [state, action, pending] = useGuardedActionState(
-    async (previous: State, data: FormData) => {
-      try {
-        return await save(previous, data);
-      } finally {
-        busy.current = false;
-      }
-    },
-    initial,
-    () => ({ ...initial, status: "error", message: t("T-1629") }),
-  );
+  const { state, action, pending, onSubmit } = useSingleSubmitAction(save, initial, () => ({
+    ...initial,
+    status: "error",
+    message: t("T-1629"),
+  }));
   useEffect(() => {
     if (state.status === "error") {
       ref.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
     }
   }, [state]);
-  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
-    if (busy.current) event.preventDefault();
-    else busy.current = true;
-  };
   return { state, pending, form: { ref, action, onSubmit } };
 }
 
