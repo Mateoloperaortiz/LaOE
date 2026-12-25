@@ -82,23 +82,35 @@ function valid<Input>(origin: Origin, parsed: z.ZodSafeParseResult<Input>): Inpu
   return parsed.data;
 }
 
-/** Corre el comando y vuelve al área con `done`; lo que rechace el dominio vuelve al panel. */
-async function run<Result>(
-  origin: Origin,
-  command: () => Promise<Result>,
-  done: Params | ((result: Result) => Params) = { guardado: "1" },
-  alsoStale: string[] = [],
-): Promise<never> {
-  let result: Result;
+/** Corre el comando; lo que rechace el dominio vuelve al panel. */
+async function attempt<Result>(origin: Origin, command: () => Promise<Result>): Promise<Result> {
   try {
-    result = await command();
+    return await command();
   } catch (error) {
     reject(origin, rejectionMessage(error));
   }
-  for (const path of [`/admin/comites/${origin.slug}`, ...alsoStale]) {
+}
+
+/** Vuelve al área con el aviso de `done`. */
+function finish(
+  { slug, area }: Origin,
+  done: Params = { guardado: "1" },
+  alsoStale: string[] = [],
+): never {
+  for (const path of [`/admin/comites/${slug}`, ...alsoStale]) {
     revalidatePath(path);
   }
-  redirect(areaHref(origin.slug, origin.area, typeof done === "function" ? done(result) : done));
+  redirect(areaHref(slug, area, done));
+}
+
+async function run(
+  origin: Origin,
+  command: () => Promise<unknown>,
+  done?: Params,
+  alsoStale?: string[],
+): Promise<never> {
+  await attempt(origin, command);
+  finish(origin, done, alsoStale);
 }
 
 /** Un aval que pide un formulario del navegador, que espera el error como valor y navega él mismo. */
@@ -171,21 +183,19 @@ export async function createSeriesAction(formData: FormData): Promise<void> {
   if (!LOCAL_INPUT.test(firstStartsAt)) {
     reject(origin);
   }
-  await run(
-    origin,
-    async () =>
-      createOccasionSeriesAs(await actorContext(access.actor), {
-        committeeId: access.roster.committee.id,
-        title: input.title,
-        firstStartsAt: bogotaInputToUtc(firstStartsAt),
-        durationMinutes: input.durationMinutes,
-        location: input.location,
-      }),
-    ({ created, lastStartsAt }) => ({
-      serie: String(created),
-      hasta: lastStartsAt ? lastStartsAt.toISOString() : "",
+  const { created, lastStartsAt } = await attempt(origin, async () =>
+    createOccasionSeriesAs(await actorContext(access.actor), {
+      committeeId: access.roster.committee.id,
+      title: input.title,
+      firstStartsAt: bogotaInputToUtc(firstStartsAt),
+      durationMinutes: input.durationMinutes,
+      location: input.location,
     }),
   );
+  finish(origin, {
+    serie: String(created),
+    hasta: lastStartsAt ? lastStartsAt.toISOString() : "",
+  });
 }
 
 // Personas, con ROSTER; las guardas finas viven en `people`.
@@ -244,14 +254,9 @@ export async function addMemberAction(formData: FormData): Promise<void> {
       roles: rolesFromForm(formData, await listCommitteeRoles(), [], canDirect),
     }),
   );
-  await run(
-    origin,
-    async () => {
-      await addCommitteeMemberAs(actor, scope, context, input);
-      return getPeopleByIds([input.personId]);
-    },
-    (people) => ({ agregado: people.get(input.personId)?.fullName?.trim() ?? "" }),
-  );
+  await attempt(origin, () => addCommitteeMemberAs(actor, scope, context, input));
+  const people = await getPeopleByIds([input.personId]);
+  finish(origin, { agregado: people.get(input.personId)?.fullName?.trim() ?? "" });
 }
 
 export async function setRolesAction(formData: FormData): Promise<void> {
@@ -316,7 +321,7 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
         });
       }
     },
-    { guardado: "1" },
+    undefined,
     ["/admin/asambleas"],
   );
 }

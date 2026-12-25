@@ -28,14 +28,11 @@ import {
 } from "../actions";
 import { END_REASONS } from "./etiquetas";
 import { type PanelFrame, PersonPanel } from "./PersonPanel";
-import { fullName } from "./person";
+import { fullName, MAX_COMMITTEES, type Person } from "./person";
 
 // Los paneles de la membresía: alta, estado, baja, reactivación, comités, condición, cargos y premios.
 
-type Person = Person360["person"];
 type Membership = NonNullable<Person360["membership"]>;
-
-const MAX_COMMITTEES = 3;
 
 function termOptions(terms: readonly TermRow[]): Option[] {
   return terms.map((term) => ({ value: term.id, label: term.code }));

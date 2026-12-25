@@ -1,4 +1,4 @@
-import type { TimelineFilter } from "@/modules/crm";
+import type { InteractionKind, TimelineFilter } from "@/modules/crm";
 import type { ActorPermission } from "@/modules/identity";
 import { tLabels, tList } from "@/shared/copy";
 
@@ -69,6 +69,11 @@ export const TIMELINE_FILTERS = [
   "REQUEST",
   "CALL",
 ] as const satisfies readonly TimelineFilter[];
+
+/** Los tipos con filtro propio; «Otros» es todo lo demás. */
+export const MAIN_KINDS: InteractionKind[] = TIMELINE_FILTERS.filter(
+  (key) => key !== "ALL" && key !== "OTHER",
+);
 
 export type TimelineFilterKey = (typeof TIMELINE_FILTERS)[number];
 

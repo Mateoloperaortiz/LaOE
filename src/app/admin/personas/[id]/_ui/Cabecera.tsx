@@ -26,32 +26,39 @@ function headerActions(data: Person360): { primary: HeaderAction[]; secondary: H
   const { person, membership } = data;
   const [editar, estado, baja, reactivar, anonimizar, nota, tarea, etiquetas, permisos] =
     tList("T-433");
-  const open = (
-    when: boolean,
-    label: string,
-    tab: Tab,
-    accion: string,
-    warm = false,
-  ): HeaderAction[] =>
-    when ? [{ label, href: personHref(person.id, tab, { accion }), warm }] : [];
+  const link = (label: string, tab: Tab, accion: string): HeaderAction => ({
+    label,
+    href: personHref(person.id, tab, { accion }),
+  });
   const editable = person.anonymizedAt === null;
-  const live = liveMembership(data) !== null;
-  return {
-    primary: [
-      ...open(isAdmissible(data), t("T-983"), "membresia", "alta", true),
-      ...open(editable, editar, "datos", "editar"),
-      ...open(editable, nota, "linea", "nota"),
-      ...open(editable, tarea, "tareas", "tarea"),
-    ],
-    secondary: [
-      ...open(live, estado, "membresia", "estado"),
-      ...open(live, baja, "membresia", "baja"),
-      ...open(editable && membership !== null && !live, reactivar, "membresia", "reactivar"),
-      ...open(editable && person.deletionRequestedAt !== null, anonimizar, "datos", "anonimizar"),
-      ...open(editable, etiquetas, "resumen", "etiquetas"),
-      { label: permisos, href: `/admin/permisos?q=${encodeURIComponent(person.email)}` },
-    ],
-  };
+  const primary: HeaderAction[] = [];
+  const secondary: HeaderAction[] = [];
+  if (isAdmissible(data)) {
+    primary.push({ ...link(t("T-983"), "membresia", "alta"), warm: true });
+  }
+  if (editable) {
+    primary.push(
+      link(editar, "datos", "editar"),
+      link(nota, "linea", "nota"),
+      link(tarea, "tareas", "tarea"),
+    );
+  }
+  if (liveMembership(data)) {
+    secondary.push(link(estado, "membresia", "estado"), link(baja, "membresia", "baja"));
+  } else if (editable && membership) {
+    secondary.push(link(reactivar, "membresia", "reactivar"));
+  }
+  if (editable && person.deletionRequestedAt) {
+    secondary.push(link(anonimizar, "datos", "anonimizar"));
+  }
+  if (editable) {
+    secondary.push(link(etiquetas, "resumen", "etiquetas"));
+  }
+  secondary.push({
+    label: permisos,
+    href: `/admin/permisos?q=${encodeURIComponent(person.email)}`,
+  });
+  return { primary, secondary };
 }
 
 /** Un estudiante sin membresía: darlo de alta es su siguiente paso (ADR-037, ADR-056). */
