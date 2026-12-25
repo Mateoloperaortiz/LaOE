@@ -7,7 +7,8 @@ import { z } from "zod";
 import { t } from "@/shared/copy";
 import { clientIp, userAgent } from "@/shared/lib/request";
 import { getActor } from "./current";
-import { type CodeRejection, requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
+import { codeDenialText } from "./denial-copy";
+import { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 import { signInWithPassword, verifyStepUpPassword } from "./domain/password";
 import { safeNextPath } from "./domain/pure";
 import { closeOtherSessions } from "./domain/session";
@@ -85,12 +86,6 @@ const codeSchema = z
   .trim()
   .regex(/^\d{6}$/);
 
-function codeError({ reason, attemptsLeft }: CodeRejection): string {
-  if (reason === "EXPIRED") return t("T-048");
-  if (reason === "LOCKED") return t("T-050");
-  return t("T-049", { n: attemptsLeft });
-}
-
 /** Método alterno: un solo formulario en dos pasos, pedir el código y verificarlo. */
 export async function codeLoginAction(
   previous: CodeLoginState,
@@ -131,7 +126,7 @@ export async function codeLoginAction(
       remember,
     });
     if (!result.ok) {
-      return { ...base, step: "code", email: email.data, error: codeError(result) };
+      return { ...base, step: "code", email: email.data, error: codeDenialText(result) };
     }
     await writeSessionCookie({ token: result.token, expiresAt: result.expiresAt, remember });
     redirect(next);
@@ -213,7 +208,7 @@ export async function stepUpAction(
       sessionId: actor.sessionId,
     });
     if (!result.ok) {
-      return { ...base, mode: "code", error: codeError(result) };
+      return { ...base, mode: "code", error: codeDenialText(result) };
     }
     redirect(next);
   }

@@ -132,7 +132,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       status: 422,
       via: "error",
       class: "passed",
-      expression: 't(result.problem === "SHORT" ? "T-2108" : "T-2110")',
+      expression: "passwordProblemText(result.problem)",
     },
   ],
   "mobile/field/live/route.ts": [{ status: 403, via: "error", class: "catalog", code: "T-412" }],
@@ -183,7 +183,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 429, via: "error", class: "catalog", code: "T-2097" },
     { status: 401, via: "error", class: "catalog", code: "T-2096" },
     { status: 429, via: "error", class: "catalog", code: "T-050" },
-    { status: 401, via: "error", class: "passed", expression: "error" },
+    { status: 401, via: "error", class: "passed", expression: "codeDenialText(result)" },
   ],
   "baja/[token]/route.ts": [
     { status: 400, via: "body", class: "unread", text: "Token inválido", reader: ONE_CLICK },

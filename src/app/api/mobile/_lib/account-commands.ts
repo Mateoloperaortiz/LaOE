@@ -1,21 +1,21 @@
 import { z } from "zod";
 import { actorContext, sessionActorContext } from "@/app/_lib/actor";
 import { cuidSchema } from "@/app/_lib/form";
+import { changeOwnPassword } from "@/app/_lib/own-password";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
 import {
   closeOtherSessions,
+  codeDenialText,
   hasPassword,
   hasRecentStepUp,
   requestOtp,
   rotateCalendarTokenAs,
   rotateCarnetTokenAs,
-  setOwnPassword,
   verifyStepUp,
   verifyStepUpPassword,
 } from "@/modules/identity";
 import {
   canParticipate,
-  getPersonRecord,
   OPTIONAL_PURPOSES,
   ownContactSchema,
   recordConsentAs,
@@ -79,22 +79,11 @@ export const accountCommands: Record<string, MobileCommand> = {
       if (!exists && !hasRecentStepUp(actor)) return `${verifyPath}?volver=sesiones`;
       if (!v.password) throw invalid();
       if (v.password !== v.confirmation) throw new DomainError(t("T-2109"));
-      const person = await getPersonRecord(actor.personId);
-      const { ip } = await actorContext(actor);
-      const result = await setOwnPassword({
-        personId: actor.personId,
-        email: actor.email,
-        names: [person?.firstName ?? "", person?.lastName ?? ""],
+      const denial = await changeOwnPassword(actor, {
         current: v.current ?? "",
         password: v.password,
-        keepSessionId: actor.sessionId,
-        ip,
       });
-      if (!result.ok) {
-        if (result.reason === "LOCKED") throw new DomainError(t("T-2097"));
-        if (result.reason === "CURRENT") throw new DomainError(t("T-2115"));
-        throw new DomainError(t(result.problem === "SHORT" ? "T-2108" : "T-2110"));
-      }
+      if (denial) throw new DomainError(denial);
       return sessionsPath;
     },
   },
@@ -130,12 +119,7 @@ export const accountCommands: Record<string, MobileCommand> = {
         code: v.code,
         sessionId: actor.sessionId,
       });
-      if (!result.ok)
-        throw new DomainError(
-          result.reason === "INVALID"
-            ? t("T-049", { n: result.attemptsLeft })
-            : t(result.reason === "LOCKED" ? "T-050" : "T-048"),
-        );
+      if (!result.ok) throw new DomainError(codeDenialText(result));
       return stepDestination(v.volver);
     },
   },

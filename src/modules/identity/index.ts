@@ -1,5 +1,6 @@
 // API pública del módulo identity.
 export { getActor } from "./current";
+export { codeDenialText, passwordProblemText } from "./denial-copy";
 export {
   ACCESS_GRANT_KINDS,
   type AccessGrantKind,
@@ -31,7 +32,6 @@ export {
 export { requestOtp, verifyOtp, verifyStepUp } from "./domain/otp";
 export { collectOwnIdentityData } from "./domain/own-data";
 export {
-  findPasswordHash,
   hasPassword,
   listPeopleWithPassword,
   setOwnPassword,

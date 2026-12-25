@@ -7,14 +7,10 @@ import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { cuidSchema, formChecked, formRaw } from "@/app/_lib/form";
+import { changeOwnPassword } from "@/app/_lib/own-password";
 import { withQuery } from "@/app/_lib/search";
 import { removeSubscriptionAs, updatePreferencesAs } from "@/modules/comms";
-import {
-  findPasswordHash,
-  requireSignedIn,
-  rotateCalendarTokenAs,
-  setOwnPassword,
-} from "@/modules/identity";
+import { hasPassword, requireSignedIn, rotateCalendarTokenAs } from "@/modules/identity";
 import {
   getPersonRecord,
   OPTIONAL_PURPOSES,
@@ -29,7 +25,6 @@ import {
 import { PrivacyPolicyPendingError } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { clientIp } from "@/shared/lib/request";
 
 // Acciones de Ajustes (ADR-034): la persona sobre sus propios datos. Las que no devuelven un estado
 // vuelven a su sección con `guardado`.
@@ -203,8 +198,7 @@ export async function changePasswordAction(
   formData: FormData,
 ): Promise<PasswordState> {
   const actor = await requireOwnActor();
-  const hasPassword = (await findPasswordHash(actor.personId)) !== null;
-  if (!hasPassword) {
+  if (!(await hasPassword(actor.personId))) {
     requireStepUp(actor, "/app/ajustes");
   }
   const current = formRaw(formData, "current");
@@ -213,27 +207,9 @@ export async function changePasswordAction(
   if (password !== confirmation) {
     return { status: "error", message: t("T-2109") };
   }
-  const who = await getPersonRecord(actor.personId);
-  const result = await setOwnPassword({
-    personId: actor.personId,
-    email: actor.email,
-    names: [who?.firstName ?? "", who?.lastName ?? ""],
-    current,
-    password,
-    keepSessionId: actor.sessionId,
-    ip: await clientIp(),
-  });
-  if (!result.ok) {
-    if (result.reason === "LOCKED") {
-      return { status: "error", message: t("T-2097") };
-    }
-    if (result.reason === "CURRENT") {
-      return { status: "error", message: t("T-2115") };
-    }
-    return {
-      status: "error",
-      message: result.problem === "SHORT" ? t("T-2108") : t("T-2110"),
-    };
+  const denial = await changeOwnPassword(actor, { current, password });
+  if (denial) {
+    return { status: "error", message: denial };
   }
   revalidatePath("/app/ajustes");
   return { status: "done", message: t("T-2116") };
