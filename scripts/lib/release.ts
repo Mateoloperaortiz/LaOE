@@ -22,57 +22,55 @@ const CUSTOM_INDEXES = [
   "organization_name_trgm_idx",
 ];
 
+function precomputedIndexes(file: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Error(`REQUIRED_INDEXES_FILE no se pudo leer como JSON: ${file}`);
+  }
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    !parsed.every((name) => typeof name === "string" && name.length > 0)
+  ) {
+    throw new Error(`REQUIRED_INDEXES_FILE debe ser una lista no vacía de nombres: ${file}`);
+  }
+  return [...new Set(parsed)].sort();
+}
+
+/** Los índices únicos y GIN que declara el `schema.ts` de un módulo. */
+async function indexesOf(module: string, schemaFile: URL): Promise<string[]> {
+  const exported: Record<string, unknown> = await import(schemaFile.href);
+  return Object.values(exported)
+    .filter((value): value is PgTable => is(value, PgTable))
+    .flatMap((table) => getTableConfig(table).indexes)
+    .filter(({ config }) => config.unique || config.method === "gin")
+    .map(({ config }) => {
+      if (!config.name) {
+        throw new Error(`Índice exigido sin nombre en ${module}/schema.ts`);
+      }
+      return config.name;
+    });
+}
+
 /**
- * Índices únicos y GIN de cada `src/modules/<módulo>/schema.ts`, los mismos archivos de
- * drizzle.config.ts. En la imagen (ADR-141) los esquemas no viajan: la lista llega precalculada
- * en `REQUIRED_INDEXES_FILE`, generada al construir con esta misma función, y una lista inválida
- * rompe el release en vez de dejarlo sin exigencias.
+ * Índices únicos y GIN de los esquemas de los módulos. En la imagen (ADR-141) los esquemas no viajan:
+ * la lista llega calculada en `REQUIRED_INDEXES_FILE`, y una inválida rompe el release.
  */
 export async function schemaRequiredIndexes(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<string[]> {
-  const precomputed = env.REQUIRED_INDEXES_FILE;
-  if (precomputed) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(precomputed, "utf8"));
-    } catch {
-      throw new Error(`REQUIRED_INDEXES_FILE no se pudo leer como JSON: ${precomputed}`);
-    }
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length === 0 ||
-      !parsed.every((name) => typeof name === "string" && name.length > 0)
-    ) {
-      throw new Error(
-        `REQUIRED_INDEXES_FILE debe ser una lista no vacía de nombres: ${precomputed}`,
-      );
-    }
-    return [...new Set(parsed)].sort();
+  if (env.REQUIRED_INDEXES_FILE) {
+    return precomputedIndexes(env.REQUIRED_INDEXES_FILE);
   }
   const modulesDir = new URL("../../src/modules/", import.meta.url);
   const names = new Set<string>();
   for (const entry of readdirSync(modulesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
     const schemaFile = new URL(`${entry.name}/schema.ts`, modulesDir);
-    if (!existsSync(schemaFile)) {
-      continue;
-    }
-    const exported: Record<string, unknown> = await import(schemaFile.href);
-    for (const value of Object.values(exported)) {
-      if (!is(value, PgTable)) {
-        continue;
-      }
-      for (const index of getTableConfig(value).indexes) {
-        if (!index.config.unique && index.config.method !== "gin") {
-          continue;
-        }
-        if (!index.config.name) {
-          throw new Error(`Índice exigido sin nombre en ${entry.name}/schema.ts`);
-        }
-        names.add(index.config.name);
+    if (entry.isDirectory() && existsSync(schemaFile)) {
+      for (const name of await indexesOf(entry.name, schemaFile)) {
+        names.add(name);
       }
     }
   }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb, type Db, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { message, pushSubscription } from "@/modules/comms/schema";
 import { announcement } from "@/modules/content/schema";
@@ -66,42 +66,36 @@ async function waitForNotification(
   );
 }
 
-async function main(): Promise<void> {
-  const db = getDb();
-  const [member] = await db.select({ id: person.id }).from(person).where(eq(person.email, MEMBER));
-  if (!member) throw new Error("falta oe.demo.01");
-  await db.delete(pushSubscription).where(eq(pushSubscription.personId, member.id));
+/** Segundos desde un instante, con un decimal. */
+function secondsSince(start: number): number {
+  return Number(((Date.now() - start) / 1000).toFixed(1));
+}
 
-  const profile = mkdtempSync(join(tmpdir(), "casa-digital-push-"));
-  const memberContext = await chromium.launchPersistentContext(profile, {
-    channel: "chrome",
-    headless: false,
-    permissions: ["notifications"],
-  });
-  const memberPage = memberContext.pages()[0] ?? (await memberContext.newPage());
-  await login(memberPage, MEMBER);
-  await memberPage.goto(`${BASE}/app/ajustes`);
-  await memberPage.evaluate(() => navigator.serviceWorker.ready);
-  logger.info({ permission: await memberPage.evaluate(() => Notification.permission) }, "permiso");
-  memberPage.on("console", (msg) => {
+/** Entra como el miembro y activa las notificaciones del navegador en Ajustes. */
+async function activatePush(page: Page): Promise<void> {
+  await login(page, MEMBER);
+  await page.goto(`${BASE}/app/ajustes`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  logger.info({ permission: await page.evaluate(() => Notification.permission) }, "permiso");
+  page.on("console", (msg) => {
     if (msg.type() === "error" || msg.type() === "warning") {
       logger.warn({ text: msg.text().slice(0, 300) }, "consola del navegador");
     }
   });
-  memberPage.on("response", (res) => {
+  page.on("response", (res) => {
     if (res.url().includes("/api/push/subscribe")) {
       logger.info({ method: res.request().method(), status: res.status() }, "api de suscripción");
     }
   });
-  await memberPage.getByRole("button", { name: "Activar en este dispositivo" }).click();
-  const outcome = memberPage
+  await page.getByRole("button", { name: "Activar en este dispositivo" }).click();
+  const outcome = page
     .getByText(
       /Listo: este dispositivo ya recibe notificaciones\.|Este dispositivo recibe notificaciones\.|No pudimos activar las notificaciones/,
     )
     .first();
   await outcome.waitFor({ timeout: 45_000 }).catch(() => {});
   logger.info({ panel: (await outcome.textContent().catch(() => null)) ?? null }, "panel");
-  const probe = await memberPage.evaluate(async () => {
+  const probe = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     const sub = await registration.pushManager.getSubscription();
     return { scope: registration.scope, endpoint: sub ? new URL(sub.endpoint).host : null };
@@ -110,10 +104,13 @@ async function main(): Promise<void> {
   if (!probe.endpoint) {
     throw new Error("sin suscripción push en el navegador");
   }
+}
+
+async function logSubscriptions(db: Db, memberId: string): Promise<void> {
   const subscriptions = await db
     .select({ endpoint: pushSubscription.endpoint, userAgent: pushSubscription.userAgent })
     .from(pushSubscription)
-    .where(eq(pushSubscription.personId, member.id));
+    .where(eq(pushSubscription.personId, memberId));
   logger.info(
     {
       subscriptions: subscriptions.map(
@@ -122,14 +119,10 @@ async function main(): Promise<void> {
     },
     "suscripción",
   );
+}
 
-  // 1. ADMIN avisa por push un anuncio publicado.
-  // El admin no necesita push: va en el Chromium de Playwright para no lanzar dos Google Chrome.
-  const adminBrowser = await chromium.launch();
-  const adminContext = await adminBrowser.newContext();
-  const adminPage = await adminContext.newPage();
-  await login(adminPage, ADMIN);
-  // El anuncio de prueba vuelve a "sin push" y el miembro no tiene mensaje previo de ese anuncio.
+/** Deja el anuncio de prueba sin avisar y al miembro sin mensaje previo de ese anuncio. */
+async function resetNotice(db: Db, memberId: string): Promise<void> {
   const [notice] = await db
     .select({ id: announcement.id })
     .from(announcement)
@@ -141,24 +134,32 @@ async function main(): Promise<void> {
     .where(eq(announcement.id, notice.id));
   await db
     .delete(message)
-    .where(
-      and(eq(message.personId, member.id), eq(message.dedupeKey, `announcement:${notice.id}`)),
-    );
+    .where(and(eq(message.personId, memberId), eq(message.dedupeKey, `announcement:${notice.id}`)));
+}
+
+/** ADMIN avisa por push el anuncio de prueba y se mide cuánto tarda en llegarle al miembro. */
+async function checkNoticePush(
+  db: Db,
+  memberId: string,
+  memberPage: Page,
+  adminPage: Page,
+): Promise<void> {
+  await login(adminPage, ADMIN);
+  await resetNotice(db, memberId);
   await adminPage.goto(`${BASE}/admin/cartelera`);
   const row = adminPage.getByRole("row", { name: /Anuncio de prueba: así se ve la cartelera/ });
-  const t0 = Date.now();
+  const start = Date.now();
   await row.getByRole("button", { name: "Avisar por push", exact: true }).click();
-  const first = await waitForNotification(
+  const { notification } = await waitForNotification(
     memberPage,
     (n) => /Anuncio de prueba/.test(n.title),
     90_000,
   );
-  logger.info(
-    { seconds: Number(((Date.now() - t0) / 1000).toFixed(1)), ...first.notification },
-    "anuncio → notificación",
-  );
+  logger.info({ seconds: secondsSince(start), ...notification }, "anuncio → notificación");
+}
 
-  // 2. Una ocasión con encuesta a la que el miembro asistió se cierra: llega T-191 con su URL.
+/** Una ocasión abierta con encuesta, a la que el miembro asistió y sin invitación previa. */
+async function openSurveyOccasion(db: Db, memberId: string): Promise<string> {
   const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, "2026-2"));
   const [survey] = await db
     .select({ id: form.id })
@@ -188,29 +189,56 @@ async function main(): Promise<void> {
   await db.delete(occasionSurveyInvite).where(eq(occasionSurveyInvite.occasionId, occ.id));
   await db
     .delete(message)
-    .where(and(eq(message.personId, member.id), eq(message.dedupeKey, `survey:${occ.id}`)));
+    .where(and(eq(message.personId, memberId), eq(message.dedupeKey, `survey:${occ.id}`)));
   await db
     .insert(checkIn)
-    .values({ occasionId: occ.id, personId: member.id, status: "APPROVED", source: "HOST" })
+    .values({ occasionId: occ.id, personId: memberId, status: "APPROVED", source: "HOST" })
     .onConflictDoNothing();
-  const t1 = Date.now();
-  await closeOccasionAs(SYSTEM_ACTOR, occ.id);
-  const second = await waitForNotification(
-    memberPage,
+  return occ.id;
+}
+
+/** Al cerrar la ocasión llega T-191, y su URL abre la encuesta. */
+async function checkSurveyPush(db: Db, memberId: string, page: Page): Promise<void> {
+  const occasionId = await openSurveyOccasion(db, memberId);
+  const start = Date.now();
+  await closeOccasionAs(SYSTEM_ACTOR, occasionId);
+  const { notification } = await waitForNotification(
+    page,
     (n) => /Push de prueba/.test(n.title),
     90_000,
   );
-  logger.info(
-    { seconds: Number(((Date.now() - t1) / 1000).toFixed(1)), ...second.notification },
-    "encuesta → notificación",
-  );
-  const url = second.notification.data?.url ?? "";
-  await memberPage.goto(`${BASE}${url}`);
-  await memberPage.getByRole("button", { name: "Enviar respuestas" }).waitFor({ timeout: 15_000 });
+  logger.info({ seconds: secondsSince(start), ...notification }, "encuesta → notificación");
+  const url = notification.data?.url ?? "";
+  await page.goto(`${BASE}${url}`);
+  await page.getByRole("button", { name: "Enviar respuestas" }).waitFor({ timeout: 15_000 });
   logger.info(
     { url: url.replace(/\/app\/encuesta\/.+/, "/app/encuesta/<token>") },
     "la URL del push abre la encuesta",
   );
+}
+
+async function main(): Promise<void> {
+  const db = getDb();
+  const [member] = await db.select({ id: person.id }).from(person).where(eq(person.email, MEMBER));
+  if (!member) throw new Error("falta oe.demo.01");
+  const ownSubscriptions = eq(pushSubscription.personId, member.id);
+  await db.delete(pushSubscription).where(ownSubscriptions);
+
+  const profile = mkdtempSync(join(tmpdir(), "casa-digital-push-"));
+  const memberContext = await chromium.launchPersistentContext(profile, {
+    channel: "chrome",
+    headless: false,
+    permissions: ["notifications"],
+  });
+  const memberPage = memberContext.pages()[0] ?? (await memberContext.newPage());
+  await activatePush(memberPage);
+  await logSubscriptions(db, member.id);
+
+  // El admin no necesita push: va en el Chromium de Playwright para no lanzar dos Google Chrome.
+  const adminBrowser = await chromium.launch();
+  const adminContext = await adminBrowser.newContext();
+  await checkNoticePush(db, member.id, memberPage, await adminContext.newPage());
+  await checkSurveyPush(db, member.id, memberPage);
 
   const rows = await db
     .select({ kind: message.kind, status: message.status, subject: message.subject })
@@ -218,7 +246,7 @@ async function main(): Promise<void> {
     .where(and(eq(message.personId, member.id), eq(message.provider, "webpush")));
   logger.info({ rows }, "mensajes webpush del miembro");
   // El perfil de Chrome se borra al final: su suscripción no sirve más y no debe seguir en la base.
-  await db.delete(pushSubscription).where(eq(pushSubscription.personId, member.id));
+  await db.delete(pushSubscription).where(ownSubscriptions);
   await memberContext.close();
   await adminBrowser.close();
   rmSync(profile, { recursive: true, force: true });
