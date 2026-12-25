@@ -1,9 +1,6 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import {
   seedMediaAsset,
@@ -13,16 +10,14 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm } from "./identities";
 import { expectNoPageJump, holdPost, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 async function seedLongOccasionList(prefix: string): Promise<void> {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el término sintético");
+  const current = await currentTerm();
   const startsAt = Date.now() + 86_400_000;
   for (let index = 0; index < 20; index += 1) {
     await seedOccasion(current.id, {
@@ -175,10 +170,8 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 720 });
-    const db = getDb();
-    const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [admin] = await db.select().from(person).where(eq(person.email, E2E_EMAIL));
-    if (!current || !admin) throw new Error("Faltan identidades sintéticas");
+    const current = await currentTerm();
+    const admin = await adminPerson();
     const groupName = "e2e-posicion-evaluaciones";
     const groupId = await seedWorkGroup(current.id, groupName, { kind: "GAP" });
     let lastPersonId = "";

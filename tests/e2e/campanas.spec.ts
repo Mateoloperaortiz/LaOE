@@ -7,7 +7,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
 import { drenarOutbox } from "./outbox";
 import { pasarStepUpSiHaceFalta } from "./stepup";
 

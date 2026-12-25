@@ -1,15 +1,12 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedWorkGroup } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 
 // Grupos de trabajo (ADR-036): GH crea un grupo, importa miembros desde un CSV y siembra los
 // comités de trabajo; el líder del grupo entra al admin recortado y opera solo el suyo.
@@ -59,16 +56,8 @@ test.describe("líder de grupo", () => {
   let groupId = "";
 
   test.beforeEach(async () => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!member || !current) throw new Error("sin miembro o término");
+    const member = await memberPerson();
+    const current = await currentTerm();
     groupId = await seedWorkGroup(current.id, "e2e-GT que lidero", {
       kind: "GT_MACROEVENT",
       leaderPersonId: member.id,

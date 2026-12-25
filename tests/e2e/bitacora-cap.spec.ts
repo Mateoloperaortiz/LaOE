@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { and, eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import {
   capCompanion,
   followUpEntry,
@@ -10,7 +10,6 @@ import {
   workGroup,
   workGroupMembership,
 } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -19,9 +18,8 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // La bitácora del CAP (ADR-197): la Presidencia asigna el acompañante de un comité, escribe el plan
 // del mes y cambia las preguntas de la nota de reunión. El miembro de pruebas es Presidencia y está
@@ -50,9 +48,8 @@ test.describe("la Presidencia", () => {
     page,
   }) => {
     const db = getDb();
-    const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!current || !member) throw new Error("Faltan el semestre y el miembro sintéticos");
+    const current = await currentTerm();
+    const member = await memberPerson();
     cargos.push(await seedAppointment(member.id, current.id, "PRESIDENT"));
     const [existing] = await db
       .select()

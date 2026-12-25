@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, like, notLike, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like, or } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import {
   campaign,
@@ -55,21 +55,16 @@ import { TEST_POLICY_VERSION } from "../factories/policy-version";
 import { E2E_TERM } from "./calendar";
 import { alignSeedCalendar } from "./calendar-seed";
 import { assertOwnedDatabase } from "./environment";
-
-// Persona sintética para las pruebas e2e; se recrea en cada corrida, nunca es una persona real.
-export const E2E_EMAIL = "prueba.e2e@eafit.edu.co";
-/** Segunda identidad: un miembro activo sin permisos, para Mi OE (ADR-034). */
-export const E2E_MEMBER_EMAIL = "prueba.miembro@eafit.edu.co";
-/** Contraseña de las dos identidades sintéticas (ADR-051): la suite entra sin pedir códigos. */
-export const E2E_PASSWORD = "trapecio verde 41";
-/** Término viejo de pruebas para el cierre de puntos (ADR-035): se reabre y vacía en cada corrida. */
-export const E2E_CLOSING_TERM = "2019-2";
-/** Término viejo para el cierre de permanencia (ADR-036): puntos cerrados, permanencia abierta y vacía. */
-export const E2E_PERMANENCE_TERM = "2019-1";
-/** Persona desechable que sale de la OE en el cierre de permanencia; se recrea en cada corrida. */
-export const E2E_CLOSING_EMAIL = "e2e-cierre@eafit.edu.co";
-/** Miembro desechable que pide una licencia desde Mi OE; activo en el término actual. */
-export const E2E_LEAVE_EMAIL = "e2e-licencia@eafit.edu.co";
+import {
+  E2E_CLOSING_EMAIL,
+  E2E_CLOSING_TERM,
+  E2E_EMAIL,
+  E2E_LEAVE_EMAIL,
+  E2E_MEMBER_EMAIL,
+  E2E_PASSWORD,
+  E2E_PERMANENCE_TERM,
+  homeCommittee,
+} from "./identities";
 
 /**
  * Deja la contraseña de una identidad sintética y borra lo que un bloqueo de otra corrida hubiera
@@ -279,12 +274,7 @@ export default async function globalSetup(): Promise<void> {
   await db
     .delete(announcement)
     .where(and(eq(announcement.createdById, member.id), isNotNull(announcement.committeeId)));
-  const [home] = await db
-    .select({ id: committee.id })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
+  const home = await homeCommittee();
   if (home) {
     // La persona desechable del cierre de permanencia: nueva en 2019-1, en el mismo comité.
     const disposable = {

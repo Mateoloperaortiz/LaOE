@@ -2,8 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
-import { appointment, person, sanction } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { appointment, sanction } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -13,9 +12,9 @@ import {
   seedPerson,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_CALENDAR, E2E_TERM } from "./calendar";
+import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // Las sanciones las registra y las anula quien decide por la VP de Gestión Humana, desde «Faltas»
 // (ADR-196); la Persona 360 solo las muestra. El miembro de pruebas es VP de GH solo durante la
@@ -27,11 +26,7 @@ const REASON = "e2e-La junta revisó los descargos y levantó la sanción";
 const limpiar: string[] = [];
 
 async function sancionable() {
-  const [current] = await getDb()
-    .select({ id: term.id })
-    .from(term)
-    .where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const comite = await seedCommittee(`e2e-faltas-${marca}`, `Comité Faltas ${marca}`);
   const target = await seedPerson(`e2e-sancionable-${marca}@eafit.edu.co`, {
     firstName: "Persona",
@@ -58,11 +53,7 @@ test.describe("la VP de Gestión Humana", () => {
     page,
   }) => {
     const f = await sancionable();
-    const [member] = await getDb()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!member) throw new Error("Falta el miembro de pruebas");
+    const member = await memberPerson();
     limpiar.push(await seedAppointment(member.id, f.termId, "VP_GH"));
     await closeDb();
 

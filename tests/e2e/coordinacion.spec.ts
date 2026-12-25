@@ -5,7 +5,7 @@ import { closeDb, getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import { addSpaceAs, decideSpaceAs, requestSpaceAs } from "@/modules/inventory";
 import { listLogisticsSources } from "@/modules/people";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import {
   APP_TIME_ZONE,
@@ -25,7 +25,7 @@ import {
   seedTerm,
 } from "../factories";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test("Logística pide un espacio y las direcciones elevan a GH un cruce de macroeventos desde Mi OE", async ({
@@ -34,14 +34,8 @@ test("Logística pide un espacio y las direcciones elevan a GH un cruce de macro
 }) => {
   test.slow();
   const term = await seedTerm();
-  const [admin] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
+  const admin = await adminPerson();
+  const member = await memberPerson();
   if (!admin || !member) throw Error("Faltan las sesiones de prueba");
   const stamp = Date.now().toString(36),
     space = "Sala de ensayo " + stamp;
@@ -144,14 +138,8 @@ test("Logística cancela un espacio aprobado y la VP revoca otro con motivo desd
   browser,
 }) => {
   const term = await seedTerm();
-  const [admin] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
+  const admin = await adminPerson();
+  const member = await memberPerson();
   if (!admin || !member) throw Error("Faltan las sesiones de prueba");
   const stamp = Date.now().toString(36);
   const day = addDays(dateKeyIn(APP_TIME_ZONE, new Date()), 3),

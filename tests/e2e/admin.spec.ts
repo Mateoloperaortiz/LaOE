@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./identities";
 import { pasarStepUp } from "./stepup";
 
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.

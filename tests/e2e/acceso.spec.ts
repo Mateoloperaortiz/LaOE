@@ -3,7 +3,6 @@ import { expect } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { committee, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import {
   seedCommittee,
@@ -14,8 +13,8 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { drenarOutbox } from "./outbox";
 import { pasarStepUpSiHaceFalta } from "./stepup";
 
@@ -33,9 +32,7 @@ let committeeId: string;
 let fuera: string[] = [];
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   committeeId = await seedCommittee(prefix, `${prefix} comité`, { publicationStatus: "DRAFT" });
   personId = await seedPerson(`${prefix}@eafit.edu.co`, {
     firstName: "Acceso",

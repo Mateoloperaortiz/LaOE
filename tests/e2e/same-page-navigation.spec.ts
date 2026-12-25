@@ -1,9 +1,6 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -14,19 +11,17 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
-import { E2E_CALENDAR, E2E_TERM } from "./calendar";
+import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, memberPerson } from "./identities";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 async function seedLongPointsPage(): Promise<string> {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  const [admin] = await db.select().from(person).where(eq(person.email, E2E_EMAIL));
-  const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!current || !admin || !member) throw new Error("Faltan las identidades sintéticas");
+  const current = await currentTerm();
+  const admin = await adminPerson();
+  const member = await memberPerson();
   const previousId = await seedTerm(E2E_CALENDAR.previous.code, E2E_CALENDAR.previous);
 
   // Ambos tableros de personas y el de comités tienen contenido real bajo las pestañas.

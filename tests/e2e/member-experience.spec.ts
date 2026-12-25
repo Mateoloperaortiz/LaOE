@@ -5,14 +5,12 @@ import { closeDb, getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import { occasion } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedEvent, seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_MEMBER_EMAIL } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -23,9 +21,7 @@ let activityId: string;
 let editionId: string;
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el término sintético");
+  const current = await currentTerm();
   eventId = await seedEvent(title, title, {
     audience: "MEMBERS",
     publicationStatus: "PUBLISHED",

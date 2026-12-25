@@ -5,13 +5,11 @@ import { closeDb, getDb } from "@/db/client";
 import { task } from "@/modules/crm/schema";
 import { person } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedPerson, seedTask, seedWorkGroup, seedWorkGroupMembership } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
 
 // La Mesa (ADR-159): junta lo que le toca a cada actor, lleva cada elemento a su pantalla de origen
 // y suma sus pendientes en el contador de la barra superior.
@@ -67,11 +65,7 @@ test.describe("evaluador de un grupo", () => {
 
   test("ve solo sus evaluaciones pendientes, que llevan a su bandeja", async ({ page }) => {
     const db = getDb();
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!current) throw new Error("Falta el término sintético");
+    const current = await currentTerm();
     const evaluado = await seedPerson("e2e-mesa-evaluado@eafit.edu.co");
     const group = await seedWorkGroup(current.id, "e2e-Mesa del evaluador", {
       evaluatorIds: [await personId(E2E_MEMBER_EMAIL)],

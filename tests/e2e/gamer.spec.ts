@@ -12,7 +12,7 @@ import { APP_TIME_ZONE, addDays, dateKeyIn } from "@/shared/lib/dates-pure";
 import { seedMembership, seedPerson, seedWordleGame } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 test.afterAll(closeDb);

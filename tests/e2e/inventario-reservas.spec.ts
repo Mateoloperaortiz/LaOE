@@ -6,7 +6,6 @@ import { createItemAs, setReservationGrantAs } from "@/modules/inventory";
 import { inventoryReservation } from "@/modules/inventory/schema";
 import { listLogisticsSources } from "@/modules/people";
 import { appointment, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -17,9 +16,8 @@ import {
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, memberPerson } from "./identities";
 
 // Reservar desde Mi OE (ADR-191) y verlo en la Operación: el miembro de pruebas es dirección
 // logística de un comité sintético con el permiso de la VP; reserva con el carrito, «Hoy» le
@@ -32,9 +30,8 @@ const marca = randomBytes(3).toString("hex");
 const appointments: string[] = [];
 
 async function preparar() {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !current) throw new Error("Faltan el miembro y el semestre sintéticos");
+  const member = await memberPerson();
+  const current = await currentTerm();
   await getDb().update(person).set({ cardUid: "AB CD EF 12" }).where(eq(person.id, member.id));
   const vp = await seedPerson(`e2e-vp-reservas-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
@@ -94,11 +91,7 @@ test("la dirección logística reserva con el carrito y «Hoy» le recuerda reco
   await page.getByLabel(labels[12]).fill("Acta de planeación del comité");
   await page.getByRole("button", { name: labels[1], exact: true }).click();
   await expect(page.getByText(labels[17], { exact: true })).toBeVisible();
-  const [admin] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  if (!admin) throw new Error("Falta la persona de Operación");
+  const admin = await adminPerson();
   appointments.push(await seedAppointment(admin.id, preparado.current.id, "VP_ADMIN"));
   const context = await browser.newContext({ storageState: "tests/e2e/.auth/admin.json" });
   try {

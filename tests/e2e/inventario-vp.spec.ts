@@ -3,8 +3,7 @@ import { expect } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { inventoryItem } from "@/modules/inventory/schema";
-import { appointment, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { appointment } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -14,9 +13,8 @@ import {
   seedPerson,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // La Operación de la VP administrativa (ADR-150, ADR-191): el miembro de pruebas es VP solo durante
 // la prueba. Entra a la Operación derecho al inventario, sin Personas, crea un material, imprime
@@ -28,9 +26,8 @@ const marca = randomBytes(3).toString("hex");
 let vpId = "";
 
 test.beforeEach(async () => {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !current) throw new Error("Faltan el miembro y el semestre sintéticos");
+  const member = await memberPerson();
+  const current = await currentTerm();
   vpId = await seedAppointment(member.id, current.id, "VP_ADMIN");
 });
 
@@ -86,8 +83,7 @@ test("la VP crea un material, ve sus etiquetas y no entra a Personas", async ({ 
 test("la VP habilita y quita el permiso de reservar de una dirección logística", async ({
   page,
 }) => {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const director = await seedPerson(`e2e-logistica-${marca}@eafit.edu.co`, {
     firstName: "Logística",
     lastName: `Sintética ${marca}`,

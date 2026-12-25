@@ -8,9 +8,8 @@ import { card, organization, pipeline } from "@/modules/crm/schema";
 import { event } from "@/modules/events/schema";
 import { form } from "@/modules/forms/schema";
 import { occasion } from "@/modules/participation/schema";
-import { committee, person, segment } from "@/modules/people/schema";
+import { committee, segment } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
 import {
   seedCall,
   seedCampaign,
@@ -27,9 +26,8 @@ import {
   seedWorkGroup,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm } from "./identities";
 
 // Los 16 detalles que completan las rutas estáticas de admin-responsive, compartidos por los
 // escenarios de anchos móviles y amplios. Datos independientes de otras suites; no se publican
@@ -49,10 +47,10 @@ export interface AdminDetails {
 export async function seedAdminDetails(): Promise<AdminDetails> {
   const db = getDb();
   const prefix = `e2e-ui-${randomBytes(4).toString("hex")}`;
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  const [admin] = await db.select().from(person).where(eq(person.email, E2E_EMAIL));
+  const current = await currentTerm();
+  const admin = await adminPerson();
   const [pixel] = await db.select().from(committee).where(eq(committee.slug, "pixel"));
-  if (!current || !admin || !pixel) throw new Error("Faltan las referencias sintéticas del E2E");
+  if (!pixel) throw new Error("Faltan las referencias sintéticas del E2E");
   const template = {
     id: await seedEmailTemplate(prefix, {
       name: prefix,

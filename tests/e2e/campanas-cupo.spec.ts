@@ -16,7 +16,7 @@ import {
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
 
 // El cupo de correo (ADR-116): una campaña en curso con un destinatario pendiente y un corte por
 // cuota vigente. La campaña dice cuántos faltan, por qué esperan y hasta cuándo; la pantalla del

@@ -4,7 +4,7 @@ import { closeDb, getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./identities";
 import { pasarStepUp } from "./stepup";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });

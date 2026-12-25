@@ -8,7 +8,7 @@ import { seedCommittee, seedTerm } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./identities";
 import { pasarStepUp } from "./stepup";
 
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";

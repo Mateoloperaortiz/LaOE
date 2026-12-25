@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import { CONTRACT_FILE_SLOTS, listContracts } from "@/modules/finance";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
@@ -18,7 +18,7 @@ import {
   seedTerm,
 } from "../factories";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json", viewport: { width: 390, height: 844 } });
 
@@ -27,11 +27,7 @@ test("Finanzas de una edición presenta tres PDF y Presidencia registra su firma
   browser,
 }) => {
   test.slow();
-  const [owner] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!owner) throw new Error("Falta el miembro de prueba");
+  const owner = await memberPerson();
   const [known] = await getDb()
     .select({ id: event.id })
     .from(event)

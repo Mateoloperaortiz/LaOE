@@ -14,8 +14,6 @@ import {
   publishChallengeAs,
 } from "@/modules/participation";
 import { achievement, boosterItem, pointEntry } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { headObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
@@ -23,9 +21,8 @@ import { seedOccasion, seedWordleGame } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { rejectBucketUploads } from "./bucket-helper";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, E2E_MEMBER_EMAIL, memberIds, memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Retos en Mi OE (ADR-067): la bandera se prende desde /admin/gamificacion/limites, el admin crea y
@@ -34,21 +31,6 @@ import { drenarOutbox } from "./outbox";
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
 const ADMIN_STATE = "tests/e2e/.auth/admin.json";
-
-async function personId(email: string): Promise<string> {
-  const [row] = await getDb().select({ id: person.id }).from(person).where(eq(person.email, email));
-  if (!row) throw new Error(`sin persona ${email}`);
-  return row.id;
-}
-
-async function currentTermId(): Promise<string> {
-  const [row] = await getDb()
-    .select({ id: term.id })
-    .from(term)
-    .where(eq(term.code, E2E_TERM.code));
-  if (!row) throw new Error("sin término E2E");
-  return row.id;
-}
 
 /** Lo que muestra el check-in: el sello de marca ya dice «¡OE OE OE!», así que el texto no lo repite. */
 function checkInOk(n: number): string {
@@ -84,7 +66,7 @@ async function activarRetos(admin: Page): Promise<void> {
 
 /** Reto publicado por la vía auditada (las mismas funciones que llaman las acciones del admin). */
 async function crearReto(input: Parameters<typeof challengeInputSchema.parse>[0]): Promise<string> {
-  const actor = { personId: await personId(E2E_EMAIL), ip: "127.0.0.1" };
+  const actor = { personId: (await adminPerson()).id, ip: "127.0.0.1" };
   const parsed = challengeInputSchema.parse(input);
   const created = await createChallengeAs(actor, parsed);
   await publishChallengeAs(actor, created.id);
@@ -92,7 +74,7 @@ async function crearReto(input: Parameters<typeof challengeInputSchema.parse>[0]
 }
 
 async function saldoMiembro(): Promise<number> {
-  const miembro = await personId(E2E_MEMBER_EMAIL);
+  const miembro = (await memberPerson()).id;
   const entries = await getDb()
     .select({ points: pointEntry.points })
     .from(pointEntry)
@@ -408,7 +390,7 @@ test("evidencia: un texto que queda corto sin los espacios de los bordes avisa c
 });
 
 test("presencial: el check-in de la actividad completa el reto solo", async ({ page }) => {
-  const termId = await currentTermId();
+  const termId = (await currentTerm()).id;
   const now = Date.now();
   const ocasion = await seedOccasion(termId, {
     publicId: "e2ereto001",
@@ -509,7 +491,7 @@ test("campaña: el admin cubre una actividad y el check-in suma el extra", async
   page,
   browser,
 }) => {
-  const termId = await currentTermId();
+  const termId = (await currentTerm()).id;
   const now = Date.now();
   await seedOccasion(termId, {
     publicId: "e2eboost01",
@@ -577,7 +559,7 @@ test("trivia en móvil: radios por teclado y sin scroll horizontal", async ({ pa
 test("colección: cerrar el aviso de una insignia sin conexión deja la página en pie y el aviso vuelve a salir", async ({
   page,
 }) => {
-  const member = await personId(E2E_MEMBER_EMAIL);
+  const member = (await memberPerson()).id;
   await getDb().delete(boosterItem).where(eq(boosterItem.personId, member));
   await getDb().delete(achievement).where(eq(achievement.personId, member));
   const id = await crearReto({
@@ -621,7 +603,7 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
   page,
 }) => {
   // Logros/boosters previos del miembro limpios para que el desbloqueo sea nuevo y no visto.
-  const miembro = await personId(E2E_MEMBER_EMAIL);
+  const miembro = (await memberPerson()).id;
   await getDb().delete(boosterItem).where(eq(boosterItem.personId, miembro));
   await getDb().delete(achievement).where(eq(achievement.personId, miembro));
 
@@ -686,8 +668,7 @@ test("colección: la insignia abre el diálogo una vez, se destaca y sale en el 
 test("colección en móvil y movimiento reducido: alternativa estática sin animación", async ({
   page,
 }) => {
-  const miembro = await personId(E2E_MEMBER_EMAIL);
-  const termId = await currentTermId();
+  const { termId, memberId: miembro } = await memberIds();
   await getDb().delete(boosterItem).where(eq(boosterItem.personId, miembro));
   await getDb().delete(achievement).where(eq(achievement.personId, miembro));
 
@@ -741,8 +722,7 @@ test("conciliación: el admin simula y aplica, y la insignia histórica aparece 
 }) => {
   // Un hecho viejo del miembro: un Wordle ganado en el término. La conciliación lo recoge como
   // Palabra a palabra 1 histórica (sin booster ni aviso, ADR-067).
-  const miembro = await personId(E2E_MEMBER_EMAIL);
-  const termId = await currentTermId();
+  const { termId, memberId: miembro } = await memberIds();
   await seedWordleGame(miembro, termId, "2024-11-05", {
     answer: "TESTO",
     dictionaryVersion: "e2e",

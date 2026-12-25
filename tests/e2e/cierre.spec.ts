@@ -8,7 +8,7 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_CLOSING_TERM } from "./global-setup";
+import { E2E_CLOSING_TERM } from "./identities";
 
 // Cierre de puntos como ADMIN (ADR-035) sobre el término de pruebas que el global-setup reinicia en
 // cada corrida; nunca sobre el término actual.

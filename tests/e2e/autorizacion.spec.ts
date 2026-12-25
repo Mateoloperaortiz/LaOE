@@ -2,13 +2,13 @@ import { expect } from "@playwright/test";
 import { and, eq, isNull } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { page as contentPage } from "@/modules/content/schema";
-import { consent, person } from "@/modules/people/schema";
+import { consent } from "@/modules/people/schema";
 import { appConfig } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedConfig, seedConsent, seedPage } from "../factories";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Autorización en el primer ingreso (ADR-048): sin ella Mi OE no se abre, y la persona la da
@@ -37,11 +37,7 @@ test.beforeEach(async () => {
     .select()
     .from(appConfig)
     .where(eq(appConfig.key, "privacy.policyVersion"));
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("miembro sintético ausente");
+  const member = await memberPerson();
   memberId = member.id;
   await seedConfig("privacy.policyVersion", '"prueba-v1"');
   await getDb()

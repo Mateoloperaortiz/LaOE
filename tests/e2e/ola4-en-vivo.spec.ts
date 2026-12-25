@@ -6,14 +6,11 @@ import { and, eq, like } from "drizzle-orm";
 import QRCode from "qrcode";
 import { closeDb, getDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, memberIds } from "./identities";
 
 // La ola 4 (ADR-179, ADR-182): una consulta de asamblea que se crea en la consola, se vota desde el
 // celular y se ve en el proyector sin recargar; la consola de una ocasión en el proyector; y la
@@ -24,21 +21,6 @@ test.use({ storageState: "tests/e2e/.auth/admin.json" });
 const [, pregunta, opciones, , crear, abrir] = tList("T-4992");
 const [, yaVotaste, , votar] = tList("T-5002");
 
-async function ids() {
-  const db = getDb();
-  const [termRow] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [admin] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  if (!termRow || !member || !admin) throw new Error("Falta el semestre o los perfiles sintéticos");
-  return { termId: termRow.id, memberId: member.id, adminId: admin.id };
-}
-
 test.afterAll(async () => {
   await getDb().delete(occasion).where(like(occasion.title, "e2e-Ola4%"));
   await closeDb();
@@ -48,7 +30,7 @@ test("una consulta se vota desde el celular y el proyector la cuenta sin recarga
   page,
   browser,
 }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const assembly = await seedOccasion(termId, {
     title: "e2e-Ola4 asamblea",
     kind: "ASSEMBLY",
@@ -90,7 +72,8 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   page,
   browser,
 }) => {
-  const { termId, memberId, adminId } = await ids();
+  const { termId, memberId } = await memberIds();
+  const { id: adminId } = await adminPerson();
   const assembly = await seedOccasion(termId, {
     title: "e2e-Ola4 borrador y operador",
     kind: "ASSEMBLY",
@@ -154,7 +137,7 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
 test("la consola de una ocasión en el proyector muestra el QR y cuántos van, sin nombres", async ({
   page,
 }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 actividad" });
   await seedCheckIn(seeded.id, memberId, "APPROVED");
   await page.goto(`/presentar/ocasion/${seeded.id}`);
@@ -165,7 +148,7 @@ test("la consola de una ocasión en el proyector muestra el QR y cuántos van, s
 });
 
 test("el modo anfitrión sube solo lo que guardó sin señal y vacía su cola", async ({ page }) => {
-  const { termId } = await ids();
+  const { termId } = await memberIds();
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 sin señal" });
   const key = `oe.sin-senal.${seeded.id}`;
   await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
@@ -189,7 +172,7 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
   page,
   browser,
 }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 mala señal", points: 0 });
   const key = `oe.sin-senal.${seeded.id}`;
 
@@ -258,7 +241,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   page,
   browser,
 }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const seeded = await seedOccasion(termId, { title: "e2e-Ola4 rechazos cola", points: 0 });
   // Miembro E2E ya tiene asistencia aprobada: al subir su carnet en la cola, el servidor responde rechazo.
   await seedCheckIn(seeded.id, memberId, "APPROVED");

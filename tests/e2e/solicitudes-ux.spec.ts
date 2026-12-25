@@ -7,7 +7,6 @@ import { session } from "@/modules/identity/schema";
 import { occasion } from "@/modules/participation/schema";
 import { committee, person } from "@/modules/people/schema";
 import { auditLog } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCommittee,
@@ -20,6 +19,7 @@ import {
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -31,9 +31,7 @@ let occasionId: string | null = null;
 const prefix = `e2e-solicitud-ux-${randomBytes(4).toString("hex")}`;
 
 test.beforeEach(async ({ browser }) => {
-  const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   personId = await seedPerson(`${prefix}@eafit.edu.co`, {
     firstName: "Solicitud",
     lastName: "UX",
@@ -181,8 +179,7 @@ test("la excusa conserva la ocasión y la causal cuando el envío falla o se rec
   page,
 }) => {
   const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const startsAt = Date.now() + 12 * 3_600_000;
   const activity = await seedOccasion(current.id, {
     publicId: `e2ex${randomBytes(3).toString("hex")}`,

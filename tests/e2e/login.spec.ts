@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_PASSWORD } from "./global-setup";
+import { E2E_EMAIL, E2E_PASSWORD } from "./identities";
 
 const CODE = process.env.OTP_FIXED_CODE ?? "123456";
 

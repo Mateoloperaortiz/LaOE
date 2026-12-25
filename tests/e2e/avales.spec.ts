@@ -6,8 +6,7 @@ import { closeDb, getDb } from "@/db/client";
 import { requestEventApprovalAs, returnEventApprovalAs } from "@/modules/finance";
 import { eventApproval } from "@/modules/finance/schema";
 import { recordSanctionAs } from "@/modules/people";
-import { appointment, person, sanction } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { appointment, sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -17,9 +16,8 @@ import {
   seedPerson,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // Los avales de la junta (ADR-195): el aval de evento lo decide la Presidencia por su cargo. El
 // miembro de pruebas es Presidencia solo durante la prueba: ve el aval en su Mesa, lo abre y lo
@@ -33,8 +31,7 @@ const limpiar: string[] = [];
 let pedidos = 0;
 
 async function avalPedido(titulo: string) {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const n = ++pedidos;
   const slug = `e2e-avales-${marca}-${n}`;
   const comite = await seedCommittee(slug, `Comité Avales ${marca} ${n}`);
@@ -57,12 +54,6 @@ async function avalPedido(titulo: string) {
   return { id, termId: current.id, slug };
 }
 
-async function miembroDePruebas() {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta el miembro de pruebas");
-  return member;
-}
-
 test.afterEach(async () => {
   if (limpiar.length > 0)
     await getDb()
@@ -77,8 +68,7 @@ test.describe("la Presidencia", () => {
   test("ve el aval en su Mesa, lo abre y lo rechaza con su motivo", async ({ page }) => {
     const titulo = `Feria de talentos ${marca}`;
     const aval = await avalPedido(titulo);
-    const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!member) throw new Error("Falta el miembro de pruebas");
+    const member = await memberPerson();
     limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
     await closeDb();
 
@@ -117,7 +107,7 @@ test.describe("la Presidencia, con la ida y vuelta", () => {
   }) => {
     const titulo = `Concierto al aire libre ${marca}`;
     const aval = await avalPedido(titulo);
-    const member = await miembroDePruebas();
+    const member = await memberPerson();
     limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
     await closeDb();
 
@@ -159,7 +149,7 @@ test.describe("ADMIN", () => {
   test("corrige desde el comité un aval devuelto y envía la versión nueva", async ({ page }) => {
     const titulo = `Cine foro ${marca}`;
     const aval = await avalPedido(titulo);
-    const member = await miembroDePruebas();
+    const member = await memberPerson();
     limpiar.push(await seedAppointment(member.id, aval.termId, "PRESIDENT"));
     await returnEventApprovalAs({ personId: member.id, ip: null }, aval.id, {
       note: "Cambien la fecha: se cruza con parciales",
@@ -212,9 +202,8 @@ test.describe("la VP de Gestión Humana", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
   test("ve en su Mesa la falta que anotó un comité y la avala", async ({ page }) => {
-    const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!current || !member) throw new Error("Faltan el semestre y el miembro sintéticos");
+    const current = await currentTerm();
+    const member = await memberPerson();
     const comite = await seedCommittee(`e2e-faltas-gh-${marca}`, `Comité Faltas GH ${marca}`);
     const direccion = await seedPerson(`e2e-direccion-gh-${marca}@eafit.edu.co`, { source: "E2E" });
     await seedMembership(direccion, current.id);

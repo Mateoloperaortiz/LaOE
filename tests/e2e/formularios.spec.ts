@@ -3,7 +3,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { E2E_MEMBER_EMAIL } from "./identities";
 
 // Formularios propios (ADR-013, ADR-037): ADMIN arma y abre un formulario e2e-; un visitante sin
 // sesión lo responde con consentimiento; la segunda respuesta con el mismo correo se rechaza y el

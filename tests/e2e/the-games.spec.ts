@@ -25,13 +25,12 @@ import { HUB_TERMS_VERSION } from "@/modules/competition/domain/hub-pure";
 import { dayOneRounds } from "@/modules/competition/domain/schedule-pure";
 import { event } from "@/modules/events/schema";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM, withinTermInput } from "./calendar";
+import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_EMAIL, E2E_MEMBER_EMAIL } from "./identities";
 
 // The Games (ADR-089, ADR-090): el operador genera la jornada, avanza y registra un resultado; el juez
 // registra desde el celular en su base; la vitrina sale con CORS y sin datos personales. Con poderes
@@ -512,9 +511,7 @@ test.describe("hub de capitanes", () => {
 
 /** Un miembro activo sintético para la hoja del GAP; el escenario restaura la base al terminar. */
 async function seedHelper(email: string, firstName: string, lastName: string): Promise<void> {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("No se creó el miembro sintético");
+  const current = await currentTerm();
   const personId = await seedPerson(email, { firstName, lastName, source: "E2E" });
   await seedMembership(personId, current.id);
 }

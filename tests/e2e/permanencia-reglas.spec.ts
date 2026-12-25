@@ -1,34 +1,20 @@
 import { expect } from "@playwright/test";
-import { and, asc, eq, notLike } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { permission } from "@/modules/identity/schema";
-import { committee, person } from "@/modules/people/schema";
 import { permanenceTable } from "@/modules/permanence/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedPermission, seedRule, seedTable } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_CLOSING_TERM, E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_CLOSING_TERM, homeCommittee, memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Tablas de permanencia (ADR-036): GH carga la referencia sobre el término de pruebas, crea un
 // criterio de comité y bloquea la tabla; el líder edita la suya, no abre un criterio de otra tabla
 // (ADR-072) y respeta el bloqueo.
-
-async function firstCommittee() {
-  const db = getDb();
-  const [home] = await db
-    .select({ id: committee.id, slug: committee.slug, name: committee.name })
-    .from(committee)
-    .where(and(eq(committee.status, "ACTIVE"), notLike(committee.slug, "e2e-%")))
-    .orderBy(asc(committee.name))
-    .limit(1);
-  if (!home) throw new Error("sin comité");
-  return home;
-}
 
 test.describe("GH", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -45,7 +31,7 @@ test.describe("GH", () => {
       .where(eq(term.code, E2E_CLOSING_TERM));
     if (!closing) throw new Error("sin término de pruebas");
     termId = closing.id;
-    const home = await firstCommittee();
+    const home = await homeCommittee();
     slug = home.slug;
     name = home.name;
     await closeDb();
@@ -136,17 +122,9 @@ test.describe("líder", () => {
   let currentTermId = "";
 
   test.beforeEach(async () => {
-    const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    const home = await firstCommittee();
-    const [current] = await db
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!member || !current) throw new Error("sin miembro o término");
+    const member = await memberPerson();
+    const home = await homeCommittee();
+    const current = await currentTerm();
     slug = home.slug;
     committeeId = home.id;
     currentTermId = current.id;
@@ -157,10 +135,7 @@ test.describe("líder", () => {
   test.afterEach(async () => {
     await drenarOutbox();
     const db = getDb();
-    const [member] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
+    const member = await memberPerson();
     if (member) {
       await db.delete(permission).where(eq(permission.personId, member.id));
     }

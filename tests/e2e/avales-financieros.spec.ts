@@ -1,6 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
 import {
   APPROVERS,
   decideFinancialApprovalAs,
@@ -17,14 +15,13 @@ import {
   submitPrerequestAs,
 } from "@/modules/finance/domain/commands";
 import { APPOINTMENT_KINDS } from "@/modules/people";
-import { person } from "@/modules/people/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import { seedAppointment, seedApprovedBudgetEvent, seedCommittee, seedTerm } from "../factories";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -96,11 +93,7 @@ test("el comité adjunta el contrato y los dos respaldos y la VP registra su fir
 const year = Number(E2E_CALENDAR.day.slice(0, 4));
 const operator = { personId: null, ip: null };
 async function appointVp() {
-  const [vp] = await getDb()
-    .select({ id: person.id, fullName: person.fullName })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!vp) throw new Error("Falta la identidad de la VP");
+  const vp = await memberPerson();
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
   return vp;
 }

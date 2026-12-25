@@ -20,8 +20,8 @@ import {
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { switchTheme } from "./theme";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -29,8 +29,7 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 // Hechos sintéticos de asistencia y población: la página real calcula el índice combinado.
 async function seedRanking(scores: number[]) {
   const db = getDb();
-  const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término sintético");
+  const current = await currentTerm();
   const actorId = await seedMember("podio-admin@example.test");
   // Los comités del baseline tienen sus propios saldos GH. Esta matriz usa su población sintética.
   for (const existing of await listAllCommittees()) {

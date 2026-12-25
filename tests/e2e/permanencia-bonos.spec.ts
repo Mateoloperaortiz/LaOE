@@ -1,13 +1,11 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { person } from "@/modules/people/schema";
+import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedRule, seedTerm } from "../factories";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -15,11 +13,7 @@ test("GH completa dos criterios con un bono y el miembro ve el motivo en Mi OE",
   page,
   browser,
 }) => {
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("sin miembro E2E");
+  const member = await memberPerson();
   const termId = await seedTerm(E2E_TERM.code);
   const barra = "e2e-Barra brava";
   const macro = "e2e-GT Macroeventos";

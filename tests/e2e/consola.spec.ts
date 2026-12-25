@@ -1,14 +1,12 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { cameraRequests, cameraTracks, grantCamera, holdCamera } from "./camera";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 // Consola de la ocasión y modo anfitrión como ADMIN (ADR-035): QR, contador, alta manual y el
 // anfitrión que registra a una persona sin sesión por nombre. Y el lector del carnet montado, por
@@ -39,9 +37,7 @@ async function leaveToConsole(page: Page): Promise<void> {
 }
 
 test.beforeEach(async () => {
-  const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: "e2econsol1",

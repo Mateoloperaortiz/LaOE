@@ -4,7 +4,7 @@ import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL } from "./global-setup";
+import { E2E_LEAVE_EMAIL } from "./identities";
 
 // "Listo cuando" de la fase 5 (ADR-037): una licencia pedida desde Mi OE termina aprobada y
 // aplicada sin que GH toque la base. El miembro desechable entra por OTP (la sesión guardada es de

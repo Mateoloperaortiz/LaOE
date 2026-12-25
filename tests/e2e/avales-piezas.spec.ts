@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listCommitteeAnnouncements } from "@/modules/content";
 import { listMarketingDirectors } from "@/modules/people";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
@@ -18,7 +18,7 @@ import {
 } from "../factories";
 import { seedCreativePiece } from "../factories/creative";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -30,11 +30,7 @@ for (const destination of ["cartelera", "externo"] as const) {
     const slug = "teatro-piezas";
     const committeeId = await seedCommittee(slug, "Teatro de prueba");
     const term = await seedTerm();
-    const [vp] = await getDb()
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!vp) throw new Error("Falta la persona de prueba");
+    const vp = await memberPerson();
     const position = await seedAppointment(vp.id, term, "VP_COMMUNICATIONS");
     const title = "Afiche del festival de teatro";
     const caption = "La función empieza a las seis.";
@@ -108,11 +104,7 @@ test("un integrante del CCM comenta la primera publicación desde Mi OE", async 
   await seedCommitteeMembership(director, committee, term, "MERCADEO");
   const [assignment] = await listMarketingDirectors(committee, term);
   if (!assignment) throw new Error("Falta el cargo");
-  const [member] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!member) throw new Error("Falta el miembro");
+  const member = await memberPerson();
   const [ccm] = await getDb()
     .select({ id: workGroup.id })
     .from(workGroup)

@@ -1,11 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMembership, seedPerson } from "../factories";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 async function markDocument(page: Page): Promise<string> {
   const marker = crypto.randomUUID();
@@ -148,8 +146,7 @@ test.describe("directorio de miembros", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 720 });
-    const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-    if (!current) throw new Error("Falta el semestre sintético");
+    const current = await currentTerm();
     const committeeId = await seedCommittee("e2e-estado-directorio", "Comité sintético de estado");
     const target = "Aaaa sintética ZafiroEstado";
     const other = "Aaaa sintética CuarzoEstado";

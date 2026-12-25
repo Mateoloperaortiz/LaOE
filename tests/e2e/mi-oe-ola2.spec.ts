@@ -4,8 +4,7 @@ import { closeDb, getDb } from "@/db/client";
 import { trajectoryCredential } from "@/modules/crm/schema";
 import { createSurveyInvites } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
-import { committee, handoverDoc, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { committee, handoverDoc } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -16,9 +15,8 @@ import {
   seedOccasion,
 } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberIds, memberPerson } from "./identities";
 
 // Mi OE en la ola 2: la trayectoria verificable con su página pública (ADR-171), el empalme de un
 // cargo (ADR-172) y la encuesta pendiente que se abre desde «Te toca» (ADR-174).
@@ -28,20 +26,9 @@ test.use({ storageState: "tests/e2e/.auth/member.json" });
 const [publicar, despublicar, verPagina, linkedin] = tList("T-4948");
 const [guardar, verificar] = tList("T-4955");
 
-async function ids() {
-  const db = getDb();
-  const [termRow] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  const [member] = await db
-    .select({ id: person.id, fullName: person.fullName })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!termRow || !member) throw new Error("Falta el semestre o el miembro sintético");
-  return { termId: termRow.id, memberId: member.id, name: member.fullName?.trim() ?? "" };
-}
-
 test.afterAll(async () => {
   const db = getDb();
-  const { memberId } = await ids();
+  const { memberId } = await memberIds();
   await db.delete(trajectoryCredential).where(eq(trajectoryCredential.personId, memberId));
   const committees = await db
     .select({ id: committee.id })
@@ -57,7 +44,8 @@ test.afterAll(async () => {
 test("la trayectoria publica un comité, su página lo verifica y se deja de publicar", async ({
   page,
 }) => {
-  const { termId, memberId, name } = await ids();
+  const { termId, memberId } = await memberIds();
+  const name = (await memberPerson()).fullName?.trim() ?? "";
   const committeeId = await seedCommittee("e2e-ola2-trayectoria", "Comité Trayectoria E2E");
   await seedCommitteeMembership(memberId, committeeId, termId);
 
@@ -92,7 +80,7 @@ test("la trayectoria publica un comité, su página lo verifica y se deja de pub
 });
 
 test("el empalme de un cargo se escribe, se verifica y lo dice", async ({ page }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const committeeId = await seedCommittee("e2e-ola2-empalme", "Comité Empalme E2E");
   const membershipId = await seedCommitteeMembership(memberId, committeeId, termId);
   await seedCommitteeRole(membershipId, "GESTION_HUMANA");
@@ -115,7 +103,7 @@ test("el empalme de un cargo se escribe, se verifica y lo dice", async ({ page }
 });
 
 test("la encuesta pendiente sale en «Te toca» y se responde desde ahí", async ({ page }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const formId = await seedForm("e2e-ola2-encuesta", {
     audience: "MEMBERS",
     fields: [{ key: "calif", label: "¿Cómo estuvo?", type: "RATING", required: true }],

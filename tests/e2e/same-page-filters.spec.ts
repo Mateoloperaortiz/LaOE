@@ -1,7 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import {
   seedMembership,
@@ -10,19 +8,13 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { expectNoPageJump, trackScroll } from "./scroll-observer";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
 const occasionPrefix = "e2e-filtros-ocasion";
-
-async function currentTerm() {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
-  return current;
-}
 
 async function seedLongOccasions(): Promise<void> {
   const current = await currentTerm();

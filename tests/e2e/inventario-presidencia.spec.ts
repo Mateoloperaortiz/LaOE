@@ -3,14 +3,12 @@ import { expect } from "@playwright/test";
 import { and, eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { changeMembershipStatusAs } from "@/modules/people";
-import { appointment, membership, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { appointment, membership } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { leaveUntilSoon, seedAppointment, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_EMAIL, E2E_MEMBER_EMAIL } from "./global-setup";
+import { adminPerson, currentTerm, memberPerson } from "./identities";
 
 // La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54). El miembro de pruebas es
 // Presidencia solo durante la prueba. La semilla compartida ya trae una VP Administrativa en el semestre:
@@ -43,11 +41,9 @@ test.afterEach(async () => {
 });
 
 test("la Presidencia administra el inventario mientras no hay VP activa", async ({ page }) => {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [admin] = await getDb().select().from(person).where(eq(person.email, E2E_EMAIL));
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !admin || !current)
-    throw new Error("Faltan las personas y el semestre sintéticos");
+  const member = await memberPerson();
+  const admin = await adminPerson();
+  const current = await currentTerm();
   limpiar.admin = admin.id;
   const vps = await getDb()
     .select({ personId: membership.personId, status: membership.status })

@@ -18,7 +18,7 @@ import {
 import { sinViolaciones } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { E2E_EMAIL } from "./identities";
 import { prepareReaderDocument } from "./normativa-fixture";
 import { drenarOutbox } from "./outbox";
 

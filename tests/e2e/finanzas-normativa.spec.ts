@@ -9,14 +9,14 @@ import {
   openBudgetAs,
   setBudgetLinesAs,
 } from "@/modules/finance/domain/commands";
-import { committee, person } from "@/modules/people/schema";
+import { committee } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { seedAppointment, seedTerm } from "../factories";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { E2E_CALENDAR } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
@@ -31,11 +31,7 @@ test("cada compra pasa por la VP Financiera y el comité registra el pago una so
     .orderBy(asc(committee.name))
     .limit(1);
   if (!home) throw new Error("Falta comité sintético");
-  const [vp] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!vp) throw new Error("Falta la VP Financiera de prueba");
+  const vp = await memberPerson();
   await seedAppointment(vp.id, await seedTerm(), "VP_FINANCE");
   const actor = { personId: null, ip: null };
   const { id } = await createBudgetAs(actor, {

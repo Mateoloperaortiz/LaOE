@@ -9,7 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { sinViolaciones } from "./axe";
 import { test } from "./fixtures";
-import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./global-setup";
+import { E2E_CLOSING_EMAIL, E2E_PERMANENCE_TERM } from "./identities";
 
 // Cierre de permanencia como ADMIN (ADR-036) sobre el término 2019-1 que el global-setup deja con
 // los puntos cerrados y una persona desechable sin tabla: la propuesta es salir de la OE. El job no

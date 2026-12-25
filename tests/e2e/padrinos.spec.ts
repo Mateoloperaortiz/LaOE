@@ -1,16 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedConsent, seedMembership, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Padrinos (ADR-185): ADMIN le asigna a un nuevo del semestre un egresado con acceso (ADR-184), y el
@@ -25,8 +24,7 @@ const [titulo, , , tusAhijados, egresado] = tList("T-5016");
 let ids: { nueva: string; egresado: string };
 
 test.beforeEach(async () => {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   const nueva = await seedPerson(`e2e-ahijada-${marca}@eafit.edu.co`, {
     firstName: "Ahijada",
     lastName: `Sintética ${marca}`,

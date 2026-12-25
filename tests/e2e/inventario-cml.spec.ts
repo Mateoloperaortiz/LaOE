@@ -12,7 +12,6 @@ import {
 import { listLogisticsSources } from "@/modules/people";
 import { appointment, person, sanction } from "@/modules/people/schema";
 import { workGroup, workGroupMembership } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
   seedAppointment,
@@ -25,9 +24,8 @@ import {
 } from "../factories";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // El CML en el modo de campo (ADR-150, ADR-191): el miembro de pruebas es del CML solo durante la
 // prueba. Entra a la Operación derecho al modo de campo, entrega una reserva leyendo la etiqueta
@@ -54,9 +52,8 @@ test("el CML entrega con la señal caída y recibe una devolución parcial con d
   page,
   context,
 }) => {
-  const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!member || !current) throw new Error("Faltan el miembro y el semestre sintéticos");
+  const member = await memberPerson();
+  const current = await currentTerm();
   const vp = await seedPerson(`e2e-vp-cml-${marca}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
     lastName: `CML ${marca}`,

@@ -6,12 +6,11 @@ import { SYSTEM_ACTOR } from "@/db/tx";
 import { issueAccessGrantAs } from "@/modules/identity/domain/access-grant";
 import { occasion } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import { seedConsent, seedMembership, seedOccasion, seedPerson } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // Egresados con acceso (ADR-184): quien egresó entra con el enlace de la junta a su red, con su propia
@@ -24,8 +23,7 @@ let currentTermId: string;
 let createdOccasionId: string | null = null;
 
 test.beforeEach(async () => {
-  const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("Falta el semestre sintético");
+  const current = await currentTerm();
   currentTermId = current.id;
   createdOccasionId = null;
   personId = await seedPerson(`e2e-egresada-${marca}@eafit.edu.co`, {

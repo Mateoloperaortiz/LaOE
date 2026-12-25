@@ -4,15 +4,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { adjustPointsAs } from "@/modules/participation";
 import { occasion } from "@/modules/participation/schema";
-import { appointment, person } from "@/modules/people/schema";
+import { appointment } from "@/modules/people/schema";
 import { workGroup } from "@/modules/permanence/schema";
-import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment, seedCheckIn, seedOccasion, seedWorkGroup } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // Los pronósticos del Athletic (ADR-197): Gestión Humana fija el tope, quien lidera el Athletic
 // crea y abre el pronóstico de un partido, y quien registró su asistencia pronostica desde Mi OE
@@ -44,9 +42,8 @@ test.describe("el Athletic, Gestión Humana y quien asiste", () => {
 
   test("fijan el tope, abren un pronóstico y pronostican con GH Points", async ({ page }) => {
     const db = getDb();
-    const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!current || !member) throw new Error("Faltan el semestre y el miembro sintéticos");
+    const current = await currentTerm();
+    const member = await memberPerson();
     cargos.push(await seedAppointment(member.id, current.id, "VP_GH"));
     const [athletic] = await db
       .select()

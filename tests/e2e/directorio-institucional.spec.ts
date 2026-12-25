@@ -4,13 +4,11 @@ import { eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { organization } from "@/modules/crm/schema";
 import { appointment, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // El directorio institucional (ADR-197): la Presidencia crea una dependencia, suma a una persona
 // con su cargo y la publica; en Mi OE se ve con sus funciones y sin su correo. El miembro de
@@ -34,10 +32,8 @@ test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
   test("arma el directorio y la OE lo ve en Mi OE, sin el correo", async ({ page }) => {
-    const db = getDb();
-    const [current] = await db.select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [member] = await db.select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!current || !member) throw new Error("Faltan el semestre y el miembro sintéticos");
+    const current = await currentTerm();
+    const member = await memberPerson();
     cargos.push(await seedAppointment(member.id, current.id, "PRESIDENT"));
     await closeDb();
 

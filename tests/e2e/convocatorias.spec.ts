@@ -4,7 +4,7 @@ import { utcToBogotaInput } from "@/shared/lib/dates";
 import { sinViolaciones } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_LEAVE_EMAIL } from "./global-setup";
+import { E2E_LEAVE_EMAIL } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // "Listo cuando" de la fase 5 (ADR-037): una convocatoria interna a un GT sin Excel. ADMIN crea un

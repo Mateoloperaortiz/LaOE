@@ -1,12 +1,10 @@
 import { expect } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "@/db/client";
-import { term } from "@/modules/terms/schema";
+import { closeDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
+import { currentTerm } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 test.afterEach(closeDb);
@@ -26,11 +24,8 @@ for (const scenario of [
     baseURL,
   }) => {
     test.setTimeout(120_000);
-    const [current] = await getDb()
-      .select({ id: term.id })
-      .from(term)
-      .where(eq(term.code, E2E_TERM.code));
-    if (!current || !baseURL) throw new Error("Falta el entorno sintético E2E");
+    const current = await currentTerm();
+    if (!baseURL) throw new Error("Falta el entorno sintético E2E");
     const title = `e2e-Asamblea parcial ${scenario.list}`;
     const startsAt = new Date(Date.now() - scenario.daysAgo * 86_400_000);
     const assembly = await seedOccasion(current.id, {

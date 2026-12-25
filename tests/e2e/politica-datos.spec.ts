@@ -3,12 +3,11 @@ import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { page as contentPage } from "@/modules/content/schema";
 import { session } from "@/modules/identity/schema";
-import { person } from "@/modules/people/schema";
 import { appConfig } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { seedConfig, seedPage } from "../factories";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { adminPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -36,11 +35,7 @@ test.beforeEach(async () => {
     .select()
     .from(appConfig)
     .where(eq(appConfig.key, "privacy.policyVersion"));
-  const [admin] = await getDb()
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  if (!admin) throw new Error("ADMIN sintético ausente");
+  const admin = await adminPerson();
   originalSessions = await getDb()
     .select({ id: session.id, otpVerifiedAt: session.otpVerifiedAt })
     .from(session)

@@ -2,15 +2,12 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { checkIn, occasion } from "@/modules/participation/schema";
-import { person } from "@/modules/people/schema";
 import { legacyAlias } from "@/modules/system/schema";
-import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
 import { seedAlias, seedCheckIn, seedOccasion } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, E2E_MEMBER_EMAIL, memberPerson } from "./identities";
 import { drenarOutbox } from "./outbox";
 
 // El "listo cuando" del QR (10-verificacion): sin sesión → ingreso → vuelve al QR → puntos acreditados.
@@ -23,8 +20,7 @@ const LEGACY_ID = "e2elegacy1";
 
 test.beforeEach(async () => {
   const db = getDb();
-  const [current] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  if (!current) throw new Error("sin término");
+  const current = await currentTerm();
   const now = Date.now();
   const row = await seedOccasion(current.id, {
     publicId: PUBLIC_ID,
@@ -108,15 +104,12 @@ test.describe("la dirección de un resultado, abierta a mano", () => {
     page,
   }) => {
     const db = getDb();
-    const [who] = await db
-      .select({ id: person.id })
-      .from(person)
-      .where(eq(person.email, E2E_MEMBER_EMAIL));
+    const who = await memberPerson();
     const [row] = await db
       .select({ id: occasion.id })
       .from(occasion)
       .where(eq(occasion.publicId, PUBLIC_ID));
-    if (!who || !row) throw new Error("sin miembro o sin ocasión");
+    if (!row) throw new Error("sin ocasión");
     const attendance = {
       id: await seedCheckIn(row.id, who.id, "PENDING", { source: "SELF_QR" }),
     };

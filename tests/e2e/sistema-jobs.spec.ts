@@ -2,11 +2,10 @@ import { expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { MAX_ATTEMPTS } from "@/jobs/backoff";
-import { person } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { test } from "./fixtures";
-import { E2E_EMAIL } from "./global-setup";
+import { adminPerson } from "./identities";
 
 // El botón «Reintentar» de la pantalla de jobs (T-245): ADMIN devuelve a la cola un evento que agotó
 // sus intentos. La action y el comando tienen su prueba (`tests/unit/outbox-retry-action.test.ts` y
@@ -22,11 +21,7 @@ test("ADMIN reintenta un evento en dead letter y la fila vuelve a la cola sin in
   page,
 }) => {
   const db = getDb();
-  const [admin] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_EMAIL));
-  if (!admin) throw new Error("Falta la identidad ADMIN sintética");
+  const admin = await adminPerson();
   const failedAt = new Date(Date.now() - 60 * 60_000);
   const [dead] = await db
     .insert(outbox)

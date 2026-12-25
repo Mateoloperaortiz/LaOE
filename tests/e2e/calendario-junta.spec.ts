@@ -2,14 +2,12 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { eq, inArray, like } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
-import { appointment, boardCalendarEvent, person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
+import { appointment, boardCalendarEvent } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { currentTerm, memberPerson } from "./identities";
 
 // El calendario de la junta (ADR-197): quien tiene un cargo de la junta agenda por su área o por la
 // junta en pleno; las fechas salen en la capa «Junta» del Calendario y lo que cae a la misma hora
@@ -43,9 +41,8 @@ test.describe("la Presidencia", () => {
   test("agenda dos fechas que se cruzan y las ve en la capa «Junta» del Calendario", async ({
     page,
   }) => {
-    const [current] = await getDb().select().from(term).where(eq(term.code, E2E_TERM.code));
-    const [member] = await getDb().select().from(person).where(eq(person.email, E2E_MEMBER_EMAIL));
-    if (!current || !member) throw new Error("Faltan el semestre y el miembro sintéticos");
+    const current = await currentTerm();
+    const member = await memberPerson();
     limpiar.push(await seedAppointment(member.id, current.id, "PRESIDENT"));
     await closeDb();
 

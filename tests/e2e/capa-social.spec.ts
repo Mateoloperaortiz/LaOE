@@ -11,13 +11,11 @@ import {
   thresholdReward,
 } from "@/modules/participation/schema";
 import { person } from "@/modules/people/schema";
-import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
 import { sinViolaciones } from "./axe";
-import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { E2E_MEMBER_EMAIL } from "./global-setup";
+import { memberIds } from "./identities";
 
 // La capa social (ADR-175, ADR-178) en Mi OE: prender la actividad, aplaudir en el muro del comité,
 // ver un aplauso recibido en «Yo», la meta del parche en «Hoy», reclamar una recompensa y la liga.
@@ -29,20 +27,9 @@ const [, casilla, , guardarComunidad] = tList("T-4965");
 const [aplaudir, aQuien, mensaje] = tList("T-4972");
 const [, reclamar, reclamada] = tList("T-4978");
 
-async function ids() {
-  const db = getDb();
-  const [termRow] = await db.select({ id: term.id }).from(term).where(eq(term.code, E2E_TERM.code));
-  const [member] = await db
-    .select({ id: person.id })
-    .from(person)
-    .where(eq(person.email, E2E_MEMBER_EMAIL));
-  if (!termRow || !member) throw new Error("Falta el semestre o el miembro sintético");
-  return { termId: termRow.id, memberId: member.id };
-}
-
 test.afterAll(async () => {
   const db = getDb();
-  const { memberId } = await ids();
+  const { memberId } = await memberIds();
   await db.update(person).set({ socialVisible: false }).where(eq(person.id, memberId));
   await db.delete(applause).where(eq(applause.toPersonId, memberId));
   await db.delete(applause).where(eq(applause.fromPersonId, memberId));
@@ -64,7 +51,7 @@ test("prender la actividad abre la liga, que empieza en Bronce", async ({ page }
 });
 
 test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", async ({ page }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   const committeeId = await seedCommittee("e2e-social-muro", "Comité Social E2E");
   const mate = await seedMember("companera.social@eafit.edu.co");
   await seedCommitteeMembership(memberId, committeeId, termId);
@@ -86,7 +73,7 @@ test("se aplaude en el muro del comité y un aplauso recibido sale en «Yo»", a
 });
 
 test("la meta del parche sale en «Hoy» y una recompensa alcanzada se reclama", async ({ page }) => {
-  const { termId, memberId } = await ids();
+  const { termId, memberId } = await memberIds();
   await runCommand({ personId: memberId, ip: null }, (ctx) =>
     createGoal(ctx, {
       title: "e2e-Social cien asistencias",
