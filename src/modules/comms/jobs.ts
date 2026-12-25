@@ -17,11 +17,11 @@ import {
   checkinApproved,
   sportsMatchUpdated,
 } from "@/domain-events/participation";
-import { membershipChanged, personAdmitted, personAnonymized } from "@/domain-events/people";
+import { personAdmitted, personAnonymized } from "@/domain-events/people";
 import { permanenceDecided } from "@/domain-events/permanence";
 import { getEnv } from "@/env";
 import { type JobContext, onEvent, registerHandler } from "@/jobs/registry";
-import { purgeIfMembershipEnded } from "@/modules/people";
+import { onMembershipEnded } from "@/modules/people";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
 import { renderHtml, renderPlain, splitTitleBody } from "@/shared/copy/render";
@@ -149,22 +149,16 @@ registerHandler("comms.prune", async (_payload, ctx) => {
   ctx.log.info({ deleted }, "avisos vencidos borrados");
 });
 
-// Al salir de la OE se borran suscripciones y preferencias (ADR-030), si la baja sigue vigente
-// cuando corre el evento: uno atrasado no se lleva las de quien volvió.
-onEvent(membershipChanged, async ({ personId, to }, ctx) => {
-  if (to !== "INACTIVE") {
-    return;
-  }
-  const purged = await purgeIfMembershipEnded(personId, async (command) => ({
-    subscriptions: await deleteSubscriptionsFor(command.tx, personId),
-    preferences: await deletePreferencesFor(command.tx, personId),
-  }));
-  if (!purged) {
-    ctx.log.info({ personId }, "baja atrasada: la persona ya volvió y conserva sus avisos");
-    return;
-  }
-  ctx.log.info({ personId, ...purged }, "comunicaciones depuradas al salir");
-});
+onMembershipEnded(
+  async (tx, personId) => ({
+    subscriptions: await deleteSubscriptionsFor(tx, personId),
+    preferences: await deletePreferencesFor(tx, personId),
+  }),
+  {
+    kept: "baja atrasada: la persona ya volvió y conserva sus avisos",
+    purged: "comunicaciones depuradas al salir",
+  },
+);
 
 // Anonimizar borra además los mensajes: no son historia institucional.
 onEvent(personAnonymized, async ({ personId }, ctx) => {

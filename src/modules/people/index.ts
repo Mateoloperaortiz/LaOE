@@ -305,6 +305,7 @@ export {
   getWalletMemberState,
   lockMembershipCycle,
   lockMembershipCycles,
+  onMembershipEnded,
   purgeIfMembershipEnded,
   type WalletMemberState,
 } from "./domain/wallet-member";
