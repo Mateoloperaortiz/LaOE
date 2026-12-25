@@ -5,7 +5,11 @@ import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import type { BoosterKind, BoosterTarget } from "../gamification-types";
 import { markSeen, setFeatured } from "./badge-collection";
-import { type CampaignInput, cancelCampaign, createCampaigns } from "./boost-campaigns";
+import {
+  type BoostCampaignInput,
+  cancelBoostCampaign,
+  createBoostCampaigns,
+} from "./boost-campaigns";
 import { type BoosterRow, grantBoosterManually, revokeBooster, setBoosterTarget } from "./boosters";
 import { challengeBoosts } from "./challenge-boosts";
 import { annulParticipation, reviewParticipation } from "./challenge-review";
@@ -230,20 +234,23 @@ export function revokeBoosterAs(
 }
 
 /** Una campaña por objetivo; el término sale de la fecha de inicio en día civil de Colombia. */
-export async function createCampaignsAs(
+export async function createBoostCampaignsAs(
   actor: Actor & { personId: string },
-  input: CampaignInput,
+  input: BoostCampaignInput,
 ): Promise<{ ids: string[] }> {
   const term = requireFound(
     await findTermContaining(todayKey(input.startsAt)),
     t("T-675"),
     "startsAt",
   );
-  return runCommand(actor, (ctx) => createCampaigns(ctx, input, { termId: term.id }));
+  return runCommand(actor, (ctx) => createBoostCampaigns(ctx, input, { termId: term.id }));
 }
 
-export function cancelCampaignAs(actor: Actor & { personId: string }, id: string): Promise<void> {
-  return runCommand(actor, (ctx) => cancelCampaign(ctx, id));
+export function cancelBoostCampaignAs(
+  actor: Actor & { personId: string },
+  id: string,
+): Promise<void> {
+  return runCommand(actor, (ctx) => cancelBoostCampaign(ctx, id));
 }
 
 // Insignias: destacar y marcar vistas son comandos del propio miembro.

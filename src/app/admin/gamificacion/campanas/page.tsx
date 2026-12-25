@@ -3,7 +3,7 @@ import { single } from "@/app/_lib/search";
 import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
-  listCampaignsAdmin,
+  listBoostCampaignsAdmin,
   listChallengesAdmin,
   listOccasionsForTerm,
   occasionTakesBoost,
@@ -31,7 +31,7 @@ export default async function CampaignsPage({
   const { terms, term } = await resolveTerm(search.termId);
   if (!term) return <NoTerms title={t("T-2532")} />;
   const [campaigns, challenges, occasions] = await Promise.all([
-    listCampaignsAdmin(term.id),
+    listBoostCampaignsAdmin(term.id),
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
     listOccasionsForTerm(term.id, ["DRAFT", "OPEN", "CLOSED"]),
   ]);

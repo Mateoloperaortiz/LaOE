@@ -16,7 +16,7 @@ type BoostCampaignRow = typeof boostCampaign.$inferSelect;
 
 // Campañas de puntos: una fila por objetivo; vigencia por ventana en UTC.
 
-export const campaignInputSchema = z.object({
+export const boostCampaignInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   percent: z.coerce.number().pipe(z.literal(CAMPAIGN_PERCENTS)),
   challengeIds: z
@@ -31,11 +31,11 @@ export const campaignInputSchema = z.object({
   endsAt: z.coerce.date(),
 });
 
-export type CampaignInput = z.infer<typeof campaignInputSchema>;
+export type BoostCampaignInput = z.infer<typeof boostCampaignInputSchema>;
 
-export async function createCampaigns(
+export async function createBoostCampaigns(
   ctx: CommandContext,
-  input: CampaignInput,
+  input: BoostCampaignInput,
   context: { termId: string },
 ): Promise<{ ids: string[] }> {
   const errors = tList("T-2539");
@@ -97,7 +97,7 @@ export async function createCampaigns(
   return { ids };
 }
 
-export async function cancelCampaign(ctx: CommandContext, id: string): Promise<void> {
+export async function cancelBoostCampaign(ctx: CommandContext, id: string): Promise<void> {
   const row = await requireRow(
     ctx.tx.select().from(boostCampaign).where(eq(boostCampaign.id, id)).for("update"),
   );
@@ -131,7 +131,7 @@ interface CampaignAdminRow extends BoostCampaignRow {
 }
 
 /** Campañas del término para el panel, con el estado derivado de la ventana. */
-export async function listCampaignsAdmin(
+export async function listBoostCampaignsAdmin(
   termId: string,
   now = new Date(),
 ): Promise<CampaignAdminRow[]> {
@@ -161,7 +161,7 @@ interface MemberCampaignView {
 }
 
 /** Campañas vigentes del término para el miembro, con el objetivo enlazado. */
-export async function listActiveCampaignsForMember(
+export async function listActiveBoostCampaignsForMember(
   termId: string,
   now = new Date(),
 ): Promise<MemberCampaignView[]> {

@@ -46,9 +46,9 @@ export {
   listRevokedWithUsedBooster,
 } from "./domain/badges";
 export {
-  campaignInputSchema,
-  listActiveCampaignsForMember,
-  listCampaignsAdmin,
+  boostCampaignInputSchema,
+  listActiveBoostCampaignsForMember,
+  listBoostCampaignsAdmin,
 } from "./domain/boost-campaigns";
 export {
   type BoosterView,
@@ -152,9 +152,9 @@ export {
 export { getGamerLeaderboard, getGamerProfile, listGamerHistoryFor } from "./domain/gamer";
 export {
   annulParticipationAs,
-  cancelCampaignAs,
+  cancelBoostCampaignAs,
   cancelChallengeAs,
-  createCampaignsAs,
+  createBoostCampaignsAs,
   createChallengeAs,
   createSpecialBadgeAs,
   discardEvidenceUploadAs,

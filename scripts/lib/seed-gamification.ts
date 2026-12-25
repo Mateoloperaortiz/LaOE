@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import { createCampaigns } from "@/modules/participation/domain/boost-campaigns";
+import { createBoostCampaigns } from "@/modules/participation/domain/boost-campaigns";
 import { grantBoosterManually } from "@/modules/participation/domain/boosters";
 import { createChallenge, publishChallenge } from "@/modules/participation/domain/challenges";
 import { setGamificationEnabledAs } from "@/modules/participation/domain/gamification-launch";
@@ -148,7 +148,7 @@ async function seedCampaign(
     startsAt,
     endsAt,
   };
-  await runCommand(SYSTEM_ACTOR, (ctx) => createCampaigns(ctx, input, { termId }));
+  await runCommand(SYSTEM_ACTOR, (ctx) => createBoostCampaigns(ctx, input, { termId }));
 }
 
 async function seedBooster(db: Db, termId: string) {

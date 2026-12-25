@@ -17,7 +17,7 @@ import {
   EVIDENCE_TEXT_MAX,
   EVIDENCE_TEXT_MIN,
   getChallengeForMember,
-  listActiveCampaignsForMember,
+  listActiveBoostCampaignsForMember,
   listBoostersFor,
   listBoosterTargetsForMember,
   listChallengesForMember,
@@ -329,7 +329,7 @@ export async function boosterScreen(actor: Actor): Promise<MobileScreen> {
   const [items, targets, campaigns] = await Promise.all([
     listBoostersFor(actor.personId),
     listBoosterTargetsForMember(actor.personId, term.id),
-    listActiveCampaignsForMember(term.id),
+    listActiveBoostCampaignsForMember(term.id),
   ]);
   const options = [
     ...targets.challenges.map((c) => ({
