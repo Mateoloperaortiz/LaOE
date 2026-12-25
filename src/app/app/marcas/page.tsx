@@ -37,6 +37,90 @@ const tones = {
 export const metadata: Metadata = { title: t("T-5561") };
 
 type Board = NonNullable<Awaited<ReturnType<typeof listBrandCommitments>>>;
+
+function StatusBadge({ status }: { status: Board["rows"][number]["status"] }) {
+  return <Badge tone={tones[status]}>{labels[status]}</Badge>;
+}
+
+function BoardFilters({
+  committees,
+  committee,
+  status,
+}: {
+  committees: Board["committees"];
+  committee: string;
+  status: string;
+}) {
+  return (
+    <form method="get" action={path} className="flex flex-wrap items-end gap-3">
+      {committees.length > 1 && (
+        <Field id="comite" label={fields[0]} className="flex-1 basis-48">
+          <Select id="comite" name="comite" defaultValue={committee}>
+            <option value="">{all}</option>
+            {committees.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Field id="estado" label={state} className="flex-1 basis-44 sm:max-w-xs">
+        <Select id="estado" name="estado" defaultValue={status}>
+          <option value="">{any}</option>
+          {BRAND_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {labels[item]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Button variant="secundaria" type="submit">
+        {filter}
+      </Button>
+      {(status || committee) && (
+        <AppLink href={path} className={buttonClass({ variant: "enlace" })}>
+          {showAll}
+        </AppLink>
+      )}
+    </form>
+  );
+}
+
+function CommitmentRow({ row, today }: { row: Board["rows"][number]; today: string }) {
+  const overdue = row.dueOn < today && (row.status === "PENDING" || row.status === "IN_PROGRESS");
+  return (
+    <AppLink
+      href={withQuery(path, { id: row.id })}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-control px-3 py-4 text-tinta no-underline hover:bg-relleno sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+    >
+      <span className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
+        <strong className="font-semibold text-titulo">{row.title}</strong>
+        <span className="text-secundario text-tinta-secundaria">
+          {row.brand} · {row.committee} · {row.channel}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+        <StatusBadge status={row.status} />
+        <span
+          className={
+            overdue
+              ? "text-secundario font-semibold text-error"
+              : "text-secundario text-tinta-secundaria"
+          }
+        >
+          {overdue && <>{expired} · </>}
+          {formatDate(new Date(`${row.dueOn}T12:00:00Z`))}
+        </span>
+      </span>
+      <ChevronRightIcon
+        size={17}
+        className="col-start-2 row-span-2 row-start-1 text-tinta-secundaria sm:col-start-3 sm:row-span-1"
+      />
+    </AppLink>
+  );
+}
+
 function Index({ board, committee, status }: { board: Board; committee: string; status: string }) {
   const { marketing, committees } = board;
   const rows = board.rows.filter(
@@ -71,38 +155,7 @@ function Index({ board, committee, status }: { board: Board; committee: string; 
         </form>
       )}
       {board.rows.length > 0 && (
-        <form method="get" action={path} className="flex flex-wrap items-end gap-3">
-          {committees.length > 1 && (
-            <Field id="comite" label={fields[0]} className="flex-1 basis-48">
-              <Select id="comite" name="comite" defaultValue={committee}>
-                <option value="">{all}</option>
-                {committees.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          <Field id="estado" label={state} className="flex-1 basis-44 sm:max-w-xs">
-            <Select id="estado" name="estado" defaultValue={status}>
-              <option value="">{any}</option>
-              {BRAND_STATUSES.map((item) => (
-                <option key={item} value={item}>
-                  {labels[item]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button variant="secundaria" type="submit">
-            {filter}
-          </Button>
-          {(status || committee) && (
-            <AppLink href={path} className={buttonClass({ variant: "enlace" })}>
-              {showAll}
-            </AppLink>
-          )}
-        </form>
+        <BoardFilters committees={committees} committee={committee} status={status} />
       )}
       {rows.length === 0 ? (
         <div className="grid gap-1 rounded-tarjeta bg-superficie p-5">
@@ -111,42 +164,11 @@ function Index({ board, committee, status }: { board: Board; committee: string; 
         </div>
       ) : (
         <ul className="member-row-list m-0 list-none divide-y divide-linea-tenue rounded-tarjeta bg-superficie p-1">
-          {rows.map((row) => {
-            const overdue =
-              row.dueOn < today && (row.status === "PENDING" || row.status === "IN_PROGRESS");
-            return (
-              <li key={row.id}>
-                <AppLink
-                  href={withQuery(path, { id: row.id })}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-control px-3 py-4 text-tinta no-underline hover:bg-relleno sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-                >
-                  <span className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
-                    <strong className="font-semibold text-titulo">{row.title}</strong>
-                    <span className="text-secundario text-tinta-secundaria">
-                      {row.brand} · {row.committee} · {row.channel}
-                    </span>
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-                    <Badge tone={tones[row.status]}>{labels[row.status]}</Badge>
-                    <span
-                      className={
-                        overdue
-                          ? "text-secundario font-semibold text-error"
-                          : "text-secundario text-tinta-secundaria"
-                      }
-                    >
-                      {overdue && <>{expired} · </>}
-                      {formatDate(new Date(`${row.dueOn}T12:00:00Z`))}
-                    </span>
-                  </span>
-                  <ChevronRightIcon
-                    size={17}
-                    className="col-start-2 row-span-2 row-start-1 text-tinta-secundaria sm:col-start-3 sm:row-span-1"
-                  />
-                </AppLink>
-              </li>
-            );
-          })}
+          {rows.map((row) => (
+            <li key={row.id}>
+              <CommitmentRow row={row} today={today} />
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -173,10 +195,7 @@ export default async function BrandsPage({ searchParams }: PageProps<"/app/marca
         {backLink}
         {error && <Banner tone="error" title={error} />}
         {saved && <Banner tone="exito" title={t(saved === "alta" ? "T-5571" : "T-5572")} />}
-        <CommitmentDetail
-          row={row}
-          status={<Badge tone={tones[row.status]}>{labels[row.status]}</Badge>}
-        />
+        <CommitmentDetail row={row} status={<StatusBadge status={row.status} />} />
       </div>
     );
   }

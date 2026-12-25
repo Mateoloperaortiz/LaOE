@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { excerpt } from "@/modules/content";
 import { getPublishedCommittee } from "@/modules/people";
-import { Elemento, LogoComite } from "@/shared/brand";
+import { LogoComite } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
+import { Aviso } from "../../_ui/Aviso";
 
 // Ficha editorial de un comité: logo, presentación en Markdown y contacto. Sin roster (ADR-014).
 
@@ -74,14 +75,7 @@ export default async function ComitePage({ params }: PageProps<"/comites/[slug]"
         ) : null}
       </Afiche>
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
-        {presentacion ? (
-          <Markdown source={presentacion} />
-        ) : (
-          <div className="flex max-w-2xl items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-            <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-            <p className="text-lg">{t("T-310")}</p>
-          </div>
-        )}
+        {presentacion ? <Markdown source={presentacion} /> : <Aviso>{t("T-310")}</Aviso>}
       </div>
     </>
   );

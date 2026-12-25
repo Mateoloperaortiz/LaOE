@@ -3,8 +3,8 @@ import type { PublicEdition, PublicEvent } from "@/modules/events";
 import { Cartel, type CartelVariante } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowRightIcon } from "@/shared/ui/icons/ArrowRightIcon";
+import { EnlaceTarjeta } from "./EnlaceTarjeta";
 
 type Props = {
   evento: PublicEvent;
@@ -15,18 +15,11 @@ type Props = {
 };
 
 // Tarjeta de un evento: portada si la tiene, cartel tipográfico si no; la próxima edición o
-// "Fecha por confirmar". El título es el enlace y un pseudoelemento estira el área clicable.
+// "Fecha por confirmar".
 export function EventoTarjeta({ evento, proxima, cover, variante, nivel = "h3" }: Props) {
   const eyebrow = proxima ? `${t("T-311")} · ${formatDate(proxima.startsAt)}` : t("T-021");
   const Titulo = nivel;
-  const enlace = (
-    <Link
-      href={`/eventos/${evento.slug}`}
-      className="text-current no-underline after:absolute after:inset-0 after:content-[''] hover:underline"
-    >
-      {evento.name}
-    </Link>
-  );
+  const enlace = <EnlaceTarjeta href={`/eventos/${evento.slug}`}>{evento.name}</EnlaceTarjeta>;
   if (cover) {
     return (
       <article className="relative flex flex-col gap-3">

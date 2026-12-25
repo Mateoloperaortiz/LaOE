@@ -1,75 +1,89 @@
 import { createId } from "@paralleldrive/cuid2";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { single } from "@/app/_lib/search";
-import { remainingLoanLines } from "@/modules/inventory";
 import { t, tList } from "@/shared/copy";
-import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
-import { reservationTone, statusLabel } from "../../admin/inventario/_ui/estado";
+import { ApprovedLoan } from "./_ui/ApprovedLoan";
 import { Carrito } from "./_ui/Carrito";
-import { LoanDetails } from "./_ui/LoanDetails";
-import { cancelReservationAction, requestLoanAction, reserveAction } from "./actions";
-import { getMemberInventory, type Reservation } from "./member-inventory";
+import { Reserva } from "./_ui/Reserva";
+import { requestLoanAction } from "./actions";
+import { getMemberInventory, withPendingLines } from "./member-inventory";
 
-// El inventario en Mi OE (ADR-150, ADR-191), pensado para el celular: eliges las fechas, ves lo
-// disponible y quién tiene qué, y si tienes el permiso de la VP armas la reserva como un carrito.
-// Lo que reservaste queda abajo, con su estado.
+// El inventario en Mi OE (ADR-150, ADR-191), pensado para el celular.
 
-function Reserva({ row, own }: { row: Reservation; own: boolean }) {
+function RangeForm({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
   return (
-    <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="font-semibold">{row.scopeLabel}</p>
-        <Badge tone={reservationTone(row)}>{statusLabel(row)}</Badge>
-      </div>
-      <p className="text-sm text-tinta-secundaria">
-        {formatDateTime(row.startsAt)} · {formatDateTime(row.endsAt)}
-      </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-        <dt className="text-tinta-secundaria">{t("T-4323")}</dt>
-        <dd>{row.requesterName}</dd>
-        <dt className="text-tinta-secundaria">{t("T-4324")}</dt>
-        <dd>{row.collectorName}</dd>
-      </dl>
-      <ul className="flex list-none flex-col p-0 text-sm">
-        {row.lines.map((line) => (
-          <li key={line.id}>
-            {line.quantity} × {line.itemName}
-            {row.status === "OUT" && line.outstanding > 0
-              ? ` · ${t("T-4377")}: ${line.outstanding}`
-              : ""}
+    <form method="get" className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      {(
+        [
+          ["desde", t("T-4305"), startsAt],
+          ["hasta", t("T-4306"), endsAt],
+        ] as const
+      ).map(([name, label, value]) => (
+        <label key={name} className="flex flex-col gap-1">
+          <span className="font-semibold">{label}</span>
+          <input
+            type="datetime-local"
+            name={name}
+            defaultValue={value}
+            required
+            className="campo min-h-11"
+          />
+        </label>
+      ))}
+      <button type="submit" className="boton-secundario min-h-11">
+        {t("T-4307")}
+      </button>
+      <p className="text-sm text-tinta-secundaria sm:col-span-3">{t("T-4387")}</p>
+    </form>
+  );
+}
+
+function AvailableItems({
+  items,
+}: {
+  items: Awaited<ReturnType<typeof getMemberInventory>>["items"];
+}) {
+  return (
+    <>
+      <ul className="flex list-none flex-col gap-2 p-0">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-3 rounded-tarjeta bg-superficie p-3 sombra-flota"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold">{item.name}</p>
+              <p className="text-sm text-tinta-secundaria">
+                {item.location} · {item.box}
+              </p>
+            </div>
+            <p className="shrink-0 font-semibold">{item.available}</p>
           </li>
         ))}
       </ul>
-      {own && row.canCancel ? (
-        <details>
-          <summary className="cursor-pointer text-sm font-semibold">{t("T-4325")}</summary>
-          <form action={cancelReservationAction} className="mt-2 flex flex-col gap-2">
-            <input type="hidden" name="reservationId" value={row.id} />
-            <label className="flex flex-col gap-1 text-sm">
-              <span>{t("T-4326")}</span>
-              <input name="reason" maxLength={1000} className="campo min-h-11" />
-            </label>
-            <button type="submit" className="boton-secundario self-start">
-              {t("T-4325")}
-            </button>
-          </form>
-        </details>
-      ) : null}
-    </li>
+      <p className="text-sm text-tinta-secundaria">{t("T-4319")}</p>
+    </>
   );
 }
 
 export default async function InventarioPage({ searchParams }: PageProps<"/app/inventario">) {
   const { session, context } = await requireInventoryAccess("/app/inventario");
   const query = await searchParams;
-  const { startsAt, endsAt, range, items, hasCard, sources, ownApprovals, inRange, mine } =
-    await getMemberInventory(session.personId, context, single(query.desde), single(query.hasta));
+  const inventory = await getMemberInventory(
+    session.personId,
+    context,
+    single(query.desde),
+    single(query.hasta),
+  );
+  const loans = await withPendingLines(inventory);
+  const { startsAt, endsAt, range, items, hasCard, sources, inRange, mine } = inventory;
   const labels = tList("T-5189");
+  const outcome = single(query.guardado);
+  const saved = outcome === "solicitud" ? labels[17] : outcome === "1" ? t("T-4302") : "";
   const error = single(query.error) || (range ? "" : t("T-4408"));
   return (
     <div className="flex flex-col gap-6">
@@ -97,10 +111,8 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
       </header>
       {error ? (
         <Banner tone="error" title={error} />
-      ) : single(query.guardado) === "solicitud" ? (
-        <Banner tone="exito" title={labels[17]} />
-      ) : single(query.guardado) === "1" ? (
-        <Banner tone="exito" title={t("T-4302")} />
+      ) : saved ? (
+        <Banner tone="exito" title={saved} />
       ) : null}
       {!hasCard ? (
         <Banner tone="aviso" title={t("T-4104")}>
@@ -109,32 +121,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
           </Link>
         </Banner>
       ) : null}
-      <form method="get" className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t("T-4305")}</span>
-          <input
-            type="datetime-local"
-            name="desde"
-            defaultValue={startsAt}
-            required
-            className="campo min-h-11"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">{t("T-4306")}</span>
-          <input
-            type="datetime-local"
-            name="hasta"
-            defaultValue={endsAt}
-            required
-            className="campo min-h-11"
-          />
-        </label>
-        <button type="submit" className="boton-secundario min-h-11">
-          {t("T-4307")}
-        </button>
-        <p className="text-sm text-tinta-secundaria sm:col-span-3">{t("T-4387")}</p>
-      </form>
+      <RangeForm startsAt={startsAt} endsAt={endsAt} />
       <section aria-labelledby="disponibles" className="flex flex-col gap-3">
         <h2 id="disponibles">{t("T-4309")}</h2>
         {!range ? null : items.length === 0 ? (
@@ -149,93 +136,15 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
             endsAt={endsAt}
           />
         ) : (
-          <>
-            <ul className="flex list-none flex-col gap-2 p-0">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 rounded-tarjeta bg-superficie p-3 sombra-flota"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold">{item.name}</p>
-                    <p className="text-sm text-tinta-secundaria">
-                      {item.location} · {item.box}
-                    </p>
-                  </div>
-                  <p className="shrink-0 font-semibold">{item.available}</p>
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm text-tinta-secundaria">{t("T-4319")}</p>
-          </>
+          <AvailableItems items={items} />
         )}
       </section>
-      {ownApprovals.length > 0 && (
+      {loans.length > 0 && (
         <section className="grid min-w-0 grid-cols-1 gap-3">
           <h2>{labels[0]}</h2>
-          {
-            await Promise.all(
-              ownApprovals.map(async (row) => {
-                const source = sources.find((s) => s.value === `${row.sourceKind}:${row.sourceId}`);
-                const remaining =
-                  row.status === "APPROVED" && source && row.endsAt > new Date()
-                    ? await remainingLoanLines(row)
-                    : [];
-                return (
-                  <article
-                    key={row.id}
-                    id={row.id}
-                    className="grid min-w-0 grid-cols-1 gap-3 rounded-tarjeta bg-superficie p-4 wrap-anywhere"
-                  >
-                    <LoanDetails row={row} />
-                    {source && remaining.some((line) => line.remaining > 0) && (
-                      <form action={reserveAction} className="grid min-w-0 grid-cols-1 gap-3">
-                        <input type="hidden" name="requestKey" value={createId()} />
-                        <input type="hidden" name="approvalId" value={row.id} />
-                        <input type="hidden" name="source" value={source.value} />
-                        <input
-                          type="hidden"
-                          name="startsAt"
-                          value={utcToBogotaInput(row.startsAt)}
-                        />
-                        <input type="hidden" name="endsAt" value={utcToBogotaInput(row.endsAt)} />
-                        {remaining
-                          .filter((line) => line.remaining > 0)
-                          .map((line) => (
-                            <label key={line.itemId} className="grid min-w-0 gap-1">
-                              {tList("T-5193")[6]} · {line.name}
-                              <input type="hidden" name="itemId" value={line.itemId} />
-                              <input
-                                className="campo w-full min-w-0"
-                                name={`quantity-${line.itemId}`}
-                                type="number"
-                                min={0}
-                                max={line.remaining}
-                                defaultValue={line.remaining}
-                              />
-                            </label>
-                          ))}
-                        <label className="grid min-w-0 gap-1">
-                          {t("T-4316")}
-                          <select name="collectorId" className="campo w-full min-w-0 truncate">
-                            <option value="">{t("T-4317")}</option>
-                            {source.delegates.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <button type="submit" className="boton-primario">
-                          {labels[16]}
-                        </button>
-                      </form>
-                    )}
-                  </article>
-                );
-              }),
-            )
-          }
+          {loans.map((loan) => (
+            <ApprovedLoan key={loan.row.id} loan={loan} />
+          ))}
         </section>
       )}
       <section aria-labelledby="reservadas" className="flex flex-col gap-3">

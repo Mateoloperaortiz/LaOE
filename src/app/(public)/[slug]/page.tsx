@@ -10,14 +10,13 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Afiche } from "../_ui/Afiche";
 import { PaginaEditable } from "../_ui/PaginaEditable";
 import { findOpenAdmission } from "../_ui/PortalCierre";
+import { isSlug } from "../_ui/slug";
 
 // Páginas fijas y editables del portal (La OE, Unirse, Privacidad y las que el admin cree después).
 // Las rutas estáticas (cartelera, eventos, comités) tienen prioridad sobre este segmento.
 
-const SLUG = /^[a-z0-9-]{2,60}$/;
-
 async function cargar(slug: string) {
-  if (!SLUG.test(slug)) {
+  if (!isSlug(slug)) {
     return null;
   }
   return findPublicPage(slug);

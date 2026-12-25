@@ -22,6 +22,32 @@ import { publishEditionPieceAction, submitEditionPieceAction } from "./actions";
 export const metadata: Metadata = { title: t("T-5900") };
 const tones = { PENDING: "aviso", APPROVED: "exito", REJECTED: "error" } as const;
 
+type Piece = Awaited<ReturnType<typeof listCreativeApprovals>>[number];
+
+function PieceCard({ piece, editionId }: { piece: Piece; editionId: string }) {
+  const [, record, recorded] = tList("T-5182");
+  return (
+    <article id={piece.id} className="grid min-w-0 gap-3 rounded-tarjeta bg-superficie p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3>{piece.title}</h3>
+        <Badge tone={tones[piece.status]}>
+          {piece.publishedAt ? recorded : boardApprovalLabel(piece.status)}
+        </Badge>
+      </div>
+      <CreativeDetails piece={piece} />
+      {piece.status === "APPROVED" && !piece.publishedAt && (
+        <ActionForm action={publishEditionPieceAction}>
+          <input type="hidden" name="editionId" value={editionId} />
+          <input type="hidden" name="pieceId" value={piece.id} />
+          <Button variant="secundaria" type="submit">
+            {record}
+          </Button>
+        </ActionForm>
+      )}
+    </article>
+  );
+}
+
 export default async function EditionPieces({
   params,
   searchParams,
@@ -40,7 +66,6 @@ export default async function EditionPieces({
   if (!edition) notFound();
   const query = await searchParams;
   const [request, sent, empty, back] = tList("T-5903");
-  const [, record, recorded] = tList("T-5182");
   const saved = single(query.guardado);
   const error = single(query.error);
   const opened = single(query.nueva) === "1" || !rows.length;
@@ -65,7 +90,9 @@ export default async function EditionPieces({
         }
       />
       {error && <Banner tone="error" title={error} />}
-      {saved && <Banner tone="exito" title={saved === "pieza" ? tList("T-5179")[2] : recorded} />}
+      {saved && (
+        <Banner tone="exito" title={saved === "pieza" ? tList("T-5179")[2] : tList("T-5182")[2]} />
+      )}
       <p className="max-w-prose text-secundario text-tinta-secundaria">{t("T-5901")}</p>
       <div
         className={
@@ -96,28 +123,7 @@ export default async function EditionPieces({
           <h2 id="enviadas">{sent}</h2>
           {rows.length === 0 && <p className="text-secundario text-tinta-secundaria">{empty}</p>}
           {rows.map((row) => (
-            <article
-              key={row.id}
-              id={row.id}
-              className="grid min-w-0 gap-3 rounded-tarjeta bg-superficie p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3>{row.title}</h3>
-                <Badge tone={tones[row.status]}>
-                  {row.publishedAt ? recorded : boardApprovalLabel(row.status)}
-                </Badge>
-              </div>
-              <CreativeDetails piece={row} />
-              {row.status === "APPROVED" && !row.publishedAt && (
-                <ActionForm action={publishEditionPieceAction}>
-                  <input type="hidden" name="editionId" value={editionId} />
-                  <input type="hidden" name="pieceId" value={row.id} />
-                  <Button variant="secundaria" type="submit">
-                    {record}
-                  </Button>
-                </ActionForm>
-              )}
-            </article>
+            <PieceCard key={row.id} piece={row} editionId={editionId} />
           ))}
         </section>
       </div>

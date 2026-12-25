@@ -37,6 +37,67 @@ interface FormularioPublicoProps {
 const inputClass =
   "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-base text-tinta focus:border-titulo focus:outline-none";
 
+function FieldError({ id, message }: { id: string; message: string | undefined }) {
+  return message ? (
+    <span id={id} role="alert" className="text-sm font-semibold text-oe-orange">
+      {message}
+    </span>
+  ) : null;
+}
+
+function IdentityFields({
+  labels,
+  state,
+  baseId,
+}: {
+  labels: FormularioPublicoProps["labels"];
+  state: SubmitState;
+  baseId: string;
+}) {
+  const value = (key: string) => {
+    const raw = state.values[key];
+    return typeof raw === "string" ? raw : "";
+  };
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      {(
+        [
+          ["firstName", labels.firstName, "given-name", "text"],
+          ["lastName", labels.lastName, "family-name", "text"],
+          ["email", labels.email, "email", "email"],
+        ] as const
+      ).map(([name, label, autoComplete, type]) => {
+        const id = `${baseId}-${name}`;
+        const error = state.errors[name];
+        return (
+          <div
+            key={name}
+            className={
+              name === "email" ? "flex flex-col gap-1 sm:col-span-2" : "flex flex-col gap-1"
+            }
+          >
+            <label htmlFor={id} className="font-semibold">
+              {label}
+              <span aria-hidden="true"> *</span>
+            </label>
+            <input
+              id={id}
+              name={name}
+              type={type}
+              autoComplete={autoComplete}
+              defaultValue={value(name)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+              className={inputClass}
+            />
+            <FieldError id={`${id}-error`} message={error} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FormularioPublico(props: FormularioPublicoProps) {
   const [state, action, pending] = useGuardedActionState<SubmitState, FormData>(
     submitAction,
@@ -53,10 +114,6 @@ export function FormularioPublico(props: FormularioPublicoProps) {
     }),
   );
   const baseId = useId();
-  const value = (key: string) => {
-    const raw = state.values[key];
-    return typeof raw === "string" ? raw : "";
-  };
   return (
     <ActionForm action={action} className="flex max-w-2xl flex-col gap-6" noValidate>
       <input type="hidden" name="slug" value={props.slug} />
@@ -70,50 +127,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
       ) : null}
       <p className="text-sm text-tinta-suave">{props.labels.requiredNote}</p>
       {props.isPublic ? (
-        <div className="grid gap-5 sm:grid-cols-2">
-          {(
-            [
-              ["firstName", props.labels.firstName, "given-name", "text"],
-              ["lastName", props.labels.lastName, "family-name", "text"],
-              ["email", props.labels.email, "email", "email"],
-            ] as const
-          ).map(([name, label, autoComplete, type]) => {
-            const id = `${baseId}-${name}`;
-            const error = state.errors[name];
-            return (
-              <div
-                key={name}
-                className={
-                  name === "email" ? "flex flex-col gap-1 sm:col-span-2" : "flex flex-col gap-1"
-                }
-              >
-                <label htmlFor={id} className="font-semibold">
-                  {label}
-                  <span aria-hidden="true"> *</span>
-                </label>
-                <input
-                  id={id}
-                  name={name}
-                  type={type}
-                  autoComplete={autoComplete}
-                  defaultValue={value(name)}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? `${id}-error` : undefined}
-                  className={inputClass}
-                />
-                {error ? (
-                  <span
-                    id={`${id}-error`}
-                    role="alert"
-                    className="text-sm font-semibold text-oe-orange"
-                  >
-                    {error}
-                  </span>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        <IdentityFields labels={props.labels} state={state} baseId={baseId} />
       ) : props.memberLine ? (
         <p className="text-base">{props.memberLine}</p>
       ) : null}
@@ -124,11 +138,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
         fields={props.fields}
         values={state.values}
         errors={state.errors}
-        labels={{
-          required: props.labels.required,
-          multiHelp: props.labels.multiHelp,
-          dateHelp: props.labels.dateHelp,
-        }}
+        labels={props.labels}
         inputClass={inputClass}
       />
       {/* Campo trampa: fuera de la vista y del orden de tabulación; un humano no lo llena. */}
@@ -164,15 +174,7 @@ export function FormularioPublico(props: FormularioPublicoProps) {
               </a>
             </span>
           </label>
-          {state.errors.consent ? (
-            <span
-              id={`${baseId}-consent-error`}
-              role="alert"
-              className="text-sm font-semibold text-oe-orange"
-            >
-              {state.errors.consent}
-            </span>
-          ) : null}
+          <FieldError id={`${baseId}-consent-error`} message={state.errors.consent} />
         </div>
       ) : null}
       <button type="submit" className="boton-calido self-start" disabled={pending}>

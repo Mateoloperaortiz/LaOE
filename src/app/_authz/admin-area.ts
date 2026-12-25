@@ -21,11 +21,8 @@ import {
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
 
-// Roles del área de administración (ADR-036, ADR-058, ADR-089): ADMIN, líder de comité, junta y,
-// derivados de los datos, líder o evaluador de un grupo de trabajo del término actual, la dirección
-// de un comité por sus cargos y el personal de The Games (Dirección, operadores y jueces).
-// `identity` no conoce grupos ni cargos, así que la composición vive aquí y no en un guard del
-// módulo.
+// Roles del área de administración (ADR-036, ADR-058, ADR-089). `identity` no conoce grupos ni
+// cargos, así que la composición vive aquí y no en un guard del módulo.
 
 export interface CommitteeAccessRef {
   committee: CommitteeRef;
@@ -66,83 +63,81 @@ export interface AdminAreaRoles {
   any: boolean;
 }
 
+const NO_ROLES: Omit<AdminAreaRoles, "actor"> = {
+  isAdmin: false,
+  isBoard: false,
+  managesInventory: false,
+  boardSeats: [],
+  operatesInventory: false,
+  readsCapLog: false,
+  leadsAthletic: false,
+  currentTermId: null,
+  ledCommittees: [],
+  committees: [],
+  ledGroups: [],
+  evaluatedGroups: [],
+  competitions: [],
+  any: false,
+};
+
+/** Un comité que lidera y a la vez dirige por un cargo aparece una vez, con todas las capacidades. */
+function committeeAccess(
+  led: CommitteeRef[],
+  directed: Awaited<ReturnType<typeof listMyCommitteeCapabilities>>,
+): CommitteeAccessRef[] {
+  const ledIds = new Set(led.map((committee) => committee.id));
+  return [
+    ...led.map((committee) => ({
+      committee,
+      capabilities: [...COMMITTEE_CAPABILITIES],
+      isLeader: true,
+    })),
+    ...directed
+      .filter((item) => !ledIds.has(item.committee.id))
+      .map(({ committee, capabilities }) => ({ committee, capabilities, isLeader: false })),
+  ].sort((a, b) => a.committee.name.localeCompare(b.committee.name));
+}
+
 export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
   // En licencia solo queda la dirección de su comité (Regl. art. 27 par. 6; ADR-060): sin permisos,
   // junta ni grupos, que ADR-046 suspende.
   const onLeave = actor.membershipStatus === "ON_LEAVE";
-  if (!canOperate(actor) && !onLeave) {
-    return {
-      actor,
-      isAdmin: false,
-      isBoard: false,
-      managesInventory: false,
-      boardSeats: [],
-      operatesInventory: false,
-      readsCapLog: false,
-      leadsAthletic: false,
-      currentTermId: null,
-      ledCommittees: [],
-      committees: [],
-      ledGroups: [],
-      evaluatedGroups: [],
-      competitions: [],
-      any: false,
-    };
-  }
-  const isAdmin = actor.isAdmin;
+  if (!canOperate(actor) && !onLeave) return { actor, ...NO_ROLES };
+  const { isAdmin, personId } = actor;
   const isBoard = hasPermission(actor, "BOARD");
   const term = await getCurrentTerm();
-  // Los cargos de la junta por los que decide: el inventario es de quien decide por la VP
-  // Administrativa, la titular o, sin VP activa en el término, la Presidencia (ADR-193).
-  const boardSeats = !onLeave && term !== null ? await seatsDecidedBy(actor.personId, term.id) : [];
+  const activeTerm = onLeave ? null : term;
+  const inActiveTerm = async (check: (personId: string, termId: string) => Promise<boolean>) =>
+    activeTerm !== null && check(personId, activeTerm.id);
+  const boardSeats = activeTerm ? await seatsDecidedBy(personId, activeTerm.id) : [];
+  // El inventario es de quien decide por la VP Administrativa: la titular o, sin VP activa en el
+  // término, la Presidencia (ADR-193).
   const managesInventory = boardSeats.some((item) => item.seat === "VP_ADMIN");
-  const operatesInventory =
-    managesInventory ||
-    (!onLeave && term !== null && (await hasCmlMembershipInTerm(actor.personId, term.id)));
+  const operatesInventory = managesInventory || (await inActiveTerm(hasCmlMembershipInTerm));
   const readsCapLog =
-    !onLeave &&
-    term !== null &&
-    (boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER") ||
-      (await isCapMember(actor.personId, term.id)));
-  const caf = !onLeave && term !== null && (await isCafMember(actor.personId, term.id));
-  const leadsAthletic =
-    !onLeave && term !== null && (await leadsWorkCommittee(actor.personId, term.id, "ATHLETIC"));
+    boardSeats.some((item) => item.seat === "PRESIDENT" && item.as === "HOLDER") ||
+    (await inActiveTerm(isCapMember));
+  const caf = await inActiveTerm(isCafMember);
+  const leadsAthletic = await inActiveTerm((person, termId) =>
+    leadsWorkCommittee(person, termId, "ATHLETIC"),
+  );
   const ledCommittees = isAdmin
     ? []
     : await listCommitteesByIds(
-        actor.permissions
-          .filter((item) => item.code === "COMMITTEE_LEADER" && item.committeeId)
-          .map((item) => item.committeeId as string),
+        actor.permissions.flatMap((item) =>
+          item.code === "COMMITTEE_LEADER" && item.committeeId ? [item.committeeId] : [],
+        ),
       );
   const [groups, directed] =
     !isAdmin && term
       ? await Promise.all([
-          onLeave ? { leads: [], evaluates: [] } : listMyGroupRoles(actor.personId, term.id),
-          listMyCommitteeCapabilities(actor.personId, term.id),
+          onLeave ? { leads: [], evaluates: [] } : listMyGroupRoles(personId, term.id),
+          listMyCommitteeCapabilities(personId, term.id),
         ])
       : [{ leads: [], evaluates: [] }, []];
+  const committees = committeeAccess(ledCommittees, directed);
   // ADMIN ya ve todo; en licencia no se opera The Games.
   const competitions = isAdmin || onLeave ? [] : await listMyCompetitionRoles(actor);
-  const byId = new Map<string, CommitteeAccessRef>();
-  for (const committee of ledCommittees) {
-    byId.set(committee.id, {
-      committee,
-      capabilities: [...COMMITTEE_CAPABILITIES],
-      isLeader: true,
-    });
-  }
-  for (const item of directed) {
-    if (!byId.has(item.committee.id)) {
-      byId.set(item.committee.id, {
-        committee: item.committee,
-        capabilities: item.capabilities,
-        isLeader: false,
-      });
-    }
-  }
-  const committees = [...byId.values()].sort((a, b) =>
-    a.committee.name.localeCompare(b.committee.name),
-  );
   return {
     actor,
     isAdmin,
@@ -160,17 +155,10 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     evaluatedGroups: groups.evaluates,
     competitions,
     any:
-      isAdmin ||
-      isBoard ||
-      boardSeats.length > 0 ||
-      operatesInventory ||
-      readsCapLog ||
-      caf ||
-      leadsAthletic ||
-      committees.length > 0 ||
-      groups.leads.length > 0 ||
-      groups.evaluates.length > 0 ||
-      competitions.length > 0,
+      [isAdmin, isBoard, operatesInventory, readsCapLog, caf, leadsAthletic].includes(true) ||
+      [boardSeats, committees, groups.leads, groups.evaluates, competitions].some(
+        (list) => list.length > 0,
+      ),
   };
 }
 

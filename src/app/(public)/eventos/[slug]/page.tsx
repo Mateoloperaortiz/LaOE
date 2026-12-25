@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublicMediaRef, Imagen } from "@/modules/content";
 import { getPublishedEvent, listPublishedEditionsOf } from "@/modules/events";
-import { BarraTitulo, Elemento } from "@/shared/brand";
+import { BarraTitulo } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { Markdown } from "@/shared/ui/Markdown";
-import { Afiche, PanelGrafico } from "../../_ui/Afiche";
+import { Afiche } from "../../_ui/Afiche";
+import { Aviso } from "../../_ui/Aviso";
 import { EdicionTarjeta } from "../../_ui/EdicionTarjeta";
+import { portadaDe } from "../../_ui/eventos";
+import { PanelPortada } from "../../_ui/PanelPortada";
+import { isSlug } from "../../_ui/slug";
 
 // Identidad de un evento permanente y sus ediciones publicadas.
 
-const SLUG = /^[a-z0-9-]{2,60}$/;
-
 async function cargar(slug: string) {
-  return SLUG.test(slug) ? getPublishedEvent(slug) : null;
+  return isSlug(slug) ? getPublishedEvent(slug) : null;
 }
 
 export async function generateMetadata({
@@ -42,7 +43,7 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
   }
   const [ediciones, portada] = await Promise.all([
     listPublishedEditionsOf(evento.id),
-    evento.coverAssetId ? getPublicMediaRef(evento.coverAssetId) : Promise.resolve(null),
+    portadaDe(evento),
   ]);
   const now = new Date();
   return (
@@ -56,18 +57,7 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
         }
         titulo={evento.name}
         {...(evento.summary ? { bajada: evento.summary } : {})}
-        visual={
-          <PanelGrafico elemento="estrella">
-            {portada ? (
-              <Imagen
-                asset={portada}
-                alt={t("T-315", { título: evento.name })}
-                sizes="(min-width: 1024px) 480px, 100vw"
-                priority
-              />
-            ) : null}
-          </PanelGrafico>
-        }
+        visual={<PanelPortada elemento="estrella" portada={portada} nombre={evento.name} />}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12">
         {evento.description.trim() ? <Markdown source={evento.description} /> : null}
@@ -77,10 +67,7 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
             <span id="ediciones">{t("T-305")}</span>
           </BarraTitulo>
           {ediciones.length === 0 ? (
-            <div className="flex max-w-2xl items-center gap-6 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito">
-              <Elemento tipo="destello" className="size-12 shrink-0 text-oe-orange" />
-              <p className="text-lg">{t("T-306")}</p>
-            </div>
+            <Aviso>{t("T-306")}</Aviso>
           ) : (
             <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
               {ediciones.map((edicion) => (

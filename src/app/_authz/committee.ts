@@ -1,6 +1,6 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
-import { type Actor, getActor, hasPermission } from "@/modules/identity";
+import { type Actor, hasPermission, requireSignedIn } from "@/modules/identity";
 import {
   COMMITTEE_CAPABILITIES,
   type CommitteeCapability,
@@ -73,10 +73,7 @@ export async function requireCommitteeAccess(
   slug: string,
   returnTo: string,
 ): Promise<CommitteeAccess> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   const access = await committeeAccess(actor, slug);
   if (!access) {
     notFound();
@@ -93,10 +90,7 @@ export async function requireCommitteeCapability(
   capability: CommitteeCapability,
   returnTo: string,
 ): Promise<CommitteeAccess> {
-  const actor = await getActor();
-  if (!actor) {
-    redirect(`/ingresar?next=${encodeURIComponent(returnTo)}`);
-  }
+  const actor = await requireSignedIn(returnTo);
   const access = await committeeAccess(actor, slug);
   if (!access) {
     redirect("/admin");

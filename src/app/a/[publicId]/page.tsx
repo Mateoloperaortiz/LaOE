@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import { excuseCell } from "@/modules/participation/admin";
 import { Elemento, LogoOE, MomentoExito } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDate, formatDateRange } from "@/shared/lib/dates";
+import { formatDateRange } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { BoosterField } from "./_ui/BoosterField";
+import { CodeField } from "./_ui/CodeField";
+import { PartialExcuse } from "./_ui/PartialExcuse";
 import { checkInAction } from "./actions";
 import { checkInView, resolveOccasion } from "./view";
 
@@ -16,19 +18,15 @@ import { checkInView, resolveOccasion } from "./view";
 
 export const metadata: Metadata = { title: t("T-558"), robots: { index: false } };
 
-type Params = { publicId: string };
-
 export default async function CheckInPage({ params, searchParams }: PageProps<"/a/[publicId]">) {
-  const { publicId } = (await params) as Params;
+  const { publicId } = await params;
   const search = await searchParams;
   const code = single(search.c);
-  const actor = await requireActor(`/a/${publicId}${code ? `?c=${encodeURIComponent(code)}` : ""}`);
-  const [inicio] = tList("T-038");
-  const [cuando, donde, puntosLabel] = tList("T-528");
-
+  const query = code ? `?c=${encodeURIComponent(code)}` : "";
+  const actor = await requireActor(`/a/${publicId}${query}`);
   const row = await resolveOccasion(publicId);
   if (row && row.publicId !== publicId) {
-    redirect(`/a/${row.publicId}${code ? `?c=${encodeURIComponent(code)}` : ""}`);
+    redirect(`/a/${row.publicId}${query}`);
   }
   if (!row) {
     return (
@@ -43,27 +41,18 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
     );
   }
 
-  const {
-    existing,
-    excuseState,
-    offerExcuse,
-    result,
-    view,
-    selectable,
-    targeted,
-    applied,
-    boosterName,
-    selectorLabels,
-  } = await checkInView(
+  const checkIn = await checkInView(
     actor,
     row,
-    single(search.r) ?? "",
-    single(search.b) ?? "",
-    single(search.m) ?? "",
+    single(search.r),
+    single(search.b),
+    single(search.m),
   );
+  const { existing, view } = checkIn;
+  const [cuando, donde, puntosLabel] = tList("T-528");
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10">
-      <Link href="/app" className="self-start text-titulo" aria-label={inicio}>
+      <Link href="/app" className="self-start text-titulo" aria-label={tList("T-038")[0]}>
         <LogoOE height={72} />
       </Link>
       {/* Una tarjeta de trabajo (ADR-188): el momento de marca es el sello del registro, no el formulario. */}
@@ -97,29 +86,16 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
             <p className="max-w-prose text-xl font-semibold">{t("T-2041")}</p>
           ) : view.kind === "message" ? (
             <>
-              <p className="max-w-prose text-xl font-semibold" data-resultado={result ?? "estado"}>
+              <p
+                className="max-w-prose text-xl font-semibold"
+                data-resultado={checkIn.result ?? "estado"}
+              >
                 {view.text}
               </p>
-              {existing?.attendanceExtent === "PARTIAL" ? (
-                <>
-                  <p className="text-base">
-                    {t("T-3581")}: {excuseCell(existing, excuseState?.status)}
-                  </p>
-                  <Link
-                    href={
-                      offerExcuse
-                        ? `/app/solicitudes?tipo=excusa&ocasion=${encodeURIComponent(row.id)}`
-                        : "/app/solicitudes#solicitudes"
-                    }
-                    className="boton-primario"
-                  >
-                    {t(offerExcuse ? "T-3584" : "T-3589")}
-                  </Link>
-                </>
-              ) : null}
-              {applied ? (
+              <PartialExcuse occasionId={row.id} checkIn={checkIn} />
+              {checkIn.applied ? (
                 <p className="text-base font-semibold">
-                  {t("T-2462", { booster: boosterName(applied.kind) })}
+                  {t("T-2462", { booster: checkIn.boosterName(checkIn.applied.kind) })}
                 </p>
               ) : null}
               {view.success && view.points ? <MomentoExito clave={`asistencia:${row.id}`} /> : null}
@@ -136,57 +112,9 @@ export default async function CheckInPage({ params, searchParams }: PageProps<"/
           ) : (
             <ActionForm action={checkInAction} className="flex w-full max-w-sm flex-col gap-4">
               <input type="hidden" name="publicId" value={row.publicId} />
-              {view.needsCode ? (
-                <label className="flex flex-col gap-1 text-base font-semibold">
-                  <span>{t("T-098")}</span>
-                  <input
-                    name="code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    required
-                    defaultValue={code}
-                    aria-invalid={view.codeError ? true : undefined}
-                    aria-describedby={view.codeError ? "codigo-error" : undefined}
-                    className="px-4 py-3 text-2xl tracking-[0.3em]"
-                  />
-                  {view.codeError ? (
-                    <span id="codigo-error" className="text-sm font-normal">
-                      {view.codeError}
-                    </span>
-                  ) : null}
-                </label>
-              ) : null}
-              {selectable.length > 0 ? (
-                <label className="flex flex-col gap-1 text-base font-semibold">
-                  <span>{t("T-2452")}</span>
-                  <select
-                    name="boosterId"
-                    defaultValue={targeted?.id ?? ""}
-                    aria-describedby={view.boosterError ? "booster-error" : undefined}
-                    className="px-4 py-3"
-                  >
-                    <option value="">{selectorLabels[0]}</option>
-                    {selectable.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {(selectorLabels[1] ?? "")
-                          .replace("{booster}", boosterName(item.kind))
-                          .replace("{fecha}", formatDate(item.expiresAt))}
-                      </option>
-                    ))}
-                  </select>
-                  {targeted ? (
-                    <span className="text-sm font-normal">
-                      {t("T-2462", { booster: boosterName(targeted.kind) })}
-                    </span>
-                  ) : null}
-                  {view.boosterError ? (
-                    <span id="booster-error" role="alert" className="text-sm font-normal">
-                      {view.boosterError}
-                    </span>
-                  ) : null}
-                </label>
+              {view.needsCode ? <CodeField code={code} error={view.codeError} /> : null}
+              {checkIn.selectable.length > 0 ? (
+                <BoosterField checkIn={checkIn} error={view.boosterError} />
               ) : null}
               <button type="submit" className="boton-calido self-start">
                 {t("T-091")}

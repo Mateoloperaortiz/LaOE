@@ -7,16 +7,15 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ArrowLeftIcon } from "@/shared/ui/icons/ArrowLeftIcon";
 import { LockIcon } from "@/shared/ui/icons/LockIcon";
 import { PhotoGrid } from "./PhotoGrid";
-import { PhotoViewer } from "./PhotoViewer";
+import { type PhotoPaging, PhotoViewer, usePhotoViewer } from "./PhotoViewer";
 import styles from "./photos.module.css";
 
-export function GalleryAlbum({ album }: { album: GalleryAlbumPage }) {
+function useAlbumPages(album: GalleryAlbumPage) {
   const [photos, setPhotos] = useState(album.photos);
   const [page, setPage] = useState(album.page);
   const [totalPages, setTotalPages] = useState(album.totalPages);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [viewer, setViewer] = useState<{ index: number; trigger: HTMLButtonElement } | null>(null);
   const pending = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const alive = useRef(true);
@@ -56,6 +55,13 @@ export function GalleryAlbum({ album }: { album: GalleryAlbumPage }) {
       if (alive.current) setLoading(false);
     }
   };
+  const paging: PhotoPaging = { hasMore: page < totalPages, loading, failed, loadMore };
+  return { photos, paging };
+}
+
+export function GalleryAlbum({ album }: { album: GalleryAlbumPage }) {
+  const { photos, paging } = useAlbumPages(album);
+  const { open, viewer } = usePhotoViewer();
   return (
     <div className={styles.gallery}>
       <Link href="/app/fotos" className={styles.back}>
@@ -76,26 +82,26 @@ export function GalleryAlbum({ album }: { album: GalleryAlbumPage }) {
         </span>
       </header>
       {photos.length ? (
-        <PhotoGrid photos={photos} onOpen={(index, trigger) => setViewer({ index, trigger })} />
+        <PhotoGrid photos={photos} onOpen={open} />
       ) : (
         <p className={styles.empty}>{t("T-3295")}</p>
       )}
       <div className={styles.pagination}>
         <output aria-live="polite" aria-atomic="true">
-          {failed
+          {paging.failed
             ? t("T-3292")
-            : loading
+            : paging.loading
               ? t("T-3291")
               : t("T-3289", { actual: photos.length, total: album.photoCount })}
         </output>
-        {page < totalPages ? (
+        {paging.hasMore ? (
           <button
             type="button"
             className="boton-secundario"
-            disabled={loading}
-            onClick={() => void loadMore()}
+            disabled={paging.loading}
+            onClick={() => void paging.loadMore()}
           >
-            {t(failed ? "T-3293" : "T-3290")}
+            {t(paging.failed ? "T-3293" : "T-3290")}
           </button>
         ) : null}
       </div>
@@ -108,12 +114,7 @@ export function GalleryAlbum({ album }: { album: GalleryAlbumPage }) {
         title={album.title}
         total={album.photoCount}
         viewer={viewer}
-        hasMore={page < totalPages}
-        loadingMore={loading}
-        failedMore={failed}
-        loadMore={loadMore}
-        onChange={(index) => setViewer((current) => (current ? { ...current, index } : null))}
-        onClose={() => setViewer(null)}
+        paging={paging}
       />
     </div>
   );

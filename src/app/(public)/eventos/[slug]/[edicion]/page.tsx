@@ -2,27 +2,27 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getEnv } from "@/env";
-import { excerpt, getPublicMediaRef, Imagen } from "@/modules/content";
-import { getPublishedEdition } from "@/modules/events";
+import { excerpt, type MediaRef } from "@/modules/content";
+import { getPublishedEdition, type PublicEdition } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import { getActor } from "@/modules/identity";
-import { listCommitteesByIds } from "@/modules/people";
+import { type CommitteeRef, listCommitteesByIds } from "@/modules/people";
 import { Insignia, LogoComite } from "@/shared/brand";
-import { t } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { mediaUrl } from "@/shared/lib/media";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
-import { Afiche, PanelGrafico } from "../../../_ui/Afiche";
-import { edicionPasada } from "../../../_ui/EdicionTarjeta";
+import { Afiche } from "../../../_ui/Afiche";
+import { edicionPasada, portadaDe, rutaEdicion } from "../../../_ui/eventos";
+import { PanelPortada } from "../../../_ui/PanelPortada";
+import { isSlug } from "../../../_ui/slug";
 
 // Micrositio de una edición: cuándo, dónde, quiénes organizan, inscripción externa y descripción.
 
-const SLUG = /^[a-z0-9-]{2,60}$/;
-
 async function cargar(slug: string, edicion: string) {
-  return SLUG.test(slug) && SLUG.test(edicion) ? getPublishedEdition(slug, edicion) : null;
+  return isSlug(slug) && isSlug(edicion) ? getPublishedEdition(slug, edicion) : null;
 }
 
 export async function generateMetadata({
@@ -36,8 +36,41 @@ export async function generateMetadata({
   return paginaMetadata({
     title: `${edicion.name} · ${edicion.event.name}`,
     description: excerpt(edicion.description, 160) || edicion.location,
-    path: `/eventos/${edicion.event.slug}/${edicion.slug}`,
+    path: rutaEdicion(edicion),
   });
+}
+
+function eventoJsonLd(edicion: PublicEdition, portada: MediaRef | null) {
+  const base = getEnv().APP_URL.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: `${edicion.name} · ${edicion.event.name}`,
+    startDate: edicion.startsAt.toISOString(),
+    ...(edicion.endsAt ? { endDate: edicion.endsAt.toISOString() } : {}),
+    eventStatus: "https://schema.org/EventScheduled",
+    ...(edicion.location ? { location: { "@type": "Place", name: edicion.location } } : {}),
+    organizer: { "@type": "Organization", name: t("T-001"), url: base },
+    url: `${base}${rutaEdicion(edicion)}`,
+    ...(portada ? { image: `${base}${mediaUrl(portada.id, 1600)}` } : {}),
+    ...(edicion.description ? { description: excerpt(edicion.description, 300) } : {}),
+  };
+}
+
+function Organizador({ comite }: { comite: CommitteeRef }) {
+  const contenido = (
+    <span className="flex items-center gap-2 text-titulo">
+      {comite.logoKey ? <LogoComite slug={comite.logoKey} name={comite.name} size={40} /> : null}
+      <span className="font-semibold">{comite.name}</span>
+    </span>
+  );
+  return comite.isPublished ? (
+    <Link href={`/comites/${comite.slug}`} className="no-underline">
+      {contenido}
+    </Link>
+  ) : (
+    contenido
+  );
 }
 
 export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]/[edicion]">) {
@@ -47,7 +80,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
     notFound();
   }
   const [portada, organizadores, nonce] = await Promise.all([
-    edicion.coverAssetId ? getPublicMediaRef(edicion.coverAssetId) : Promise.resolve(null),
+    portadaDe(edicion),
     listCommitteesByIds(edicion.committeeIds),
     headers().then((list) => list.get("x-nonce") ?? undefined),
   ]);
@@ -57,23 +90,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
   const formularioInscripcion = pasada ? null : await findOpenRegistrationForm(edicion.id, now);
   const actor = formularioInscripcion ? await getActor() : null;
   const yaInscrito = actor ? await isRegistered(edicion.id, actor.personId) : false;
-  const [cuando, donde, organizan] = t("T-307")
-    .split("·")
-    .map((item) => item.trim());
-  const base = getEnv().APP_URL.replace(/\/$/, "");
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Event",
-    name: `${edicion.name} · ${edicion.event.name}`,
-    startDate: edicion.startsAt.toISOString(),
-    ...(edicion.endsAt ? { endDate: edicion.endsAt.toISOString() } : {}),
-    eventStatus: "https://schema.org/EventScheduled",
-    ...(edicion.location ? { location: { "@type": "Place", name: edicion.location } } : {}),
-    organizer: { "@type": "Organization", name: t("T-001"), url: base },
-    url: `${base}/eventos/${edicion.event.slug}/${edicion.slug}`,
-    ...(portada ? { image: `${base}${mediaUrl(portada.id, 1600)}` } : {}),
-    ...(edicion.description ? { description: excerpt(edicion.description, 300) } : {}),
-  };
+  const [cuando, donde, organizan] = tList("T-307");
 
   return (
     <article>
@@ -81,7 +98,9 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
         type="application/ld+json"
         nonce={nonce}
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD serializado con < escapado, sin datos de personas
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(eventoJsonLd(edicion, portada)).replace(/</g, "\\u003c"),
+        }}
       />
       <Afiche
         variante={pasada ? "paper" : "amarillo"}
@@ -96,18 +115,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
           </>
         }
         titulo={edicion.name}
-        visual={
-          <PanelGrafico elemento="destello">
-            {portada ? (
-              <Imagen
-                asset={portada}
-                alt={t("T-315", { título: edicion.name })}
-                sizes="(min-width: 1024px) 480px, 100vw"
-                priority
-              />
-            ) : null}
-          </PanelGrafico>
-        }
+        visual={<PanelPortada elemento="destello" portada={portada} nombre={edicion.name} />}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
         <div className="grid gap-10 lg:grid-cols-[2fr_1fr]">
@@ -128,27 +136,11 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
                   <dt className="eyebrow text-xs text-tinta-suave">{organizan}</dt>
                   <dd>
                     <ul className="flex list-none flex-wrap gap-4 p-0">
-                      {organizadores.map((comite) => {
-                        const contenido = (
-                          <span className="flex items-center gap-2 text-titulo">
-                            {comite.logoKey ? (
-                              <LogoComite slug={comite.logoKey} name={comite.name} size={40} />
-                            ) : null}
-                            <span className="font-semibold">{comite.name}</span>
-                          </span>
-                        );
-                        return (
-                          <li key={comite.id}>
-                            {comite.isPublished ? (
-                              <Link href={`/comites/${comite.slug}`} className="no-underline">
-                                {contenido}
-                              </Link>
-                            ) : (
-                              contenido
-                            )}
-                          </li>
-                        );
-                      })}
+                      {organizadores.map((comite) => (
+                        <li key={comite.id}>
+                          <Organizador comite={comite} />
+                        </li>
+                      ))}
                     </ul>
                   </dd>
                 </>

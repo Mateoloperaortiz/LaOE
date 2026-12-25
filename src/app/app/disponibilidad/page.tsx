@@ -18,26 +18,85 @@ import { createMeetingPollAction, saveAvailabilityAction } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: t("T-4600"), robots: { index: false, follow: false } };
 
-export default async function AvailabilityPage({
-  searchParams,
+type Availability = Awaited<ReturnType<typeof getAvailabilityAs>>;
+
+/** `COMMITTEE:id` o `WORK_GROUP:id`; cualquier otra cosa no nombra un grupo. */
+function parseGroup(raw: string): Pick<AvailabilityGroup, "type" | "id"> | null {
+  const [type, id, extra] = raw.split(":");
+  if (type !== "COMMITTEE" && type !== "WORK_GROUP") return null;
+  return id && id.length <= 100 && extra === undefined ? { type, id } : null;
+}
+
+function GroupPicker({ groups, selected }: { groups: AvailabilityGroup[]; selected: string }) {
+  return (
+    <ActionForm action="/app/disponibilidad" className={styles.toolbar}>
+      <label className={styles.field} htmlFor="availability-group">
+        {t("T-4613")}
+        <select id="availability-group" name="grupo" defaultValue={selected} required>
+          <option value="">{t("T-4613")}</option>
+          {groups.map((item) => (
+            <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>
+              {item.name} · {t(item.type === "COMMITTEE" ? "T-4650" : "T-4651")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="boton-secundario">
+        {t("T-4649")}
+      </button>
+    </ActionForm>
+  );
+}
+
+function MeetingPolls({
+  data,
+  term,
+  group,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  data: Availability;
+  term: NonNullable<Availability["term"]>;
+  group: AvailabilityGroup;
 }) {
+  return (
+    <section aria-labelledby="dated-proposals" className={`${styles.section} ${styles.divider}`}>
+      <h2 id="dated-proposals">{t("T-4602")}</h2>
+      <p className={styles.meta}>{t("T-4671")}</p>
+      {data.polls.length ? (
+        <ul className={styles.proposals}>
+          {data.polls.map((poll) => (
+            <li key={poll.id}>
+              <Link href={`/app/disponibilidad/reuniones/${poll.id}`}>{poll.title}</Link>
+              <span className={styles.meta}>
+                {poll.closed ? t("T-4637") : poll.dates.join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t("T-4635")}</p>
+      )}
+      {data.canCreate ? (
+        <MeetingPollForm
+          key={`${group.type}:${group.id}`}
+          termId={term.id}
+          group={group}
+          today={todayKey()}
+          endsOn={term.endsOn}
+          createAction={createMeetingPollAction}
+        />
+      ) : (
+        <p>{t("T-4660")}</p>
+      )}
+    </section>
+  );
+}
+
+export default async function AvailabilityPage({ searchParams }: PageProps<"/app/disponibilidad">) {
   const actor = await requireActor("/app/disponibilidad");
   const params = await searchParams;
   const raw = single(params.grupo);
-  let group: Pick<AvailabilityGroup, "type" | "id"> | undefined;
-  if (raw) {
-    const [type, id, extra] = raw.split(":");
-    if (
-      (type !== "COMMITTEE" && type !== "WORK_GROUP") ||
-      !id ||
-      id.length > 100 ||
-      extra !== undefined
-    )
-      notFound();
-    group = { type, id };
-  }
+  const group = raw ? parseGroup(raw) : null;
+  if (raw && !group) notFound();
   const data = await getAvailabilityAs(
     { personId: actor.personId, ip: null },
     group ? { group } : {},
@@ -82,22 +141,7 @@ export default async function AvailabilityPage({
           >
             <h2 id="compare-group">{t("T-4612")}</h2>
             {data.groups.length ? (
-              <ActionForm key={raw ?? ""} action="/app/disponibilidad" className={styles.toolbar}>
-                <label className={styles.field} htmlFor="availability-group">
-                  {t("T-4613")}
-                  <select id="availability-group" name="grupo" defaultValue={raw ?? ""} required>
-                    <option value="">{t("T-4613")}</option>
-                    {data.groups.map((item) => (
-                      <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>
-                        {item.name} · {t(item.type === "COMMITTEE" ? "T-4650" : "T-4651")}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="submit" className="boton-secundario">
-                  {t("T-4649")}
-                </button>
-              </ActionForm>
+              <GroupPicker key={raw} groups={data.groups} selected={raw} />
             ) : (
               <p>{t("T-4614")}</p>
             )}
@@ -111,41 +155,7 @@ export default async function AvailabilityPage({
                   startMinute={0}
                   endMinute={1440}
                 />
-                <section
-                  aria-labelledby="dated-proposals"
-                  className={`${styles.section} ${styles.divider}`}
-                >
-                  <h2 id="dated-proposals">{t("T-4602")}</h2>
-                  <p className={styles.meta}>{t("T-4671")}</p>
-                  {data.polls.length ? (
-                    <ul className={styles.proposals}>
-                      {data.polls.map((poll) => (
-                        <li key={poll.id}>
-                          <Link href={`/app/disponibilidad/reuniones/${poll.id}`}>
-                            {poll.title}
-                          </Link>
-                          <span className={styles.meta}>
-                            {poll.closed ? t("T-4637") : poll.dates.join(" · ")}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>{t("T-4635")}</p>
-                  )}
-                  {data.canCreate ? (
-                    <MeetingPollForm
-                      key={`${selected.type}:${selected.id}`}
-                      termId={data.term.id}
-                      group={selected}
-                      today={todayKey()}
-                      endsOn={data.term.endsOn}
-                      createAction={createMeetingPollAction}
-                    />
-                  ) : (
-                    <p>{t("T-4660")}</p>
-                  )}
-                </section>
+                <MeetingPolls data={data} term={data.term} group={selected} />
               </>
             ) : null}
           </section>
