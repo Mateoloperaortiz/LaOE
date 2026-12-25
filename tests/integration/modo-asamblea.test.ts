@@ -12,12 +12,11 @@ import {
 import { assemblyVoter } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // El modo asamblea (ADR-180): vota quien está presente, una vez; una sola consulta abierta por
 // asamblea; y en una secreta el padrón no guarda la opción y los resultados salen al cerrar.
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());

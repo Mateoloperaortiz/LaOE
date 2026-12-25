@@ -41,6 +41,7 @@ import {
   seedWorkGroup,
   seedWorkGroupMembership,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { TEST_POLICY_VERSION } from "../factories/policy-version";
 
 const roles = {
@@ -67,8 +68,6 @@ const roles = {
   member: "Miembro del comité",
   support: "Operación de soporte",
 } as const;
-const actor = (personId: string) => ({ personId, ip: null });
-
 async function reviewer(key: keyof typeof roles, previousTerm: string) {
   const label = roles[key],
     email = `${key.toLowerCase()}@junta.example`,

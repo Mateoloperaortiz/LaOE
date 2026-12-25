@@ -17,12 +17,12 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { actor } from "../helpers/inventory";
 import { truncateAll } from "./db";
 
 // La Presidencia suple a la VP en el inventario (ADR-193, Reglamento art. 54): solo cuando el
 // término no tiene una VP Administrativa con membresía operativa, y deja de hacerlo apenas la hay.
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 const material = {
   name: "Carpas sintéticas",
   mode: "QUANTITY" as const,

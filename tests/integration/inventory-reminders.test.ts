@@ -4,14 +4,13 @@ import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { checkoutAs, readCatalog } from "@/modules/inventory";
 import { sendReturnReminders } from "@/modules/inventory/domain/reminders";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { inventoryWorld, seedCables } from "../helpers/inventory";
+import { actor, inventoryWorld, seedCables } from "../helpers/inventory";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Los avisos de devolución (ADR-191): uno cuando faltan 24 horas y otro al vencerse, a quien
 // reservó y a quien recoge, una sola vez cada uno aunque la pasada horaria vuelva a mirar.
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 const interval = { startsAt: "2026-10-30T13:00:00Z", endsAt: "2026-10-30T16:00:00Z" };
 
 beforeEach(async () => {

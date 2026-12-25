@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
@@ -14,6 +13,7 @@ import {
 import { appointment } from "@/modules/people/schema";
 import { deleteObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
+import { sha256 } from "../../scripts/lib/sha256";
 import {
   seedAppointment,
   seedCommittee,
@@ -45,7 +45,7 @@ it("solo Finanzas de la edición puede preparar, entregar y consultar sus tres P
   const id = createId();
   const scope = { editionId };
   const data = Buffer.from("%PDF-1.4\nDocumentación de prueba\n%%EOF");
-  const digest = createHash("sha256").update(data).digest("hex");
+  const digest = sha256(data);
   const attachment = (name: string) => ({ digest, name: `${name}.pdf`, key: "" });
   const files = {
     contract: attachment("contrato"),

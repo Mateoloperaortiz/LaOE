@@ -32,7 +32,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
-import { memberActor } from "../factories/actor";
+import { actor, memberActor } from "../factories/actor";
 import { copyPattern } from "../helpers/copy";
 import {
   firstThenSecond,
@@ -86,7 +86,6 @@ async function fixture(): Promise<Fixture> {
   return { termId, a3, pixel, general, gh, logistica, member, newbie };
 }
 
-const actor = (personId: string) => ({ personId, ip: null });
 const director = { isAdmin: false, allCapabilities: false };
 const admin = { isAdmin: true, allCapabilities: true };
 

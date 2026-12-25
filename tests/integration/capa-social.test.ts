@@ -33,13 +33,12 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
 import { truncateAll } from "./db";
 
 // La capa social (ADR-175, ADR-178): aplausos con su tope y su comité, el muro que respeta la
 // actividad apagada, las metas colectivas, las recompensas por umbral y las ligas semanales.
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());

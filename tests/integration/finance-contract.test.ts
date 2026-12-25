@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
@@ -11,6 +10,7 @@ import {
 } from "@/modules/finance";
 import { deleteObject, headObject, putObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
+import { sha256 } from "../../scripts/lib/sha256";
 import { seedAppointment, seedCommittee, seedMember, seedTerm } from "../factories";
 import { truncateAll } from "./db";
 
@@ -31,7 +31,7 @@ it("la Presidencia puede registrar la firma con la VP titular presente, solo des
   await seedAppointment(vp.personId, termId, "VP_FINANCE");
   const file = (name: string) => ({
     name,
-    digest: createHash("sha256").update(name).digest("hex"),
+    digest: sha256(name),
     key: "",
   });
   const files = {
@@ -109,10 +109,7 @@ it("si el cierre de la transacción falla, el expediente no deja archivos sin fi
   await seedAppointment(vp, await seedTerm("2026-2"), "VP_FINANCE");
   const slots = ["contract", "legal", "coordinator"] as const;
   const files = Object.fromEntries(
-    slots.map((slot) => [
-      slot,
-      { name: `${slot}.pdf`, digest: createHash("sha256").update(slot).digest("hex"), key: "" },
-    ]),
+    slots.map((slot) => [slot, { name: `${slot}.pdf`, digest: sha256(slot), key: "" }]),
   ) as Record<(typeof slots)[number], { name: string; digest: string; key: string }>;
   const archived = slots.map((slot) => `contracts/files/${id}/${slot}/${files[slot].digest}`);
   const cleanup = [...archived];

@@ -13,7 +13,8 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
+/** El actor que piden los comandos del inventario. */
+export const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 
 /** La VP, un comité con logística que puede reservar, su delegado con carnet y quien entrega por el CML. */
 export async function inventoryWorld() {

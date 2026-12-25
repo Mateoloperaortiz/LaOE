@@ -8,6 +8,7 @@ import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedCommittee, seedMember } from "../factories";
+import { actor } from "../factories/actor";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
@@ -19,8 +20,6 @@ import { db, truncateAll } from "./db";
 // cerrado sigue aceptando cambios.
 
 type BudgetInput = Parameters<NonNullable<typeof budgetsResource.update>>[2];
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 function create(personId: string, input: BudgetInput): Promise<{ id: string }> {
   if (!budgetsResource.create) {

@@ -29,3 +29,17 @@ export function* nodesIn(root: ts.Node): Generator<ts.Node> {
     pending.push(...children.reverse());
   }
 }
+
+/** La expresión sin paréntesis, `as`, `satisfies` ni `!`, que no cambian su valor. */
+export function unwrap(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current)
+  ) {
+    current = current.expression;
+  }
+  return current;
+}

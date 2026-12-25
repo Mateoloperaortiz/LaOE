@@ -44,6 +44,7 @@ import {
   seedPermission,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { drainOutbox } from "../helpers/outbox";
 import { requestedNotices } from "../helpers/records";
 import { truncateAll } from "./db";
@@ -51,7 +52,6 @@ import { truncateAll } from "./db";
 const now = new Date("2026-09-16T14:00:00Z");
 const start = new Date("2026-09-18T14:00:00Z"),
   end = new Date("2026-09-18T15:00:00Z");
-const actor = (personId: string) => ({ personId, ip: null });
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);

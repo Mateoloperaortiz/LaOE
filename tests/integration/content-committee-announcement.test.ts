@@ -22,6 +22,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { fcmEndpoint, pushInto } from "../helpers/comms";
 import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
@@ -33,8 +34,6 @@ import { db, truncateAll } from "./db";
 // envío real se reemplaza por una lista de las direcciones a las que salió.
 
 const system = { personId: null, ip: null };
-const actor = (personId: string) => ({ personId, ip: null });
-
 async function withDevice(personId: string, name: string): Promise<void> {
   await saveSubscriptionAs(
     actor(personId),

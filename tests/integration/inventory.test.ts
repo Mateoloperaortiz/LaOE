@@ -39,13 +39,12 @@ import {
 } from "../factories";
 import { memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
-import { inventoryWorld, seedCables } from "../helpers/inventory";
+import { actor, inventoryWorld, seedCables } from "../helpers/inventory";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
 import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
-const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
 const now = "2026-10-29T12:00:00Z";
 const interval = { startsAt: "2026-10-30T13:00:00Z", endsAt: "2026-10-30T16:00:00Z" };
 const laterInterval = { startsAt: "2026-11-02T13:00:00Z", endsAt: "2026-11-02T16:00:00Z" };

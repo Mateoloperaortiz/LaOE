@@ -27,12 +27,11 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { truncateAll } from "./db";
 
 // Mi OE en la ola 2: la encuesta que se abre por su id con la sesión (ADR-174), la trayectoria
 // verificable (ADR-171) y el empalme entre semestres (ADR-172).
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 beforeEach(truncateAll);
 afterAll(() => closeDb());

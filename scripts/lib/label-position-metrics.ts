@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { lineOf, nodesIn, parse, type TextFile } from "./ts-source";
+import { lineOf, nodesIn, parse, type TextFile, unwrap } from "./ts-source";
 
 // Las lecturas por posición de una lista del catálogo de textos (ADR-126): la etiqueta de un valor se
 // lee con `tLabels(código, ENUM)[valor]`, y esto encuentra las formas que emparejan dos secuencias por
@@ -122,19 +122,6 @@ function importedName(identifier: ts.Identifier): string {
     ALIASES.set(source, aliases);
   }
   return aliases.get(identifier.text) ?? identifier.text;
-}
-
-function unwrap(node: ts.Expression): ts.Expression {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isAsExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isNonNullExpression(current)
-  ) {
-    current = current.expression;
-  }
-  return current;
 }
 
 function isFunction(node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression {

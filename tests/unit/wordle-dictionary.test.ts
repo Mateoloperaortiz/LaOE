@@ -1,8 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import sourceManifest from "@/modules/participation/data/wordle/source-manifest.json";
 import allowedV1 from "@/modules/participation/data/wordle/versions/rla-es-2.9-oe-v1/allowed.json";
 import manifestV1 from "@/modules/participation/data/wordle/versions/rla-es-2.9-oe-v1/manifest.json";
@@ -12,10 +11,9 @@ import {
   WORDLE_ANSWERS,
   WORDLE_DICTIONARY_VERSION,
 } from "@/modules/participation/domain/wordle-dictionary";
+import { sha256 } from "../../scripts/lib/sha256";
 
 const data = new URL("../../src/modules/participation/data/wordle/", import.meta.url);
-const sha256 = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
-
 describe("diccionario versionado del Wordle", () => {
   it("ofrece cobertura amplia y respuestas editoriales únicas incluidas entre los intentos", () => {
     expect(allowedV1.length).toBeGreaterThanOrEqual(9_000);

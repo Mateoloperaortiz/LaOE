@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { parse } from "../../scripts/lib/ts-source";
+import { parse, unwrap } from "../../scripts/lib/ts-source";
 import type { TextFile } from "./ratchet";
 
 // El lector de `tests/unit/api-error-texts.test.ts` (ADR-129): saca de los archivos de
@@ -84,19 +84,6 @@ interface Reading {
 
 const NO_HELPERS: Helpers = new Map();
 const RESPONSES = new Set(["Response", "NextResponse"]);
-
-function unwrap(expression: ts.Expression): ts.Expression {
-  let node = expression;
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isNonNullExpression(node)
-  ) {
-    node = node.expression;
-  }
-  return node;
-}
 
 /** El status escrito en el `init` de una respuesta: sin `init` o sin la clave es 200, y detrás de un `...` no se sabe. */
 function statusIn(init: ts.Expression | undefined): Status {

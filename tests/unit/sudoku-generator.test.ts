@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   countSolutions,
@@ -13,6 +12,7 @@ import {
   sudokuConflicts,
 } from "@/modules/participation/sudoku-engine";
 import type { SudokuDifficulty } from "@/modules/participation/sudoku-types";
+import { sha256 } from "../../scripts/lib/sha256";
 
 // Generador y solver lógico del Sudoku (ADR-078). Sin azar: los tableros literales fijan el orden
 // de sorteos y las propiedades corren sobre semillas que salen de un contador.
@@ -51,7 +51,7 @@ const GOLDEN: Record<
 const DIFFICULTIES = Object.keys(GOLDEN) as SudokuDifficulty[];
 
 function seedFor(difficulty: string, index: number): string {
-  return createHash("sha256").update(`unit:${difficulty}:${index}`).digest("hex").slice(0, 16);
+  return sha256(`unit:${difficulty}:${index}`).slice(0, 16);
 }
 
 function boards(difficulty: SudokuDifficulty) {

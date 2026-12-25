@@ -13,6 +13,7 @@ import {
   seedTerm,
   seedVeteran,
 } from "../factories";
+import { actor } from "../factories/actor";
 import { pendingEvents } from "../helpers/records";
 import { db, truncateAll } from "./db";
 
@@ -26,8 +27,6 @@ type RoleInput = Parameters<NonNullable<typeof rolesResource.update>>[2];
 
 // Los cargos que estas pruebas crean no se borran a mano: el vaciado devuelve el catálogo a la foto
 // de la migración (ADR-124), así que no le quedan a la prueba siguiente ni a otro archivo.
-
-const actor = (personId: string) => ({ personId, ip: null });
 
 /** El formulario del kit pasa por el esquema del recurso antes de llegar al comando. */
 function parsed(raw: Record<string, unknown>): RoleInput {
