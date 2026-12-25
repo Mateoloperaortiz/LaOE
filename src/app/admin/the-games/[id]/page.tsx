@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { requireCompetitionOperator } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
 import {
   COMPETITION_STATUSES,
+  type CompetitionRow,
   creditBalances,
   getLiveRotations,
   getRecordingTracker,
@@ -25,18 +27,23 @@ import {
   validateSchedule,
 } from "@/modules/competition";
 import { Actualizador } from "@/modules/competition/components/Actualizador";
-import { TablaEnVivo } from "@/modules/competition/components/TablaEnVivo";
 import { listFormOptions } from "@/modules/forms";
-import { listPeopleWithPassword } from "@/modules/identity";
+import { type Actor, listPeopleWithPassword } from "@/modules/identity";
 import { isMacroeventDirector, listActiveMemberRefs } from "@/modules/people";
 import { SectionNav } from "@/shared/admin-kit/SectionNav";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { ErrorNotice } from "@/shared/ui/Notice";
 import { Anuncios, Apuestas } from "./_ui/Community";
-import { Extras, Posiciones, Resultados, Rotaciones } from "./_ui/Play";
+import { Extras } from "./_ui/Extras";
 import { Poderes } from "./_ui/Powers";
-import { Bases, Equipos, Personal, Resumen } from "./_ui/Setup";
+import { Resultados } from "./_ui/Results";
+import { Rotaciones } from "./_ui/Rotations";
+import { Bases, Resumen } from "./_ui/Setup";
+import { Personal } from "./_ui/Staff";
+import { OperationsRoom, Posiciones } from "./_ui/Standings";
+import type { PanelContext } from "./_ui/shared";
+import { Equipos } from "./_ui/Teams";
 import { Seguimiento } from "./_ui/Tracking";
 
 // Panel del operador de The Games (ADR-089, ADR-091): una pestaña por área, como la ficha de un
@@ -62,37 +69,25 @@ export async function generateMetadata() {
   return { title: t("T-2763") };
 }
 
-export default async function CompetitionPage({
-  params,
-  searchParams,
-}: PageProps<"/admin/the-games/[id]">) {
-  const { id } = await params;
-  const search = await searchParams;
-  const requested = single(search.area);
-  const area: Area = (AREAS as readonly string[]).includes(requested)
-    ? (requested as Area)
-    : "resumen";
-  const base = `/admin/the-games/${id}`;
-  const { actor, competition } = await requireCompetitionOperator(id, `${base}?area=${area}`);
-  const context = { competitionId: id, area };
-  const labels = tLabels("T-2805", AREAS);
-  const options = AREAS.map((value) => ({
-    value,
-    label: labels[value] ?? value,
-    href: `${base}?area=${value}`,
-  }));
-  const serverNow = new Date().toISOString();
-  const statusLabel = tLabels("T-2804", COMPETITION_STATUSES)[competition.status];
+interface PanelInput {
+  id: string;
+  actor: Actor;
+  competition: CompetitionRow;
+  context: PanelContext;
+  search: Awaited<PageProps<"/admin/the-games/[id]">["searchParams"]>;
+  serverNow: string;
+}
 
-  let body: React.ReactNode = null;
-  if (area === "resumen") {
+/** Cada pestaña lee sus datos y arma su panel. */
+const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
+  resumen: async ({ id, actor, competition, context }) => {
     const [teams, bases, rotations, forms] = await Promise.all([
       listTeams(id),
       listBases(id),
       listRotations(id),
       listFormOptions(),
     ]);
-    body = (
+    return (
       <Resumen
         context={context}
         competition={competition}
@@ -101,13 +96,14 @@ export default async function CompetitionPage({
         isAdmin={actor.isAdmin}
       />
     );
-  } else if (area === "equipos") {
+  },
+  equipos: async ({ id, actor, competition, context }) => {
     const [teams, candidates, captains] = await Promise.all([
       listTeams(id),
       listRegistrationCandidates(id),
       listCaptains(id),
     ]);
-    body = (
+    return (
       <Equipos
         context={context}
         teams={teams}
@@ -118,9 +114,9 @@ export default async function CompetitionPage({
         isAdmin={actor.isAdmin}
       />
     );
-  } else if (area === "bases") {
-    body = <Bases context={context} bases={await listBases(id)} />;
-  } else if (area === "personal") {
+  },
+  bases: async ({ id, context }) => <Bases context={context} bases={await listBases(id)} />,
+  personal: async ({ id, actor, competition, context }) => {
     const [staff, support, bases, members, director] = await Promise.all([
       listStaff(id),
       listSupport(id),
@@ -134,21 +130,19 @@ export default async function CompetitionPage({
     const withPassword = await listPeopleWithPassword([
       ...new Set(staff.filter((row) => row.role === "JUDGE").map((row) => row.personId)),
     ]);
-    body = (
+    return (
       <Personal
         context={context}
-        staff={staff}
-        support={support}
-        bases={bases}
+        tables={{ staff, support, bases, withPassword }}
         members={members
           .filter((member) => !member.anonymized)
           .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"))}
         canImport={actor.isAdmin || director}
         isAdmin={actor.isAdmin}
-        withPassword={withPassword}
       />
     );
-  } else if (area === "rotaciones") {
+  },
+  rotaciones: async ({ id, context, search, serverNow }) => {
     const rotationId = single(search.rotacion);
     const [rotations, schedule, bases, teams, selected] = await Promise.all([
       listRotations(id),
@@ -157,7 +151,7 @@ export default async function CompetitionPage({
       listTeams(id),
       rotationId ? getRotation(id, rotationId) : Promise.resolve(null),
     ]);
-    body = (
+    return (
       <Rotaciones
         context={context}
         rotations={rotations}
@@ -168,44 +162,24 @@ export default async function CompetitionPage({
         serverNow={serverNow}
       />
     );
-  } else if (area === "resultados") {
+  },
+  resultados: async ({ id, context, serverNow }) => {
     const [{ current }, pending] = await Promise.all([
       getLiveRotations(id),
       listPendingMatchups(id),
     ]);
-    body = (
+    return (
       <>
         <Actualizador intervalMs={15_000} />
         <Resultados context={context} current={current} pending={pending} serverNow={serverNow} />
       </>
     );
-  } else if (area === "posiciones") {
+  },
+  posiciones: async ({ id, competition, context, search }) => {
     const standings = await listStandings(id);
-    const [salaTitulo, oculta] = tList("T-5006");
-    const [puntos, sinEquipos] = tList("T-5004");
-    body = (
+    return (
       <>
-        {/* La sala de operación (ADR-181): la tabla general en vivo y el proyector a un clic. */}
-        <section aria-labelledby="sala-de-operacion" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="sala-de-operacion" className="text-display-md">
-              {salaTitulo}
-            </h2>
-            <Link
-              href={`/presentar/the-games/${id}`}
-              target="_blank"
-              className="boton-secundario min-h-11 px-4 py-2 text-sm"
-            >
-              {t("T-5005")}
-            </Link>
-          </div>
-          {competition.showStandings ? null : <p className="text-sm text-tinta-suave">{oculta}</p>}
-          <TablaEnVivo
-            url={`/api/the-games/${id}/vivo`}
-            initial={standings.overall}
-            labels={{ points: puntos, empty: sinEquipos }}
-          />
-        </section>
+        <OperationsRoom competition={competition} standings={standings} />
         <Posiciones
           context={context}
           standings={standings}
@@ -214,33 +188,25 @@ export default async function CompetitionPage({
         />
       </>
     );
-  } else if (area === "extras") {
+  },
+  extras: async ({ id, context }) => {
     const [extras, teams, ledger] = await Promise.all([
       listExtras(id),
       listTeams(id),
       listLedger(id),
     ]);
-    body = <Extras context={context} extras={extras} teams={teams} ledger={ledger} />;
-  } else if (area === "anuncios") {
-    body = <Anuncios context={context} announcements={await listAnnouncements(id)} />;
-  } else if (area === "poderes") {
-    body = <Poderes context={context} board={await listPowerBoard(id)} />;
-  } else if (area === "seguimiento") {
-    const jornada = single(search.jornada);
-    const day = jornada === "1" ? 1 : jornada === "2" ? 2 : null;
-    body = (
-      <>
-        <Actualizador intervalMs={15_000} />
-        <Seguimiento tracker={await getRecordingTracker(id, day)} />
-      </>
-    );
-  } else {
+    return <Extras context={context} extras={extras} teams={teams} ledger={ledger} />;
+  },
+  anuncios: async ({ id, context }) => (
+    <Anuncios context={context} announcements={await listAnnouncements(id)} />
+  ),
+  apuestas: async ({ id, competition, context }) => {
     const [markets, teams, balances] = await Promise.all([
       listMarkets(id),
       listTeams(id),
       creditBalances(id),
     ]);
-    body = (
+    return (
       <Apuestas
         context={context}
         competition={competition}
@@ -249,7 +215,41 @@ export default async function CompetitionPage({
         balances={balances}
       />
     );
-  }
+  },
+  poderes: async ({ id, context }) => (
+    <Poderes context={context} board={await listPowerBoard(id)} />
+  ),
+  seguimiento: async ({ id, search }) => {
+    const jornada = single(search.jornada);
+    const day = jornada === "1" ? 1 : jornada === "2" ? 2 : null;
+    return (
+      <>
+        <Actualizador intervalMs={15_000} />
+        <Seguimiento tracker={await getRecordingTracker(id, day)} />
+      </>
+    );
+  },
+};
+
+export default async function CompetitionPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/the-games/[id]">) {
+  const { id } = await params;
+  const search = await searchParams;
+  const requested = single(search.area);
+  const area = AREAS.find((value) => value === requested) ?? "resumen";
+  const base = `/admin/the-games/${id}`;
+  const { actor, competition } = await requireCompetitionOperator(id, `${base}?area=${area}`);
+  const context = { competitionId: id, area };
+  const labels = tLabels("T-2805", AREAS);
+  const options = AREAS.map((value) => ({
+    value,
+    label: labels[value] ?? value,
+    href: `${base}?area=${value}`,
+  }));
+  const serverNow = new Date().toISOString();
+  const statusLabel = tLabels("T-2804", COMPETITION_STATUSES)[competition.status];
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -273,7 +273,7 @@ export default async function CompetitionPage({
       ) : null}
       <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
       <SectionNav label={t("T-2763")} active={area} options={options} />
-      {body}
+      {await PANELS[area]({ id, actor, competition, context, search, serverNow })}
     </div>
   );
 }

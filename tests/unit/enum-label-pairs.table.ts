@@ -839,7 +839,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2834",
     order: "ROUND_STATUSES",
     positions: { PENDING: 0, ACTIVE: 1, CLOSED: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    copies: ["src/app/admin/the-games/[id]/_ui/Rotations.tsx"],
   },
   {
     code: "T-2841",
@@ -861,7 +861,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2851",
     order: "STANDING_SCOPES",
     positions: { overall: 0, day1: 1, day2: 2 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    copies: ["src/app/admin/the-games/[id]/_ui/Standings.tsx"],
   },
   {
     code: "T-2860",
@@ -879,7 +879,7 @@ export const PAIRS: readonly LabelPair[] = [
     code: "T-2895",
     order: "LEVEL_ORDER",
     positions: { EXCELLENT: 0, GOOD: 1, FAIR: 2, TO_IMPROVE: 3 },
-    copies: ["src/app/admin/the-games/[id]/_ui/Play.tsx"],
+    copies: ["src/app/admin/the-games/[id]/_ui/Extras.tsx"],
   },
   {
     code: "T-3040",
@@ -1576,7 +1576,7 @@ export const NAMED_READS: readonly { file: string; order: string; code: ListCode
       own: false,
     },
     {
-      file: "src/app/admin/the-games/[id]/_ui/Play.tsx",
+      file: "src/app/admin/the-games/[id]/_ui/Rotations.tsx",
       order: "ROTATION_STATUSES",
       code: "T-2834",
       own: true,

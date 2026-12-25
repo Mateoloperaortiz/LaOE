@@ -146,7 +146,7 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} T-2534 se recorre con las cantidades \`[25, 50, 100]\` (ADR-126 regla 1).`,
   },
   {
-    path: "src/app/admin/the-games/[id]/_ui/Play.tsx",
+    path: "src/app/admin/the-games/[id]/_ui/Rotations.tsx",
     form: "traversal",
     read: "clock[index]",
     reason: `${NOT_LABELS} T-2836 se recorre con los ajustes del reloj \`[60, 300, -60]\` (ADR-126 regla 1).`,
