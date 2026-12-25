@@ -74,14 +74,14 @@ export async function revokePurchaseAction(formData: FormData): Promise<void> {
 }
 
 /** Devolver con comentarios un aval de evento (ADR-197). */
-export async function returnApprovalAction(formData: FormData): Promise<void> {
+export async function returnEventApprovalAction(formData: FormData): Promise<void> {
   await run(formData, "aval", (actor, id) =>
     returnEventApprovalAs(actor, id, { note: formText(formData, "note") }),
   );
 }
 
 /** Cambiar el semáforo de un aval de evento (ADR-197). */
-export async function changeRiskAction(formData: FormData): Promise<void> {
+export async function changeEventApprovalRiskAction(formData: FormData): Promise<void> {
   await run(formData, "aval", (actor, id) =>
     changeEventApprovalRiskAs(actor, id, {
       riskLevel: z.enum(RISK_LEVELS).parse(formText(formData, "riskLevel")),

@@ -118,7 +118,7 @@ export interface BudgetSummary {
   rawLines: BudgetLineRow[];
   totals: BudgetTotals;
   prerequests: (typeof budgetPrerequest.$inferSelect)[];
-  approvals: (typeof eventApproval.$inferSelect)[];
+  eventApprovals: (typeof eventApproval.$inferSelect)[];
   expenses: ExpenseView[];
   transfers: TransferView[];
   budgetApprovals: BudgetApprovalRecord[];
@@ -131,7 +131,7 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     return null;
   }
   const db = getDb();
-  const [budgetApprovals, rawLines, expenses, transfers, prerequests, approvals] =
+  const [budgetApprovals, rawLines, expenses, transfers, prerequests, eventApprovals] =
     await Promise.all([
       budgetApprovalHistory(id, budget.committeeId),
       db
@@ -162,7 +162,7 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     ]);
   const lineName = (lineId: string) => rawLines.find((line) => line.id === lineId)?.name ?? "";
   const approvalTitle = (approvalId: string | null) =>
-    approvals.find((item) => item.id === approvalId)?.title ?? null;
+    eventApprovals.find((item) => item.id === approvalId)?.title ?? null;
   const lines = summarizeLines(
     { lines: rawLines, expenses, transfers, committed: committedOf(budgetApprovals) },
     budget.sanctionPercent,
@@ -174,7 +174,7 @@ export async function getBudgetSummary(id: string): Promise<BudgetSummary | null
     rawLines,
     totals: totalsOf(lines),
     prerequests,
-    approvals,
+    eventApprovals,
     expenses: expenses.map((item) => ({
       ...item,
       lineName: lineName(item.lineId),

@@ -480,7 +480,7 @@ function eventFields(formData: FormData) {
   };
 }
 
-export async function requestApprovalAction(formData: FormData): Promise<void> {
+export async function requestEventApprovalAction(formData: FormData): Promise<void> {
   const { origin, budgetId, actor, scope } = await financeForm(formData);
   const input = validInput(
     origin.back,
@@ -495,7 +495,7 @@ export async function requestApprovalAction(formData: FormData): Promise<void> {
 }
 
 /** La versión nueva de un aval que la Presidencia devolvió con comentarios (ADR-197). */
-export async function resubmitApprovalAction(formData: FormData): Promise<void> {
+export async function resubmitEventApprovalAction(formData: FormData): Promise<void> {
   const { origin, actor, scope } = await financeOf(formData.get("slug"));
   const input = validInput(
     origin.back,

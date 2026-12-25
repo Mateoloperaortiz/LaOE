@@ -67,17 +67,17 @@ export const eventApprovalRequestSchema = z.object({
 /** Lo que el comité corrige al enviar una versión nueva de un aval devuelto. */
 export const eventApprovalVersionSchema = z.object(versionFields);
 
-const approvalReturnSchema = z.object({
+const eventApprovalReturnSchema = z.object({
   note: z.string().trim().max(1000).default(""),
 });
 
-const approvalRiskSchema = z.object({
+const eventApprovalRiskSchema = z.object({
   riskLevel: z.enum(RISK_LEVELS),
   note: z.string().trim().max(500).default(""),
 });
 
 /** El comité de la página desde la que se reenvía (ADR-122). */
-interface ApprovalScope {
+interface EventApprovalScope {
   committeeId: string;
 }
 
@@ -263,11 +263,11 @@ export function requestEventApprovalAs(
 export function returnEventApprovalAs(
   actor: Actor,
   id: string,
-  raw: z.input<typeof approvalReturnSchema>,
+  raw: z.input<typeof eventApprovalReturnSchema>,
   now = new Date(),
 ): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    const input = approvalReturnSchema.parse(raw);
+    const input = eventApprovalReturnSchema.parse(raw);
     await requireApprovalAuthority(ctx, "PRESIDENT", now);
     if (input.note.length < 2) {
       throw new DomainError(returnNoteRequired, "note");
@@ -302,7 +302,7 @@ export function resubmitEventApprovalAs(
   actor: Actor,
   id: string,
   raw: z.input<typeof eventApprovalVersionSchema>,
-  scope: ApprovalScope,
+  scope: EventApprovalScope,
 ): Promise<void> {
   return runCommand(actor, async (ctx) => {
     const input = eventApprovalVersionSchema.parse(raw);
@@ -351,11 +351,11 @@ export function resubmitEventApprovalAs(
 export function changeEventApprovalRiskAs(
   actor: Actor,
   id: string,
-  raw: z.input<typeof approvalRiskSchema>,
+  raw: z.input<typeof eventApprovalRiskSchema>,
   now = new Date(),
 ): Promise<void> {
   return runCommand(actor, async (ctx) => {
-    const input = approvalRiskSchema.parse(raw);
+    const input = eventApprovalRiskSchema.parse(raw);
     await requireApprovalAuthority(ctx, "PRESIDENT", now);
     if (input.note.length < 2) {
       throw new DomainError(riskNoteRequired, "note");

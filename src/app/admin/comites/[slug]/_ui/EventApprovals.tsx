@@ -15,7 +15,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { requestApprovalAction, resubmitApprovalAction } from "../actions";
+import { requestEventApprovalAction, resubmitEventApprovalAction } from "../actions";
 
 /**
  * Los avales de evento del comité, que decide la Presidencia: llevan el semáforo de riesgo y, si vuelven
@@ -48,7 +48,7 @@ export async function EventApprovals({
         </ul>
       )}
       <RecordForm
-        action={requestApprovalAction}
+        action={requestEventApprovalAction}
         hidden={{ slug: committee.slug, budgetId }}
         className="flex max-w-xl flex-col gap-3"
       >
@@ -100,7 +100,7 @@ async function Correction({ slug, item }: { slug: string; item: EventApprovalLis
       <details>
         <summary className="cursor-pointer font-semibold">{formTitle}</summary>
         <RecordForm
-          action={resubmitApprovalAction}
+          action={resubmitEventApprovalAction}
           hidden={{ slug, approvalId: item.id }}
           className="mt-3 flex max-w-xl flex-col gap-3"
         >

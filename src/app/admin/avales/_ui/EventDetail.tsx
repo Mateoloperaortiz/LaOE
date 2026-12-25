@@ -12,7 +12,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Button } from "@/shared/ui/Button";
 import { Field, Select, TextArea } from "@/shared/ui/Field";
 import { Fact, FactList } from "../../_kit/facts";
-import { changeRiskAction, returnApprovalAction } from "../actions";
+import { changeEventApprovalRiskAction, returnEventApprovalAction } from "../actions";
 import { StatusBadge } from "./ApprovalList";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { Decision } from "./Decision";
@@ -21,7 +21,7 @@ import { DecisionFacts } from "./DecisionFacts";
 function ReturnForm({ approvalId }: { approvalId: string }) {
   const [send, comments] = tList("T-5106");
   return (
-    <form action={returnApprovalAction} className="admin-approval-form">
+    <form action={returnEventApprovalAction} className="admin-approval-form">
       <h3>{t("T-5502")}</h3>
       <input name="avalId" type="hidden" value={approvalId} />
       <Field id="aval-comentarios" label={comments}>
@@ -37,7 +37,7 @@ function ReturnForm({ approvalId }: { approvalId: string }) {
 function RiskForm({ approval }: { approval: EventApprovalDetail }) {
   const [title, level, reason, change] = tList("T-5107");
   return (
-    <form action={changeRiskAction} className="admin-approval-form">
+    <form action={changeEventApprovalRiskAction} className="admin-approval-form">
       <h3 className="text-sm font-semibold">{title}</h3>
       <input name="avalId" type="hidden" value={approval.id} />
       <Field id="aval-nivel" label={level}>
