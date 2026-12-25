@@ -70,3 +70,13 @@ Mateo respondió las dos preguntas que dejaba abierta la regla 7:
 - **El parley** combina pronósticos de un mismo partido y tiene su propia bolsa: se reparte entre los parleys que acertaron todo cuando ya se resolvió cada pronóstico que incluyen. Un parley con un pronóstico cancelado se devuelve.
 - **Asistir.** Cuenta la asistencia registrada (pendiente o aprobada). Si al resolver la asistencia quedó rechazada o anulada, lo apostado se devuelve y no entra a la bolsa.
 - **El tope** lo fija quien decide por la Vicepresidencia de Gestión Humana, y es por persona y por partido. Sin tope fijado no se abre ningún pronóstico.
+
+## Precisión (2026-12-25): el cierre de puntos espera los pronósticos
+
+Con los puntos cerrados el libro del semestre no acepta movimientos, y el cierre no se reabre: quien tenía un pronóstico sin resolver perdía lo apostado sin que nadie se lo pudiera pagar ni devolver. Mateo decidió el 2026-12-25 bloquear el cierre.
+
+- **Qué lo bloquea.** Que quede algo apostado con los GH Points de ese semestre: pronósticos sencillos sin resultado, parleys a los que les falta uno y apuestas de un partido recién cancelado que todavía no se devuelven. Un pronóstico abierto en el que nadie apostó no bloquea, porque nadie pierde nada.
+- **Cuándo se mira.** En la misma transacción del cierre y con el semestre ya tomado, como los retos y los premios pendientes ([ADR-067](ADR-067-retos-boosters-y-coleccion.md) regla 13). Una apuesta que va entrando detiene el cierre, y una que llega después no entra ni descuenta nada.
+- **Quién lo destraba.** Quien lidera el Athletic en el semestre vigente, como siempre: registra el resultado o cancela el pronóstico. ADMIN no resuelve ni cancela. `/admin/cierre` le dice qué partidos faltan y lo lleva a los comités de trabajo, donde ve quién lidera el Athletic y lo designa si no hay nadie. Si el semestre ya terminó y no hay otro vigente, nadie lidera el Athletic: la misma pantalla dice que primero hay que crear el semestre y lleva a Términos.
+- **Cómo llega.** Quien lidera el Athletic entra a la Operación por la página de su comité, que ahora enlaza los pronósticos. El puesto de esa pantalla en el menú sigue por decidir.
+- **Que siempre se pueda.** En `/admin/pronosticos` sale todo partido con algo en juego, también uno de hace más de un mes o uno cancelado al que le falte la devolución.

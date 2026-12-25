@@ -9,7 +9,6 @@ import {
   cancelOccasionAs,
   checkInSelfAs,
   closeOccasionAs,
-  closeTermPointsAs,
   closingSummary,
   decideManyAs,
   excuseCheckIn,
@@ -43,6 +42,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { holdPresentialChallenge } from "../helpers/presential-challenge";
 import { outboxRows, pendingEvents } from "../helpers/records";
 import { truncateAll } from "./db";

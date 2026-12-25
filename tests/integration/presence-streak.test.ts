@@ -5,7 +5,6 @@ import { type CommandContext, runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   balanceFor,
   cancelOccasionAs,
-  closeTermPointsAs,
   decideCheckInAs,
   decideManyAs,
   excuseCheckIn,
@@ -42,6 +41,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { db, truncateAll } from "./db";
 
 const at = (day: string) => new Date(`${day}T17:00:00Z`);

@@ -1,4 +1,6 @@
 // Solo lo usa `src/app` (ADR-197).
+
+export { assertNothingInPlay, inPlayTotals, listMatchesInPlay } from "./domain/in-play";
 export {
   cancelMarketAs,
   createMarketAs,

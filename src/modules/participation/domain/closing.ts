@@ -168,8 +168,8 @@ export async function buildStanding(
 
 /**
  * Escribe el snapshot (una vez por término) y emite `term.points-closed`. No comprueba nada:
- * `closeTermPointsAs` ya rechazó, con el término tomado, las ocasiones abiertas y las entregas y
- * premios pendientes.
+ * `closeTermPointsAs` ya rechazó, con el término tomado, las ocasiones abiertas, las entregas y
+ * premios pendientes y los pronósticos en juego.
  */
 export async function writeTermStanding(
   ctx: CommandContext,

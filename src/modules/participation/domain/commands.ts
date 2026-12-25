@@ -1,5 +1,5 @@
 import { requireFound } from "@/db/rows";
-import { type Actor, asCommand, type PersonActor, runCommand } from "@/db/tx";
+import { type Actor, asCommand, type Executor, type PersonActor, runCommand } from "@/db/tx";
 import { getMembershipRef, listActiveMemberRefs, listAllCommittees } from "@/modules/people";
 import { getConfig, requireConfig } from "@/modules/system";
 import { closeTermPoints, findTermContaining, getTerm, lockOpenTermPoints } from "@/modules/terms";
@@ -204,10 +204,14 @@ export function adjustRequirementAs(
 /**
  * Precarga las referencias de los tableros personales. El cierre lee los comités vigentes después
  * de esperar la barrera y conserva juntos el sello, los componentes, el standing y su evento.
+ *
+ * `assertNothingInPlay` lanza si quedan pronósticos en juego. La trae quien llama, de `predictions`:
+ * ese módulo importa a este y no al revés.
  */
 export async function closeTermPointsAs(
   actor: PersonActor,
   termId: string,
+  assertNothingInPlay: (termId: string, exec: Executor) => Promise<void>,
 ): Promise<{ id: string }> {
   const [members, gamerMembers] = await Promise.all([
     listActiveMemberRefs(),
@@ -227,6 +231,7 @@ export async function closeTermPointsAs(
         t("T-2562", { n: pending.pendingParticipations, m: pending.reservedRewards }),
       );
     }
+    await assertNothingInPlay(termId, ctx.tx);
     const closedAt = new Date();
     await reconcileTermPresenceBonuses(ctx, termId, closedAt);
     const presenceRecognitions = await captureTermPresenceRecognitions(ctx, termId, closedAt);

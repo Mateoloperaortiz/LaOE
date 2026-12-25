@@ -3,7 +3,6 @@ import { closeDb } from "@/db/client";
 import {
   balanceFor,
   type ColorResult,
-  closeTermPointsAs,
   getGamerProfile,
   getTermStanding,
   getTodayColor,
@@ -16,6 +15,7 @@ import {
 } from "@/modules/participation";
 import type { HslColor, SubmitColorRoundInput } from "@/modules/participation/color-types";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { truncateAll } from "./db";
 
 // Aleatoriedad del sistema fijada: los tres objetivos son HSL(60,60,60).

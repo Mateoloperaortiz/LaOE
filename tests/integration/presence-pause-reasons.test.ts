@@ -5,7 +5,6 @@ import {
   activatePresenceNotice24hAs,
   balanceFor,
   closeOccasionAs,
-  closeTermPointsAs,
   getPresenceStreak,
   getTermStanding,
 } from "@/modules/participation";
@@ -19,6 +18,7 @@ import {
   seedTermStanding,
   seedVeteran,
 } from "../factories";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { truncateAll } from "./db";
 
 const NOW = new Date("2026-10-15T12:19:12Z");

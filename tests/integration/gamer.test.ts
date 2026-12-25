@@ -2,12 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
-import {
-  closeTermPointsAs,
-  getTermStanding,
-  rankCommittees,
-  setGamificationEnabledAs,
-} from "@/modules/participation";
+import { getTermStanding, rankCommittees, setGamificationEnabledAs } from "@/modules/participation";
 import { adjustPointsAs, reverseEntryAs } from "@/modules/participation/domain/commands";
 import {
   getGamerLeaderboard,
@@ -34,6 +29,7 @@ import {
 import { creditGameOf } from "../helpers/gamification";
 import { anonymize } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { db, truncateAll } from "./db";
 
 async function player(

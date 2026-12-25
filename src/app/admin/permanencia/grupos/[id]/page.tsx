@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { requireGroupOperator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
 import { GroupKindBadge } from "@/app/admin/_kit/group-badges";
@@ -41,6 +42,8 @@ export default async function WorkGroupPage({
     notFound();
   }
   const { group } = detail;
+  const leadsAthletic =
+    group.code === "ATHLETIC" && (await requireAdminAreaRoles(base)).leadsAthletic;
   const search = await searchParams;
   const q = single(search.q).trim();
   const candidates = q ? await searchMembersByName(q) : [];
@@ -72,6 +75,11 @@ export default async function WorkGroupPage({
           <Link href={`/admin/convocatorias?groupId=${id}`} className="underline">
             {t("T-1030")}
           </Link>
+          {leadsAthletic ? (
+            <Link href="/admin/pronosticos" className="underline">
+              {tList("T-5146")[0]}
+            </Link>
+          ) : null}
         </div>
       </header>
 

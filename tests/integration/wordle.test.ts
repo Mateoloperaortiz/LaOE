@@ -6,7 +6,6 @@ import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
 import { getTermStanding } from "@/modules/participation/domain/closing";
-import { closeTermPointsAs } from "@/modules/participation/domain/commands";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   getTodayWordle,
@@ -37,6 +36,7 @@ import {
 import { itemPattern } from "../helpers/copy";
 import { enableGamification } from "../helpers/gamification";
 import { drainOutbox, redeliver } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";

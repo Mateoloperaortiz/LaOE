@@ -1,12 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
-import {
-  adjustPointsAs,
-  closeTermPointsAs,
-  getTermStanding,
-  rankCommittees,
-} from "@/modules/participation";
+import { adjustPointsAs, getTermStanding, rankCommittees } from "@/modules/participation";
 import { setCommitteeMembershipsAs } from "@/modules/people";
 import { term } from "@/modules/terms/schema";
 import {
@@ -16,6 +11,7 @@ import {
   seedTerm,
   seedTermStanding,
 } from "../factories";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { truncateAll } from "./db";
 
 describe("fotos del ranking de comités", () => {

@@ -17,7 +17,6 @@ import {
   adjustRequirementAs,
   checkInSelfAs,
   closeOccasionAs,
-  closeTermPointsAs,
 } from "@/modules/participation/domain/commands";
 import { getOccasion } from "@/modules/participation/domain/occasion-reads";
 import { checkIn, occasion } from "@/modules/participation/schema";
@@ -37,6 +36,7 @@ import { copyExact } from "../helpers/copy";
 import { dateIn } from "../helpers/date-in";
 import { first } from "../helpers/first";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
 

@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { interaction } from "@/modules/crm/schema";
 import { getTermStanding } from "@/modules/participation/domain/closing";
-import { closeTermPointsAs } from "@/modules/participation/domain/commands";
 import {
   getTodayPanal,
   listPanalGamesFor,
@@ -28,6 +27,7 @@ import {
   outcome,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { warmPool } from "../helpers/pool";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";

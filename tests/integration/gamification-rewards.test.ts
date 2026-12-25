@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/db/client";
 import { isCheckViolation } from "@/db/errors";
 import { runCommand } from "@/db/tx";
-import { closeTermPointsAs, reverseEntryAs } from "@/modules/participation/domain/commands";
+import { reverseEntryAs } from "@/modules/participation/domain/commands";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   grantReward,
@@ -22,6 +22,7 @@ import { auditLog } from "@/modules/system/schema";
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { seedBooster, seedChallenge, seedMember, seedParticipation, seedTerm } from "../factories";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { warmPool } from "../helpers/pool";
 import { db, truncateAll } from "./db";
 

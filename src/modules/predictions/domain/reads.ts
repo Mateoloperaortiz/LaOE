@@ -1,7 +1,12 @@
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import { balanceFor, findCheckIn, listAthleticMatches } from "@/modules/participation";
+import {
+  balanceFor,
+  findCheckIn,
+  getOccasionsByIds,
+  listAthleticMatches,
+} from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
 import { DAY_MS } from "@/shared/lib/dates-pure";
 import { groupBy } from "@/shared/lib/group-by";
@@ -15,6 +20,7 @@ import {
 
 type MarketRow = typeof predictionMarket.$inferSelect;
 type TicketRow = typeof predictionTicket.$inferSelect;
+type Match = Awaited<ReturnType<typeof listAthleticMatches>>[number];
 
 export const SETTINGS_ID = "ATHLETIC";
 
@@ -50,6 +56,8 @@ interface MatchView {
   id: string;
   title: string;
   startsAt: Date;
+  /** Se canceló y todavía no se devuelve lo apostado. */
+  cancelled: boolean;
   markets: MarketView[];
   /** Lo apostado en parleys de este partido. */
   parlayPool: number;
@@ -127,18 +135,40 @@ async function parlayPools(occasionIds: string[]): Promise<Map<string, number>> 
   return pools;
 }
 
-/** Del último mes a los próximos dos meses. */
-export async function listPredictionMatches(now = new Date()): Promise<MatchView[]> {
-  const matches = await listAthleticMatches(
+/** Los partidos del último mes a los próximos dos meses, sin los cancelados. */
+function matchesAround(now: Date): Promise<Match[]> {
+  return listAthleticMatches(
     new Date(now.getTime() - 30 * DAY_MS),
     new Date(now.getTime() + 60 * DAY_MS),
   );
+}
+
+/**
+ * Los de la Operación: esos y, de cualquier fecha, los que tienen algo en juego. Detienen el cierre de
+ * puntos, y si no salieran aquí nadie podría resolverlos.
+ */
+export async function listPredictionMatches(now = new Date()): Promise<MatchView[]> {
+  const [around, inPlay] = await Promise.all([
+    matchesAround(now),
+    getDb()
+      .selectDistinct({ id: predictionTicket.occasionId })
+      .from(predictionTicket)
+      .where(eq(predictionTicket.status, "OPEN")),
+  ]);
+  const shown = new Set(around.map((match) => match.id));
+  const others = await getOccasionsByIds(inPlay.flatMap(({ id }) => (shown.has(id) ? [] : [id])));
+  const matches = [...others.values(), ...around];
+  return withMarkets(matches.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()));
+}
+
+async function withMarkets(matches: readonly Match[]): Promise<MatchView[]> {
   const ids = matches.map((match) => match.id);
   const [markets, pools] = await Promise.all([marketsFor(ids), parlayPools(ids)]);
   return matches.map((match) => ({
     id: match.id,
     title: match.title,
     startsAt: match.startsAt,
+    cancelled: match.status === "CANCELLED",
     markets: markets.get(match.id) ?? [],
     parlayPool: pools.get(match.id) ?? 0,
   }));
@@ -166,7 +196,7 @@ interface MyPredictions {
 export async function myPredictions(personId: string, now = new Date()): Promise<MyPredictions> {
   const term = await getCurrentTerm();
   const [allMatches, cap, balance, tickets] = await Promise.all([
-    listPredictionMatches(now),
+    matchesAround(now).then(withMarkets),
     getMatchCap(),
     term ? balanceFor(personId, term.id) : 0,
     getDb()

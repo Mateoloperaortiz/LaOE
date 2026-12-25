@@ -4192,3 +4192,7 @@ Llegan de `feat/inventario-vp-administrativa` con sus códigos; las pantallas se
 | T-6056 | Edición, aprobación | El aval de la VP compromete el dinero. Registra el pago cuando se haga efectivo. | JUNTA | Propuesta |
 | T-6057 | Edición, aviso de compra | Compra de macroevento | JUNTA | Propuesta |
 | T-6058 | Edición, alcance | No tienes una dirección vigente de Finanzas o Mercadeo en un macroevento. | JUNTA | Propuesta |
+| T-6059 | Cierre de puntos: pronósticos en juego | Pronósticos del Athletic en juego: {n}, con {m} GH Points. Antes de cerrar, quien lidera el Athletic registra el resultado de cada partido o cancela el pronóstico. | MATEO | Propuesta |
+| T-6060 | Admin cierre: pronósticos (fila del resumen · enlace) | Pronósticos en juego · Ver quién lidera el Athletic | MATEO | Propuesta |
+| T-6061 | Admin cierre: un partido con pronósticos en juego | {partido} · {fecha} · Pronósticos en juego: {n} | MATEO | Propuesta |
+| T-6062 | Admin cierre: pronósticos en juego sin semestre vigente (aviso · enlace) | No hay un semestre vigente, así que nadie lidera el Athletic. Crea el semestre, siembra sus comités de trabajo y designa a quien lo lidera. · Ir a Términos | MATEO | Propuesta |

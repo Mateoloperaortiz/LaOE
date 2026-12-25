@@ -21,11 +21,19 @@ const TONE = {
   CANCELLED: "error",
 } as const;
 
-function MarketActions({ market, started }: { market: MarketData; started: boolean }) {
+/** En uno cancelado solo queda anular a mano lo que todavía no se haya devuelto. */
+type Phase = "BEFORE" | "STARTED" | "CANCELLED";
+
+function phaseOf(match: MatchData, now: Date): Phase {
+  if (match.cancelled) return "CANCELLED";
+  return match.startsAt <= now ? "STARTED" : "BEFORE";
+}
+
+function MarketActions({ market, phase }: { market: MarketData; phase: Phase }) {
   const labels = tList("T-5147");
   return (
     <div className="flex flex-wrap items-end gap-2">
-      {market.status === "DRAFT" && !started ? (
+      {market.status === "DRAFT" && phase === "BEFORE" ? (
         <form action={openMarketAction}>
           <input type="hidden" name="marketId" value={market.id} />
           <Button type="submit" area="operation">
@@ -33,7 +41,7 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
           </Button>
         </form>
       ) : null}
-      {market.status === "OPEN" && started ? (
+      {market.status === "OPEN" && phase === "STARTED" ? (
         <form action={resolveMarketAction} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="marketId" value={market.id} />
           <Field id={`resultado-${market.id}`} label={labels[6]}>
@@ -64,11 +72,11 @@ function MarketActions({ market, started }: { market: MarketData; started: boole
 
 function Market({
   market,
-  started,
+  phase,
   managed,
 }: {
   market: MarketData;
-  started: boolean;
+  phase: Phase;
   managed: boolean;
 }) {
   const labels = tList("T-5147");
@@ -89,7 +97,7 @@ function Market({
           </li>
         ))}
       </ul>
-      {managed ? <MarketActions market={market} started={started} /> : null}
+      {managed ? <MarketActions market={market} phase={phase} /> : null}
     </article>
   );
 }
@@ -115,7 +123,7 @@ function NewMarketForm({ occasionId }: { occasionId: string }) {
 
 /** `managed`: quien mira lidera el Athletic y maneja los pronósticos. */
 export function Match({ match, now, managed }: { match: MatchData; now: Date; managed: boolean }) {
-  const started = match.startsAt <= now;
+  const phase = phaseOf(match, now);
   const parlayPoolLabel = tList("T-5147")[9];
   return (
     <section
@@ -123,18 +131,21 @@ export function Match({ match, now, managed }: { match: MatchData; now: Date; ma
       className="flex flex-col gap-4 rounded-tarjeta border-2 border-borde p-4"
     >
       <header className="flex flex-col gap-1">
-        <h2 id={`partido-${match.id}`} className="text-display-md">
-          {match.title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id={`partido-${match.id}`} className="text-display-md">
+            {match.title}
+          </h2>
+          {match.cancelled ? <Badge tone="error">{tList("T-568")[3]}</Badge> : null}
+        </div>
         <p className="m-0 text-sm text-tinta-secundaria">
           {formatDateTime(match.startsAt)} ·{" "}
           {parlayPoolLabel.replace("{n}", String(match.parlayPool))}
         </p>
       </header>
       {match.markets.map((market) => (
-        <Market key={market.id} market={market} started={started} managed={managed} />
+        <Market key={market.id} market={market} phase={phase} managed={managed} />
       ))}
-      {managed && !started ? <NewMarketForm occasionId={match.id} /> : null}
+      {managed && phase === "BEFORE" ? <NewMarketForm occasionId={match.id} /> : null}
     </section>
   );
 }

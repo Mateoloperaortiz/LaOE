@@ -7,7 +7,6 @@ import { getTermStanding } from "@/modules/participation/domain/closing";
 import {
   adjustPointsAs,
   cancelOccasionAs,
-  closeTermPointsAs,
   createOccasionSeriesAs,
   hostCheckInAs,
   openOccasionAs,
@@ -38,6 +37,7 @@ import {
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { heldThenSettled, holdCommand, outcome, queuedWhile } from "../helpers/locks";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 

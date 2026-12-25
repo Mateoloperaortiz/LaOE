@@ -3,13 +3,22 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { shortAdvisoryLock } from "@/db/locks";
 import { type Actor, runCommand } from "@/db/tx";
-import { adjustPointsAs, balanceFor, cancelOccasionAs, myLeague } from "@/modules/participation";
+import {
+  adjustPointsAs,
+  balanceFor,
+  cancelOccasionAs,
+  closeOccasionAs,
+  getTermStanding,
+  myLeague,
+} from "@/modules/participation";
 import { checkIn, occasion, pointEntry } from "@/modules/participation/schema";
 import { setSocialVisibleAs } from "@/modules/people";
 import {
   cancelMarketAs,
   createMarketAs,
   getMatchCap,
+  listMatchesInPlay,
+  listPredictionMatches,
   myPredictions,
   openMarketAs,
   placePredictionAs,
@@ -17,12 +26,14 @@ import {
 } from "@/modules/predictions";
 import { cancelMarket, resolveMarket } from "@/modules/predictions/domain/predictions";
 import { predictionMarket, predictionOption, predictionTicket } from "@/modules/predictions/schema";
+import { getTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm, seedWorkGroup } from "../factories";
 import { seedAppointee } from "../factories/appointee";
 import { allAtOnce, seedCrowd } from "../helpers/crowd";
 import { firstThenSecond, holdTerm, holdTransaction, outcome } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { truncateAll } from "./db";
 
 // Los pronósticos del Athletic (ADR-197 y su precisión): los maneja quien lidera el Athletic; el
@@ -480,5 +491,162 @@ describe("la liga semanal", () => {
     expect((await myLeague(ana.id))?.myPoints).toBe(50 + 30);
     expect((await myLeague(beto.id))?.myPoints).toBe(50);
     expect((await myLeague(caro.id))?.myPoints).toBe(50);
+  });
+});
+
+describe("el cierre de puntos", () => {
+  beforeEach(truncateAll);
+  afterAll(() => closeDb());
+
+  const DAY = 24 * HOUR;
+  const inPlay = (n: number, m: number) => t("T-6059", { n, m });
+  const pointsClosedAt = async (termId: string) => (await getTerm(termId))?.pointsClosedAt ?? null;
+
+  /** El partido ya cerrado en Asistencia, con los dos pronósticos abiertos. */
+  async function playedMatch() {
+    const f = await setup();
+    await setMatchCapAs(f.gh, 30);
+    const markets = await openResultAndGoals(f);
+    return { ...f, ...markets, close: () => closeTermPointsAs(f.gh, f.termId) };
+  }
+
+  it("espera a que se resuelva lo que está en juego, y congela lo que ya se pagó", async () => {
+    const f = await playedMatch();
+    const [ana, beto] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0]);
+    await bet(f, beto.actor, 20, [f.result, 1]);
+    await closeOccasionAs(f.gh, f.match);
+
+    await expect(f.close()).rejects.toThrow(inPlay(2, 30));
+    expect(await pointsClosedAt(f.termId)).toBeNull();
+    expect(await getTermStanding(f.termId)).toBeNull();
+
+    // El otro pronóstico sigue abierto, pero nadie apostó en él: no hay nada que perder.
+    await resolveAfterKickoff(f, f.result);
+    await f.close();
+    expect(await pointsClosedAt(f.termId)).toBeInstanceOf(Date);
+    expect(await balanceFor(ana.id, f.termId)).toBe(70);
+    expect((await getTermStanding(f.termId))?.topNew[0]).toMatchObject({
+      personId: ana.id,
+      total: 70,
+    });
+  });
+
+  it("un parley sigue en juego hasta que se resuelve el último de sus pronósticos", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0], [f.goals, 0]);
+    await closeOccasionAs(f.gh, f.match);
+
+    await resolveAfterKickoff(f, f.result);
+    await expect(f.close()).rejects.toThrow(inPlay(1, 10));
+    await cancelMarketAs(f.leader, f.goals.id);
+    await f.close();
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+  });
+
+  it("un partido recién cancelado espera a que se devuelva lo apostado", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0]);
+    await cancelOccasionAs(f.gh, f.match, "Se suspendió por lluvia");
+
+    await expect(f.close()).rejects.toThrow(inPlay(1, 10));
+    await drainOutbox();
+    await f.close();
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+  });
+
+  it("si la devolución de un partido cancelado no corrió, quien lidera el Athletic la hace a mano", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0]);
+    await cancelOccasionAs(f.gh, f.match, "Se suspendió por lluvia");
+
+    await cancelMarketAs(f.leader, f.result.id);
+    await f.close();
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+  });
+
+  it("solo mira lo apostado con los puntos de ese semestre", async () => {
+    const f = await playedMatch();
+    await bet(f, f.people[0].actor, 10, [f.result, 0]);
+    await closeTermPointsAs(f.gh, await seedTerm("2019-2"));
+    expect(await pointsClosedAt(f.termId)).toBeNull();
+  });
+
+  it("una apuesta que entra antes que el cierre lo detiene", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await closeOccasionAs(f.gh, f.match);
+    const results = await firstThenSecond(
+      await holdTerm(f.termId),
+      () => bet(f, ana.actor, 10, [f.result, 0]),
+      f.close,
+    );
+    expect(results.map(outcome)).toEqual(["ok", inPlay(1, 10)]);
+    expect(await pointsClosedAt(f.termId)).toBeNull();
+  });
+
+  it("una apuesta que llega después del cierre no entra ni descuenta nada", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await closeOccasionAs(f.gh, f.match);
+    const results = await firstThenSecond(await holdTerm(f.termId), f.close, () =>
+      bet(f, ana.actor, 10, [f.result, 0]),
+    );
+    expect(results.map(outcome)).toEqual(["ok", t("T-629")]);
+    expect(await ticketsOf(ana.id)).toEqual([]);
+    expect(await balanceFor(ana.id, f.termId)).toBe(50);
+  });
+
+  it("dice qué partidos faltan, del más viejo al más nuevo", async () => {
+    const f = await playedMatch();
+    const [ana, beto] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0]);
+    await bet(f, beto.actor, 20, [f.result, 1], [f.goals, 0]);
+    const earlier = await seedOccasion(f.termId, {
+      title: "Semifinal de baloncesto",
+      category: "ATHLETIC_MATCH",
+      startsAt: new Date(Date.now() + HOUR),
+    });
+    await seedCheckIn(earlier.id, ana.id, "APPROVED");
+    const second = { ...f, match: earlier.id };
+    const semifinal = await marketWithOptions(second, "Resultado");
+    await openMarketAs(f.leader, semifinal.id);
+    await bet(second, ana.actor, 5, [semifinal, 0]);
+
+    expect(await listMatchesInPlay(f.termId)).toEqual([
+      expect.objectContaining({ title: "Semifinal de baloncesto", tickets: 1, stake: 5 }),
+      expect.objectContaining({ title: "Final de fútbol", tickets: 2, stake: 30 }),
+    ]);
+    await closeOccasionAs(f.gh, f.match);
+    await closeOccasionAs(f.gh, earlier.id);
+    await expect(f.close()).rejects.toThrow(inPlay(3, 35));
+  });
+
+  it("un partido viejo o cancelado con algo en juego sigue en la Operación hasta que se resuelve", async () => {
+    const f = await playedMatch();
+    const [ana] = f.people;
+    await bet(f, ana.actor, 10, [f.result, 0]);
+    const listed = async () => (await listPredictionMatches()).map((match) => match.id);
+    const moveTo = (startsAt: Date) =>
+      getDb().update(occasion).set({ startsAt }).where(eq(occasion.id, f.match));
+
+    await moveTo(new Date(Date.now() - 90 * DAY));
+    expect(await listed()).toEqual([f.match]);
+    await resolveAfterKickoff(f, f.result);
+    expect(await listed()).toEqual([]);
+
+    await moveTo(new Date(Date.now() + 2 * HOUR));
+    await bet(f, ana.actor, 10, [f.goals, 0]);
+    await cancelOccasionAs(f.gh, f.match, "Se suspendió por lluvia");
+    expect(await listPredictionMatches()).toEqual([
+      expect.objectContaining({ id: f.match, cancelled: true }),
+    ]);
+    // En Mi OE no sale: ya nadie puede pronosticar en él.
+    expect((await myPredictions(ana.id)).matches).toEqual([]);
+    await drainOutbox();
+    expect(await listed()).toEqual([]);
   });
 });

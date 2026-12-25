@@ -6,7 +6,6 @@ import { createRequestAs, decideRequestAs, listInteractions } from "@/modules/cr
 import {
   checkInSelfAs,
   closeOccasionAs,
-  closeTermPointsAs,
   closingSummary,
   findCheckIn,
   grantBoosterAs,
@@ -21,6 +20,7 @@ import { seedChallenge, seedMember, seedOccasion, seedTerm } from "../factories"
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { enableGamification } from "../helpers/gamification";
 import { drainOutbox } from "../helpers/outbox";
+import { closeTermPointsAs } from "../helpers/points-closing";
 import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
