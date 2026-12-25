@@ -7,6 +7,7 @@ import { inputClass } from "@/shared/ui/field-class";
 import { LabeledControl } from "@/shared/ui/LabeledField";
 import { PanelForm } from "../../../../_kit/PanelForm";
 import { Section } from "../../../../_kit/Section";
+import { TableHead } from "../../../../_kit/table";
 import { scoreAction } from "../actions";
 
 type LeaderScore = Awaited<ReturnType<typeof listLeaderScores>>[number];
@@ -39,16 +40,13 @@ export function Scores({
       ) : (
         <AdminTableRegion label={title}>
           <table>
-            <thead>
-              <tr className="text-left">
-                <th scope="col">{tList("T-820")[0]}</th>
-                {rules.map((rule) => (
-                  <th scope="col" key={rule.id}>
-                    {rule.label} · {rule.weight}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <TableHead columns={[tList("T-820")[0]]}>
+              {rules.map((rule) => (
+                <th scope="col" key={rule.id}>
+                  {rule.label} · {rule.weight}
+                </th>
+              ))}
+            </TableHead>
             <tbody>
               {membersByName.map((member) => (
                 <tr key={member.personId} className="border-borde border-t">

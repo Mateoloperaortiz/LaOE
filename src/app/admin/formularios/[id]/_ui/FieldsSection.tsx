@@ -1,4 +1,5 @@
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
+import { HeadCells } from "@/app/admin/_kit/table";
 import { FIELD_TYPES, type FormView } from "@/modules/forms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -27,10 +28,7 @@ export function FieldsSection({ view }: { view: FormView }) {
           <table className="admin-data-table min-w-[40rem] text-left">
             <thead>
               <tr className="border-b border-borde">
-                <th scope="col">{label}</th>
-                <th scope="col">{key}</th>
-                <th scope="col">{type}</th>
-                <th scope="col">{required}</th>
+                <HeadCells columns={[label, key, type, required]} />
                 <th scope="col" />
               </tr>
             </thead>

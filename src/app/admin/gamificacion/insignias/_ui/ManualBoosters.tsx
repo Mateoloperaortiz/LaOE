@@ -1,4 +1,5 @@
 import { boosterOriginText } from "@/app/_lib/point-labels";
+import { HeadCells } from "@/app/admin/_kit/table";
 import {
   BOOSTER_KINDS,
   BOOSTER_STATES,
@@ -118,11 +119,7 @@ export function BoosterTable({
       <table className="min-w-[40rem] border-collapse">
         <thead>
           <tr className="border-b border-borde text-left">
-            <th>{person}</th>
-            <th>{kind}</th>
-            <th>{tList("T-2518")[1]}</th>
-            <th>{tList("T-2533")[4]}</th>
-            <th>{reason}</th>
+            <HeadCells columns={[person, kind, tList("T-2518")[1], tList("T-2533")[4], reason]} />
             <th aria-label={revoke} />
           </tr>
         </thead>
