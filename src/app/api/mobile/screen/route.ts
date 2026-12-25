@@ -35,7 +35,7 @@ import { occasionConsole } from "../_lib/occasion-console";
 import { operationScreen } from "../_lib/operation";
 import { predictionsScreen } from "../_lib/predictions";
 import { requestsScreen } from "../_lib/requests";
-import { badgesScreen, pointsScreen, rewardsScreen } from "../_lib/rewards";
+import { badgesScreen, pointsScreen, withPointTabs } from "../_lib/rewards";
 import { boosterScreen, challengeDetail, challengeList } from "../_lib/rewards-challenges";
 import { permanenceScreen, semesterScreen } from "../_lib/semester";
 import {
@@ -79,10 +79,10 @@ const screens = new Map<string, (actor: Actor, url: URL) => Resolved>([
   ["/app/disponibilidad", weekScreen],
   ["/app/permanencia", permanenceScreen],
   ["/app/semestre", semesterScreen],
-  ["/app/gh-points", (actor, url) => rewardsScreen(actor, url, pointsScreen)],
-  ["/app/gh-points/retos", (actor, url) => rewardsScreen(actor, url, challengeList)],
-  ["/app/gh-points/boosters", (actor, url) => rewardsScreen(actor, url, boosterScreen)],
-  ["/app/gh-points/coleccion", (actor, url) => rewardsScreen(actor, url, badgesScreen)],
+  ["/app/gh-points", withPointTabs(pointsScreen)],
+  ["/app/gh-points/retos", withPointTabs(challengeList)],
+  ["/app/gh-points/boosters", withPointTabs(boosterScreen)],
+  ["/app/gh-points/coleccion", withPointTabs(badgesScreen)],
   ["/app/ajustes", settingsScreen],
   ["/app/ajustes/mis-datos", dataScreen],
   ["/app/ajustes/notificaciones", notificationScreen],
@@ -123,7 +123,7 @@ const patterns: [RegExp, (actor: Actor, url: URL, ...params: string[]) => Resolv
   [/^\/app\/disponibilidad\/reuniones\/([^/]{1,100})$/, (actor, _, id) => meetingScreen(actor, id)],
   [
     /^\/app\/gh-points\/retos\/([a-z0-9]{10,40})$/,
-    (actor, url, id) => rewardsScreen(actor, url, () => challengeDetail(actor, id)),
+    (actor, url, id) => withPointTabs(() => challengeDetail(actor, id))(actor, url),
   ],
   [/^\/admin\/ocasiones\/([a-z0-9-]+)$/, (actor, url, id) => occasionConsole(actor, id, url)],
   [/^\/admin\/ocasiones\/([a-z0-9-]+)\/anfitrion$/, (actor, url, id) => hostScreen(actor, id, url)],

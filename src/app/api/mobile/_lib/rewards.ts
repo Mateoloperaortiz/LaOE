@@ -43,7 +43,8 @@ import {
 } from "./model";
 import { challengeCommands, challengeRow } from "./rewards-challenges";
 
-const [base, , , collection] = HREFS;
+const base = "/app/gh-points";
+const collection = "/app/gh-points/coleccion";
 
 type Loaded<Read extends (...args: never[]) => unknown> = Awaited<ReturnType<Read>>;
 type Points = NonNullable<Loaded<typeof loadPoints>>;
@@ -368,18 +369,17 @@ export async function badgesScreen(actor: Actor, url: URL): Promise<MobileScreen
   return { title: t("T-2471"), subtitle: `${t("T-2472")} ${t("T-2494")}`, sections };
 }
 
-/** Una pantalla de GH Points con sus pestañas. Con la gamificación apagada, todas son la de puntos. */
-export async function rewardsScreen(
-  actor: Actor,
-  url: URL,
-  read: (actor: Actor, url: URL) => Promise<MobileScreen | null>,
-): Promise<MobileScreen | null> {
-  const { enabled } = await loadGamificationSettings();
-  if (!enabled) return pointsScreen(actor, url);
-  const screen = await read(actor, url);
-  if (!screen) return null;
-  const names = tLabels("T-2402", HREFS);
-  return { ...screen, links: HREFS.map((path) => ({ id: path, title: names[path], href: path })) };
+/** Le pone a una pantalla de GH Points sus pestañas. Con la gamificación apagada, todas son la de puntos. */
+export function withPointTabs(read: (actor: Actor, url: URL) => Promise<MobileScreen | null>) {
+  return async (actor: Actor, url: URL): Promise<MobileScreen | null> => {
+    const { enabled } = await loadGamificationSettings();
+    if (!enabled) return pointsScreen(actor, url);
+    const screen = await read(actor, url);
+    if (!screen) return null;
+    const names = tLabels("T-2402", HREFS);
+    const links = HREFS.map((path) => ({ id: path, title: names[path], href: path }));
+    return { ...screen, links };
+  };
 }
 
 export const rewardsCommands: Record<string, MobileCommand> = {
