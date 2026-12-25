@@ -13,20 +13,30 @@ import { event, eventEdition } from "../schema";
 
 type EventRow = typeof event.$inferSelect;
 
-export const SLUG_PATTERN = /^[a-z0-9-]+$/;
+export const PUBLICATION_STATUSES = ["DRAFT", "PUBLISHED"] as const;
+
+export const slugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(2)
+  .max(60)
+  .regex(/^[a-z0-9-]+$/);
+
+export const coverAssetIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9]{10,40}$/)
+  .optional();
 
 export const eventInputSchema = z.object({
-  slug: z.string().trim().toLowerCase().min(2).max(60).regex(SLUG_PATTERN),
+  slug: slugSchema,
   name: z.string().trim().min(2).max(80),
   summary: z.string().trim().max(300).default(""),
   description: z.string().max(20_000).default(""),
   audience: z.enum(["PUBLIC", "MEMBERS"]).default("PUBLIC"),
-  publicationStatus: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
-  coverAssetId: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9]{10,40}$/)
-    .optional(),
+  publicationStatus: z.enum(PUBLICATION_STATUSES).default("DRAFT"),
+  coverAssetId: coverAssetIdSchema,
   sortOrder: z.coerce.number().int().min(0).max(1000).default(0),
 });
 
@@ -42,14 +52,13 @@ interface EventListParams extends PageRequest {
 }
 
 export async function listEvents(params: EventListParams): Promise<Page<EventListRow>> {
-  const conditions = [];
-  if (params.q) {
-    conditions.push(or(ilike(event.name, `%${params.q}%`), ilike(event.slug, `%${params.q}%`)));
-  }
-  if (params.publicationStatus === "DRAFT" || params.publicationStatus === "PUBLISHED") {
-    conditions.push(eq(event.publicationStatus, params.publicationStatus));
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const pattern = `%${params.q}%`;
+  // Un filtro que no es del catálogo no filtra.
+  const publication = PUBLICATION_STATUSES.find((value) => value === params.publicationStatus);
+  const where = and(
+    params.q ? or(ilike(event.name, pattern), ilike(event.slug, pattern)) : undefined,
+    publication && eq(event.publicationStatus, publication),
+  );
   const db = getDb();
   // Dentro de una plantilla sql Drizzle no califica las columnas y el "id" se resolvería contra
   // event_edition: se escriben los identificadores completos.
