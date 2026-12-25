@@ -38,6 +38,7 @@ import {
   activeMembers,
   DAY,
   demoEmail,
+  HOUR,
   personByEmail,
   seedAttendance,
 } from "./lib/seed-common";
@@ -775,7 +776,7 @@ async function seedEditions(organizers: Committee[]): Promise<void> {
         description:
           "Edición **sintética** para revisar el portal en local: la fecha, el lugar y los organizadores no son datos reales de la OE.",
         startsAt,
-        endsAt: new Date(startsAt.getTime() + 3 * 60 * 60_000),
+        endsAt: new Date(startsAt.getTime() + 3 * HOUR),
         location: "Lugar de prueba (dato sintético)",
         publicationStatus: "PUBLISHED",
       })
@@ -790,7 +791,7 @@ async function seedEditions(organizers: Committee[]): Promise<void> {
 }
 
 const SEEDED_AT = Date.now();
-const hoursFromNow = (n: number) => new Date(SEEDED_AT + n * 3_600_000);
+const hoursFromNow = (n: number) => new Date(SEEDED_AT + n * HOUR);
 const LAST_WEEK = -24 * 7;
 
 // Ocasiones "de prueba" del término actual en los cuatro estados (ADR-035): con publicId fijo para

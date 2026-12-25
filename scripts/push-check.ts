@@ -13,6 +13,7 @@ import { checkIn, occasion, occasionSurveyInvite } from "@/modules/participation
 import { person } from "@/modules/people/schema";
 import { term } from "@/modules/terms/schema";
 import { logger } from "@/shared/log";
+import { ADMIN_EMAIL, demoEmail, HOUR } from "./lib/seed-common";
 
 // Comprobación local de push real (10-verificacion), sobre el seed: con `next dev` arriba, claves VAPID
 // en `.env` y `JOBS_ENABLED=true`, mide cuánto tardan en llegarle a un miembro sintético, en Google
@@ -20,8 +21,7 @@ import { logger } from "@/shared/log";
 
 const BASE = "http://localhost:3000";
 const CODE = "123456";
-const MEMBER = "oe.demo.01@eafit.edu.co";
-const ADMIN = "oe.demo.admin@eafit.edu.co";
+const MEMBER = demoEmail(1);
 
 interface Shown {
   title: string;
@@ -141,7 +141,7 @@ async function checkNoticePush(
   memberPage: Page,
   adminPage: Page,
 ): Promise<void> {
-  await login(adminPage, ADMIN);
+  await login(adminPage, ADMIN_EMAIL);
   await resetNotice(db, memberId);
   await adminPage.goto(`${BASE}/admin/cartelera`);
   const row = adminPage.getByRole("row", { name: /Anuncio de prueba: así se ve la cartelera/ });
@@ -171,9 +171,9 @@ async function openSurveyOccasion(db: Db, memberId: string): Promise<string> {
     category: "TALK" as const,
     points: 5,
     status: "OPEN" as const,
-    startsAt: new Date(now - 3_600_000),
-    checkInOpensAt: new Date(now - 7_200_000),
-    checkInClosesAt: new Date(now + 3_600_000),
+    startsAt: new Date(now - HOUR),
+    checkInOpensAt: new Date(now - 2 * HOUR),
+    checkInClosesAt: new Date(now + HOUR),
     closedAt: null,
     surveyFormId: survey.id,
   };

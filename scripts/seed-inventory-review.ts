@@ -39,6 +39,7 @@ import { pointSeparationPolicy, term } from "@/modules/terms/schema";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryReviewTarget } from "./lib/inventory-review-guard";
+import { DAY, HOUR } from "./lib/seed-common";
 
 // Uso: node --conditions=react-server --import tsx scripts/seed-inventory-review.ts --access-file /ruta/privada/accesos.json
 // Exige migraciones ya aplicadas y una base vacía inventory_review_*. No borra ni reinicia datos.
@@ -126,8 +127,6 @@ type Account = (typeof ACCOUNTS)[number] & {
 type AccountKey = Account["key"];
 
 const POLICY_VERSION = "revision-sintetica-inventario-v1";
-const DAY = 86400000;
-const HOUR = 3600000;
 
 /** Confirma que la conexión es la de revisión pedida y que está vacía. */
 async function requireEmptyReviewDatabase(databaseName: string) {
@@ -155,16 +154,17 @@ async function createAccounts(): Promise<Account[]> {
 }
 
 /** Los semestres de revisión, por código: el actual, el anterior y el de la edición. */
-async function seedTerms(tx: Tx, semesters: Array<ReturnType<typeof semesterAt>>) {
-  const [policy] = await tx.select().from(pointSeparationPolicy);
-  if (!policy) throw new Error("Aplica las migraciones antes del seed.");
-  seedStage = "terms";
+async function seedTerms(
+  tx: Tx,
+  firstSeparatedCode: string,
+  semesters: Array<ReturnType<typeof semesterAt>>,
+) {
   const terms = new Map<string, string>();
   for (const item of semesters) {
     if (terms.has(item.code)) continue;
     await tx
       .insert(term)
-      .values({ ...item, gamePointsSeparated: item.code >= policy.firstTermCode })
+      .values({ ...item, gamePointsSeparated: item.code >= firstSeparatedCode })
       .onConflictDoNothing({ target: term.code });
     const [stored] = await tx.select({ id: term.id }).from(term).where(eq(term.code, item.code));
     if (!stored) throw new Error("No se pudo preparar el semestre sintético.");
@@ -305,7 +305,11 @@ async function seedBase(accounts: Account[], editionStart: Date): Promise<Review
     );
     const [occupied] = await tx.select({ n: count() }).from(person);
     if (occupied?.n) throw new Error("La base ya contiene personas de revisión.");
-    const terms = await seedTerms(tx, [previous, current, semesterAt(todayKey(editionStart))]);
+    const [policy] = await tx.select().from(pointSeparationPolicy);
+    if (!policy) throw new Error("Aplica las migraciones antes del seed.");
+    seedStage = "terms";
+    const semesters = [previous, current, semesterAt(todayKey(editionStart))];
+    const terms = await seedTerms(tx, policy.firstTermCode, semesters);
     const termId = terms.get(current.code);
     const firstTermId = terms.get(previous.code);
     if (!termId || !firstTermId) throw new Error("Faltan semestres de revisión.");
@@ -332,7 +336,7 @@ async function seedBase(accounts: Account[], editionStart: Date): Promise<Review
   });
 }
 
-const as = (personId: string) => ({ personId, ip: null });
+const actorFor = (personId: string) => ({ personId, ip: null });
 
 async function logisticsSource(personId: string) {
   const [source] = await listLogisticsSources(personId);
@@ -342,7 +346,7 @@ async function logisticsSource(personId: string) {
 
 /** Los dos cargos logísticos, con permiso para reservar. */
 async function grantLogistics({ people, committeeId, termId, editionId }: ReviewBase) {
-  const manager = { ...as(people.vp), isAdmin: false };
+  const manager = { ...actorFor(people.vp), isAdmin: false };
   await setLogisticsDirectorAs(
     manager,
     { kind: "COMMITTEE", committeeId, termId },
@@ -388,7 +392,7 @@ async function reserveReview(
   actorId: string,
   input: Omit<Parameters<typeof reserveAs>[1], "requestKey" | "approvalId" | "endsAt">,
 ) {
-  const actor = as(actorId);
+  const actor = actorFor(actorId);
   const endsAt = new Date(new Date(input.startsAt).getTime() + HOUR).toISOString();
   const loan = await requestLoanApprovalAs(actor, {
     id: createId(),
@@ -404,7 +408,7 @@ async function reserveReview(
     returnAt: endsAt,
     lines: input.lines,
   });
-  await decideLoanApprovalAs(as(vp), loan.id, { decision: "APPROVED" });
+  await decideLoanApprovalAs(actorFor(vp), loan.id, { decision: "APPROVED" });
   return reserveAs(actor, { ...input, endsAt, approvalId: loan.id, requestKey: createId() });
 }
 
@@ -438,7 +442,7 @@ async function moveMaterial(
   incidentId: string,
   tapeId: string,
 ) {
-  const operator = as(people.cml);
+  const operator = actorFor(people.cml);
   const reservations = await listReservations(people.vp);
   const lineOf = (id: string) => reservations.find((entry) => entry.id === id)?.lines[0];
   const returnedLine = lineOf(returnedId);
@@ -481,7 +485,7 @@ async function seedReview(accounts: Account[]) {
   seedStage = "logistics-and-grants";
   await grantLogistics(base);
   seedStage = "catalog";
-  const { microphone, extension, tape } = await createCatalog(as(people.vp));
+  const { microphone, extension, tape } = await createCatalog(actorFor(people.vp));
   const directorSource = await logisticsSource(people.director);
   const macroSource = await logisticsSource(people.macroevento);
   seedStage = "reservations";
