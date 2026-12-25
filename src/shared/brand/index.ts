@@ -1,4 +1,3 @@
-export { AccentedTitle } from "./AccentedTitle";
 export { BarraTitulo } from "./BarraTitulo";
 export { Cartel, type CartelVariant } from "./Cartel";
 export { CommitteeLogo } from "./CommitteeLogo";

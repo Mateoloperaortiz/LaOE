@@ -10,8 +10,7 @@ import { t, tList } from "@/shared/copy";
 // Se conservan las piezas reales; se evita cargar next/font desde el barrel de marca.
 vi.mock("@/shared/brand", async () => {
   const { Elemento } = await import("@/shared/brand/Elemento");
-  const { AccentedTitle } = await import("@/shared/brand/AccentedTitle");
-  return { Elemento, AccentedTitle };
+  return { Elemento };
 });
 // Las fechas se escriben en la zona de la app.
 vi.mock("@/env", () => ({ getEnv: () => ({ APP_TIMEZONE: "America/Bogota" }) }));

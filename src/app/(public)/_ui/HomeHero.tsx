@@ -1,10 +1,9 @@
 import type { MediaRef } from "@/modules/content";
 import type { PublicEdition } from "@/modules/events";
-import { AccentedTitle } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDayMonth } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { Afiche, GraphicPanel, RoundSeal } from "./Afiche";
+import { AccentedTitle, Afiche, GraphicPanel, RoundSeal } from "./Afiche";
 import { CoverPanel } from "./CoverPanel";
 import { EditionWhenWhere } from "./EditionWhenWhere";
 import { editionPath } from "./event-covers";
@@ -40,7 +39,7 @@ function AdmissionHero({ admission }: { admission: Admission }) {
       variant="navy"
       size="portada"
       eyebrow={<OpenAdmissionLabel closesAt={admission.closesAt} />}
-      title={<AccentedTitle text={t("T-025")} accentCount={2} accentClass="portal-afiche-acento" />}
+      title={<AccentedTitle text={t("T-025")} />}
       lead={t("T-5556")}
       visual={<GraphicPanel element="asterisco">{foundedSeal()}</GraphicPanel>}
     >
@@ -119,7 +118,7 @@ export function HomeHero({
       variant="paper"
       size="portada"
       eyebrow={t("T-036")}
-      title={<AccentedTitle text={t("T-002")} accentCount={2} accentClass="portal-afiche-acento" />}
+      title={<AccentedTitle text={t("T-002")} />}
       lead={t("T-5556")}
       visual={<GraphicPanel element="bucle-doble">{foundedSeal()}</GraphicPanel>}
     >
