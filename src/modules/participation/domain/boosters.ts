@@ -242,6 +242,31 @@ async function assertOccasionTargetable(
   }
 }
 
+/** Un booster por objetivo: no puede haber otro propio apuntado ahí (el índice único es el respaldo). */
+async function assertTargetFree(
+  tx: Tx,
+  row: BoosterRow,
+  { challengeId, occasionId }: BoosterTarget,
+): Promise<void> {
+  const [conflict] = await tx
+    .select({ id: boosterItem.id })
+    .from(boosterItem)
+    .where(
+      and(
+        eq(boosterItem.personId, row.personId),
+        ne(boosterItem.status, "REVOKED"),
+        ne(boosterItem.id, row.id),
+        challengeId
+          ? eq(boosterItem.targetChallengeId, challengeId)
+          : eq(boosterItem.targetOccasionId, occasionId ?? ""),
+      ),
+    )
+    .limit(1);
+  if (conflict) {
+    throw new DomainError(boosterErrors()[0]);
+  }
+}
+
 async function saveBoosterTarget(
   ctx: CommandContext,
   row: BoosterRow,
@@ -305,24 +330,7 @@ export async function setBoosterTarget(
     throw new DomainError(errors[3]);
   }
 
-  // Otro booster propio ya apuntado al mismo objetivo (el índice único es el respaldo).
-  const [conflict] = await ctx.tx
-    .select({ id: boosterItem.id })
-    .from(boosterItem)
-    .where(
-      and(
-        eq(boosterItem.personId, input.personId),
-        ne(boosterItem.status, "REVOKED"),
-        ne(boosterItem.id, row.id),
-        challengeId
-          ? eq(boosterItem.targetChallengeId, challengeId)
-          : eq(boosterItem.targetOccasionId, occasionId ?? ""),
-      ),
-    )
-    .limit(1);
-  if (conflict) {
-    throw new DomainError(errors[0]);
-  }
+  await assertTargetFree(ctx.tx, row, input.target);
   try {
     return await saveBoosterTarget(ctx, row, {
       targetChallengeId: challengeId ?? null,

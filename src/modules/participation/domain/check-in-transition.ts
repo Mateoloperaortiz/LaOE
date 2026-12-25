@@ -182,6 +182,28 @@ function admits(from: CheckInStatus, change: CheckInChange): boolean {
     : canTransitionCheckIn(from, change.to, change.current?.attendanceExtent);
 }
 
+/** Acredita la aprobada completa o revierte el crédito vivo. Devuelve los puntos revertidos. */
+async function moveLedger(
+  ctx: CommandContext,
+  occasion: OccasionRow,
+  row: CheckInRow,
+): Promise<number> {
+  const { ledger } = EFFECTS[row.status];
+  if (ledger === "REVERSE") {
+    return reverseCheckInCredit(ctx, row.id, row.reason ?? "");
+  }
+  if (ledger === "CREDIT" && isCompleteAttendance(row)) {
+    await creditCheckIn(ctx, {
+      checkInId: row.id,
+      personId: row.personId,
+      termId: occasion.termId,
+      points: occasion.points,
+      reason: occasion.title,
+    });
+  }
+  return 0;
+}
+
 /** Toda transición se audita con el id de la asistencia. */
 async function auditTransition(
   ctx: CommandContext,
@@ -315,18 +337,7 @@ export async function transitionCheckIn(
         now,
       });
 
-  let reversed = 0;
-  if (effects.ledger === "CREDIT" && isCompleteAttendance(row)) {
-    await creditCheckIn(ctx, {
-      checkInId: row.id,
-      personId,
-      termId: occasion.termId,
-      points: occasion.points,
-      reason: occasion.title,
-    });
-  } else if (effects.ledger === "REVERSE") {
-    reversed = await reverseCheckInCredit(ctx, row.id, reason ?? "");
-  }
+  const reversed = await moveLedger(ctx, occasion, row);
   await auditTransition(ctx, current?.status ?? null, row, source, reversed);
   await emitTransition(ctx, occasion, row, source);
 

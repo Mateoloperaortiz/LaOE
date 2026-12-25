@@ -110,6 +110,36 @@ function couldBeMissed(week: WeekScope, row: PresenceOccasionFact): boolean {
   );
 }
 
+/** Las ocasiones publicables que empezaron entre `from` y `to`, dentro de los días del término. */
+function factsBetween(
+  occasions: readonly PresenceOccasionFact[],
+  term: PresenceTerm,
+  from: Date,
+  to: Date,
+): PresenceOccasionFact[] {
+  return occasions.filter(
+    (row) =>
+      row.startsAt >= from &&
+      row.startsAt < to &&
+      row.startsAt >= atHourIn(APP_TIME_ZONE, term.startsOn, 0) &&
+      dayKeyFor(row.startsAt) <= term.endsOn &&
+      row.status !== "DRAFT" &&
+      row.status !== "CANCELLED",
+  );
+}
+
+function weekStatus(
+  week: WeekScope,
+  attended: readonly PresenceOccasionFact[],
+  invited: readonly PresenceOccasionFact[],
+  onLeave: boolean,
+  ended: boolean,
+): PresenceWeek["status"] {
+  if (attended.length > 0) return "COMPLETED";
+  if (onLeave || !invited.some((row) => couldBeMissed(week, row))) return "PAUSED";
+  return ended ? "MISSED" : "PENDING";
+}
+
 function pauseReasonsFor(
   week: WeekScope,
   onLeave: boolean,
@@ -174,34 +204,17 @@ export function presenceStreakFromFacts(input: {
       notice24hEffectiveAt: input.notice24hEffectiveAt ?? null,
       now,
     };
-    const facts = occasions.filter(
-      (row) =>
-        row.startsAt >= from &&
-        row.startsAt < to &&
-        row.startsAt >= start &&
-        dayKeyFor(row.startsAt) <= term.endsOn &&
-        row.status !== "DRAFT" &&
-        row.status !== "CANCELLED",
-    );
+    const facts = factsBetween(occasions, term, from, to);
     const attended = facts.filter((row) => wasAttended(week, row));
     const invited = facts.filter((row) => wasInvited(week, row));
     const onLeave = member !== null && onLeaveDuring(member, from, to);
-    let status: PresenceWeek["status"];
-    let bonus = 0;
-    if (attended.length > 0) {
-      currentStreak += 1;
-      longestStreak = Math.max(longestStreak, currentStreak);
-      status = "COMPLETED";
-      if (launchedAt && attended.some((row) => row.startsAt >= launchedAt))
-        bonus = presenceBonusFor(currentStreak);
-    } else if (onLeave || !invited.some((row) => couldBeMissed(week, row))) {
-      status = "PAUSED";
-    } else if (to > now && today <= term.endsOn) {
-      status = "PENDING";
-    } else {
-      status = "MISSED";
-      currentStreak = 0;
-    }
+    const ended = to <= now || today > term.endsOn;
+    const status = weekStatus(week, attended, invited, onLeave, ended);
+    if (status === "COMPLETED") currentStreak += 1;
+    if (status === "MISSED") currentStreak = 0;
+    longestStreak = Math.max(longestStreak, currentStreak);
+    const paid = launchedAt && attended.some((row) => row.startsAt >= launchedAt);
+    const bonus = paid ? presenceBonusFor(currentStreak) : 0;
     const pauseReasons = status === "PAUSED" ? pauseReasonsFor(week, onLeave, facts, invited) : [];
     weeks.push({ weekKey: key, status, streak: currentStreak, bonus, pauseReasons });
   }

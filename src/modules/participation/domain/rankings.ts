@@ -12,6 +12,7 @@ import { committeeParticipation, occasion, pointEntry, termStanding } from "../s
 import { storedCommitteeRanking } from "./committee-snapshot";
 import { ghPointCondition, strictGhPointCondition } from "./ledger-classification";
 import { competitionRanks, type Ranked, termCommitteeScore } from "./ledger-pure";
+import { eligibleByCommittee } from "./scores";
 
 // Tableros (ADR-008, ADR-024, ADR-035): nuevos y veteranos por `firstTermId`, solo activos, puestos
 // de competición; comités por el promedio de la tasa suavizada de las ocasiones cerradas con
@@ -154,23 +155,13 @@ async function committeePopulation(
   live: ReadonlySet<string> | undefined,
   at: Date,
 ): Promise<Map<string, Set<string>>> {
-  const population = new Map<string, Set<string>>();
   const members = await listTermCommitteeMembers(termId, exec, {
     liveCommitteesOnly: live === undefined,
   });
-  for (const member of members) {
-    if (
-      (live !== undefined && !live.has(member.committeeId)) ||
-      member.status !== "ACTIVE" ||
-      (member.joinedAt && member.joinedAt > at) ||
-      (member.leftAt && member.leftAt <= at)
-    )
-      continue;
-    const people = population.get(member.committeeId) ?? new Set<string>();
-    people.add(member.personId);
-    population.set(member.committeeId, people);
-  }
-  return population;
+  return eligibleByCommittee(
+    live ? members.filter((member) => live.has(member.committeeId)) : members,
+    at,
+  );
 }
 
 interface CommitteeRates {

@@ -46,20 +46,8 @@ export async function applyCheckInBoost(
     .where(eq(reward.checkInId, input.checkIn.id))
     .limit(1);
 
-  if (outcome === "REJECTED") {
-    if (existing?.status === "RESERVED") {
-      // Rechazar no exige motivo: sin él, el premio dice lo mismo que la entrega del reto presencial.
-      const reason = input.reason ?? t("T-2579", { actividad: row.title });
-      await releaseReward(ctx, existing.id, reason);
-    }
-    return;
-  }
-  if (outcome === "CANCELLED") {
-    if (existing?.status === "GRANTED") {
-      await reverseReward(ctx, existing.id, input.reason ?? "", now);
-    } else if (existing?.status === "RESERVED") {
-      await releaseReward(ctx, existing.id, input.reason ?? "");
-    }
+  if (outcome === "REJECTED" || outcome === "CANCELLED") {
+    if (existing) await undoBoost(ctx, input, existing, now);
     return;
   }
   // Una reserva previa ya guardó su booster y su campaña: confirmarla no vuelve a buscarlos
@@ -89,6 +77,22 @@ export async function applyCheckInBoost(
   const reserved = await reserveReward(ctx, reserveInput, caps);
   if (outcome === "APPROVED") {
     await grantReward(ctx, reserved.reward.id, reasons, now);
+  }
+}
+
+/** Rechazar suelta la reserva; anular, además, revierte el extra ya acreditado. */
+async function undoBoost(
+  ctx: CommandContext,
+  { outcome, occasion, reason }: CheckInBoostInput,
+  existing: typeof reward.$inferSelect,
+  now: Date,
+): Promise<void> {
+  if (existing.status === "RESERVED") {
+    // Rechazar no exige motivo: sin él, el premio dice lo mismo que la entrega del reto presencial.
+    const fallback = outcome === "REJECTED" ? t("T-2579", { actividad: occasion.title }) : "";
+    await releaseReward(ctx, existing.id, reason ?? fallback);
+  } else if (existing.status === "GRANTED" && outcome === "CANCELLED") {
+    await reverseReward(ctx, existing.id, reason ?? "", now);
   }
 }
 
