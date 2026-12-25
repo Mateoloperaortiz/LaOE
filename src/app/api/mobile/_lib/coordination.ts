@@ -4,7 +4,13 @@ import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
 import { parseDayKey } from "@/app/_lib/calendar-grid";
 import { inventoryRange } from "@/app/_lib/inventory-range";
-import { bookingActions, loadConflicts, loadSpaces, weekStart } from "@/app/_reads/coordination";
+import {
+  type Booking,
+  bookingActions,
+  loadConflicts,
+  loadSpaces,
+  weekStart,
+} from "@/app/_reads/coordination";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
 import type { Actor } from "@/modules/identity";
 import {
@@ -101,7 +107,6 @@ export async function marketingScreen(actor: Actor): Promise<MobileScreen> {
   };
 }
 type Spaces = Awaited<ReturnType<typeof loadSpaces>>;
-type Booking = Spaces["bookings"][number];
 
 const period = (range: { startsAt: Date; endsAt: Date }) =>
   `${formatDateTime(range.startsAt)} – ${formatDateTime(range.endsAt)}`;

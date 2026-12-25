@@ -1,5 +1,5 @@
-import { bookingActions } from "@/app/_reads/coordination";
-import { SPACE_BOOKING_RELEASES, type spaceBookingsFor } from "@/modules/inventory";
+import { type Booking, bookingActions } from "@/app/_reads/coordination";
+import { SPACE_BOOKING_RELEASES } from "@/modules/inventory";
 import { boardApprovalLabel, boardSeatLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
@@ -10,8 +10,6 @@ import {
   withdrawSpaceAction,
 } from "../actions";
 import { LabeledText } from "./LabeledText";
-
-type Booking = Awaited<ReturnType<typeof spaceBookingsFor>>[number];
 
 export function SpaceBooking({
   booking,

@@ -15,12 +15,7 @@ import {
   presenceBonus,
   reward,
 } from "../schema";
-import type {
-  AttendanceExtent,
-  AttendanceList,
-  CheckInSource,
-  CheckInStatus,
-} from "./check-in-pure";
+import type { CheckInRow } from "./check-in-reads";
 import { getPresenceStreak } from "./presence-streak";
 
 /** Reconocimientos propios: no incluye clasificaciones ni nombres de otras personas. */
@@ -42,18 +37,10 @@ export async function listPresenceHistoryFor(personId: string) {
 
 // Lecturas planas para los exportes CSV (ADR-035): con nombre y correo, solo para ADMIN.
 
-export interface CheckInExportRow {
-  id: string;
+export interface CheckInExportRow extends CheckInRow {
   personName: string;
   email: string;
   occasionTitle: string;
-  occasionId: string;
-  at: Date;
-  source: CheckInSource;
-  status: CheckInStatus;
-  attendanceExtent: AttendanceExtent | null;
-  attendanceList: AttendanceList | null;
-  reason: string | null;
 }
 
 export async function listCheckInsForExport(

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { pollLabels } from "@/app/_lib/poll-labels";
 import { single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
-import { ASSEMBLY_POLL_STATUSES, getOccasion, listPollsForMember } from "@/modules/participation";
+import { getOccasion, listPollsForMember } from "@/modules/participation";
 import { LivePolls } from "@/modules/participation/components/LivePolls";
-import { t, tLabels, tList } from "@/shared/copy";
+import { tList } from "@/shared/copy";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PageHeader } from "../../_ui/PageHeader";
 import { voteAction } from "./actions";
@@ -25,7 +26,6 @@ export default async function AssemblyPage({
   if (!occasion || occasion.kind !== "ASSEMBLY") notFound();
   const { present, polls } = await listPollsForMember(actor.personId, id);
   const [title, votedText, emptyText, voteLabel, absentText] = tList("T-5002");
-  const statuses = tLabels("T-4999", ASSEMBLY_POLL_STATUSES);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <PageHeader title={title} intro={occasion.title} />
@@ -36,12 +36,7 @@ export default async function AssemblyPage({
         url={`/api/asambleas/${id}/vivo`}
         initial={polls}
         occasionId={id}
-        labels={{
-          statuses: { ...statuses },
-          votes: t("T-5000"),
-          secret: t("T-5001"),
-          empty: emptyText,
-        }}
+        labels={{ ...pollLabels(), empty: emptyText }}
         {...(present ? { member: { action: voteAction, vote: voteLabel, voted: votedText } } : {})}
       />
     </div>

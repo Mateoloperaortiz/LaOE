@@ -4,9 +4,7 @@ import { type AssemblyOverviewRow, assemblyOverview } from "../domain/assemblies
 import {
   ATTENDANCE_EXTENTS,
   ATTENDANCE_LISTS,
-  type AttendanceExtent,
   type AttendanceList,
-  type CheckInStatus,
   canRequestExcuse,
 } from "../domain/check-in-pure";
 import { type CheckInExportRow, listCheckInsForExport } from "../domain/exports";
@@ -19,11 +17,7 @@ import {
   termFilter,
 } from "./shared";
 
-type AttendanceCellFact = {
-  status: CheckInStatus;
-  attendanceExtent: AttendanceExtent | null;
-  attendanceList: AttendanceList | null;
-};
+type AttendanceCellFact = Pick<CheckInExportRow, "status" | "attendanceExtent" | "attendanceList">;
 
 /** La cobertura conserva la parte asistida incluso después de aceptar una excusa. */
 export function attendanceCell(row: AttendanceCellFact): string {
