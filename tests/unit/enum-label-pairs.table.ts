@@ -141,7 +141,7 @@ import {
   PREDICTION_TICKET_STATUSES,
 } from "@/modules/predictions/domain/predictions-pure";
 import { IMPORT_JOB_STATUSES } from "@/modules/system";
-import { QUOTA_REASONS } from "@/shared/adapters/mail";
+import { MAIL_PROVIDERS, QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { tLabels, type tList } from "@/shared/copy";
 import { IMAGE_REJECTIONS } from "@/shared/lib/image-decoder";
 
@@ -926,10 +926,10 @@ export const PAIRS: readonly LabelPair[] = [
   },
   {
     code: "T-3226",
-    order: "QUOTA_PROVIDERS",
+    order: "MAIL_PROVIDERS",
     positions: { console: 0, resend: 1, ses: 2 },
     label: LABELS.quotaProvider,
-    copies: ["src/modules/comms/admin.ts"],
+    canonical: MAIL_PROVIDERS,
   },
   {
     code: "T-3266",

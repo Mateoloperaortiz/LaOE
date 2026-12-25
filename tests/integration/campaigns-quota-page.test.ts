@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb } from "@/db/client";
 import { setMailTransportsForTests } from "@/modules/comms";
 import { quotaProviderLabel } from "@/modules/comms/admin";
-import type { MailProvider } from "@/shared/adapters/mail";
+import type { MailProvider } from "@/shared/adapters/mail-values";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { seedMember, seedSentEmails } from "../factories";

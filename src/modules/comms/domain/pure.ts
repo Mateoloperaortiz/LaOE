@@ -1,5 +1,5 @@
 import type { NotificationKind } from "@/domain-events/comms";
-import type { QuotaReason } from "@/shared/adapters/mail";
+import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { atHourIn, dateKeyIn, startOfNextDayIn, startOfTodayIn } from "@/shared/lib/dates-pure";
 
 // Reglas de comunicaciones sin I/O (ADR-023, ADR-038).

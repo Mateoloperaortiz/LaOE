@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { runCommand } from "@/db/tx";
 import { listAllSegments } from "@/modules/people";
-import { QUOTA_REASONS } from "@/shared/adapters/mail";
+import { MAIL_PROVIDERS, QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { namedOptions, optionsOf } from "@/shared/admin-kit/options";
 import type { Badge, FieldDefinition, ResourceDefinition } from "@/shared/admin-kit/types";
 import { t, tLabels, tList } from "@/shared/copy";
@@ -230,8 +230,7 @@ export function campaignStatusLabel(status: string): string {
   return campaignStatusLabels[status] ?? status;
 }
 
-const QUOTA_PROVIDERS = ["console", "resend", "ses"] as const;
-const quotaProviderLabels: Readonly<Record<string, string>> = tLabels("T-3226", QUOTA_PROVIDERS);
+const quotaProviderLabels: Readonly<Record<string, string>> = tLabels("T-3226", MAIL_PROVIDERS);
 const quotaReasonLabels: Readonly<Record<string, string>> = tLabels("T-3225", QUOTA_REASONS);
 
 /** Cómo nombra el cupo de correo a un proveedor; uno que no conoce sale como vino. */

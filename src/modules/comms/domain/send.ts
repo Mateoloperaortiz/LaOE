@@ -9,8 +9,8 @@ import {
   type MailTransport,
   type MailTransports,
   QuotaExceededError,
-  type QuotaReason,
 } from "@/shared/adapters/mail";
+import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { sha256Hex } from "@/shared/lib/sha256";
 import { logger } from "@/shared/log";
 import { message } from "../schema";

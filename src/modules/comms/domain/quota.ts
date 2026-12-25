@@ -2,7 +2,7 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Actor } from "@/db/tx";
 import { readConfigNow, resetConfig, writeConfig } from "@/modules/system";
-import type { QuotaReason } from "@/shared/adapters/mail";
+import type { QuotaReason } from "@/shared/adapters/mail-values";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { campaignRecipient } from "../schema";

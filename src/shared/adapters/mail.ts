@@ -8,6 +8,7 @@ import {
 } from "resend";
 import { withTimeout } from "@/shared/lib/timeout";
 import { logger } from "@/shared/log";
+import type { MailProvider, QuotaReason } from "./mail-values";
 
 // Transportes de correo (ADR-023). Sin reglas de negocio: quién elige el transporte es el módulo comms.
 
@@ -28,19 +29,10 @@ export interface MailMessage {
   idempotencyKey?: string;
 }
 
-export type MailProvider = "console" | "resend" | "ses";
-
 export interface MailTransport {
   readonly name: MailProvider;
   send(message: MailMessage): Promise<{ id: string | null }>;
 }
-
-/**
- * Por qué el proveedor no aceptó un correo por cuota: una ráfaga que no cedió con los reintentos,
- * el cupo del día o el del mes.
- */
-export const QUOTA_REASONS = ["BURST", "DAILY", "MONTHLY"] as const;
-export type QuotaReason = (typeof QUOTA_REASONS)[number];
 
 /**
  * Resend agotó su cuota o los reintentos de ráfaga; comms decide si hay desbordamiento. Lleva su

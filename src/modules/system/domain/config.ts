@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { advisoryLock } from "@/db/locks";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
+import { QUOTA_REASONS } from "@/shared/adapters/mail-values";
 import { appConfig } from "../schema";
 
 // Configuración del sistema (03-modelo-de-datos.md, AppConfig): claves conocidas con su esquema,
@@ -11,7 +12,7 @@ import { appConfig } from "../schema";
 /** El corte por cuota de las campañas con su causa (ADR-116). */
 const quotaCutSchema = z.object({
   provider: z.string().min(1),
-  reason: z.enum(["BURST", "DAILY", "MONTHLY"]),
+  reason: z.enum(QUOTA_REASONS),
   at: z.string().datetime({ offset: true }),
   until: z.string().datetime({ offset: true }),
 });
