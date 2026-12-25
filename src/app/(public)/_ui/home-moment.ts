@@ -1,9 +1,11 @@
+import type { PublicEdition } from "@/modules/events";
 import { dateKeyIn } from "@/shared/lib/dates-pure";
+import type { Admission } from "./open-admission";
 
 /** El momento del titular de la portada (ADR-189). */
 export type HomeMoment =
-  | { kind: "convocatoria" }
-  | { kind: "evento"; days: number }
+  | { kind: "convocatoria"; admission: Admission }
+  | { kind: "evento"; edition: PublicEdition; days: number }
   | { kind: "semestre" };
 
 /** Hasta cuántos días antes de una edición el titular de la portada es la edición. */
@@ -16,19 +18,24 @@ export function daysUntil(instant: Date, now: Date, timeZone: string): number {
 }
 
 // La convocatoria manda: la edición sigue en «Próximo encuentro», debajo del titular.
-export function homeMoment(input: {
-  admissionOpen: boolean;
-  nextStart: Date | null;
+export function homeMoment({
+  admission,
+  nextEdition,
+  now,
+  timeZone,
+}: {
+  admission: Admission | null;
+  nextEdition: PublicEdition | null;
   now: Date;
   timeZone: string;
 }): HomeMoment {
-  if (input.admissionOpen) {
-    return { kind: "convocatoria" };
+  if (admission) {
+    return { kind: "convocatoria", admission };
   }
-  if (input.nextStart) {
-    const days = daysUntil(input.nextStart, input.now, input.timeZone);
+  if (nextEdition) {
+    const days = daysUntil(nextEdition.startsAt, now, timeZone);
     if (days >= 0 && days <= EVENT_WEEK_DAYS) {
-      return { kind: "evento", days };
+      return { kind: "evento", edition: nextEdition, days };
     }
   }
   return { kind: "semestre" };

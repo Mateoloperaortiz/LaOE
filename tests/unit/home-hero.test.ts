@@ -50,9 +50,10 @@ function text(html: string, opening: string): string {
 describe("PortadaTitular", () => {
   it("con la convocatoria abierta invita a postularse y dice hasta cuándo", () => {
     const html = draw({
-      moment: { kind: "convocatoria" },
-      admission: { slug: "admision-sintetica", closesAt: new Date("2026-03-20T23:00:00Z") },
-      nextEdition,
+      moment: {
+        kind: "convocatoria",
+        admission: { slug: "admision-sintetica", closesAt: new Date("2026-03-20T23:00:00Z") },
+      },
       nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-025"));
@@ -65,9 +66,10 @@ describe("PortadaTitular", () => {
 
   it("sin fecha de cierre no promete una", () => {
     const html = draw({
-      moment: { kind: "convocatoria" },
-      admission: { slug: "admision-sintetica", closesAt: null },
-      nextEdition: null,
+      moment: {
+        kind: "convocatoria",
+        admission: { slug: "admision-sintetica", closesAt: null },
+      },
       nextCover: null,
     });
     const [, closesAt] = tList("T-5034");
@@ -77,7 +79,7 @@ describe("PortadaTitular", () => {
   it("en semana de evento el titular es la edición, con su enlace y cuánto falta", () => {
     const [missing, dayPlural, missingOne, day, is, today] = tList("T-5036");
     const duringEvent = (days: number) =>
-      draw({ moment: { kind: "evento", days }, admission: null, nextEdition, nextCover: null });
+      draw({ moment: { kind: "evento", edition: nextEdition, days }, nextCover: null });
     const html = duringEvent(3);
     expect(text(html, "h1")).toBe("Edición sintética");
     expect(html).toContain('href="/eventos/evento-sintetico/sintetica"');
@@ -94,8 +96,6 @@ describe("PortadaTitular", () => {
   it("el resto del semestre muestra el lema y lleva a cómo unirse", () => {
     const html = draw({
       moment: { kind: "semestre" },
-      admission: null,
-      nextEdition,
       nextCover: null,
     });
     expect(text(html, "h1")).toBe(t("T-002"));

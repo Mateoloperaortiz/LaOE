@@ -12,13 +12,6 @@ import type { HomeMoment } from "./home-moment";
 import { OpenAdmissionLabel } from "./OpenAdmissionLabel";
 import type { Admission } from "./open-admission";
 
-type Props = {
-  moment: HomeMoment;
-  admission: Admission | null;
-  nextEdition: PublicEdition | null;
-  nextCover: MediaRef | null;
-};
-
 function foundedSeal() {
   const [top, main] = tList("T-5039");
   return <RoundSeal top={top} main={main} />;
@@ -64,11 +57,11 @@ function AdmissionHero({ admission }: { admission: Admission }) {
 }
 
 function WeekEventHero({
-  nextEdition,
+  edition,
   cover,
   days,
 }: {
-  nextEdition: PublicEdition;
+  edition: PublicEdition;
   cover: MediaRef | null;
   days: number;
 }) {
@@ -80,22 +73,22 @@ function WeekEventHero({
       eyebrow={
         <>
           <span className="portal-afiche-etiqueta">{thisWeek}</span>
-          <span>{nextEdition.event.name}</span>
+          <span>{edition.event.name}</span>
         </>
       }
-      title={nextEdition.name}
+      title={edition.name}
       visual={
-        <CoverPanel element="estrella" cover={cover} name={nextEdition.name}>
+        <CoverPanel element="estrella" cover={cover} name={edition.name}>
           {countdownSeal(days)}
         </CoverPanel>
       }
     >
-      <p className="portal-afiche-fecha">{formatDayMonth(nextEdition.startsAt)}</p>
+      <p className="portal-afiche-fecha">{formatDayMonth(edition.startsAt)}</p>
       <dl className="portal-afiche-ficha">
-        <EditionWhenWhere edition={nextEdition} />
+        <EditionWhenWhere edition={edition} />
       </dl>
       <div className="portal-afiche-acciones">
-        <Link href={editionPath(nextEdition)} className="boton-primario">
+        <Link href={editionPath(edition)} className="boton-primario">
           {viewEvent}
         </Link>
         <Link href="/eventos" className="boton-secundario">
@@ -108,12 +101,18 @@ function WeekEventHero({
 
 // El titular de la portada (ADR-189): la convocatoria abierta, la edición de la semana o el lema.
 // El momento lo decide `homeMoment`; aquí solo se dibuja.
-export function HomeHero({ moment, admission, nextEdition, nextCover }: Props) {
-  if (moment.kind === "convocatoria" && admission) {
-    return <AdmissionHero admission={admission} />;
+export function HomeHero({
+  moment,
+  nextCover,
+}: {
+  moment: HomeMoment;
+  nextCover: MediaRef | null;
+}) {
+  if (moment.kind === "convocatoria") {
+    return <AdmissionHero admission={moment.admission} />;
   }
-  if (moment.kind === "evento" && nextEdition) {
-    return <WeekEventHero nextEdition={nextEdition} cover={nextCover} days={moment.days} />;
+  if (moment.kind === "evento") {
+    return <WeekEventHero edition={moment.edition} cover={nextCover} days={moment.days} />;
   }
   return (
     <Afiche

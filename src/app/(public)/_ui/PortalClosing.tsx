@@ -8,7 +8,7 @@ type Props = {
   showMotto?: boolean;
   /** Evita que el cierre enlace a la propia página de comités. */
   inDirectory?: boolean;
-  eventPath?: string;
+  eventPath?: string | undefined;
 };
 
 // La portada repite la acción de su titular, incluida la edición de esta semana (ADR-189).
