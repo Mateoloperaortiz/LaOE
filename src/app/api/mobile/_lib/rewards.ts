@@ -21,7 +21,7 @@ import {
   requiredTotal,
   setFeaturedAs,
 } from "@/modules/participation";
-import { presenceTexts } from "@/modules/participation/components/PresenceStreak";
+import { presenceTexts } from "@/modules/participation/components/presence-texts";
 import { listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
