@@ -33,7 +33,8 @@ import type {
   StaffPreviewState,
 } from "@/modules/competition/components/ImportarPersonal";
 import { t, tList } from "@/shared/copy";
-import { cuid, OPERATIONS, type OperationName, outcomeSchema } from "./operations";
+import { generatedIdSchema, isGeneratedId } from "@/shared/lib/record-id";
+import { OPERATIONS, type OperationName, outcomeSchema } from "./operations";
 
 // Acciones del panel de The Games (ADR-089, ADR-091): cada POST vuelve a comprobar el rol en la
 // competencia y el dominio lo relee dentro de la transacción. Vuelven a la pestaña de origen con
@@ -55,14 +56,14 @@ const AREAS = [
 type Area = (typeof AREAS)[number];
 
 const inputSchema = z.object({
-  competitionId: cuid,
+  competitionId: generatedIdSchema,
   area: z.enum(AREAS).default("resumen"),
   operation: z.custom<OperationName>((name) => Object.hasOwn(OPERATIONS, String(name))),
 });
 
 /** La competencia del formulario y el actor, si la opera. `null` si el identificador no es válido. */
 async function operatorOf(form: FormData, area: Area) {
-  const id = cuid.safeParse(formText(form, "competitionId"));
+  const id = generatedIdSchema.safeParse(formText(form, "competitionId"));
   if (!id.success) return null;
   const base = `/admin/the-games/${id.data}`;
   const { commandActor } = await requireCompetitionOperator(id.data, `${base}?area=${area}`);
@@ -71,7 +72,7 @@ async function operatorOf(form: FormData, area: Area) {
 
 /** Lo mismo para la pantalla del juez, donde basta con ser parte del personal. */
 async function judgeOf(form: FormData) {
-  const id = cuid.safeParse(formText(form, "competitionId"));
+  const id = generatedIdSchema.safeParse(formText(form, "competitionId"));
   if (!id.success) redirect("/admin");
   const base = `/admin/the-games/${id.data}/juez`;
   const { commandActor } = await requireCompetitionStaff(id.data, base);
@@ -131,7 +132,7 @@ export async function judgeResultAction(form: FormData): Promise<void> {
 export async function judgePowerAction(form: FormData): Promise<void> {
   const { id, base, commandActor } = await judgeOf(form);
   const matchupId = formText(form, "matchupId");
-  const back = cuid.safeParse(matchupId).success ? `${base}#m-${matchupId}` : base;
+  const back = isGeneratedId(matchupId) ? `${base}#m-${matchupId}` : base;
   const aviso = await attempt(
     back,
     async () => {

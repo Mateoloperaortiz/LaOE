@@ -1,7 +1,5 @@
 import { NO_STORE } from "./json-route";
 
-export const FILE_ID = /^[a-z0-9]{10,40}$/;
-
 type SignedFile = { status: 302; url: string; cacheControl: string } | { status: 403 | 404 };
 
 /** La entrega de un archivo del bucket: un 302 a su URL prefirmada, o por qué no se entrega. */

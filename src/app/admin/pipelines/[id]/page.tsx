@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getBoard, getCard, getPipeline, PIPELINE_KINDS } from "@/modules/crm";
 import { assigneeOptions } from "@/modules/crm/admin";
 import { Kanban, type KanbanColumn } from "@/modules/crm/components/Kanban";
@@ -11,6 +10,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { formatMoney } from "@/shared/lib/money";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { CardAdmission } from "./_ui/CardAdmission";

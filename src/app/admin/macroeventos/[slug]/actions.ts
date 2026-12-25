@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { formChecked, formOptional, formText, recordIdSchema } from "@/app/_lib/form";
+import { formChecked, formOptional, formText } from "@/app/_lib/form";
 import { getMacroeventEdition, listMacroevents } from "@/modules/events";
 import { assertAdmin, requireAdminActor } from "@/modules/identity";
 import {
@@ -30,6 +30,7 @@ import {
 import { getTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
+import { isRecordId, recordIdSchema } from "@/shared/lib/record-id";
 
 const BOARD_OPERATIONS = ["add-director", "remove-director"] as const;
 const GROUP_OPERATIONS = [
@@ -150,7 +151,7 @@ export async function macroeventAction(form: FormData): Promise<void> {
   if (!event || !term) redirect("/admin/macroeventos");
   const editionId = formText(form, "editionId");
   const query = new URLSearchParams({ termId: term.id, area: input.area });
-  if (recordIdSchema.safeParse(editionId).success) query.set("editionId", editionId);
+  if (isRecordId(editionId)) query.set("editionId", editionId);
   const base = `/admin/macroeventos/${event.slug}`;
   const back = `${base}?${query}`;
   const actor = await actorContext(identity);

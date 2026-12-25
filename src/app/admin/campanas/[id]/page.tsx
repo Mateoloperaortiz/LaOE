@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStepUp } from "@/app/_lib/actor";
 import { single } from "@/app/_lib/search";
-import { isId } from "@/app/_ui/record-id";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { estimateAudience, getCampaign, getCampaignBacklog, listRecipients } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
@@ -10,6 +9,7 @@ import { requireConfig } from "@/modules/system";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { DoneNotice } from "@/shared/ui/Notice";
 import { CampaignAlert } from "../_ui/CampaignCard";
 import { AudienceSection } from "./_ui/AudienceSection";
@@ -34,7 +34,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/campanas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const campaign = isId(id) ? await getCampaign(id) : null;
+  const campaign = isGeneratedId(id) ? await getCampaign(id) : null;
   return { title: campaign?.name ?? t("T-1123") };
 }
 
@@ -42,7 +42,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   const { id } = await params;
   const base = `/admin/campanas/${id}`;
   const actor = await requireAdminActor(base);
-  const campaign = isId(id) ? await getCampaign(id) : null;
+  const campaign = isGeneratedId(id) ? await getCampaign(id) : null;
   if (!campaign) {
     notFound();
   }

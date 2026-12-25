@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getEvent } from "@/modules/events";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 import { edicionesResource as editionsResource } from "../../../_kit/registry";
 
 // Ediciones de un evento: el recurso plano "ediciones" montado bajo su evento (ADR-033).
 
-// cuid2 de la app o uuid de la migración 0003 (los cuatro macroeventos).
 async function cargar(id: string) {
   return isRecordId(id) ? getEvent(id) : null;
 }

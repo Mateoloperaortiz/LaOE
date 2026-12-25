@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getEdition } from "@/modules/events";
+import { isRecordId } from "@/shared/lib/record-id";
 
 export async function findEdition(editionId: string) {
   return isRecordId(editionId) ? getEdition(editionId) : null;

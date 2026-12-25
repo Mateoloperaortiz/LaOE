@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { downloadHref, isDownloadPending } from "@/app/_lib/download";
-import { isId } from "@/app/_ui/record-id";
 import { DOCUMENT_KINDS, type DocumentRow, getDocumentWithArticles } from "@/modules/content";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { requireAdminActor } from "@/modules/identity";
@@ -9,13 +8,14 @@ import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { loadArticlesAction, publicationAction } from "../actions";
 
 async function loadPreview(id: string) {
   await requireAdminActor(`/admin/documentos/${id}`);
-  return isId(id) ? getDocumentWithArticles(id) : null;
+  return isGeneratedId(id) ? getDocumentWithArticles(id) : null;
 }
 
 export async function generateMetadata({

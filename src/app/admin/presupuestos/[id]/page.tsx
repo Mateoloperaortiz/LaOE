@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import {
   type BudgetSummary,
   budgetKindLabel,
@@ -13,6 +12,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDay } from "@/shared/lib/dates";
 import { formatExactMoney } from "@/shared/lib/money";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Approvals, Sanction } from "./_ui/Decisions";
 import { Lines } from "./_ui/Lines";

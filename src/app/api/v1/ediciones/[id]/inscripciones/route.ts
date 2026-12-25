@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
 import { findOpenRegistrationForm, submitFormAs } from "@/modules/forms";
 import { writeCorsHeaders } from "@/shared/lib/cors";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ipFromHeaders } from "@/shared/lib/request";
 
 // Inscribirse a una edición desde un frontend delgado (ADR-187). Pasa por el mismo `submitFormAs`

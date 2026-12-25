@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import {
   getOrganization,
@@ -18,6 +17,7 @@ import { listAllTags, searchPeople } from "@/modules/people";
 import { AdminActionsMenu } from "@/shared/admin-kit/AdminActionsMenu";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";

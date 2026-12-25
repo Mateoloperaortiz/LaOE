@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import { listPipelineOptions } from "@/modules/crm";
 import { listEditionOptions } from "@/modules/events";
 import { getFormView } from "@/modules/forms";
 import { requireAdminActor } from "@/modules/identity";
 import { listAllTags } from "@/modules/people";
 import { tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { ActionsSection } from "./_ui/ActionsSection";
 import { FieldPanel } from "./_ui/FieldPanel";

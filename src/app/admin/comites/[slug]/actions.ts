@@ -8,14 +8,7 @@ import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { attempt, firstIssue, reject, validInput } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { requestApproval } from "@/app/_lib/approval-request";
-import {
-  formChecked,
-  formOptional,
-  formRaw,
-  formText,
-  idSchema,
-  recordIdSchema,
-} from "@/app/_lib/form";
+import { formChecked, formOptional, formRaw, formText, idSchema } from "@/app/_lib/form";
 import { creativeRequestSchema, publishCreativeAs, requestCreativeAs } from "@/modules/comms";
 import { committeeAnnouncementSchema, createCommitteeAnnouncementAs } from "@/modules/content";
 import {
@@ -63,6 +56,7 @@ import {
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
+import { recordIdSchema } from "@/shared/lib/record-id";
 import { areaHref } from "./_ui/href";
 
 // Acciones de la vista del comité (ADR-058): cada una exige la capacidad de su área, que tienen ADMIN,

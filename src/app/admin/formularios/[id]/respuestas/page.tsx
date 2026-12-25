@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getFormView, getSubmission } from "@/modules/forms";
 import { submissionsResource } from "@/modules/forms/admin";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { Dato } from "@/shared/admin-kit/AdminFields";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { answerText } from "../../../_kit/answers";
 import { ResourcePage } from "../../../_kit/ResourcePage";
 

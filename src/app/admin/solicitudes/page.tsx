@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import {
   getRequest,
   getRequestByTask,
@@ -13,6 +12,7 @@ import { requireAdminActor } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { buildHref, Pagination } from "@/shared/admin-kit";
 import { t, tLabels, tList } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
-import { isRecordId } from "@/app/_ui/record-id";
 import { getCall } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import { FormFields } from "@/modules/forms/components/FormFields";
@@ -11,6 +10,7 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { BarraTitulo } from "@/shared/brand";
 import { t } from "@/shared/copy";
+import { isRecordId } from "@/shared/lib/record-id";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";

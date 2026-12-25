@@ -1,6 +1,5 @@
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
-import { isRecordId } from "@/app/_ui/record-id";
 import {
   decideRequestAs,
   getRequest,
@@ -13,6 +12,7 @@ import { type Actor, canOperate } from "@/modules/identity";
 import { getCurrentTerm, nextTermCode } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { isRecordId } from "@/shared/lib/record-id";
 import { denied, invalid } from "./commands";
 import {
   actionRow,

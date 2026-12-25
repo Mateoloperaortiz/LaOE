@@ -1,5 +1,4 @@
 import { actorContext } from "@/app/_lib/actor";
-import { isRecordId } from "@/app/_ui/record-id";
 import {
   applyToCallAs,
   CALL_ENTRY_STATUSES,
@@ -15,6 +14,7 @@ import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
+import { isRecordId } from "@/shared/lib/record-id";
 import { nativeAnswers, nativeFields } from "./form-fields";
 import {
   actionRow,
