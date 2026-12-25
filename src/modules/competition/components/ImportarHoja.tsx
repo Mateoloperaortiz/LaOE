@@ -3,9 +3,9 @@
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { SheetErrors, SheetField, SheetHelp, SheetSubmit, useSheetAction } from "./SheetFields";
 
-// Cargar datos pegando una hoja, sin más campos: los capitanes (ADR-095) y los poderes (ADR-098). Si la casa encuentra problemas, lo pegado se conserva
-// para corregirlo sin volver a copiarlo; si la carga sale bien, la acción vuelve a la sección con el
-// aviso.
+// Cargar datos pegando una hoja, sin más campos: los capitanes (ADR-095) y los poderes (ADR-098).
+// Con problemas, lo pegado se conserva para corregirlo; si sale bien, la acción vuelve a la sección con
+// el aviso.
 
 export interface ImportSheetState {
   errors: string[];

@@ -25,6 +25,7 @@ export const metadata: Metadata = { title: t("T-997") };
 
 const BASE = "/admin/solicitudes";
 const PAGE_SIZE = 25;
+
 /** La primera página va sin parámetro. */
 function pageParam(page: number): string {
   return page > 1 ? String(page) : "";
