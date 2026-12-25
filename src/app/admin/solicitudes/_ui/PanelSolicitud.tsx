@@ -3,10 +3,12 @@ import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
 import type { RequestView } from "@/modules/crm";
 import { Campo, Dato, inputClass } from "@/shared/admin-kit/AdminFields";
+import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { decideRequestAction } from "../actions";
 
@@ -103,29 +105,30 @@ export function PanelSolicitud({
           {request.kind === "TRANSFER" && nextTermCode ? (
             <p className="text-sm text-tinta-suave">{t("T-1014", { término: nextTermCode })}</p>
           ) : null}
-          <RecordForm
-            action={decideRequestAction}
-            hidden={{ requestId: request.id, returnTo, decision: "APPROVED" }}
-            className="flex flex-col gap-3"
-          >
-            {request.kind === "EXCUSE" ? (
-              <Campo id={`aprobacion-motivo-${request.id}`} label={t("T-3596")}>
-                <textarea
-                  id={`aprobacion-motivo-${request.id}`}
-                  name="reason"
-                  rows={3}
-                  aria-describedby={`aprobacion-ayuda-${request.id}`}
-                  className={inputClass}
-                />
-                <p id={`aprobacion-ayuda-${request.id}`} className="text-sm text-tinta-suave">
-                  {t("T-3597")}
-                </p>
-              </Campo>
-            ) : null}
-            <AdminSubmitButton type="submit" className="boton-calido self-start">
-              {aprobar}
-            </AdminSubmitButton>
-          </RecordForm>
+          <ActionForm action={decideRequestAction} className="flex flex-col gap-3">
+            <AdminFormBody>
+              <input type="hidden" name="requestId" value={request.id} />
+              <input type="hidden" name="returnTo" value={returnTo} />
+              <input type="hidden" name="decision" value="APPROVED" />
+              {request.kind === "EXCUSE" ? (
+                <Campo id={`aprobacion-motivo-${request.id}`} label={t("T-3596")}>
+                  <textarea
+                    id={`aprobacion-motivo-${request.id}`}
+                    name="reason"
+                    rows={3}
+                    aria-describedby={`aprobacion-ayuda-${request.id}`}
+                    className={inputClass}
+                  />
+                  <p id={`aprobacion-ayuda-${request.id}`} className="text-sm text-tinta-suave">
+                    {t("T-3597")}
+                  </p>
+                </Campo>
+              ) : null}
+              <AdminSubmitButton type="submit" className="boton-calido self-start">
+                {aprobar}
+              </AdminSubmitButton>
+            </AdminFormBody>
+          </ActionForm>
           <RecordForm
             action={decideRequestAction}
             hidden={{ requestId: request.id, returnTo, decision: "REJECTED" }}
