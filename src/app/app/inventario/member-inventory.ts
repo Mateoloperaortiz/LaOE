@@ -15,6 +15,7 @@ type InventoryContext = Awaited<ReturnType<typeof getInventoryContext>>;
 export type Reservation = Awaited<ReturnType<typeof listReservations>>[number];
 
 type MemberInventory = Awaited<ReturnType<typeof getMemberInventory>>;
+export type LoanSource = MemberInventory["sources"][number];
 export type MemberLoan = Awaited<ReturnType<typeof withPendingLines>>[number];
 
 /** Los permisos de la VP con los que la persona pide, con quién puede recoger y sus eventos avalados. */

@@ -5,7 +5,7 @@ import { reservationTone, statusLabel } from "../../../admin/inventario/_ui/esta
 import { cancelReservationAction } from "../actions";
 import type { Reservation } from "../member-inventory";
 
-export function Reserva({ row, own }: { row: Reservation; own: boolean }) {
+export function ReservationCard({ row, own }: { row: Reservation; own: boolean }) {
   return (
     <li className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4 sombra-flota">
       <div className="flex flex-wrap items-start justify-between gap-2">

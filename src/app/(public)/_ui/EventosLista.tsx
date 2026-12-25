@@ -23,7 +23,6 @@ export function EventosLista({
             <EventoTarjeta
               evento={evento}
               proxima={proximas.get(evento.id) ?? null}
-              cover={evento.portada}
               variante={feedVariant(index)}
               nivel={nivel}
             />

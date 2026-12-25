@@ -26,23 +26,7 @@ import { resolveAlias } from "@/modules/system";
 import { getTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatTime } from "@/shared/lib/dates";
-import type { CheckInResultCode } from "./submit";
-
-const RESULT_CODES: readonly CheckInResultCode[] = [
-  "puntos",
-  "registrado",
-  "pendiente",
-  "repetido",
-  "codigo",
-  "falta-codigo",
-  "cerrado",
-  "no-abre",
-  "nuevos",
-  "inactivo",
-  "sin-semestre",
-  "no-existe",
-  "booster",
-];
+import { CHECK_IN_RESULTS, type CheckInResultCode } from "./submit";
 
 type CheckInView =
   | { kind: "message"; text: string; success?: boolean; points?: number }
@@ -213,7 +197,7 @@ export async function checkInView(
   appliedId: string,
   message: string,
 ) {
-  const claimed = RESULT_CODES.find((code) => code === resultParam) ?? null;
+  const claimed = CHECK_IN_RESULTS.find((code) => code === resultParam) ?? null;
   const [existing, membership, term] = await Promise.all([
     findCheckIn(row.id, actor.personId),
     getMembershipRef(actor.personId),

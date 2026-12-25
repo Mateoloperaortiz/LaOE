@@ -6,9 +6,9 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { buttonClass } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/States";
-import { ApprovedLoan } from "./_ui/ApprovedLoan";
 import { Carrito } from "./_ui/Carrito";
-import { Reserva } from "./_ui/Reserva";
+import { LoanCard } from "./_ui/LoanCard";
+import { ReservationCard } from "./_ui/ReservationCard";
 import { requestLoanAction } from "./actions";
 import { getMemberInventory, withPendingLines } from "./member-inventory";
 
@@ -143,7 +143,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
         <section className="grid min-w-0 grid-cols-1 gap-3">
           <h2>{labels[0]}</h2>
           {loans.map((loan) => (
-            <ApprovedLoan key={loan.row.id} loan={loan} />
+            <LoanCard key={loan.row.id} loan={loan} />
           ))}
         </section>
       )}
@@ -154,7 +154,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
         ) : (
           <ul className="flex list-none flex-col gap-2 p-0">
             {inRange.map((row) => (
-              <Reserva key={row.id} row={row} own={false} />
+              <ReservationCard key={row.id} row={row} own={false} />
             ))}
           </ul>
         )}
@@ -164,7 +164,7 @@ export default async function InventarioPage({ searchParams }: PageProps<"/app/i
           <h2 id="mis-reservas">{t("T-4405")}</h2>
           <ul className="flex list-none flex-col gap-2 p-0">
             {mine.map((row) => (
-              <Reserva key={row.id} row={row} own={row.requesterId === session.personId} />
+              <ReservationCard key={row.id} row={row} own={row.requesterId === session.personId} />
             ))}
           </ul>
         </section>
