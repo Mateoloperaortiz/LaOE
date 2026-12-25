@@ -1,21 +1,14 @@
 import { single } from "@/app/_lib/search";
-import { parseDayKey, visibleDays } from "@/app/admin/_kit/calendar-grid";
+import { loadConflicts } from "@/app/_reads/coordination";
 import { requireActor } from "@/modules/identity";
-import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/participation";
 import { tList } from "@/shared/copy";
-import { todayKey } from "@/shared/lib/dates";
 import { PendingConflict, ReportedConflict } from "./_ui/Conflicts";
 import { Spaces } from "./Spaces";
 
 export default async function CoordinationPage({ searchParams }: PageProps<"/app/coordinacion">) {
   const actor = await requireActor("/app/coordinacion");
   const search = await searchParams;
-  const date = parseDayKey(single(search.fecha)) ?? todayKey();
-  const day = visibleDays("semana", date)[0] ?? date;
-  const [pairs, reported] = await Promise.all([
-    weeklyScheduleConflicts(actor.personId, day),
-    reportedConflictsFor(actor.personId),
-  ]);
+  const { day, open, reported } = await loadConflicts(actor.personId, single(search.fecha));
   const [
     title,
     weeklyTitle,
@@ -33,8 +26,6 @@ export default async function CoordinationPage({ searchParams }: PageProps<"/app
     emptyReports,
   ] = tList("T-5195");
   const [, , , , saved] = tList("T-5201");
-  const reportedKeys = new Set(reported.map((r) => r.pairKey));
-  const open = pairs.filter((p) => !reportedKeys.has(p.pairKey));
   return (
     <div className="grid gap-6">
       <h1>{title}</h1>

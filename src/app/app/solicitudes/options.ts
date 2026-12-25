@@ -63,5 +63,24 @@ export async function requestOptions(personId: string, selected?: RequestKind) {
     code,
     label: causeLabels[code] ?? code,
   }));
-  return { requests, membership, mine, committees, policy, occasionOptions, causeOptions };
+  const current = mine.committees.map((row) => ({ id: row.committeeId, name: row.committeeName }));
+  return {
+    requests,
+    isActive: membership?.status === "ACTIVE",
+    /** Se puede tener más de una excusa en revisión; de los demás trámites, uno a la vez. */
+    pending: new Set(
+      requests
+        .filter((row) => row.status === "PENDING" && row.kind !== "EXCUSE")
+        .map((row) => row.kind),
+    ),
+    committees: {
+      current,
+      other: committees
+        .filter(({ id }) => !current.some((item) => item.id === id))
+        .map(({ id, name }) => ({ id, name })),
+    },
+    policy,
+    occasionOptions,
+    causeOptions,
+  };
 }

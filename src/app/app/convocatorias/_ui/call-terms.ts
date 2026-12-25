@@ -14,3 +14,10 @@ export function callTerms(call: Pick<OpenCallView, "capacity" | "closesAt" | "se
     selection: call.selection === "FIRST_COME" ? firstCome : manual,
   };
 }
+
+/** Lo que se le dice a quien se acaba de apuntar, según cómo quedó. */
+export function entryMessage(status: string, grupo: string): string | null {
+  if (status === "ACCEPTED") return t("T-148", { grupo });
+  if (status === "WAITLISTED") return t("T-147");
+  return status === "APPLIED" ? t("T-901", { grupo }) : null;
+}

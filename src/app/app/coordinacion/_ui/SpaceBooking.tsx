@@ -1,3 +1,4 @@
+import { bookingActions } from "@/app/_reads/coordination";
 import { SPACE_BOOKING_RELEASES, type spaceBookingsFor } from "@/modules/inventory";
 import { APPOINTMENT_KINDS, boardApprovalLabel } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
@@ -51,56 +52,41 @@ export function SpaceBooking({
           {formatDateTime(booking.releasedAt)} {booking.releaseNote}
         </p>
       )}
-      {booking.release ? null : (
-        <BookingActions
-          booking={booking}
-          mine={booking.requesterId === personId}
-          manager={manager}
-        />
-      )}
+      <BookingActions booking={booking} can={bookingActions(booking, personId, manager)} />
     </article>
   );
 }
 
 function BookingActions({
   booking,
-  mine,
-  manager,
+  can,
 }: {
   booking: Booking;
-  mine: boolean;
-  manager: boolean;
+  can: ReturnType<typeof bookingActions>;
 }) {
   const [withdraw, cancel, revoke, revokeNote] = tList("T-5207");
   const [, , , , , , , , , decisionNote, approve, reject] = tList("T-5197");
-  if (booking.status === "PENDING") {
-    return (
-      <>
-        {mine && <BookingButton action={withdrawSpaceAction} id={booking.id} label={withdraw} />}
-        {manager && (
-          <form action={decideSpaceAction} className="grid gap-2">
-            <input type="hidden" name="id" value={booking.id} />
-            <LabeledText label={decisionNote} name="note" maxLength={500} />
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className="boton-primario" name="decision" value="APPROVED">
-                {approve}
-              </button>
-              <button type="submit" className="boton-secundario" name="decision" value="REJECTED">
-                {reject}
-              </button>
-            </div>
-          </form>
-        )}
-      </>
-    );
-  }
-  if (booking.status !== "APPROVED") return null;
   return (
     <>
-      {mine && booking.endsAt > new Date() && (
-        <BookingButton action={cancelSpaceAction} id={booking.id} label={cancel} />
+      {can.withdraw && (
+        <BookingButton action={withdrawSpaceAction} id={booking.id} label={withdraw} />
       )}
-      {manager && (
+      {can.decide && (
+        <form action={decideSpaceAction} className="grid gap-2">
+          <input type="hidden" name="id" value={booking.id} />
+          <LabeledText label={decisionNote} name="note" maxLength={500} />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="boton-primario" name="decision" value="APPROVED">
+              {approve}
+            </button>
+            <button type="submit" className="boton-secundario" name="decision" value="REJECTED">
+              {reject}
+            </button>
+          </div>
+        </form>
+      )}
+      {can.cancel && <BookingButton action={cancelSpaceAction} id={booking.id} label={cancel} />}
+      {can.revoke && (
         <form action={revokeSpaceAction} className="grid gap-2">
           <input type="hidden" name="id" value={booking.id} />
           <LabeledText label={revokeNote} name="note" required minLength={2} maxLength={500} />

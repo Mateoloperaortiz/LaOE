@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { loadCalls } from "@/app/_reads/calls";
 import { BarSection } from "@/app/_ui/BarSection";
-import { CALL_ENTRY_STATUSES, getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
+import { CALL_ENTRY_STATUSES, getCall, type listMyEntries } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
-import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
-import { getCurrentTerm } from "@/modules/terms";
 import { Insignia, SelloOE } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
 import { Vacio } from "../_ui/Vacio";
+import { entryMessage } from "./_ui/call-terms";
 import { OpenCall } from "./_ui/OpenCall";
 
 export const metadata: Metadata = { title: t("T-144") };
@@ -18,19 +18,6 @@ const STATUS_BACKGROUND = {
   WAITLISTED: "paper",
   REJECTED: "naranja",
 } as const satisfies Record<(typeof CALL_ENTRY_STATUSES)[number], string>;
-
-function appliedMessage(status: string, group: string): string | null {
-  switch (status) {
-    case "ACCEPTED":
-      return t("T-148", { grupo: group });
-    case "WAITLISTED":
-      return t("T-147");
-    case "APPLIED":
-      return t("T-901", { grupo: group });
-    default:
-      return null;
-  }
-}
 
 type Entry = Awaited<ReturnType<typeof listMyEntries>>[number];
 
@@ -55,20 +42,9 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
   const search = await searchParams;
   const inscrita = single(search.inscrita);
   const convocatoriaId = single(search.convocatoria);
-  const [term, mine, myGroups] = await Promise.all([
-    getCurrentTerm(),
-    listMyEntries(actor.personId),
-    listGroupIdsOf(actor.personId),
-  ]);
-  const open = term ? await listOpenCalls(term.id) : [];
-  const groups = await listGroupRefs([
-    ...open.map((call) => call.groupId),
-    ...mine.map((entry) => entry.groupId),
-  ]);
+  const { open, mine, groupName } = await loadCalls(actor);
   const justApplied = inscrita && convocatoriaId ? await getCall(convocatoriaId) : null;
-  const appliedIds = new Set(mine.map((entry) => entry.callId));
-  const groupName = (id: string) => groups.get(id)?.name ?? "";
-  const message = justApplied ? appliedMessage(inscrita, groupName(justApplied.groupId)) : null;
+  const message = justApplied ? entryMessage(inscrita, groupName(justApplied.groupId)) : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -93,11 +69,7 @@ export default async function ConvocatoriasPage({ searchParams }: PageProps<"/ap
                 <OpenCall
                   call={call}
                   group={groupName(call.groupId)}
-                  standing={{
-                    onLeave: actor.membershipStatus === "ON_LEAVE",
-                    inGroup: myGroups.includes(call.groupId),
-                    applied: appliedIds.has(call.id),
-                  }}
+                  onLeave={actor.membershipStatus === "ON_LEAVE"}
                 />
               </li>
             ))}

@@ -31,16 +31,8 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
   const search: SearchParams = await searchParams;
   const selected = requestTypes[single(search.tipo)];
   const error = single(search.error);
-  const { requests, membership, mine, committees, policy, occasionOptions, causeOptions } =
+  const { requests, isActive, pending, committees, policy, occasionOptions, causeOptions } =
     await requestOptions(actor.personId, selected);
-  const isActive = membership?.status === "ACTIVE";
-  const mineIds = new Set(mine.committees.map((row) => row.committeeId));
-  // Se puede tener más de una excusa en revisión; de los demás trámites, uno a la vez.
-  const pending = new Set(
-    requests
-      .filter((row) => row.status === "PENDING" && row.kind !== "EXCUSE")
-      .map((row) => row.kind),
-  );
   const options = requestMenu();
   const activeOption = options.find((option) => option.kind === selected);
   const initialOccasionId = occasionOptions.some((item) => item.id === single(search.ocasion))
@@ -74,15 +66,7 @@ export default async function SolicitudesPage({ searchParams }: PageProps<"/app/
           kind={activeOption.kind}
           title={activeOption.title}
           explanation={activeOption.explanation}
-          committees={{
-            current: mine.committees.map((row) => ({
-              id: row.committeeId,
-              name: row.committeeName,
-            })),
-            other: committees
-              .filter((committee) => !mineIds.has(committee.id))
-              .map((committee) => ({ id: committee.id, name: committee.name })),
-          }}
+          committees={committees}
           excuse={{ occasions: occasionOptions, initialOccasionId, causes: causeOptions }}
           policyReady={policy.ready}
           policyNotice={policy.ready ? null : <PrivacyPolicyNotice />}

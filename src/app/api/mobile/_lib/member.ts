@@ -1,13 +1,12 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
+import { loadAgenda } from "@/app/_reads/agenda";
 import { asksForEvaluation, isUrgentNotice, noticeText } from "@/app/app/_ui/avisos";
 import { loadMemberHome } from "@/app/app/_ui/home-data";
-import { agendaItems } from "@/app/app/_ui/MemberAgenda";
 import { cargoEnComite } from "@/app/app/_ui/PersonaTarjeta";
 import { TODO_KINDS } from "@/app/app/_ui/today-items";
 import { getEnv } from "@/env";
 import { INBOX_FILTER_KEYS, kindFilter, listInbox } from "@/modules/comms";
 import { excerpt } from "@/modules/content";
-import { findUpcomingEditionsForMembers } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import type { Actor } from "@/modules/identity";
 import {
@@ -18,14 +17,12 @@ import {
   gameEditionFor,
   listAchievementsForPerson,
   listApplauseReceived,
-  listMemberAgenda,
   MEMBER_CHALLENGE_STATES,
   type MemberChallengeCard,
   windowState,
 } from "@/modules/participation";
 import { challengeNotes } from "@/modules/participation/components/ChallengeCard";
 import { canParticipate, getMyMembership } from "@/modules/people";
-import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import {
@@ -43,7 +40,7 @@ import {
 import { challengeRow } from "./rewards-challenges";
 import { goalDetail } from "./wall";
 
-type Agenda = ReturnType<typeof agendaItems>[number];
+type Agenda = Awaited<ReturnType<typeof loadAgenda>>[number];
 type Home = Awaited<ReturnType<typeof loadMemberHome>>;
 
 function agendaDayFormatter() {
@@ -135,13 +132,8 @@ async function activityScreen(
   return { title: item.title, subtitle: item.label, sections: [{ id: item.key, rows }] };
 }
 export async function agendaScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const term = await getCurrentTerm();
   const now = new Date();
-  const [occasions, editions] = await Promise.all([
-    term ? listMemberAgenda(term.id, now, 100) : [],
-    findUpcomingEditionsForMembers(100, now),
-  ]);
-  const items = agendaItems(occasions, editions);
+  const items = await loadAgenda(now);
   const selected = url.searchParams.get("actividad");
   const item = items.find((i) => i.key === selected);
   const allowed = canParticipate(actor.membershipStatus);

@@ -1,3 +1,4 @@
+import { requestMenu } from "@/app/app/solicitudes/_ui/request-menu";
 import { createRequestAction, withdrawRequestAction } from "@/app/app/solicitudes/actions";
 import { requestTypes } from "@/app/app/solicitudes/form-state";
 import { requestOptions } from "@/app/app/solicitudes/options";
@@ -22,12 +23,6 @@ import {
 } from "./model";
 
 const base = "/app/solicitudes";
-const details = {
-  LEAVE: "T-882",
-  TRANSFER: "T-883",
-  RESIGNATION: "T-143",
-  EXCUSE: "T-2221",
-} as const;
 type Options = Awaited<ReturnType<typeof requestOptions>>;
 
 function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
@@ -59,21 +54,16 @@ function fieldsFor(kind: RequestKind, options: Options): MobileField[] {
     ];
   }
   if (kind === "TRANSFER") {
-    const current = options.mine.committees.map((c) => ({
-      value: c.committeeId,
-      label: c.committeeName,
-    }));
-    const ids = new Set(current.map((c) => c.value));
+    const { current, other } = options.committees;
+    const choices = (list: typeof current) => list.map((c) => ({ value: c.id, label: c.name }));
     return [
-      { name: "leaveCommitteeIds", label: t("T-884"), type: "multiselect", options: current },
       {
-        name: "joinCommitteeIds",
-        label: t("T-885"),
+        name: "leaveCommitteeIds",
+        label: t("T-884"),
         type: "multiselect",
-        options: options.committees
-          .filter((c) => !ids.has(c.id))
-          .map((c) => ({ value: c.id, label: c.name })),
+        options: choices(current),
       },
+      { name: "joinCommitteeIds", label: t("T-885"), type: "multiselect", options: choices(other) },
       reason,
     ];
   }
@@ -97,22 +87,17 @@ function newRequestRows(
   occasionId: string | null,
   options: Options,
 ): MobileRow[] {
-  if (options.membership?.status !== "ACTIVE") return [textRow("status", t("T-892"))];
-  const [leave, resign, transfer, excuse] = tList("T-139");
-  const titles = { LEAVE: leave, TRANSFER: transfer, RESIGNATION: resign, EXCUSE: excuse };
+  if (!options.isActive) return [textRow("status", t("T-892"))];
+  const menu = requestMenu();
   if (!kind)
-    return Object.entries(requestTypes).map(([key, kind]) =>
-      link(`${base}?tipo=${key}`, titles[kind], t(details[kind])),
+    // En el teléfono la excusa, que en la web va de primera, cierra el menú.
+    return [...menu.slice(1), ...menu.slice(0, 1)].map(({ type, title, explanation }) =>
+      link(`${base}?tipo=${type}`, title, explanation),
     );
-  const intro = textRow("request", titles[kind], t(details[kind]));
-  if (
-    kind !== "EXCUSE" &&
-    options.requests.some((row) => row.kind === kind && row.status === "PENDING")
-  ) {
-    const [leave, resign, transfer, excuse] = tList("T-894");
-    const names = { LEAVE: leave, RESIGNATION: resign, TRANSFER: transfer, EXCUSE: excuse };
-    return [intro, textRow("pending", t("T-891", { tipo: names[kind] }))];
-  }
+  const option = menu.find((item) => item.kind === kind);
+  const intro = textRow("request", option?.title ?? "", option?.explanation);
+  if (options.pending.has(kind))
+    return [intro, textRow("pending", t("T-891", { tipo: option?.label ?? "" }))];
   if (kind === "EXCUSE" && !options.occasionOptions.length)
     return [intro, textRow("empty", t("T-2224"))];
   const values: Record<string, string> = { kind };
