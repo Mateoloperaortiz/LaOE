@@ -29,22 +29,17 @@ import {
   validateSchedule,
 } from "./schedule-pure";
 import { type Outcome, pointsFor } from "./scoring-pure";
-import { openCompetition, writableCompetition } from "./setup";
+import { dayField, idField, openCompetition, writableCompetition } from "./setup";
 
 // El juego en vivo de The Games (ADR-089): el calendario de cada jornada, las rotaciones con su
 // reloj y los resultados. Los puntos los calcula el servidor desde el desenlace y quedan en el
 // libro; corregir un resultado lo reemplaza y revierte sus filas. Con poderes (ADR-098), cada base
 // tiene su inicio y el resultado guarda también el oficial.
 
-const day = z.coerce
-  .number()
-  .int()
-  .pipe(z.union([z.literal(1), z.literal(2)]));
-
 // --- Calendario ----------------------------------------------------------------------------------
 
 const generateDayInputSchema = z.object({
-  day,
+  day: dayField,
   rotations: z.coerce.number().int().min(1).max(99),
   plannedMinutes: z.coerce.number().int().min(1).max(240),
 });
@@ -64,10 +59,8 @@ export async function dayRotations(ctx: CommandContext, competitionId: string, d
     .orderBy(asc(competitionRotation.number));
 }
 
-/**
- * Genera las rotaciones de una jornada con la construcción de ADR-089. La siembra k es el
- *  k-ésimo equipo activo por número; hacen falta el doble de equipos que de bases.
- */
+/** Genera las rotaciones de una jornada (ADR-089). La siembra k es el k-ésimo equipo activo por número;
+ *  hacen falta el doble de equipos que de bases. */
 export async function generateDaySchedule(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -159,7 +152,7 @@ export async function deleteDaySchedule(
   rawDay: number,
 ): Promise<void> {
   await openCompetition(ctx, actor, competitionId);
-  const dayNumber = day.parse(rawDay);
+  const dayNumber = dayField.parse(rawDay);
   const rotations = await dayRotations(ctx, competitionId, dayNumber);
   if (rotations.length === 0) return;
   const ids = rotations.map((rotation) => rotation.id);
@@ -217,9 +210,9 @@ const rotationMatchupsSchema = z.object({
   matchups: z
     .array(
       z.object({
-        baseId: z.string().trim().min(1),
-        teamAId: z.string().trim().min(1),
-        teamBId: z.string().trim().min(1),
+        baseId: idField,
+        teamAId: idField,
+        teamBId: idField,
       }),
     )
     .min(1)
@@ -263,10 +256,8 @@ async function assertUnplayed(ctx: CommandContext, rotationId: string, matchupId
   if (withPower || started) throw new DomainError(t("T-3058"));
 }
 
-/**
- * Reemplaza los enfrentamientos de una rotación sin resultados. Los errores del validador bloquean;
- *  las advertencias nuevas piden confirmar.
- */
+/** Reemplaza los enfrentamientos de una rotación. Los errores del validador bloquean; las advertencias
+ *  nuevas piden confirmar. */
 export async function saveRotationMatchups(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -435,10 +426,7 @@ export async function closeRotation(
   });
 }
 
-/**
- * Cierra la rotación en curso, si hay, e inicia la que sigue: la primera pendiente de la jornada en
- *  curso o de una posterior (ADR-118). Sin ninguna, solo cierra.
- */
+/** Cierra la rotación en curso, si hay, e inicia la que sigue (ADR-118). Sin ninguna, solo cierra. */
 export async function advanceRotation(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -467,7 +455,7 @@ export async function advanceRotation(
 // --- Resultados ----------------------------------------------------------------------------------
 
 const resultInputSchema = z.object({
-  matchupId: z.string().trim().min(1),
+  matchupId: idField,
   outcome: z.enum(["A_WIN", "B_WIN", "DRAW"]),
   notes: z.string().trim().max(500).default(""),
 });
@@ -538,10 +526,8 @@ async function supersede(
   return current;
 }
 
-/**
- * Los poderes activos de los dos equipos de un enfrentamiento, con su lado, en el orden en
- *  que se recibieron las tarjetas.
- */
+/** Los poderes activos de un enfrentamiento, con su lado, en el orden en que se recibieron las
+ *  tarjetas. */
 async function matchupPowerUses(
   ctx: CommandContext,
   matchup: { rotationId: string; teamAId: string; teamBId: string },
@@ -618,11 +604,8 @@ async function writeResult(
   return { resultId: result.id, points, resolution };
 }
 
-/**
- * Registra el desenlace de la cancha. El mismo desenlace otra vez no cambia nada; uno distinto
- *  corrige, pero solo la operación: el juez registra una sola vez, en su base y en la rotación en curso
- *  (ADR-106). Registrar también cierra la declaración de poderes.
- */
+/** Registra el desenlace de la cancha y cierra la declaración de poderes. El juez registra una sola vez,
+ *  en su base y en la rotación en curso; corregir es de la operación (ADR-106). */
 export async function recordResult(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -647,8 +630,7 @@ export async function recordResult(
     .from(competitionResult)
     .where(and(eq(competitionResult.matchupId, matchup.id), isNull(competitionResult.supersededAt)))
     .limit(1);
-  // Registrado, el resultado queda bloqueado para el juez: repetirlo no hace nada (un doble toque)
-  // y cambiarlo es de la operación. Tampoco toca las notas que haya puesto la operación.
+  // Para el juez, repetirlo no hace nada (un doble toque), ni siquiera sobre las notas.
   if (current && !operator) {
     if (current.outcome === input.outcome) return { changed: false, resultId: current.id };
     throw new DomainError(t("T-3200"));
@@ -682,11 +664,8 @@ export async function recordResult(
   return { changed: true, resultId: written.resultId };
 }
 
-/**
- * El líder confirma los poderes de su base: la base ya empezó con la
- *  rotación, y desde aquí no se registran poderes. La cuenta de «El adversario empieza 1 min tarde» sale
- *  de esta hora. Confirmar dos veces conserva la primera.
- */
+/** El líder cierra los poderes de su base: desde aquí no se registran más, y la cuenta de «El adversario
+ *  empieza 1 min tarde» sale de esta hora. Confirmar dos veces conserva la primera. */
 export async function startMatchup(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -712,11 +691,8 @@ export async function startMatchup(
   return { changed: true };
 }
 
-/**
- * Vuelve a calcular el resultado vigente con los poderes de ahora: lo reemplaza por el mismo
- *  desenlace y revierte sus filas del libro. Sin resultado no hace nada. Quien lo llama ya comprobó el
- *  permiso.
- */
+/** Vuelve a calcular el resultado vigente con los poderes de ahora. Sin resultado no hace nada. Quien lo
+ *  llama ya comprobó el permiso. */
 export async function rescoreMatchup(
   ctx: CommandContext,
   actor: CompetitionActor,

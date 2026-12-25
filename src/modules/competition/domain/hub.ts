@@ -51,8 +51,8 @@ function tooManyFailures(ip: string | null | undefined, now: Date): boolean {
 
 function countFailure(ip: string | null | undefined, now: Date): void {
   if (!ip) return;
-  // Al anotar un fallo se sueltan las IP cuyos fallos ya salieron de la ventana (ADR-122): la que
-  // fallaba y no volvía dejaba su entrada hasta el reinicio.
+  // Se sueltan las IP que ya salieron de la ventana (ADR-122): la que falla y no vuelve dejaría su
+  // entrada hasta el reinicio.
   for (const [other, times] of failuresByIp) {
     if (recentFailures(times, now).length === 0) failuresByIp.delete(other);
   }
@@ -66,11 +66,39 @@ export type EnterHubResult =
    *  como fallo. */
   | { ok: false; reason: "TERMS"; version: number; message: string };
 
-/**
- * Busca el equipo del código entre las competencias en vivo con apuestas. El capitán no elige su
- *  equipo: así nadie bloquea el código de otro a punta de intentos. La primera vez, el equipo tiene
- *  que aceptar las instrucciones del hub: `accept` trae la versión que leyó.
- */
+/** El equipo del código entre las competencias en vivo con apuestas, primero las que no son ensayo. */
+async function teamOfCode(ctx: CommandContext, rawCode: string) {
+  const code = normalizeTeamCode(rawCode);
+  if (!code) return undefined;
+  const candidates = await ctx.tx
+    .select({
+      id: competitionTeam.id,
+      competitionId: competitionTeam.competitionId,
+      codeHash: competitionTeam.codeHash,
+      codeIssuedAt: competitionTeam.codeIssuedAt,
+      codeLockedUntil: competitionTeam.codeLockedUntil,
+      hubTermsVersion: competitionTeam.hubTermsVersion,
+      isRehearsal: competition.isRehearsal,
+    })
+    .from(competitionTeam)
+    .innerJoin(competition, eq(competition.id, competitionTeam.competitionId))
+    .where(
+      and(
+        eq(competition.status, "LIVE"),
+        eq(competition.bettingEnabled, true),
+        eq(competitionTeam.status, "ACTIVE"),
+        isNotNull(competitionTeam.codeHash),
+        isNotNull(competitionTeam.codeIssuedAt),
+      ),
+    );
+  const secret = getEnv().SESSION_SECRET;
+  return candidates
+    .sort((x, y) => Number(x.isRehearsal) - Number(y.isRehearsal))
+    .find((item) => item.codeHash && teamCodeMatches(item.codeHash, secret, item.id, code));
+}
+
+/** Entra con el código de un equipo. El capitán no elige su equipo: así nadie bloquea el código de otro
+ *  a punta de intentos. `accept` trae la versión de las instrucciones que leyó. */
 export async function enterHub(
   ctx: CommandContext,
   rawCode: string,
@@ -79,34 +107,7 @@ export async function enterHub(
 ): Promise<EnterHubResult> {
   const ip = ctx.actor.ip;
   if (tooManyFailures(ip, now)) return { ok: false, reason: "RATE_LIMITED", message: t("T-3037") };
-  const code = normalizeTeamCode(rawCode);
-  const candidates = code
-    ? await ctx.tx
-        .select({
-          id: competitionTeam.id,
-          competitionId: competitionTeam.competitionId,
-          codeHash: competitionTeam.codeHash,
-          codeIssuedAt: competitionTeam.codeIssuedAt,
-          codeLockedUntil: competitionTeam.codeLockedUntil,
-          hubTermsVersion: competitionTeam.hubTermsVersion,
-          isRehearsal: competition.isRehearsal,
-        })
-        .from(competitionTeam)
-        .innerJoin(competition, eq(competition.id, competitionTeam.competitionId))
-        .where(
-          and(
-            eq(competition.status, "LIVE"),
-            eq(competition.bettingEnabled, true),
-            eq(competitionTeam.status, "ACTIVE"),
-            isNotNull(competitionTeam.codeHash),
-            isNotNull(competitionTeam.codeIssuedAt),
-          ),
-        )
-    : [];
-  const secret = getEnv().SESSION_SECRET;
-  const team = candidates
-    .sort((x, y) => Number(x.isRehearsal) - Number(y.isRehearsal))
-    .find((item) => item.codeHash && code && teamCodeMatches(item.codeHash, secret, item.id, code));
+  const team = await teamOfCode(ctx, rawCode);
   if (!team?.codeIssuedAt) {
     countFailure(ip, now);
     await ctx.audit({
@@ -166,11 +167,7 @@ export interface HubTeam {
   color: string | null;
 }
 
-/**
- * El equipo de la sesión, si todavía vale: equipo activo, mismo código, instrucciones vigentes
- *  aceptadas y competencia en vivo con apuestas. Si no, `null` y el hub vuelve a pedir el
- *  código.
- */
+/** El equipo de la sesión, o `null` si ya no vale y el hub vuelve a pedir el código. */
 export async function getHubTeam(
   session: HubSession | null,
   exec: Executor = getDb(),

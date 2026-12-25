@@ -18,7 +18,7 @@ import type { CompetitionActor } from "./access";
 import { marketState, settleParimutuel } from "./betting-pure";
 import { lockAfterFailure, teamCodeMatches } from "./codes-pure";
 import { HUB_TERMS_VERSION, HubBetError, type HubSession } from "./hub-pure";
-import { openCompetition, writableCompetition } from "./setup";
+import { idField, openCompetition, writableCompetition } from "./setup";
 
 // Apuestas de The Games (ADR-091): puntos virtuales en un libro propio, cuyo saldo suma a la tabla
 // general (ADR-104), apuestas que abre el operador y registra con el código del equipo, reparto por bolsa y un
@@ -43,6 +43,13 @@ async function optionsOf(ctx: CommandContext, marketId: string): Promise<string[
     .from(competitionMarketOption)
     .where(eq(competitionMarketOption.marketId, marketId));
   return rows.map((row) => row.teamId);
+}
+
+/** El candado del saldo de un equipo. Va después del de la apuesta y antes del de la fila del equipo. */
+async function lockCredits(ctx: CommandContext, teamId: string): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${teamId}`}, 0))`,
+  );
 }
 
 async function balance(ctx: CommandContext, competitionId: string, teamId: string) {
@@ -99,8 +106,8 @@ export async function grantStartingCredits(
 
 const marketInputSchema = z.object({
   title: z.string().trim().min(1).max(120),
-  teamIds: z.array(z.string().trim().min(1)).max(99),
-  matchupId: z.string().trim().min(1).nullable().default(null),
+  teamIds: z.array(idField).max(99),
+  matchupId: idField.nullable().default(null),
   closesAt: z.coerce.date().nullable().default(null),
 });
 export type MarketInput = z.input<typeof marketInputSchema>;
@@ -191,9 +198,9 @@ export async function setMarketOpen(
 }
 
 const betInputSchema = z.object({
-  marketId: z.string().trim().min(1),
-  teamId: z.string().trim().min(1),
-  pickTeamId: z.string().trim().min(1),
+  marketId: idField,
+  teamId: idField,
+  pickTeamId: idField,
   stake: z.coerce.number().int().min(1).max(1_000_000),
   code: z.string().trim().min(1).max(20),
 });
@@ -203,10 +210,28 @@ export type PlaceBetResult =
   | { ok: true; betId: string; balance: number }
   | { ok: false; message: string };
 
-/**
- * Registra la apuesta de un equipo. Un código errado no lanza: devuelve el motivo, para que el
- *  contador de fallos y el bloqueo queden guardados (ADR-089).
- */
+/** Anota un código errado y bloquea al quinto seguido. No lanza, para que el contador quede guardado. */
+async function countCodeFailure(
+  ctx: CommandContext,
+  team: { id: string; codeFailures: number },
+  now: Date,
+): Promise<string> {
+  const failures = team.codeFailures + 1;
+  const lockedUntil = lockAfterFailure(failures, now);
+  await ctx.tx
+    .update(competitionTeam)
+    .set({ codeFailures: lockedUntil ? 0 : failures, codeLockedUntil: lockedUntil })
+    .where(eq(competitionTeam.id, team.id));
+  await ctx.audit({
+    action: "competition.team.code-failed",
+    entityType: "competition_team",
+    entityId: team.id,
+    after: { failures, lockedUntil },
+  });
+  return lockedUntil ? t("T-2779", { hora: formatTime(lockedUntil) }) : t("T-2778");
+}
+
+/** Registra la apuesta de un equipo. Un código errado devuelve el motivo. */
 export async function placeBet(
   ctx: CommandContext,
   actor: CompetitionActor,
@@ -219,9 +244,7 @@ export async function placeBet(
   if (!row.bettingEnabled) throw new DomainError(t("T-2786"));
   const market = await lockedMarket(ctx, competitionId, input.marketId);
   if (marketState(market, now) !== "OPEN") throw new DomainError(t("T-2781"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${input.teamId}`}, 0))`,
-  );
+  await lockCredits(ctx, input.teamId);
   const [team] = await ctx.tx
     .select()
     .from(competitionTeam)
@@ -239,22 +262,7 @@ export async function placeBet(
   }
   if (!team.codeHash) return { ok: false, message: t("T-2780") };
   if (!teamCodeMatches(team.codeHash, getEnv().SESSION_SECRET, team.id, input.code)) {
-    const failures = team.codeFailures + 1;
-    const lockedUntil = lockAfterFailure(failures, now);
-    await ctx.tx
-      .update(competitionTeam)
-      .set({ codeFailures: lockedUntil ? 0 : failures, codeLockedUntil: lockedUntil })
-      .where(eq(competitionTeam.id, team.id));
-    await ctx.audit({
-      action: "competition.team.code-failed",
-      entityType: "competition_team",
-      entityId: team.id,
-      after: { failures, lockedUntil },
-    });
-    return {
-      ok: false,
-      message: lockedUntil ? t("T-2779", { hora: formatTime(lockedUntil) }) : t("T-2778"),
-    };
+    return { ok: false, message: await countCodeFailure(ctx, team, now) };
   }
   const placed = await recordBet(ctx, {
     competitionId,
@@ -275,10 +283,7 @@ export async function placeBet(
   return { ok: true, ...placed };
 }
 
-/**
- * El núcleo de una apuesta, una vez que se sabe qué equipo apuesta: el operador con el
- *  código o el hub de capitanes con su sesión. El mercado y el saldo ya están bloqueados.
- */
+/** El núcleo de una apuesta, del operador o del hub. El mercado y el saldo ya están bloqueados. */
 async function recordBet(
   ctx: CommandContext,
   input: {
@@ -344,19 +349,15 @@ async function recordBet(
 }
 
 const hubBetInputSchema = z.object({
-  marketId: z.string().trim().min(1),
+  marketId: idField,
   /** El número del equipo elegido: el hub no conoce ids de equipo. */
   pick: z.coerce.number().int().min(1).max(99),
   stake: betInputSchema.shape.stake,
 });
 export type HubBetInput = z.input<typeof hubBetInputSchema>;
 
-/**
- * La apuesta que registra el capitán desde el hub. La sesión ya probó el código, pero
- *  todo se vuelve a leer aquí dentro de la transacción: el equipo sigue activo, su código no cambió,
- *  la competencia sigue en vivo con apuestas y la apuesta sigue abierta. Si la sesión ya no vale, el
- *  rechazo lleva la razón `SESSION` (ADR-114): la ruta responde 401 por ella.
- */
+/** La apuesta que registra el capitán desde el hub. La sesión ya probó el código, pero todo se vuelve a
+ *  leer dentro de la transacción; si ya no vale, el rechazo lleva la razón `SESSION` (ADR-114). */
 export async function placeHubBet(
   ctx: CommandContext,
   session: HubSession,
@@ -369,9 +370,7 @@ export async function placeHubBet(
   const input = hubBetInputSchema.parse(raw);
   const market = await lockedMarket(ctx, session.competitionId, input.marketId);
   if (marketState(market, now) !== "OPEN") throw new DomainError(t("T-2781"));
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`competition-credits:${session.teamId}`}, 0))`,
-  );
+  await lockCredits(ctx, session.teamId);
   const [team] = await ctx.tx
     .select({
       id: competitionTeam.id,
@@ -447,11 +446,8 @@ async function settle(
   return settlement;
 }
 
-/**
- * Declara el ganador y paga. Resolver otra vez con el mismo ganador no hace nada, y el índice único
- *  (apuesta, tipo) lo garantiza también en la base. Con otro ganador responde que
- *  ya está resuelta y no cambia nada (ADR-118): corregirla no tiene comando todavía.
- */
+/** Declara el ganador y paga. Repetirlo con el mismo ganador no hace nada, y el índice único (apuesta,
+ *  tipo) lo respalda; con otro se rechaza (ADR-118): corregirla no tiene comando todavía. */
 export async function resolveMarket(
   ctx: CommandContext,
   actor: CompetitionActor,

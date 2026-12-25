@@ -3,10 +3,10 @@ import { z } from "zod";
 import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
-import { competition, competitionTeam, competitionTeamCaptain } from "../schema";
+import { competition, competitionTeamCaptain } from "../schema";
 import type { CompetitionActor } from "./access";
 import { type CaptainsProblem, MAX_CAPTAINS_TEXT, parseCaptainsSheet } from "./captains-pure";
-import { lockedCompetition, openCompetition, purgeCaptains } from "./setup";
+import { lockedCompetition, openCompetition, purgeCaptains, sheetTeams } from "./setup";
 
 // Los capitanes de The Games (ADR-095): el ADMIN los carga pegando tres columnas de la hoja de la OE,
 // decide si la vitrina muestra sus nombres y los puede borrar. La auditoría solo lleva conteos:
@@ -57,10 +57,7 @@ export async function importCaptains(
   await openCompetition(ctx, actor, competitionId);
   const parsed = importCaptainsInputSchema.safeParse(raw);
   if (!parsed.success) throw new DomainError(t("T-3029"), "text");
-  const teams = await ctx.tx
-    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
+  const teams = await sheetTeams(ctx, competitionId);
   const { captains, problems } = parseCaptainsSheet(parsed.data.text, teams);
   if (!captains) {
     return { saved: false, errors: problems.map(describeProblem), captains: 0, teams: 0 };

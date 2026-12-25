@@ -28,7 +28,7 @@ import {
   type ScheduleRotation,
   validateSchedule,
 } from "./schedule-pure";
-import { openCompetition } from "./setup";
+import { dayField, openCompetition, sheetTeams } from "./setup";
 
 // Importar el calendario de una jornada desde la hoja de la OE (ADR-094). La hoja la lee
 // schedule-import-pure; aquí se resuelven los equipos y las bases de la competencia, se pasa por el
@@ -37,10 +37,7 @@ import { openCompetition } from "./setup";
 const MAX_TEAM_NUMBER = 99;
 
 const importDayInputSchema = z.object({
-  day: z.coerce
-    .number()
-    .int()
-    .pipe(z.union([z.literal(1), z.literal(2)])),
+  day: dayField,
   plannedMinutes: z.coerce.number().int().min(1).max(240),
   text: z.string().max(MAX_SHEET_LENGTH),
   confirmWarnings: z.boolean().default(false),
@@ -273,10 +270,7 @@ export async function importDaySchedule(
   if (!sheet) return blocked(problems.map(describeProblem));
 
   const current = await scheduleOf(ctx, competitionId);
-  const teams = await ctx.tx
-    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
+  const teams = await sheetTeams(ctx, competitionId);
   const dayBases = await ctx.tx
     .select({
       id: competitionBase.id,

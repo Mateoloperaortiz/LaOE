@@ -22,18 +22,13 @@ import {
   type PowerSheetProblem,
   parsePowerSheet,
 } from "./powers-pure";
-import { openCompetition, writableCompetition } from "./setup";
+import { dayField, idField, openCompetition, sheetTeams, writableCompetition } from "./setup";
 
 // Los poderes de The Games (ADR-098). La operación carga el reparto y marca las entregas; el líder de
 // base registra la tarjeta que recibe antes de empezar; revertir después de empezar es de la operación
 // y vuelve a calcular el resultado. Todo pasa por el candado de la competencia, así que dos pedidos a
 // la vez se atienden de a uno; los índices únicos lo respaldan.
 
-const day = z.coerce
-  .number()
-  .int()
-  .pipe(z.union([z.literal(1), z.literal(2)]));
-const idField = z.string().trim().min(1);
 const reasonField = z.string().trim().min(2).max(200);
 
 function describeProblem(problem: PowerSheetProblem): string {
@@ -94,10 +89,7 @@ export async function importPowerGrants(
   await openCompetition(ctx, actor, competitionId);
   const parsed = importPowersInputSchema.safeParse(raw);
   if (!parsed.success) throw new DomainError(t("T-3075"), "text");
-  const teams = await ctx.tx
-    .select({ id: competitionTeam.id, number: competitionTeam.number, name: competitionTeam.name })
-    .from(competitionTeam)
-    .where(eq(competitionTeam.competitionId, competitionId));
+  const teams = await sheetTeams(ctx, competitionId);
   const existing = await activeGrants(ctx, competitionId);
   const { grants, problems } = parsePowerSheet(parsed.data.text, teams, existing);
   if (!grants) return { saved: false, errors: problems.map(describeProblem), grants: 0, teams: 0 };
@@ -117,7 +109,7 @@ export async function importPowerGrants(
 const addPowerInputSchema = z.object({
   teamId: idField,
   power: z.enum(POWER_TYPES),
-  day,
+  day: dayField,
   delivered: z.coerce.boolean().default(false),
 });
 export type AddPowerInput = z.input<typeof addPowerInputSchema>;
@@ -175,7 +167,7 @@ export async function addPowerGrant(
 }
 
 const deliverPowersInputSchema = z.object({
-  day,
+  day: dayField,
   teamId: idField.optional(),
   grantId: idField.optional(),
 });

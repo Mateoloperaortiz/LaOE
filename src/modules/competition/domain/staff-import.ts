@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { isUniqueViolation } from "@/db/errors";
 import type { CommandContext } from "@/db/tx";
-import { getMembershipRef, getPeopleByIds, isMacroeventDirector } from "@/modules/people";
+import { getMembershipRef, getPeopleByIds } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -12,10 +12,10 @@ import {
   competitionStaff,
   competitionSupport,
 } from "../schema";
-import { type CompetitionActor, THE_GAMES_ROLE_CODE } from "./access";
+import type { CompetitionActor } from "./access";
 import { dayName } from "./labels";
 import type { Day } from "./schedule-pure";
-import { openCompetition } from "./setup";
+import { assertDirector, dayField, openCompetition } from "./setup";
 import {
   type CurrentStaffRow,
   type DesiredStaffRow,
@@ -39,10 +39,7 @@ import {
 // entran y salen, porque esos dan acceso; nunca nombres. El texto pegado no se guarda.
 
 const importStaffInputSchema = z.object({
-  day: z.coerce
-    .number()
-    .int()
-    .pipe(z.union([z.literal(1), z.literal(2)])),
+  day: dayField,
   text: z.string().max(MAX_STAFF_TEXT),
   /** La huella de la revisión que se está guardando; `null` para solo revisar. */
   fingerprint: z
@@ -260,12 +257,7 @@ export async function importStaffSheet(
   directory: StaffDirectory,
 ): Promise<ImportStaffResult> {
   const row = await openCompetition(ctx, actor, competitionId);
-  if (
-    !actor.isAdmin &&
-    !(await isMacroeventDirector(actor.personId, row.editionId, THE_GAMES_ROLE_CODE, ctx.tx))
-  ) {
-    throw new DomainError(t("T-2765"));
-  }
+  await assertDirector(ctx, actor, row.editionId);
   if (typeof raw.text === "string" && raw.text.length > MAX_STAFF_TEXT) {
     throw new DomainError(t("T-3152"), "text");
   }
