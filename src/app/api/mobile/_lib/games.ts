@@ -1,15 +1,14 @@
+import { GAME_CATALOGUE, gameStatus, loadGames } from "@/app/_reads/games";
 import type { Actor } from "@/modules/identity";
 import {
   dayKeyFor,
+  type GamerProfile,
+  type GamerStanding,
   gameEditionFor,
-  getGamerLeaderboard,
-  getGamerProfile,
-  getTodayGames,
   LEAGUE_TIERS,
   myLeague,
   type TodayGame,
 } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { t, tLabels, tList } from "@/shared/copy";
 import {
   dots,
@@ -21,24 +20,11 @@ import {
   textRow,
 } from "./model";
 
-type Profile = NonNullable<Awaited<ReturnType<typeof getGamerProfile>>>;
-type Leaders = Awaited<ReturnType<typeof getGamerLeaderboard>>;
-
-function gameRow(
-  slug: string,
-  title: string,
-  detail: string,
-  { playable, credited }: TodayGame,
-): MobileRow {
-  const [available, done, unavailable] = tList("T-2623");
-  const state = credited ? done : available;
-  return {
-    ...link(`/app/juegos/${slug}`, title, detail),
-    meta: playable ? state : unavailable,
-  };
+function gameRow(href: string, title: string, detail: string, game: TodayGame): MobileRow {
+  return { ...link(href, title, detail), meta: tList("T-2623")[gameStatus(game)] };
 }
 
-function seasonRows(profile: Profile, closed: boolean): MobileRow[] {
+function seasonRows(profile: GamerProfile, closed: boolean): MobileRow[] {
   if (!profile.rankingMetric) return [textRow("unavailable", t("T-3483"))];
   const activeDays = String(profile.activeDays);
   return [
@@ -63,7 +49,10 @@ function seasonRows(profile: Profile, closed: boolean): MobileRow[] {
   ];
 }
 
-function rankingRows(metric: Profile["rankingMetric"] | undefined, leaders: Leaders): MobileRow[] {
+function rankingRows(
+  metric: GamerProfile["rankingMetric"] | undefined,
+  leaders: GamerStanding[],
+): MobileRow[] {
   if (!metric) return [textRow("empty", t("T-3437"))];
   const byPoints = metric === "POINTS";
   return rowsOr(
@@ -83,16 +72,10 @@ function rankingRows(metric: Profile["rankingMetric"] | undefined, leaders: Lead
 }
 
 export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const id = actor.personId;
-  const [games, terms, current] = await Promise.all([
-    getTodayGames(id),
-    listAllTerms(),
-    getCurrentTerm(),
-  ]);
-  const term = terms.find((term) => term.id === url.searchParams.get("semestre")) ?? current;
-  const [profile, leaders] = term
-    ? await Promise.all([getGamerProfile(id, term.id), getGamerLeaderboard(term.id)])
-    : [null, []];
+  const { games, terms, term, profile, leaderboard } = await loadGames(
+    actor.personId,
+    url.searchParams.get("semestre"),
+  );
   return {
     title: t("T-2621"),
     eyebrow: t("T-4894", { n: gameEditionFor(dayKeyFor(new Date())) }),
@@ -106,17 +89,14 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
         id: "color",
         title: t("T-3488"),
         style: "feature",
-        rows: [gameRow("color", t("T-3490"), t("T-3489"), games.COLOR)],
+        rows: [gameRow("/app/juegos/color", t("T-3490"), t("T-3489"), games.COLOR)],
       },
       {
         id: "catalogue",
         title: t("T-3492"),
-        rows: [
-          gameRow("wordle", t("T-2626"), t("T-2627"), games.WORDLE),
-          gameRow("2048", t("T-2628"), t("T-2629"), games.GAME2048),
-          gameRow("sudoku", t("T-2675"), t("T-2676"), games.SUDOKU),
-          gameRow("panal", t("T-2722"), t("T-2723"), games.PANAL),
-        ],
+        rows: GAME_CATALOGUE.map(({ game, href, name, summary }) =>
+          gameRow(href, t(name), t(summary), games[game]),
+        ),
       },
       ...termsSection("terms", terms, ({ id }) => `/app/juegos?semestre=${id}`),
       ...(profile && term
@@ -128,7 +108,7 @@ export async function gamesScreen(actor: Actor, url: URL): Promise<MobileScreen>
             },
           ]
         : []),
-      { id: "ranking", title: t("T-3400"), rows: rankingRows(profile?.rankingMetric, leaders) },
+      { id: "ranking", title: t("T-3400"), rows: rankingRows(profile?.rankingMetric, leaderboard) },
     ],
   };
 }

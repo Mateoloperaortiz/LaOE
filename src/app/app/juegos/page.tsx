@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { GAME_CATALOGUE, gameStatus, loadGames } from "@/app/_reads/games";
 import { requireActor } from "@/modules/identity";
-import {
-  dayKeyFor,
-  gameEditionFor,
-  getGamerLeaderboard,
-  getGamerProfile,
-  getTodayGames,
-  type TodayGame,
-} from "@/modules/participation";
+import { dayKeyFor, gameEditionFor, type TodayGame } from "@/modules/participation";
 import { GamePreview } from "@/modules/participation/components/GamePreview";
 import {
   GamerLeaderboard,
   GamerSeason,
   GamerStreak,
 } from "@/modules/participation/components/GamerSeason";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -28,40 +21,27 @@ import styles from "./games.module.css";
 
 export const metadata: Metadata = { title: t("T-2621") };
 
-type Status = 0 | 1 | 2; // T-2623: disponible hoy · ya sumaste hoy · no disponible ahora
-
-function statusOf({ playable, credited }: TodayGame): Status {
-  if (!playable) return 2;
-  return credited ? 1 : 0;
-}
-
-function TodayStatus({ status }: { status: Status }) {
+function TodayStatus({ game }: { game: TodayGame }) {
+  const status = gameStatus(game);
   const backgrounds = ["sky", "amarillo", "paper"] as const;
   return <Insignia background={backgrounds[status]}>{tList("T-2623")[status]}</Insignia>;
 }
 
-const CATALOGUE = [
-  { game: "WORDLE", href: "/app/juegos/wordle", name: "T-2626", summary: "T-2627" },
-  { game: "GAME2048", href: "/app/juegos/2048", name: "T-2628", summary: "T-2629" },
-  { game: "SUDOKU", href: "/app/juegos/sudoku", name: "T-2675", summary: "T-2676" },
-  { game: "PANAL", href: "/app/juegos/panal", name: "T-2722", summary: "T-2723" },
-] as const;
-
-function Catalogue({ games }: { games: Awaited<ReturnType<typeof getTodayGames>> }) {
+function Catalogue({ games }: { games: Awaited<ReturnType<typeof loadGames>>["games"] }) {
   return (
     <section aria-labelledby="games-catalogue-title">
       <h2 id="games-catalogue-title" className={styles.catalogueTitle}>
         {t("T-3492")}
       </h2>
       <ul className={styles.catalogue}>
-        {CATALOGUE.map(({ game, href, name, summary }) => (
+        {GAME_CATALOGUE.map(({ game, href, name, summary }) => (
           <li key={href}>
             <Link href={href} className={styles.gameLink}>
               <GamePreview game={game} />
               <div className={styles.gameCopy}>
                 <h3 className={styles.gameName}>{t(name)}</h3>
                 <p className={styles.gameDescription}>{t(summary)}</p>
-                <TodayStatus status={statusOf(games[game])} />
+                <TodayStatus game={games[game]} />
               </div>
               <ArrowRightIcon />
             </Link>
@@ -86,7 +66,7 @@ function ColorFeature({ game }: { game: TodayGame }) {
         </Link>
         <p className={styles.featureNote}>{t("T-3491")}</p>
         <div className="mt-3">
-          <TodayStatus status={statusOf(game)} />
+          <TodayStatus game={game} />
         </div>
       </div>
       <div className={styles.featureArt}>
@@ -99,15 +79,10 @@ function ColorFeature({ game }: { game: TodayGame }) {
 export default async function GamesPage({ searchParams }: PageProps<"/app/juegos">) {
   const actor = await requireActor("/app/juegos");
   const search = await searchParams;
-  const [games, terms, current] = await Promise.all([
-    getTodayGames(actor.personId),
-    listAllTerms(),
-    getCurrentTerm(),
-  ]);
-  const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
-  const [profile, leaderboard] = term
-    ? await Promise.all([getGamerProfile(actor.personId, term.id), getGamerLeaderboard(term.id)])
-    : [null, []];
+  const { games, terms, current, term, profile, leaderboard } = await loadGames(
+    actor.personId,
+    single(search.semestre),
+  );
   const closed = Boolean(term?.pointsClosedAt) || term?.id !== current?.id;
 
   return (
