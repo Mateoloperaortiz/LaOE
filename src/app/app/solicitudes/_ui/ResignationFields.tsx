@@ -5,10 +5,12 @@ import { t, tList } from "@/shared/copy/client";
 import { Checkbox, FieldError, TextField } from "./fields";
 
 export function ResignationFields({
+  policyReady,
   policyNotice,
   errors,
 }: {
   /** Mientras la política esté pendiente no se pueden dar estas autorizaciones. */
+  policyReady: boolean;
   policyNotice: ReactNode;
   errors: Record<string, string>;
 }) {
@@ -21,7 +23,7 @@ export function ResignationFields({
             id="memorial"
             name="memorialConsent"
             className="size-5 shrink-0 accent-oe-navy"
-            disabled={policyNotice !== null}
+            disabled={!policyReady}
           />
           {gallery}
         </label>
@@ -30,7 +32,7 @@ export function ResignationFields({
             id="contact"
             name="contactConsent"
             className="size-5 shrink-0 accent-oe-navy"
-            disabled={policyNotice !== null}
+            disabled={!policyReady}
           />
           {contact}
         </label>
