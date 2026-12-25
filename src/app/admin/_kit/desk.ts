@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { type AdminAreaRoles, requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs, holdsPresidency } from "@/app/_authz/seats";
 import { listCreativeApprovals } from "@/modules/comms";
 import { listPendingExcusesForCommittee, listRequests, listTasks } from "@/modules/crm";
 import {
@@ -42,7 +43,6 @@ import {
   taskDate,
   taskHref,
 } from "./desk-items";
-import { decidesAs, holdsPresidency } from "./seats";
 
 // La Mesa (ADR-159): lo que le toca al actor, venga del módulo que venga. Lee solo de la API
 // pública de cada módulo y no escribe nada: cada elemento lleva a su pantalla de origen, que lo

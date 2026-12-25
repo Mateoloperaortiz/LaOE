@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { decidesAs } from "@/app/admin/_kit/seats";
 import type { Actor } from "@/modules/identity";
 import { listCommitteeIdsForPersonInTerm } from "@/modules/people";
 import { adminAreaRoles } from "./admin-area";
+import { decidesAs } from "./seats";
 
 export const creativeAccess = cache(async (actor: Actor) => {
   const roles = await adminAreaRoles(actor);

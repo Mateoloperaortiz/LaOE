@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs } from "@/app/_authz/seats";
 import { ResultBanner } from "@/app/admin/_kit/ResultBanner";
-import { decidesAs } from "@/app/admin/_kit/seats";
 import { getMatchCap, listPredictionMatches } from "@/modules/predictions";
 import { tList } from "@/shared/copy";
 import { Button } from "@/shared/ui/Button";

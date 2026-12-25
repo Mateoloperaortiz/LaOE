@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { decidesAs, holdsPresidency } from "@/app/admin/_kit/seats";
 import { listMyCompetitionRoles, type MyCompetitionRole } from "@/modules/competition";
 import { type Actor, canOperate, hasPermission, requireActor } from "@/modules/identity";
 import {
@@ -21,6 +20,7 @@ import {
   listMyGroupRoles,
 } from "@/modules/permanence";
 import { getCurrentTerm } from "@/modules/terms";
+import { decidesAs, holdsPresidency } from "./seats";
 
 // Roles del área de administración (ADR-036, ADR-058, ADR-089). `identity` no conoce grupos ni
 // cargos, así que la composición vive aquí y no en un guard del módulo.
@@ -154,10 +154,17 @@ export async function adminAreaRoles(actor: Actor): Promise<AdminAreaRoles> {
     evaluatedGroups: groups.evaluates,
     competitions,
     any:
-      [isAdmin, isBoard, operatesInventory, readsCapLog, caf, leadsAthletic].includes(true) ||
-      [boardSeats, committees, groups.leads, groups.evaluates, competitions].some(
-        (list) => list.length > 0,
-      ),
+      isAdmin ||
+      isBoard ||
+      boardSeats.length > 0 ||
+      operatesInventory ||
+      readsCapLog ||
+      caf ||
+      leadsAthletic ||
+      committees.length > 0 ||
+      groups.leads.length > 0 ||
+      groups.evaluates.length > 0 ||
+      competitions.length > 0,
   };
 }
 

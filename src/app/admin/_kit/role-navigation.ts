@@ -1,7 +1,7 @@
 import type { AdminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs, holdsPresidency } from "@/app/_authz/seats";
 import { t, tList } from "@/shared/copy";
 import { adminNavGroups } from "./nav";
-import { decidesAs, holdsPresidency } from "./seats";
 
 interface OwnLink {
   href: string;
