@@ -12,11 +12,11 @@ import {
 } from "@/modules/competition";
 import { CuentaRival } from "@/modules/competition/components/CuentaRival";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t, tLabels } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { judgePowerAction, judgeResultAction } from "../actions";
-import { OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
+import { HiddenFields, OUTCOME_BUTTON_ORDER, outcomeInline, outcomeLabel } from "./shared";
 
 // Un enfrentamiento en la pantalla del líder de base (ADR-089, ADR-098, ADR-106). La base empieza
 // con la rotación: mientras los poderes sigan abiertos, el líder registra las tarjetas que recibe y
@@ -60,12 +60,6 @@ function Team({ team }: { team: MatchupView["teamA"] }) {
   );
 }
 
-function Hidden({ values }: { values: Record<string, string> }) {
-  return Object.entries(values).map(([name, value]) => (
-    <input key={name} type="hidden" name={name} value={value} />
-  ));
-}
-
 type PowerUse = JudgeMatchupPowers["uses"][number];
 type FormIds = { competitionId: string; matchupId: string };
 
@@ -82,7 +76,7 @@ function RegisteredPower({ ids, use }: { ids: FormIds; use: PowerUse }) {
         {use.state !== "ACTIVE" ? <span className="text-sm">{effectLabel(use.state)}</span> : null}
       </div>
       <ActionForm action={judgePowerAction} className="ml-auto">
-        <Hidden values={{ ...ids, operation: "withdraw", useId: use.id }} />
+        <HiddenFields values={{ ...ids, operation: "withdraw", useId: use.id }} />
         <AdminSubmitButton className="boton-secundario min-h-11">{t("T-3103")}</AdminSubmitButton>
       </ActionForm>
     </div>
@@ -99,6 +93,7 @@ function PowerCards({
   team: MatchupView["teamA"];
   available: JudgeMatchupPowers["available"][PowerSide];
 }) {
+  if (available.length === 0) return <p className="text-sm text-tinta-suave">{t("T-3097")}</p>;
   return (
     <ul className="flex flex-col gap-2">
       {available.map((item) => (
@@ -112,7 +107,7 @@ function PowerCards({
               <p>{t("T-3099", { poder: powerName(item.power), equipo: team.name })}</p>
               <p className="text-sm text-tinta-suave">{t("T-3100")}</p>
               <ActionForm action={judgePowerAction}>
-                <Hidden
+                <HiddenFields
                   values={{
                     ...ids,
                     operation: "declare",
@@ -156,13 +151,11 @@ function OpenPowers({
           return (
             <div key={side} className="flex flex-col gap-2">
               <p className="font-semibold">{team.name}</p>
-              {use ? <RegisteredPower ids={ids} use={use} /> : null}
-              {!use && available.length === 0 ? (
-                <p className="text-sm text-tinta-suave">{t("T-3097")}</p>
-              ) : null}
-              {!use && available.length > 0 ? (
+              {use ? (
+                <RegisteredPower ids={ids} use={use} />
+              ) : (
                 <PowerCards ids={ids} team={team} available={available} />
-              ) : null}
+              )}
             </div>
           );
         })}
@@ -174,7 +167,7 @@ function OpenPowers({
         <div className="mt-3 flex flex-col gap-3">
           <p className="font-semibold">{t("T-3105")}</p>
           <ActionForm action={judgePowerAction}>
-            <Hidden values={{ ...ids, operation: "start" }} />
+            <HiddenFields values={{ ...ids, operation: "start" }} />
             <AdminSubmitButton className="boton-primario min-h-11 w-full">
               {t("T-3106")}
             </AdminSubmitButton>
@@ -288,7 +281,7 @@ function ResultChoices({
               ) : null}
               {powersOpen ? <p className="text-sm">{t("T-3197")}</p> : null}
               <ActionForm action={judgeResultAction}>
-                <Hidden values={{ ...ids, outcome, label }} />
+                <HiddenFields values={{ ...ids, outcome, label }} />
                 <AdminSubmitButton className="boton-primario min-h-14 w-full text-lg">
                   {t("T-3198")}
                 </AdminSubmitButton>
@@ -341,13 +334,11 @@ export function JudgeMatchup({
   matchup,
   powers,
   serverNow,
-  macroLabel,
 }: {
   competitionId: string;
   matchup: MatchupView;
   powers: JudgeMatchupPowers | undefined;
   serverNow: string;
-  macroLabel: string;
 }) {
   const uses = powers?.uses ?? [];
   const normal = matchup.base.kind === "NORMAL";
@@ -367,7 +358,7 @@ export function JudgeMatchup({
     >
       <p className="text-sm text-tinta-suave">
         {matchup.base.name}
-        {normal ? "" : ` · ${macroLabel}`}
+        {normal ? "" : ` · ${tList("T-2824")[1]}`}
       </p>
       <Team team={matchup.teamA} />
       <Team team={matchup.teamB} />

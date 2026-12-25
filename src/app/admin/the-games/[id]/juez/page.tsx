@@ -127,7 +127,6 @@ export default async function JudgePage({
                   matchup={matchup}
                   powers={view.powers.get(matchup.id)}
                   serverNow={serverNow}
-                  macroLabel={tList("T-2824")[1]}
                 />
               </Fragment>
             );

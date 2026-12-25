@@ -15,6 +15,12 @@ export interface PanelContext {
   area: string;
 }
 
+export function HiddenFields({ values }: { values: Record<string, string> }) {
+  return Object.entries(values).map(([name, value]) => (
+    <input key={name} type="hidden" name={name} value={value} />
+  ));
+}
+
 export function OperationForm({
   context,
   operation,
@@ -33,9 +39,7 @@ export function OperationForm({
       <input type="hidden" name="competitionId" value={context.competitionId} />
       <input type="hidden" name="area" value={context.area} />
       <input type="hidden" name="operation" value={operation} />
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      <HiddenFields values={hidden} />
       {children}
     </ActionForm>
   );
@@ -44,24 +48,11 @@ export function OperationForm({
 export function Submit({
   children,
   variant = "secundario",
-  name,
-  value,
 }: {
   children: ReactNode;
   variant?: "primario" | "secundario" | "calido";
-  name?: string;
-  value?: string;
 }) {
-  return (
-    <AdminSubmitButton
-      type="submit"
-      className={`boton-${variant} min-h-11`}
-      {...(name ? { name } : {})}
-      {...(value ? { value } : {})}
-    >
-      {children}
-    </AdminSubmitButton>
-  );
+  return <AdminSubmitButton className={`boton-${variant} min-h-11`}>{children}</AdminSubmitButton>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
