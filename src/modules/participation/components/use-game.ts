@@ -36,15 +36,28 @@ export function useGameRequest<Request>(lostCopy: ClientCopyCode) {
   return { busy, message, setMessage, retry, setRetry, sending, pending, ask };
 }
 
-/** `true` cuando se acaba el día del juego. Al volver a la pestaña pide a la casa el estado actual. */
-export function useNewDay(nextAvailableAt: string, busy: RefObject<boolean>): boolean {
+/**
+ * `true` cuando se acaba el día del juego. Al volver a la pestaña pide a la casa el estado actual.
+ * Con `byClock` lo decide la hora, que se mira al vencer el temporizador y también al volver.
+ */
+export function useNewDay(
+  nextAvailableAt: string,
+  busy: RefObject<boolean>,
+  { byClock = false } = {},
+): boolean {
   const router = useRouter();
   const [newDay, setNewDay] = useState(false);
   useEffect(() => {
     const end = Date.parse(nextAvailableAt);
-    const timer = setTimeout(() => setNewDay(true), Math.max(0, end - Date.now()));
-    const sync = () => {
+    const checkClock = () => {
       if (Date.now() >= end) setNewDay(true);
+    };
+    const timer = setTimeout(
+      byClock ? checkClock : () => setNewDay(true),
+      Math.max(0, end - Date.now()),
+    );
+    const sync = () => {
+      if (byClock) checkClock();
       if (!busy.current && document.visibilityState === "visible") router.refresh();
     };
     window.addEventListener("focus", sync);
@@ -54,7 +67,7 @@ export function useNewDay(nextAvailableAt: string, busy: RefObject<boolean>): bo
       window.removeEventListener("focus", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [nextAvailableAt, router, busy]);
+  }, [nextAvailableAt, router, busy, byClock]);
   return newDay;
 }
 

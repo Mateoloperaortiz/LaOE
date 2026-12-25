@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
@@ -53,16 +53,14 @@ type EvidenceFilesProps = {
   onRemove: (key: string) => void;
 };
 
-function EvidenceFiles(props: EvidenceFilesProps) {
-  const { allowedTypes, files, uploading, disabled, onAdd, onRemove } = props;
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  // El selector queda vacío también al rechazar: con el archivo puesto, volver a elegir ese mismo
-  // no dispara `change` y no avisa.
-  function clearPicker() {
-    if (fileInput.current) fileInput.current.value = "";
-  }
-
+function EvidenceFiles({
+  allowedTypes,
+  files,
+  uploading,
+  disabled,
+  onAdd,
+  onRemove,
+}: EvidenceFilesProps) {
   return (
     <div className="flex flex-col gap-2">
       <label
@@ -70,14 +68,19 @@ function EvidenceFiles(props: EvidenceFilesProps) {
       >
         <span aria-hidden="true">{t("T-2429")}</span>
         <input
-          ref={fileInput}
           type="file"
           accept={allowedTypes.join(",")}
           capture="environment"
           disabled={disabled}
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void onAdd(file).finally(clearPicker);
+            const picker = event.currentTarget;
+            const file = picker.files?.[0];
+            if (!file) return;
+            // El selector queda vacío también al rechazar: con el archivo puesto, volver a elegir ese
+            // mismo no dispara `change` y no avisa.
+            void onAdd(file).finally(() => {
+              picker.value = "";
+            });
           }}
           className="sr-only"
         />

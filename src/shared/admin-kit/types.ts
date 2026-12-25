@@ -66,6 +66,16 @@ export type FieldType =
   | "email"
   | "color";
 
+/** El `type` del `<input>` de los campos que lo usan; el color se escribe como texto. */
+export const INPUT_TYPES: Partial<Record<FieldType, string>> = {
+  text: "text",
+  number: "number",
+  date: "date",
+  datetime: "datetime-local",
+  email: "email",
+  url: "url",
+};
+
 export interface FieldDefinition {
   name: string;
   label: string;

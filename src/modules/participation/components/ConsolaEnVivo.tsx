@@ -70,10 +70,10 @@ type Live = {
   status: LiveStatus;
 };
 
-const freshLive = (data: LiveData): Live => ({
+const toLive = (data: LiveData, status: LiveStatus): Live => ({
   data,
   secondsLeft: data.code?.secondsLeft ?? 0,
-  status: "live",
+  status,
 });
 
 const oneSecondLater = (live: Live): Live =>
@@ -81,7 +81,7 @@ const oneSecondLater = (live: Live): Live =>
 
 /** La ocasión al día, por el flujo y por el sondeo. */
 function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: number): Live {
-  const [live, setLive] = useState(() => freshLive(initial));
+  const [live, setLive] = useState(() => toLive(initial, "live"));
 
   // Con el flujo SSE abierto el sondeo baja a cada 10 segundos, pero sigue: es el que comprueba la
   // sesión y el permiso. Si lo rechazan, el flujo se cierra y no puede dar la consola por vigente.
@@ -96,7 +96,7 @@ function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: numb
       try {
         const next = JSON.parse(event.data) as LiveData;
         streaming.current = true;
-        setLive(freshLive(next));
+        setLive((previous) => toLive(next, afterPoll(previous.status, "fresh")));
       } catch {
         // Un evento mal formado no tumba la consola: el siguiente lo reemplaza.
       }
@@ -137,7 +137,7 @@ function useLiveOccasion(occasionId: string, initial: LiveData, intervalMs: numb
           return;
         }
         const next = (await response.json()) as LiveData;
-        if (!cancelled) setLive(freshLive(next));
+        if (!cancelled) setLive((previous) => toLive(next, afterPoll(previous.status, "fresh")));
       } catch {
         // Abortado por el sondeo siguiente o al desmontar: no dice nada de la casa. Sin red: el
         // próximo tick lo intenta de nuevo y el código vale lo que le quede a su cuenta.
