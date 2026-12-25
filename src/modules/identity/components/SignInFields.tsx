@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { t } from "@/shared/copy/client";
 
 type FieldProps = { id: string; errorId: string; label: string; error: string | null };
 
@@ -39,7 +40,7 @@ function SignInField({
   );
 }
 
-type EmailFieldProps = Pick<FieldProps, "label" | "error"> & {
+type EmailFieldProps = Pick<FieldProps, "error"> & {
   defaultValue: string;
   /** `username` cuando va con la contraseña, para que el gestor la reconozca. */
   autoComplete: "email" | "username";
@@ -50,6 +51,7 @@ export function EmailField(props: EmailFieldProps) {
     <SignInField
       id="email"
       errorId="email-error"
+      label={t("T-042")}
       name="email"
       type="email"
       inputMode="email"
@@ -58,10 +60,11 @@ export function EmailField(props: EmailFieldProps) {
   );
 }
 
-export function CodeField(props: FieldProps) {
+export function CodeField(props: Omit<FieldProps, "label">) {
   return (
     <SignInField
       {...props}
+      label={t("T-238")}
       name="code"
       type="text"
       inputMode="numeric"

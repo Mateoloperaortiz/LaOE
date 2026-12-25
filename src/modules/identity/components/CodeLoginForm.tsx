@@ -1,30 +1,14 @@
 "use client";
 
+import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { submittedText, useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type CodeLoginState, codeLoginAction } from "../actions";
 import { CodeField, EmailField } from "./SignInFields";
 
-interface CodeLoginLabels {
-  emailIntro: string;
-  deliveryNotice: string;
-  emailLabel: string;
-  requestButton: string;
-  codeTitle: string;
-  codeLabel: string;
-  rememberLabel: string;
-  verifyButton: string;
-  restartButton: string;
-}
-
-type Props = {
-  initialState: CodeLoginState;
-  labels: CodeLoginLabels;
-};
-
-// Método alterno en dos pasos (ADR-051): correo → código. Los textos llegan del servidor.
-export function CodeLoginForm({ initialState, labels }: Props) {
+// Método alterno en dos pasos (ADR-051): correo → código.
+export function CodeLoginForm({ initialState }: { initialState: CodeLoginState }) {
   const [state, action, pending] = useGuardedActionState(
     codeLoginAction,
     initialState,
@@ -37,18 +21,12 @@ export function CodeLoginForm({ initialState, labels }: Props) {
   if (state.step === "email") {
     return (
       <ActionForm action={action} className="flex flex-col gap-5" noValidate>
-        <p>{labels.emailIntro}</p>
-        <p className="sign-in-notice">{labels.deliveryNotice}</p>
-        <input type="hidden" name="intent" value="request" />
-        <input type="hidden" name="next" value={state.next} />
-        <EmailField
-          label={labels.emailLabel}
-          error={state.fieldError}
-          defaultValue={state.email}
-          autoComplete="email"
-        />
+        <p>{t("T-041")}</p>
+        <p className="sign-in-notice">{t("T-2100")}</p>
+        <HiddenFields values={{ intent: "request", next: state.next }} />
+        <EmailField error={state.fieldError} defaultValue={state.email} autoComplete="email" />
         <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
-          {labels.requestButton}
+          {t("T-043")}
         </button>
       </ActionForm>
     );
@@ -62,24 +40,21 @@ export function CodeLoginForm({ initialState, labels }: Props) {
         </output>
       ) : null}
       <ActionForm action={action} className="flex flex-col gap-5" noValidate>
-        <input type="hidden" name="intent" value="verify" />
-        <input type="hidden" name="next" value={state.next} />
-        <input type="hidden" name="email" value={state.email} />
-        <h2 className="text-titulo-lg">{labels.codeTitle}</h2>
-        <CodeField id="code" errorId="code-error" label={labels.codeLabel} error={state.error} />
+        <HiddenFields values={{ intent: "verify", next: state.next, email: state.email }} />
+        <h2 className="text-titulo-lg">{t("T-045")}</h2>
+        <CodeField id="code" errorId="code-error" error={state.error} />
         <label className="flex items-center gap-3">
           <input type="checkbox" name="remember" className="size-5 accent-oe-navy" />
-          <span>{labels.rememberLabel}</span>
+          <span>{t("T-047")}</span>
         </label>
         <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
-          {labels.verifyButton}
+          {t("T-046")}
         </button>
       </ActionForm>
       <ActionForm action={action}>
-        <input type="hidden" name="intent" value="restart" />
-        <input type="hidden" name="next" value={state.next} />
+        <HiddenFields values={{ intent: "restart", next: state.next }} />
         <button type="submit" className="text-enlace underline underline-offset-4">
-          {labels.restartButton}
+          {t("T-237")}
         </button>
       </ActionForm>
     </div>

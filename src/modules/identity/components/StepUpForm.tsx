@@ -1,30 +1,16 @@
 "use client";
 
+import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
-
+import { HiddenFields } from "@/shared/ui/HiddenFields";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type StepUpState, stepUpAction } from "../actions";
 import { CurrentPassword } from "./CurrentPassword";
 import { CodeField } from "./SignInFields";
 
-type Props = {
-  initialState: StepUpState;
-  labels: {
-    intro: string;
-    passwordLabel: string;
-    visibility: [string, string];
-    confirm: string;
-    useCode: string;
-    codeIntro: string;
-    codeLabel: string;
-    verify: string;
-    usePassword: string;
-  };
-};
-
 // Step-up (ADR-051): la contraseña del actor antes de una acción sensible; el código al correo
 // queda como alternativa para cuando vuelva a llegar.
-export function StepUpForm({ initialState, labels }: Props) {
+export function StepUpForm({ initialState }: { initialState: StepUpState }) {
   const [state, action, pending] = useGuardedActionState(
     stepUpAction,
     initialState,
@@ -35,34 +21,25 @@ export function StepUpForm({ initialState, labels }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <ActionForm action={action} className="flex flex-col gap-5" noValidate>
-        <input type="hidden" name="intent" value={byPassword ? "verify-password" : "verify-code"} />
-        <input type="hidden" name="next" value={state.next} />
-        <p className="text-lg">{byPassword ? labels.intro : labels.codeIntro}</p>
+        <HiddenFields
+          values={{ intent: byPassword ? "verify-password" : "verify-code", next: state.next }}
+        />
+        <p className="text-lg">{t(byPassword ? "T-2117" : "T-055")}</p>
         {byPassword ? (
-          <CurrentPassword
-            id="stepup-password"
-            errorId="stepup-error"
-            error={state.error}
-            label={labels.passwordLabel}
-            visibility={labels.visibility}
-          />
+          <CurrentPassword id="stepup-password" errorId="stepup-error" error={state.error} />
         ) : (
-          <CodeField
-            id="stepup-code"
-            errorId="stepup-error"
-            label={labels.codeLabel}
-            error={state.error}
-          />
+          <CodeField id="stepup-code" errorId="stepup-error" error={state.error} />
         )}
         <button type="submit" disabled={pending} className="boton-calido disabled:opacity-60">
-          {byPassword ? labels.confirm : labels.verify}
+          {t(byPassword ? "T-2095" : "T-046")}
         </button>
       </ActionForm>
       <ActionForm action={action}>
-        <input type="hidden" name="intent" value={byPassword ? "use-code" : "use-password"} />
-        <input type="hidden" name="next" value={state.next} />
+        <HiddenFields
+          values={{ intent: byPassword ? "use-code" : "use-password", next: state.next }}
+        />
         <button type="submit" className="text-enlace text-sm underline underline-offset-4">
-          {byPassword ? labels.useCode : labels.usePassword}
+          {t(byPassword ? "T-2099" : "T-2133")}
         </button>
       </ActionForm>
     </div>

@@ -21,20 +21,7 @@ export default async function IngresarPorCodigoPage({
   }
   return (
     <SignIn title={t("T-5553")}>
-      <CodeLoginForm
-        initialState={await initialCodeLoginState(next)}
-        labels={{
-          emailIntro: t("T-041"),
-          deliveryNotice: t("T-2100"),
-          emailLabel: t("T-042"),
-          requestButton: t("T-043"),
-          codeTitle: t("T-045"),
-          codeLabel: t("T-238"),
-          rememberLabel: t("T-047"),
-          verifyButton: t("T-046"),
-          restartButton: t("T-237"),
-        }}
-      />
+      <CodeLoginForm initialState={await initialCodeLoginState(next)} />
       <Link href={loginUrl(next)} className="boton-secundario">
         {t("T-2133")}
       </Link>
