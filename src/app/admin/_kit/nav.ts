@@ -44,7 +44,7 @@ export function adminNavGroups(): AdminNavGroup[] {
   return [
     {
       label: peopleSpace,
-      icon: "personas",
+      icon: "people",
       items: [
         { href: "/admin/personas", label: people },
         { href: "/admin/personas/activacion", label: t("T-2128") },
@@ -59,12 +59,12 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: committeesSpace,
-      icon: "comites",
+      icon: "committees",
       items: [{ href: "/admin/comites", label: committees }],
     },
     {
       label: admissionSpace,
-      icon: "admision",
+      icon: "admission",
       items: [
         { href: "/admin/formularios", label: forms },
         { href: "/admin/pipelines", label: pipelines },
@@ -75,7 +75,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: communicationSpace,
-      icon: "comunicacion",
+      icon: "communication",
       items: [
         { href: "/admin/campanas", label: campaigns },
         { href: "/admin/plantillas", label: templates },
@@ -88,7 +88,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: participationSpace,
-      icon: "participacion",
+      icon: "participation",
       items: [
         { href: "/admin/ocasiones", label: occasions },
         { href: "/admin/asambleas", label: assemblies },
@@ -108,7 +108,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: permanenceSpace,
-      icon: "permanencia",
+      icon: "permanence",
       items: [
         { href: "/admin/permanencia/reglas", label: rules },
         { href: "/admin/permanencia/grupos", label: groups },
@@ -119,7 +119,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: financeSpace,
-      icon: "finanzas",
+      icon: "finance",
       items: [
         { href: "/admin/cotizaciones", label: t("T-5660") },
         { href: "/admin/presupuestos", label: tList("T-2200")[0] },
@@ -129,7 +129,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: macroeventsSpace,
-      icon: "macroeventos",
+      icon: "macroevents",
       items: [
         { href: "/admin/macroeventos", label: t("T-2344") },
         { href: "/admin/the-games", label: t("T-2763") },
@@ -138,7 +138,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: boardSpace,
-      icon: "junta",
+      icon: "board",
       items: [
         { href: "/admin/junta", label: board },
         { href: "/admin/junta/composicion", label: tList("T-5082")[0] },
@@ -152,7 +152,7 @@ export function adminNavGroups(): AdminNavGroup[] {
     },
     {
       label: systemSpace,
-      icon: "sistema",
+      icon: "system",
       items: [
         { href: "/admin/sistema/politica", label: t("T-1180") },
         { href: "/admin/sistema/importaciones", label: imports },
