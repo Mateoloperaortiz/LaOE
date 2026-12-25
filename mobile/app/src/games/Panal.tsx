@@ -8,9 +8,9 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Polygon } from "react-native-svg";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import { panalError } from "./errors";
-import { Button, type GameProps, GameWorkspace, Input, Label, reward, Stage, styles } from "./game";
+import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { type PanalGame, usePanal } from "./usePanal";
 
 const positions = [
@@ -81,7 +81,7 @@ function Hexagon({ letter, index, game }: { letter: string; index: number; game:
       >
         <Polygon
           points="17,1 51,1 67,31 51,61 17,61 1,31"
-          fill={center ? "#ffd84b" : colors.panel}
+          fill={center ? brand.yellow : colors.panel}
           stroke={colors.line}
         />
       </Svg>
@@ -89,7 +89,7 @@ function Hexagon({ letter, index, game }: { letter: string; index: number; game:
         style={{
           fontSize: 23 * scale,
           fontWeight: "800",
-          color: center ? "#001f3e" : colors.ink,
+          color: center ? brand.navy : colors.ink,
         }}
       >
         {letter}
@@ -104,7 +104,7 @@ function Board({ puzzle, game }: { puzzle: PanalPuzzleView; game: PanalGame }) {
   const score = played?.score ?? 0;
   return (
     <>
-      <Label variant="heading">
+      <Label kind="section">
         {t("T-2762", { rango: tList("T-2739")[panalRank(score, puzzle.maxScore)] ?? "" })}
       </Label>
       <Label>
@@ -162,7 +162,7 @@ function Checkpoints({
     );
   return (
     <View style={{ gap: 6 }}>
-      <Label variant="heading">{t("T-3000")}</Label>
+      <Label kind="section">{t("T-3000")}</Label>
       {panalCheckpoints(geniusScore).map((item) => (
         <Label key={item.id}>
           {item.words ? t("T-3002", { n: item.words }) : t("T-3003")} · {reward(item.points)}{" "}
@@ -194,10 +194,10 @@ function Controls({
       {today.checkpointsEnabled && (
         <Checkpoints played={played} geniusScore={puzzle.geniusScore} game={game} />
       )}
-      <Label variant="heading">{t("T-2734")}</Label>
+      <Label kind="section">{t("T-2734")}</Label>
       <Label>{played?.words.length ? played.words.join(" · ") : t("T-2735")}</Label>
-      <Label variant="heading">{t("T-2736")}</Label>
-      <Label muted>{tList("T-2737").join("\n")}</Label>
+      <Label kind="section">{t("T-2736")}</Label>
+      <Label kind="secondary">{tList("T-2737").join("\n")}</Label>
     </>
   );
 }

@@ -3,25 +3,25 @@ import type { Game2048Move, TodayGame2048 } from "@domain/participation/game2048
 import { PanResponder, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import { tilesError } from "./errors";
-import { Button, type GameProps, GameWorkspace, Label, reward, Stage, styles } from "./game";
+import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
 import { type LiveTiles, type TilesGame, useTiles } from "./useTiles";
 
 const moves: Game2048Move[] = ["U", "D", "L", "R"];
 const arrows = ["↑", "↓", "←", "→"];
 const background: Record<number, string> = {
-  2: "#d4dff0",
-  4: "#b2c6e8",
-  8: "#94b6f0",
-  16: "#ffe279",
-  32: "#ffd84b",
-  64: "#eba15e",
-  128: "#ff881b",
+  2: brand.sky,
+  4: brand.blueSoft,
+  8: brand.blue,
+  16: brand.yellowSoft,
+  32: brand.yellow,
+  64: brand.orangeSoft,
+  128: brand.orange,
   256: "#0b3158",
-  512: "#001f3e",
+  512: brand.navy,
   1024: "#212121",
-  2048: "#001f3e",
+  2048: brand.navy,
 };
 const blank = Array<number>(16).fill(0);
 const indices = [0, 1, 2, 3];
@@ -36,7 +36,7 @@ function Tile({ n }: { n: number }) {
         aspectRatio: 1,
         flex: 1,
         borderRadius: 9,
-        backgroundColor: n ? (background[n] ?? "#001f3e") : colors.panel,
+        backgroundColor: n ? (background[n] ?? brand.navy) : colors.panel,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -44,7 +44,7 @@ function Tile({ n }: { n: number }) {
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}
-        style={{ fontSize: 26, fontWeight: "800", color: n >= 256 ? "#f6f6f6" : "#001f3e" }}
+        style={{ fontSize: 26, fontWeight: "800", color: n >= 256 ? brand.paper : brand.navy }}
       >
         {n || ""}
       </Text>
@@ -86,7 +86,7 @@ function Score({ game: { live, done } }: { game: TilesGame }) {
   const { score, maxTile } = live?.state ?? done ?? { score: 0, maxTile: 0 };
   return (
     <View style={styles.row}>
-      <Label variant="heading">{t("T-2640", { puntaje: score })}</Label>
+      <Label kind="section">{t("T-2640", { puntaje: score })}</Label>
       <Label>{t("T-2641", { n: maxTile })}</Label>
     </View>
   );
@@ -160,8 +160,8 @@ function Prizes({ game: { done }, day }: { game: TilesGame; day: TodayGame2048 }
         </Label>
       )}
       {day.best > 0 && <Label>{t("T-2664", { puntaje: day.best })}</Label>}
-      <Label variant="heading">{t("T-2649")}</Label>
-      <Label muted>{t(isTabletDevice ? "T-5296" : "T-2632")}</Label>
+      <Label kind="section">{t("T-2649")}</Label>
+      <Label kind="secondary">{t(isTabletDevice ? "T-5296" : "T-2632")}</Label>
       {GAME2048_REWARDS.map(([score, points]) => (
         <Label key={score}>
           {t("T-2640", { puntaje: score })} · {reward(points)}

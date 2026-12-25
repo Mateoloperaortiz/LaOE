@@ -42,15 +42,13 @@ function TabletFixture({
     >
       {wide && (
         <View style={{ width: 175, gap: 4 }}>
-          <Label kind="label" color={c.muted}>
-            {match.sport}
-          </Label>
+          <Label kind="meta">{match.sport}</Label>
           <Label kind="secondary">{dateTime(match.startsAt)}</Label>
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {!wide && (
-          <Label kind="label" color={c.muted}>
+          <Label kind="meta">
             {[match.sport, dateTime(match.startsAt)].filter(Boolean).join(" · ")}
           </Label>
         )}
@@ -86,7 +84,7 @@ function PhoneFixture({ match, open }: { match: SportMatch; open: (p: string) =>
         borderColor: c.line,
       })}
     >
-      <Label kind="label" color={c.muted}>
+      <Label kind="meta">
         {[match.sport, dateTime(match.startsAt)].filter(Boolean).join(" · ")}
       </Label>
       <Label kind="card">{match.title}</Label>

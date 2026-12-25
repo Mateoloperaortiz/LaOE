@@ -13,12 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, tList } from "./copy";
 import { Icon, type IconName } from "./Icon";
 import { desktopPageWidth } from "./tabletLayout";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
 export type Tab = { path: string; label: string; icon: IconName; central?: boolean };
 type NavigationProps = { tabs: Tab[]; selected: string; choose: (path: string) => void };
-
-const onOrange = "#001f3e";
 
 /** Con letra grande las pestañas se desplazan; esto mantiene a la vista la elegida. */
 function useSelectedInView(selected: string, scrollable: boolean) {
@@ -152,7 +150,7 @@ function TabButton({
           backgroundColor: "transparent",
         }),
   };
-  const ink = top && tab.central ? onOrange : active ? c.ink : c.muted;
+  const ink = top && tab.central ? brand.navy : active ? c.ink : c.muted;
   return (
     <Pressable
       testID={"tab-" + tab.icon}
@@ -219,7 +217,7 @@ function BottomTabIcon({ tab, active, raised }: { tab: Tab; active: boolean; rai
         alignItems: "center",
       }}
     >
-      <Icon name={tab.icon} color={tab.central ? onOrange : active ? c.action : c.muted} />
+      <Icon name={tab.icon} color={tab.central ? brand.navy : active ? c.action : c.muted} />
     </View>
   );
 }

@@ -109,11 +109,7 @@ function Title({
   const [subtitle, notice] = alumni ? (screen.subtitle ?? "").split("\n") : [screen.subtitle];
   return (
     <>
-      {screen.eyebrow && (
-        <Label kind="label" color={c.muted}>
-          {screen.eyebrow}
-        </Label>
-      )}
+      {screen.eyebrow && <Label kind="meta">{screen.eyebrow}</Label>}
       {screen.home ? (
         <MemberHomeHeader screen={screen} home={screen.home} open={open} />
       ) : (

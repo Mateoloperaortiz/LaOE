@@ -14,7 +14,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  type TextStyle,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -22,7 +21,7 @@ import { ApiError, request } from "../api";
 import { t } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
 import { desktopPageWidth } from "../tabletLayout";
-import { Background, Label as BrandLabel, useColors } from "../theme";
+import { Background, Label, useColors } from "../theme";
 
 interface GameDays {
   wordle: TodayWordle;
@@ -156,8 +155,8 @@ function StageHeader({
 }) {
   const heading = (
     <>
-      <Label variant="title">{title}</Label>
-      <Label muted>{description}</Label>
+      <Label kind="title">{title}</Label>
+      <Label kind="secondary">{description}</Label>
     </>
   );
   if (!isTabletDevice) return heading;
@@ -289,27 +288,6 @@ export function GameWorkspace({
         {children}
       </View>
     </View>
-  );
-}
-
-export function Label({
-  children,
-  variant,
-  muted,
-  style,
-}: {
-  children: ReactNode;
-  variant?: "title" | "heading";
-  muted?: boolean;
-  style?: TextStyle;
-}) {
-  return (
-    <BrandLabel
-      kind={variant === "title" ? "title" : variant ? "section" : muted ? "secondary" : "body"}
-      style={style}
-    >
-      {children}
-    </BrandLabel>
   );
 }
 

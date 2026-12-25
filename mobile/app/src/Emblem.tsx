@@ -2,9 +2,9 @@ import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { emblemPaths } from "../../../src/shared/brand/emblem-paths";
 import type { Row } from "./api";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
-const colors = ["#94b6f0", "#ffd84b", "#ff881b"] as const;
+const colors = [brand.blue, brand.yellow, brand.orange] as const;
 export function Emblem({ emblem }: { emblem: NonNullable<Row["emblem"]> }) {
   const c = useColors();
   const shape = emblemPaths[emblem.element];

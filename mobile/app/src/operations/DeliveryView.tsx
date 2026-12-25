@@ -55,9 +55,7 @@ function LatestRead({ item, guided }: { item: DeliveryItem | undefined; guided: 
         guided ? { borderLeftColor: c.orange, borderLeftWidth: 3, paddingLeft: 12, gap: 2 } : {}
       }
     >
-      <Label kind="label" color={c.muted}>
-        {t("T-5071")}
-      </Label>
+      <Label kind="meta">{t("T-5071")}</Label>
       <Label kind="card">{item.name}</Label>
       <Label kind="secondary" selectable>
         {[guided && item.code, item.place].filter(Boolean).join(" · ")}
@@ -131,14 +129,9 @@ function PlainDelivery({ delivery, task }: Props) {
 }
 
 function ReservationSummary({ reservation }: { reservation: Reservation }) {
-  const c = useColors();
   return (
     <Card>
-      {reservation.meta && (
-        <Label kind="label" color={c.muted}>
-          {reservation.meta}
-        </Label>
-      )}
+      {reservation.meta && <Label kind="meta">{reservation.meta}</Label>}
       <Label kind="section">{reservation.title}</Label>
       {reservation.detail && <Label kind="secondary">{reservation.detail}</Label>}
     </Card>

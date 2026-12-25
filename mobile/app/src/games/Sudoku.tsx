@@ -9,8 +9,9 @@ import type { TodaySudoku } from "@domain/participation/sudoku-types";
 import { Switch, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
+import { Label } from "../theme";
 import { sudokuError } from "./errors";
-import { Button, type GameProps, GameWorkspace, Label, reward, Stage, styles } from "./game";
+import { Button, type GameProps, GameWorkspace, reward, Stage, styles } from "./game";
 import { SudokuGrid } from "./SudokuGrid";
 import { type SudokuBoard, type SudokuGame, useSudoku } from "./useSudoku";
 
@@ -89,7 +90,7 @@ function OpenBoard({ game, board }: { game: SudokuGame; board: SudokuBoard }) {
   const { difficulty, assisted } = board.run;
   return (
     <>
-      <Label variant="heading">
+      <Label kind="section">
         {tList("T-2681")[SUDOKU_DIFFICULTIES.indexOf(difficulty)]} ·{" "}
         {tList("T-2683")[assisted ? 1 : 0]}
       </Label>
@@ -108,7 +109,7 @@ function Options({ game }: { game: SudokuGame }) {
       {done && (
         <Label>{done.points ? t("T-2708", { premio: reward(done.points) }) : t("T-2709")}</Label>
       )}
-      <Label variant="heading">{t("T-2680")}</Label>
+      <Label kind="section">{t("T-2680")}</Label>
       <View style={styles.row}>
         {SUDOKU_DIFFICULTIES.map((d, i) => (
           <Button
@@ -133,7 +134,7 @@ function Start({ game, credited }: { game: SudokuGame; credited: boolean }) {
   const { difficulty, assisted } = game;
   return (
     <>
-      <Label muted>{tList("T-2684")[assisted ? 1 : 0]}</Label>
+      <Label kind="secondary">{tList("T-2684")[assisted ? 1 : 0]}</Label>
       <Label>
         {credited
           ? t("T-2710")
@@ -148,7 +149,7 @@ function Statistics({ solved }: { solved: TodaySudoku["solved"] }) {
   const names = tList("T-2681");
   return (
     <>
-      <Label variant="heading">{t("T-2720")}</Label>
+      <Label kind="section">{t("T-2720")}</Label>
       <Label>{SUDOKU_DIFFICULTIES.map((d, i) => `${names[i]} · ${solved[d]}`).join("    ")}</Label>
     </>
   );

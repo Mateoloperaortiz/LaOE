@@ -38,11 +38,7 @@ export function FieldTimer({ timer }: { timer: Timer }) {
           gap: 4,
         }}
       >
-        {seconds > 0 && (
-          <Label kind="label" color={colors.muted}>
-            {timer.left}
-          </Label>
-        )}
+        {seconds > 0 && <Label kind="meta">{timer.left}</Label>}
         <Label kind="title" accessibilityRole="timer" style={{ fontVariant: ["tabular-nums"] }}>
           {seconds > 0 ? value : timer.done}
         </Label>

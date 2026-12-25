@@ -7,15 +7,15 @@ import type {
 import { Pressable, Text, View } from "react-native";
 import { t, tList } from "../copy";
 import { isTabletDevice } from "../tabletDevice";
-import { useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import { wordleError } from "./errors";
-import { Button, type GameProps, GameWorkspace, Input, Label, reward, Stage, styles } from "./game";
+import { Button, type GameProps, GameWorkspace, Input, reward, Stage, styles } from "./game";
 import { useWordle, type WordleGame } from "./useWordle";
 
 const feedback = {
-  correct: { mark: "✓", bg: "#94b6f0", ink: "#001f3e", rank: 3 },
-  present: { mark: "↔", bg: "#ffd84b", ink: "#001f3e", rank: 2 },
-  absent: { mark: "×", bg: "#001f3e", ink: "#f6f6f6", rank: 1 },
+  correct: { mark: "✓", bg: brand.blue, ink: brand.navy, rank: 3 },
+  present: { mark: "↔", bg: brand.yellow, ink: brand.navy, rank: 2 },
+  absent: { mark: "×", bg: brand.navy, ink: brand.paper, rank: 1 },
 };
 const keys = ["QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM"];
 const rows = Array.from({ length: WORDLE_MAX_ATTEMPTS }, (_, i) => i);
@@ -169,9 +169,7 @@ function Outcome({ game: { status, attempts, points, answer } }: { game: WordleG
   return (
     <>
       {status === "WON" && (
-        <Label variant="heading">
-          {t("T-1245", { n: attempts.length, premio: reward(points) })}
-        </Label>
+        <Label kind="section">{t("T-1245", { n: attempts.length, premio: reward(points) })}</Label>
       )}
       {status === "LOST" && <Label>{t("T-1246")}</Label>}
       {status === "EXPIRED" && <Label>{t("T-1252")}</Label>}
@@ -197,7 +195,7 @@ function Legend() {
           >
             {feedback[state].mark}
           </Text>
-          <Label muted>{stateName(state)}</Label>
+          <Label kind="secondary">{stateName(state)}</Label>
         </View>
       ))}
     </View>

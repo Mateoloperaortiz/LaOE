@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "./copy";
 import { isTabletDevice } from "./tabletDevice";
-import { Background, Label, useColors } from "./theme";
+import { Background, brand, Label, useColors } from "./theme";
 
 type AccessProps = {
   title: string;
@@ -75,7 +75,7 @@ function TabletAccess({ title, description, context, children }: AccessProps) {
           padding: inset,
           justifyContent: "space-between",
           gap: split ? 36 : 16,
-          backgroundColor: "#001f3e",
+          backgroundColor: brand.navy,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

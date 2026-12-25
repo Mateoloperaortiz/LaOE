@@ -226,11 +226,7 @@ export function TabletDirectory({
               </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Label kind="card">{row.title}</Label>
-                {row.meta && (
-                  <Label kind="label" color={c.muted}>
-                    {row.meta}
-                  </Label>
-                )}
+                {row.meta && <Label kind="meta">{row.meta}</Label>}
               </View>
             </View>
             {row.detail && <Label kind="secondary">{row.detail}</Label>}

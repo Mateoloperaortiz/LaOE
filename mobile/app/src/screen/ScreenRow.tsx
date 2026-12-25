@@ -7,13 +7,13 @@ import { LoanReminderButton } from "../logistics/LoanReminderButton";
 import { Markdown } from "../Markdown";
 import { PrivateImage } from "../Media";
 import { FieldTimer } from "../operations/FieldTimer";
-import { brand, Label, useColors } from "../theme";
+import { brand, Label, Pill, useColors } from "../theme";
 import type { RowLine } from "./lines";
 import type { ScreenActions } from "./useScreenActions";
 
 const featuredTones = {
   surface: "#0b3158",
-  meta: "#b2c6e8",
+  meta: brand.blueSoft,
   title: brand.paper,
   detail: brand.sky,
   action: "#fff",
@@ -194,19 +194,17 @@ function RowText({
 function RowBadge({ label, active }: { label: string; active: boolean }) {
   const c = useColors();
   return (
-    <View
+    <Pill
+      color={active ? brand.navy : c.ink}
       style={{
-        alignSelf: "flex-start",
         borderRadius: 8,
         paddingVertical: 3,
         paddingHorizontal: 8,
         backgroundColor: active ? "#ffd64a" : c.selected,
       }}
     >
-      <Label kind="label" color={active ? brand.navy : c.ink}>
-        {label}
-      </Label>
-    </View>
+      {label}
+    </Pill>
   );
 }
 

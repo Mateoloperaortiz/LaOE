@@ -15,7 +15,7 @@ import { Markdown } from "./Markdown";
 import type { LoadedScreen } from "./screen/useScreen";
 import type { ScreenActions } from "./screen/useScreenActions";
 import { desktopPageWidth } from "./tabletLayout";
-import { Button, brand, Card, ErrorText, Label, useColors } from "./theme";
+import { Button, brand, Card, ErrorText, Label, Pill, useColors } from "./theme";
 
 function TabletAgendaHeader({ screen, open }: { screen: Screen; open: (href: string) => void }) {
   const c = useColors();
@@ -80,19 +80,17 @@ function AgendaDetail({
       style={{ padding: 22, gap: 10, borderWidth: 1, borderColor: c.line, borderRadius: 16 }}
     >
       {(row.badge || row.meta) && (
-        <View
+        <Pill
+          color={row.badge?.active ? brand.navy : c.ink}
           style={{
-            alignSelf: "flex-start",
             borderRadius: 7,
             paddingVertical: 3,
             paddingHorizontal: 8,
             backgroundColor: row.badge?.active ? brand.yellow : c.selected,
           }}
         >
-          <Label kind="label" color={row.badge?.active ? brand.navy : c.ink}>
-            {row.badge?.label ?? row.meta}
-          </Label>
-        </View>
+          {row.badge?.label ?? row.meta}
+        </Pill>
       )}
       <Label kind="section">{row.title}</Label>
       <View style={{ gap: 4 }}>

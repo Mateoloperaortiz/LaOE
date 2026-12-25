@@ -8,6 +8,7 @@ import {
   type TextProps,
   View,
   type ViewProps,
+  type ViewStyle,
 } from "react-native";
 
 /** Los colores de la marca que no cambian con el tema. */
@@ -18,6 +19,9 @@ export const brand = {
   yellow: "#ffd84b",
   orange: "#ff881b",
   paper: "#f6f6f6",
+  yellowSoft: "#ffe279",
+  orangeSoft: "#eba15e",
+  blueSoft: "#b2c6e8",
 };
 
 export const ThemeOverride = createContext<"light" | "dark" | null>(null);
@@ -81,7 +85,6 @@ export function Background({
     </View>
   );
 }
-type Kind = "title" | "section" | "body" | "label" | "secondary" | "card";
 const sizes = {
   title: [28, 34],
   section: [20, 26],
@@ -89,14 +92,17 @@ const sizes = {
   secondary: [14, 20],
   card: [16, 22],
   label: [12, 16],
+  meta: [12, 16],
 };
+type Kind = keyof typeof sizes;
 export function Label({
   kind = "body",
   color,
   ...props
 }: TextProps & { kind?: Kind; color?: string }) {
   const c = useColors();
-  const bold = kind === "title" || kind === "section" || kind === "card" || kind === "label";
+  const muted = kind === "secondary" || kind === "meta";
+  const bold = kind !== "body" && kind !== "secondary";
   const [fontSize, lineHeight] = sizes[kind];
   return (
     <Text
@@ -106,7 +112,7 @@ export function Label({
       }
       style={[
         {
-          color: color ?? (kind === "secondary" ? c.muted : c.ink),
+          color: color ?? (muted ? c.muted : c.ink),
           fontSize,
           lineHeight,
           fontFamily: bold ? "Jakarta600" : "Jakarta",
@@ -128,6 +134,20 @@ export function useInputStyle() {
     borderWidth: 1,
     borderColor: c.line,
   };
+}
+/** Una etiqueta corta sobre un fondo de color; `style` pone el fondo, el borde y el relleno. */
+export function Pill({
+  color,
+  style,
+  children,
+}: Pick<TextProps, "children"> & { color?: string; style: ViewStyle }) {
+  return (
+    <View style={{ alignSelf: "flex-start", ...style }}>
+      <Label kind="label" color={color}>
+        {children}
+      </Label>
+    </View>
+  );
 }
 export function Card({ style, ...props }: ViewProps) {
   const c = useColors();

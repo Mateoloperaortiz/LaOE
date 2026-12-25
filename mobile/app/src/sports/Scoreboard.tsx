@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { SportMatch } from "../../../../src/shared/sport-match";
 import { t, tList } from "../copy";
-import { Label, useColors } from "../theme";
+import { brand, Label, useColors } from "../theme";
 import { matchTeams, setsOf, sides } from "./match";
 import type { SportsFeed } from "./useSportsFeed";
 
@@ -13,10 +13,10 @@ function Board({ padding, gap, children }: { padding: number; gap: number; child
   return (
     <View
       style={{
-        backgroundColor: "#001f3e",
+        backgroundColor: brand.navy,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: c.dark ? c.line : "#001f3e",
+        borderColor: c.dark ? c.line : brand.navy,
         padding,
         gap,
       }}
@@ -51,7 +51,7 @@ function PointButton({
         opacity: disabled ? 0.55 : pressed ? 0.8 : 1,
       })}
     >
-      <Label color="#001f3e" kind="section" accessibilityRole="text">
+      <Label color={brand.navy} kind="section" accessibilityRole="text">
         {t("T-5284")}
       </Label>
     </Pressable>

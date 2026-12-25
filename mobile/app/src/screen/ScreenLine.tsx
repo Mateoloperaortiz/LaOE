@@ -120,11 +120,7 @@ function SectionHeading({
           )}
         </View>
       )}
-      {description && (
-        <Label kind="label" color={c.muted}>
-          {description}
-        </Label>
-      )}
+      {description && <Label kind="meta">{description}</Label>}
       {id === "scanner" && focused && <Scanner open={open} />}
       {id === "native-push" && <NativePush />}
     </View>

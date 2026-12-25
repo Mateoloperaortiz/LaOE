@@ -7,7 +7,7 @@ import { t } from "./copy";
 import { Icon } from "./Icon";
 import { MemberHomeHeader } from "./MemberHomeHeader";
 import type { ScreenActions } from "./screen/useScreenActions";
-import { Button, brand, Card, Label, useColors } from "./theme";
+import { Button, brand, Card, Label, Pill, useColors } from "./theme";
 
 type ActionsProp = { actions: ScreenActions };
 
@@ -74,25 +74,19 @@ function NextActivity({ row, actions }: ActionsProp & { row: Row }) {
     >
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          {row.meta && (
-            <Label kind="label" color={c.muted}>
-              {row.meta}
-            </Label>
-          )}
+          {row.meta && <Label kind="meta">{row.meta}</Label>}
           {row.badge && (
-            <View
+            <Pill
+              color={row.badge.active ? brand.navy : c.ink}
               style={{
-                alignSelf: "flex-start",
                 borderRadius: 15,
                 paddingHorizontal: 9,
                 paddingVertical: 2,
                 backgroundColor: row.badge.active ? brand.yellow : c.selected,
               }}
             >
-              <Label kind="label" color={row.badge.active ? brand.navy : c.ink}>
-                {row.badge.label}
-              </Label>
-            </View>
+              {row.badge.label}
+            </Pill>
           )}
         </View>
         <Label kind="section" style={{ marginTop: 8 }}>
@@ -189,7 +183,7 @@ function Notice({ row, actions }: ActionsProp & { row: Row }) {
       style={{
         padding: 16,
         borderRadius: 14,
-        backgroundColor: warning ? "#ffe279" : brand.sky,
+        backgroundColor: warning ? brand.yellowSoft : brand.sky,
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 12,
@@ -349,16 +343,12 @@ function ChallengePreview({ row }: { row: Row }) {
         >
           <Label kind="label">{preview.kind}</Label>
         </View>
-        <Label kind="label" color={c.muted}>
-          {preview.audience}
-        </Label>
-        <Label kind="label" color={c.muted}>
-          {preview.state}
-        </Label>
+        <Label kind="meta">{preview.audience}</Label>
+        <Label kind="meta">{preview.state}</Label>
         <View
           style={{
             backgroundColor: brand[preview.status.tone],
-            borderColor: "#b2c6e8",
+            borderColor: brand.blueSoft,
             borderWidth: preview.status.tone === "paper" ? 1 : 0,
             borderRadius: 24,
             paddingHorizontal: 12,
@@ -422,12 +412,9 @@ function headingRowOf({ id, rows }: Section) {
 }
 
 function Challenge({ row, actions }: ActionsProp & { row: Row }) {
-  const c = useColors();
   return (
     <View style={{ gap: 12, alignItems: "flex-start" }}>
-      <Label kind="label" color={c.muted}>
-        {t("T-2445")}
-      </Label>
+      <Label kind="meta">{t("T-2445")}</Label>
       <ChallengePreview row={row} />
       <Button
         secondary
@@ -492,11 +479,7 @@ function Block({ section, actions }: ActionsProp & { section: Section }) {
           </Pressable>
         )}
       </View>
-      {section.description && (
-        <Label kind="label" color={c.muted}>
-          {section.description}
-        </Label>
-      )}
+      {section.description && <Label kind="meta">{section.description}</Label>}
       {section.id === "games" && headingRow && rows[0] ? (
         <Challenge row={rows[0]} actions={actions} />
       ) : (
