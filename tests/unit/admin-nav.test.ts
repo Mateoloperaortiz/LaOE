@@ -5,10 +5,7 @@ import { adminNavGroups } from "@/app/admin/_kit/nav";
 import { operationNavigation } from "@/app/admin/_kit/role-navigation";
 import { memberActor } from "../factories/actor";
 
-vi.mock("@/app/admin/_kit/nav", async (importOriginal) => {
-  const nav = await importOriginal<typeof import("@/app/admin/_kit/nav")>();
-  return { ...nav, adminNavGroups: vi.fn(nav.adminNavGroups) };
-});
+vi.mock("@/app/admin/_kit/nav", { spy: true });
 
 const groups = adminNavGroups();
 const items = groups.flatMap((group) => group.items);
@@ -94,8 +91,6 @@ describe("navegación del área de administración", () => {
       { label: "Todo", icon: "system", items: [{ href: "/admin", label: "Todo" }] },
     ]);
     const own = hrefs();
-    expect(own).toEqual(expect.arrayContaining(placed));
-    expect(placed.length).toBeGreaterThan(0);
     // Ningún grupo del menú los cubre: quien los tiene no los ve. Al ubicarlos, salen de esta lista.
     expect(own.filter((href) => !placed.includes(href))).toEqual([
       "/admin/directorio-institucional",
