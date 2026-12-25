@@ -89,13 +89,22 @@ export {
   revokePurchaseAs,
   withdrawPurchaseAs,
 } from "./domain/purchases";
+export type { QuoteAccess } from "./domain/quote-access";
 export {
   assignFinanceCompanionAs,
   recordSupplierNoteAs,
   reviewQuoteAs,
   sendQuoteAs,
 } from "./domain/quote-commands";
-export { getQuoteWorkspace, type QuoteWorkspace } from "./domain/quote-reads";
+export {
+  type CompanionAssignments,
+  getCompanionAssignments,
+  getQuoteAccess,
+  getQuoteBoard,
+  getSupplierNotes,
+  type QuoteBoardData,
+  type SupplierNotes,
+} from "./domain/quote-reads";
 export {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,

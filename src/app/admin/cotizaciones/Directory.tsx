@@ -4,10 +4,12 @@ import { TextAreaField, TextField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RequiredSelect } from "@/app/admin/_kit/RequiredSelect";
 import {
+  type CompanionAssignments,
   QUOTE_REVIEWERS,
-  type QuoteWorkspace,
+  type QuoteAccess,
   SUPPLIER_ASPECTS,
   SUPPLIER_EXPERIENCES,
+  type SupplierNotes,
   supplierKey,
 } from "@/modules/finance";
 import { adminFieldClass } from "@/shared/admin-kit/AdminFields";
@@ -20,11 +22,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { QUOTES_PATH } from "./access";
 import { assignCompanionAction, supplierNoteAction } from "./actions";
 
-export function Companions({
-  assignments,
-}: {
-  assignments: NonNullable<QuoteWorkspace["assignments"]>;
-}) {
+export function Companions({ assignments }: { assignments: CompanionAssignments }) {
   const [label, none, save] = tList("T-5694");
   return (
     <section className="grid min-w-0 gap-4">
@@ -141,30 +139,32 @@ function SupplierNoteForm({ supplier: initialSupplier, back }: { supplier: strin
 }
 
 export function Suppliers({
-  data,
+  access,
+  data: { notes, supplier },
   query,
   sourceId,
   newNote,
 }: {
-  data: QuoteWorkspace;
+  access: QuoteAccess;
+  data: SupplierNotes;
   query: string;
   sourceId: string;
   newNote: boolean;
 }) {
   const [searchLabel, submit, clear] = tList("T-5688");
-  const canWrite = data.access.vp || data.access.caf;
-  const searched = data.supplier || query;
+  const canWrite = access.vp || access.caf;
+  const searched = supplier || query;
   const searchKey = supplierKey(searched);
   const directory = withQuery(QUOTES_PATH, { vista: "proveedores" });
-  const back = data.supplier ? withQuery(directory, { desde: sourceId }) : directory;
-  const records = data.notes.filter((item) =>
-    data.supplier
+  const back = supplier ? withQuery(directory, { desde: sourceId }) : directory;
+  const records = notes.filter((item) =>
+    supplier
       ? item.supplierKey === searchKey
       : !searchKey ||
         item.supplierKey.includes(searchKey) ||
         supplierKey(item.service).includes(searchKey),
   );
-  if (newNote && canWrite) return <SupplierNoteForm supplier={data.supplier} back={back} />;
+  if (newNote && canWrite) return <SupplierNoteForm supplier={supplier} back={back} />;
   return (
     <section className="grid min-w-0 gap-5">
       <ActionForm action={QUOTES_PATH} method="get" className="flex flex-wrap items-end gap-3">
@@ -188,7 +188,7 @@ export function Suppliers({
         ) : null}
       </ActionForm>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2>{data.supplier || t("T-5712")}</h2>
+        <h2>{supplier || t("T-5712")}</h2>
         {canWrite ? (
           <Link className="boton-primario" href={withQuery(back, { nuevo: "1" })}>
             {tList("T-5689")[0]}
@@ -196,7 +196,7 @@ export function Suppliers({
         ) : null}
       </div>
       {!records.length ? (
-        <p className="text-tinta-suave">{t(data.supplier ? "T-5692" : "T-5691")}</p>
+        <p className="text-tinta-suave">{t(supplier ? "T-5692" : "T-5691")}</p>
       ) : null}
       <div className="divide-y divide-borde">
         {records.map((item) => (
@@ -216,7 +216,7 @@ export function Suppliers({
           </article>
         ))}
       </div>
-      {data.supplier ? <Link href={QUOTES_PATH}>{t("T-5708")}</Link> : null}
+      {supplier ? <Link href={QUOTES_PATH}>{t("T-5708")}</Link> : null}
     </section>
   );
 }

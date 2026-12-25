@@ -1,6 +1,11 @@
 import { type SearchParams, single, withQuery } from "@/app/_lib/search";
 import { SelectField } from "@/app/admin/_kit/fields";
-import { QUOTE_STATES, type QuoteWorkspace, quoteCheckDate } from "@/modules/finance";
+import {
+  QUOTE_STATES,
+  type QuoteAccess,
+  type QuoteBoardData,
+  quoteCheckDate,
+} from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDay } from "@/shared/lib/dates";
@@ -12,7 +17,7 @@ import { QUOTES_PATH } from "./access";
 import { QuoteEditor } from "./QuoteEditor";
 import { Review } from "./Review";
 
-type Quote = QuoteWorkspace["quotes"][number];
+type Quote = QuoteBoardData["quotes"][number];
 type Filters = { comite: string; evento: string; rubro: string; estado: string };
 
 function FilterSelect({
@@ -39,11 +44,13 @@ function FilterSelect({
 }
 
 function QuoteFilters({
-  data: { access, quotes },
+  access,
+  quotes,
   filters,
   matchCount,
 }: {
-  data: QuoteWorkspace;
+  access: QuoteAccess;
+  quotes: Quote[];
   filters: Filters;
   matchCount: number;
 }) {
@@ -95,7 +102,7 @@ function QuoteGroup({
   canEdit,
 }: {
   items: Quote[];
-  access: QuoteWorkspace["access"];
+  access: QuoteAccess;
   back: string;
   expandedId: string;
   canEdit: (item: Quote) => boolean;
@@ -164,7 +171,7 @@ function BoardHeader({
   back: string;
   canSubmit: boolean;
   available: boolean;
-  committee: QuoteWorkspace["access"]["committees"][number] | undefined;
+  committee: QuoteAccess["committees"][number] | undefined;
 }) {
   return (
     <>
@@ -188,8 +195,15 @@ function BoardHeader({
   );
 }
 
-export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: SearchParams }) {
-  const { access, quotes, options } = data;
+export function QuoteBoard({
+  access,
+  data: { quotes, options },
+  query,
+}: {
+  access: QuoteAccess;
+  data: QuoteBoardData;
+  query: SearchParams;
+}) {
   const committeeParam = single(query.comite);
   const selected = access.committees.find(
     (c) => c.id === committeeParam || c.slug === committeeParam,
@@ -210,7 +224,8 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
   if ((single(query.nuevo) === "1" && canSubmit && available) || previous)
     return (
       <QuoteEditor
-        data={data}
+        access={access}
+        options={options}
         previous={previous}
         selected={{ committee: filters.comite, event: filters.evento, line: filters.rubro }}
         back={withQuery(back, previous ? { editar: previous.id } : { nuevo: "1" })}
@@ -224,7 +239,13 @@ export function QuoteBoard({ data, query }: { data: QuoteWorkspace; query: Searc
     <>
       <BoardHeader back={back} canSubmit={canSubmit} available={available} committee={committee} />
       {editId && !previous ? <Banner tone="warning" title={t("T-5681")} /> : null}
-      <QuoteFilters key={back} data={data} filters={filters} matchCount={matches.length} />
+      <QuoteFilters
+        key={back}
+        access={access}
+        quotes={quotes}
+        filters={filters}
+        matchCount={matches.length}
+      />
       {matches.length === 0 ? <p className="text-tinta-suave">{t("T-5676")}</p> : null}
       {[...groupBy(matches, (item) => `${item.eventId}:${item.lineId}`)].map(([key, items]) => (
         <QuoteGroup

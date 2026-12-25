@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single, withQuery } from "@/app/_lib/search";
-import { getQuoteWorkspace } from "@/modules/finance";
+import {
+  getCompanionAssignments,
+  getQuoteAccess,
+  getQuoteBoard,
+  getSupplierNotes,
+} from "@/modules/finance";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
@@ -12,31 +17,35 @@ import { Companions, Suppliers } from "./Directory";
 
 export const metadata: Metadata = { title: t("T-5660") };
 
+const VIEW_DESCRIPTION = {
+  cotizaciones: "T-5661",
+  proveedores: "T-5687",
+  caf: "T-5693",
+} as const;
+
 export default async function Page({ searchParams }: PageProps<"/admin/cotizaciones">) {
   const query = await searchParams;
   const { actor, grants } = await financeAccess();
-  const view = single(query.vista);
+  const access = await getQuoteAccess(actor.personId, grants);
+  if (!access) redirect("/admin");
+  const requested = single(query.vista);
+  const view =
+    requested === "proveedores" || (requested === "caf" && access.vp) ? requested : "cotizaciones";
   const sourceId = single(query.desde);
-  const data = await getQuoteWorkspace(actor.personId, grants, {
-    view,
-    committeeIdOrSlug: single(query.comite),
-    sourceId,
-  });
-  if (!data) redirect("/admin");
   const [title, suppliers, companions] = tList("T-5662");
   const tabs = [
-    { label: title, href: QUOTES_PATH, active: !data.assignments && view !== "proveedores" },
+    { label: title, href: QUOTES_PATH, active: view === "cotizaciones" },
     {
       label: suppliers,
       href: withQuery(QUOTES_PATH, { vista: "proveedores" }),
       active: view === "proveedores",
     },
-    ...(data.access.vp
+    ...(access.vp
       ? [
           {
             label: companions,
             href: withQuery(QUOTES_PATH, { vista: "caf" }),
-            active: Boolean(data.assignments),
+            active: view === "caf",
           },
         ]
       : []),
@@ -50,7 +59,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/cotizacio
     <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
       <ScreenHeader
         title={tabs.find((tab) => tab.active)?.label}
-        description={t(data.assignments ? "T-5693" : view === "proveedores" ? "T-5687" : "T-5661")}
+        description={t(VIEW_DESCRIPTION[view])}
       />
       <nav className="flex flex-wrap gap-x-5 border-b border-borde" aria-label={t("T-5660")}>
         {tabs.map((tab) => (
@@ -69,17 +78,22 @@ export default async function Page({ searchParams }: PageProps<"/admin/cotizacio
       ) : saved ? (
         <Banner tone="success" title={saved} />
       ) : null}
-      {data.assignments ? (
-        <Companions assignments={data.assignments} />
+      {view === "caf" ? (
+        <Companions assignments={await getCompanionAssignments(access)} />
       ) : view === "proveedores" ? (
         <Suppliers
-          data={data}
+          access={access}
+          data={await getSupplierNotes(access, sourceId)}
           query={single(query.q).slice(0, 200)}
           sourceId={sourceId}
           newNote={single(query.nuevo) === "1"}
         />
       ) : (
-        <QuoteBoard data={data} query={query} />
+        <QuoteBoard
+          access={access}
+          data={await getQuoteBoard(access, single(query.comite))}
+          query={query}
+        />
       )}
     </div>
   );

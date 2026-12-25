@@ -6,7 +6,8 @@ import {
   QUOTE_FEEDBACK,
   QUOTE_REVIEWERS,
   QUOTE_STATES,
-  type QuoteWorkspace,
+  type QuoteAccess,
+  type QuoteBoardData,
   quoteSupportUrl,
 } from "@/modules/finance";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -19,7 +20,7 @@ import { ArrowUpRightIcon } from "@/shared/ui/icons/ArrowUpRightIcon";
 import { QUOTES_PATH } from "./access";
 import { reviewQuoteAction } from "./actions";
 
-type Quote = QuoteWorkspace["quotes"][number];
+type Quote = QuoteBoardData["quotes"][number];
 const roles = tLabels("T-5664", QUOTE_REVIEWERS);
 const feedback = tLabels("T-5665", QUOTE_FEEDBACK);
 const states = tLabels("T-5663", QUOTE_STATES);
@@ -101,7 +102,7 @@ export function Review({
   canEdit,
 }: {
   item: Quote;
-  committee: QuoteWorkspace["access"]["committees"][number];
+  committee: QuoteAccess["committees"][number];
   actorId: string;
   back: string;
   expanded: boolean;

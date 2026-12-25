@@ -66,3 +66,5 @@ export async function quoteAccess(
     .filter((row) => row.canSubmit || row.reviewRole);
   return { ...access, committees, allowed: vp || caf || grants.isAdmin || committees.length > 0 };
 }
+
+export type QuoteAccess = Awaited<ReturnType<typeof quoteAccess>>;
