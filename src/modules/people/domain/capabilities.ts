@@ -30,7 +30,7 @@ export const COMMITTEE_AREA_KEYS = [
 
 export type CommitteeArea = (typeof COMMITTEE_AREA_KEYS)[number];
 
-export const AREA_CAPABILITIES: Record<CommitteeArea, readonly CommitteeCapability[]> = {
+const AREA_CAPABILITIES: Record<CommitteeArea, readonly CommitteeCapability[]> = {
   personas: ["ROSTER", "DIRECTION", "PERMANENCE"],
   actividades: ["OCCASIONS", "EVENTS"],
   comunicacion: ["BOARD", "PROFILE"],

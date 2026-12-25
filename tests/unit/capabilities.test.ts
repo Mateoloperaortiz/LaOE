@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  AREA_CAPABILITIES,
   areasFor,
   COMMITTEE_AREA_KEYS,
   COMMITTEE_CAPABILITIES,
@@ -15,11 +14,10 @@ describe("capacidades por cargo", () => {
   it("tiene una etiqueta por capacidad (T-2179) y un área por pestaña (T-2174)", () => {
     expect(tList("T-2179")).toHaveLength(COMMITTEE_CAPABILITIES.length);
     expect(tList("T-2174")).toHaveLength(COMMITTEE_AREA_KEYS.length);
-    const covered = Object.values(AREA_CAPABILITIES).flat();
-    expect([...covered].sort()).toEqual([...COMMITTEE_CAPABILITIES].sort());
+    for (const capability of COMMITTEE_CAPABILITIES) {
+      expect(areasFor([capability])).toHaveLength(1);
+    }
   });
-
-  it("la tupla de las claves de las áreas va en el orden de las pestañas", () => {});
 
   it("filtra lo que no está en el vocabulario y ordena sin repetir", () => {
     expect(parseCapabilities(["FINANCE", "ROSTER", "REY", "ROSTER"])).toEqual([
