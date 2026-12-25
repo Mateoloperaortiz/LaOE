@@ -15,7 +15,6 @@ import {
   PAIRS,
   UNDONE_UNEVEN_PAIRS,
   UNEVEN_PAIRS,
-  UNSEEN_PAIRS,
   UNZIPPED_FIELDS,
   ZIP_PAIRS,
 } from "./enum-label-pairs.table";
@@ -26,7 +25,6 @@ import {
 // misma lista. Las constantes que guardan a mano la posición de cada valor van en su propia tabla,
 // `INDEX_PAIRS`.
 
-const ONE_TO_ONE = [...PAIRS, ...UNSEEN_PAIRS];
 const JOBS = "src/modules/crm/jobs.ts";
 
 /** Los valores de un par, en el orden de sus posiciones. */
@@ -104,13 +102,13 @@ function named(pair: IndexPair): string {
   return `${pair.code} × ${pair.order} de ${pair.file}`;
 }
 
-const withCanonical = ONE_TO_ONE.filter(
+const withCanonical = PAIRS.filter(
   (pair): pair is LabelPair & { canonical: readonly string[] } => pair.canonical !== undefined,
 );
-const withLabel = ONE_TO_ONE.filter(
+const withLabel = PAIRS.filter(
   (pair): pair is LabelPair & { label: (value: string) => string } => pair.label !== undefined,
 );
-const copies = ONE_TO_ONE.flatMap((pair) =>
+const copies = PAIRS.flatMap((pair) =>
   (pair.copies ?? []).map((file) => ({ file, code: pair.code, order: pair.order, pair })),
 );
 /** Las copias que están escritas en el subíndice de la lectura, y no en una constante aparte. */
@@ -120,19 +118,16 @@ const inlineCopies = copies.filter(
 
 describe("la tabla de los pares", () => {
   it("no gana ni pierde un par sin que cambie su cuenta", () => {
-    expect(PAIRS).toHaveLength(114);
-    expect(UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(0);
-    expect(UNDONE_UNEVEN_PAIRS.filter((pair) => pair.seen)).toHaveLength(1);
+    expect(PAIRS).toHaveLength(145);
+    expect(UNEVEN_PAIRS).toHaveLength(0);
+    expect(UNDONE_UNEVEN_PAIRS).toHaveLength(2);
     expect(UNZIPPED_FIELDS.code).toBe("T-427");
-    expect(DOMAIN_REASONS).toMatchObject({ code: "T-801", seen: true });
-    expect(UNSEEN_PAIRS).toHaveLength(31);
-    expect(UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(0);
-    expect(UNDONE_UNEVEN_PAIRS.filter((pair) => !pair.seen)).toHaveLength(1);
+    expect(DOMAIN_REASONS.code).toBe("T-801");
   });
 
   it("no repite un par", () => {
     const keys = [
-      ...ONE_TO_ONE.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`),
+      ...PAIRS.map((pair) => `${pair.code} × ${valuesOf(pair).join(",")}`),
       ...UNEVEN_PAIRS.map((pair) => `${pair.code} × ${pair.tuple.join(",")}`),
     ];
     expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
@@ -140,13 +135,13 @@ describe("la tabla de los pares", () => {
 
   it("dice de dónde sale el orden de cada par: una tupla exportada o una copia escrita en un archivo", () => {
     expect(
-      ONE_TO_ONE.filter((pair) => !pair.canonical && !pair.copies?.length).map((pair) => pair.code),
+      PAIRS.filter((pair) => !pair.canonical && !pair.copies?.length).map((pair) => pair.code),
     ).toEqual([]);
   });
 });
 
 describe("cada valor lee una posición literal de su lista", () => {
-  it.each(ONE_TO_ONE)("$code trae una pieza por cada valor de $order", (pair) => {
+  it.each(PAIRS)("$code trae una pieza por cada valor de $order", (pair) => {
     const positions = Object.values(pair.positions).sort((a, b) => a - b);
     expect(positions).toEqual(positions.map((_, index) => index));
     expect(tList(pair.code)).toHaveLength(positions.length);
@@ -183,7 +178,7 @@ describe("cada valor lee una posición literal de su lista", () => {
     pair,
   }) => {
     const values = valuesOf(pair);
-    const paired: string[] = ONE_TO_ONE.filter(
+    const paired: string[] = PAIRS.filter(
       (item) => item.copies?.includes(file) && valuesOf(item).join() === values.join(),
     ).map((item) => item.code);
     const read = listsReadInline(file, values);
@@ -227,7 +222,7 @@ describe("los pares que no son uno a uno", () => {
 
   it("donde la misma lista tiene un par uno a uno, cada valor lee la misma posición en los dos", () => {
     const shared = UNEVEN_PAIRS.flatMap((uneven) =>
-      ONE_TO_ONE.filter((pair) => pair.code === uneven.code).map((pair) => ({ uneven, pair })),
+      PAIRS.filter((pair) => pair.code === uneven.code).map((pair) => ({ uneven, pair })),
     );
     expect(shared.map(({ uneven }) => `${uneven.code} × ${uneven.order}`)).toEqual([]);
     for (const { uneven, pair } of shared) {
@@ -279,9 +274,7 @@ describe("los órdenes con solo una parte de los valores de su lista", () => {
       code: pair.code,
       own: false,
     });
-    const twin = ONE_TO_ONE.find(
-      (item) => item.code === pair.code && item.canonical === pair.canonical,
-    );
+    const twin = PAIRS.find((item) => item.code === pair.code && item.canonical === pair.canonical);
     expect(twin?.positions).toMatchObject(pair.positions);
     expect(tList(pair.code)).toHaveLength(pair.canonical.length);
   });
@@ -336,7 +329,7 @@ describe("las constantes que guardan la posición de cada valor", () => {
 
   it("donde la lista tiene un par uno a uno con esos valores, la constante les da la misma posición", () => {
     const twin = (index: IndexPair) =>
-      ONE_TO_ONE.find(
+      PAIRS.find(
         (pair) =>
           pair.code === index.code &&
           Object.keys(index.positions).every((value) => valuesOf(pair).includes(value)),
@@ -395,7 +388,7 @@ describe("las etiquetas de la línea de tiempo en crm/jobs.ts", () => {
     ZIP_PAIRS.filter((pair) => pair.code !== UNZIPPED_FIELDS.code),
   )("$key lee $code con $order, en el orden de la tabla", ({ order, code }) => {
     const source = sourceOf(JOBS);
-    const pair = ONE_TO_ONE.find((item) => item.code === code);
+    const pair = PAIRS.find((item) => item.code === code);
     const values = pair ? valuesOf(pair) : [];
     expect(values.length).toBeGreaterThan(0);
     // El orden es una tupla exportada, de otro módulo o del propio `crm`: la fila de la tabla lo
@@ -416,7 +409,7 @@ describe("las lecturas por valor con una constante con nombre", () => {
   }) => {
     const source = sourceOf(file);
     const reads = [...source.matchAll(new RegExp(`tLabels\\("(T-\\d+)",${order}\\)`, "g"))];
-    const pair = ONE_TO_ONE.find((item) => item.code === code);
+    const pair = PAIRS.find((item) => item.code === code);
     expect(reads.map(([, read]) => read)).toEqual([code]);
     expect(pair).toBeDefined();
     if (own) {

@@ -230,8 +230,7 @@ export type LabelPair = {
   copies?: readonly string[];
 };
 
-/** Los pares uno a uno cuya lectura por posición se reconoce por su forma: `indexOf` en el subíndice,
- * recorrido por índice de una constante en mayúsculas, índice en una constante o `zip`. */
+/** Los pares uno a uno: la lista trae una pieza por cada valor del orden. */
 export const PAIRS: readonly LabelPair[] = [
   {
     code: "T-085",
@@ -1210,11 +1209,6 @@ export const PAIRS: readonly LabelPair[] = [
     canonical: LOAN_PURPOSES,
     copies: ["src/app/app/inventario/_ui/LoanCart.tsx"],
   },
-];
-
-/** Los pares uno a uno que esas formas no ven: el orden está escrito en el sitio, llega por
- * parámetro o el recorrido no llama `index` a su índice. */
-export const UNSEEN_PAIRS: readonly LabelPair[] = [
   {
     code: "T-454",
     order: "TIMELINE_FILTERS",
@@ -1445,8 +1439,6 @@ export type UnevenPair = {
   positions: Record<string, number>;
   /** Cómo empieza la lectura en el archivo, sin espacios. */
   read: string;
-  /** Si se reconoce por una de las formas de `PAIRS`. */
-  seen: boolean;
 };
 
 /** Los pares que no son uno a uno: la lista y el orden tienen distinto largo. Quedan fuera de
@@ -1472,8 +1464,6 @@ export const DOMAIN_REASONS: {
   /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si se reconoce por una de las formas de `PAIRS`. */
-  seen: boolean;
 } = {
   code: "T-801",
   order: "DECISIONS",
@@ -1482,7 +1472,6 @@ export const DOMAIN_REASONS: {
   positions: { CONTINUES: 0, PROBATION: 1, EXIT_COMMITTEE: 2 },
   read: "reasonLabels[decision.proposalReason]",
   gone: ["DECISIONS.indexOf", "mandatory.met"],
-  seen: true,
 };
 
 /**
@@ -1503,8 +1492,6 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
   /** Cómo lee el archivo, y lo que no puede escribir. */
   read: string;
   gone: readonly string[];
-  /** Si se reconoce por una de las formas de `PAIRS`. */
-  seen: boolean;
 }[] = [
   {
     code: "T-791",
@@ -1515,7 +1502,6 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
     positions: { CUMPLE: 3, PRUEBA: 4, NO_CUMPLE: 5 },
     read: 'tLabels("T-791", COMPLIANCE_STATES)[state] ?? state',
     gone: ["FINAL_STATES", ".indexOf("],
-    seen: true,
   },
   {
     code: "T-566",
@@ -1534,7 +1520,6 @@ export const UNDONE_UNEVEN_PAIRS: readonly {
     },
     read: 'categories: optionsOf(RULE_CATEGORIES, tLabels("T-566", OCCASION_CATEGORIES))',
     gone: ["function options(", "labels[index]"],
-    seen: false,
   },
 ];
 

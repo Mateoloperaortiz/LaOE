@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/mis-datos/route";
+import { redirectTarget } from "../helpers/redirects";
 
 const calls = vi.hoisted(() => ({
   getActor: vi.fn(),
@@ -40,7 +41,7 @@ describe("la descarga de Mis datos confirma la identidad antes de leer y auditar
     calls.getActor.mockResolvedValue(actor);
     const response = await GET();
     expect(response.status).toBe(302);
-    const target = new URL(response.headers.get("location") ?? "https://sin-destino.invalid");
+    const target = redirectTarget(response);
     expect(target.origin).toBe("https://oe-sintetica.example");
     expect(target.pathname).toBe(path);
     expect(target.searchParams.get("next")).toBe("/app/ajustes?descarga=1");
