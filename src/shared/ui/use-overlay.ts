@@ -1,26 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefObject, useCallback, useEffect, useSyncExternalStore, useTransition } from "react";
+import { type RefObject, useCallback, useEffect, useTransition } from "react";
+import { useMediaQuery } from "./use-media-query";
 
 // Piezas comunes de los paneles y la hoja inferior. La URL es la fuente de verdad: abrir es
 // llegar a una dirección con el registro o la hoja, y cerrar es volver a `closeHref`.
 
 const WIDE = "(min-width: 80rem)";
 
-function subscribeWide(onChange: () => void): () => void {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** Desde 1280 px el detalle va junto a la lista (ADR-159). El servidor supone escritorio. */
 export function useWideLayout(): boolean {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
+  return useMediaQuery(WIDE, true);
 }
 
 /** Cerrar es volver a `closeHref` sin mover la página; no cierra mientras algo adentro está ocupado. */

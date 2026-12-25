@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AdminFormDrafts } from "@/shared/admin-kit/AdminFormDrafts";
 import type { AdminNavGroup } from "@/shared/admin-kit/navigation";
 import { SPACE_KEYS } from "@/shared/admin-kit/operation-keys";
@@ -14,6 +14,7 @@ import { LayoutSidebarLeftCollapseIcon } from "@/shared/ui/icons/LayoutSidebarLe
 import { LayoutSidebarLeftExpandIcon } from "@/shared/ui/icons/LayoutSidebarLeftExpandIcon";
 import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 import { UserCircleIcon } from "@/shared/ui/icons/UserCircleIcon";
+import { useMediaQuery } from "@/shared/ui/use-media-query";
 import type { CreateItem } from "../_kit/create-items";
 import { CreateMenu } from "./CreateMenu";
 import { Navigation } from "./Navigation";
@@ -26,12 +27,6 @@ import { FavoriteToggle, RecentTracker } from "./PinnedPages";
 
 const COLLAPSED_KEY = "oe.operacion.barra";
 const MID_WIDTH = "(min-width: 64rem) and (max-width: 79.999rem)";
-
-function subscribeMidWidth(onChange: () => void): () => void {
-  const query = window.matchMedia(MID_WIDTH);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
 
 function readCollapsed(): boolean {
   try {
@@ -130,11 +125,7 @@ export function AdminShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerSpace, setDrawerSpace] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const midWidth = useSyncExternalStore(
-    subscribeMidWidth,
-    () => window.matchMedia(MID_WIDTH).matches,
-    () => false,
-  );
+  const midWidth = useMediaQuery(MID_WIDTH, false);
   const rail = collapsed || midWidth;
 
   useEffect(() => {
