@@ -1,3 +1,17 @@
+/** Lo que se le puede pedir a un partido: seguirlo, reportarlo o mover su marcador. */
+export const SPORT_MATCH_ACTIONS = [
+  "claim",
+  "release",
+  "start",
+  "point-home",
+  "point-away",
+  "undo-point",
+  "score",
+  "finish",
+  "follow",
+  "unfollow",
+] as const;
+
 /** Marcador de la OE (home) y del rival (away). Por sets, los puntos son del set actual. */
 export interface SportScore {
   home: number;

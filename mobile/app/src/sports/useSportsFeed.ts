@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import type { SportMatch, SportScore } from "../../../../src/shared/sport-match";
+import type {
+  SPORT_MATCH_ACTIONS,
+  SportMatch,
+  SportScore,
+} from "../../../../src/shared/sport-match";
 import { ApiError, errorMessage, request } from "../api";
 import { onForeground } from "../appState";
 import { tList } from "../copy";
@@ -12,7 +16,8 @@ const hasStatus = (e: unknown, statuses: number[]) =>
 
 const refreshEvery = { scheduled: 60_000, live: 12_000, final: null };
 
-type EditorAction = "score" | "finish";
+type MatchAction = (typeof SPORT_MATCH_ACTIONS)[number];
+type EditorAction = Extract<MatchAction, "score" | "finish">;
 
 export type SportsFeed = ReturnType<typeof useSportsFeed>;
 
@@ -81,7 +86,7 @@ export function useSportsFeed(id: string | undefined, focused: boolean, sync: ()
     };
   }, [refreshInterval, focused, reload]);
 
-  async function send(action: string, source: SportMatch, score?: SportScore) {
+  async function send(action: MatchAction, source: SportMatch, score?: SportScore) {
     if (mutating.current) return;
     controller.current?.abort();
     mutating.current = true;
