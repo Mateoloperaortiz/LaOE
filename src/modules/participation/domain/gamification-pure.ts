@@ -5,8 +5,8 @@ import {
   atHourIn,
   dayKeyFor,
   daysBetween,
+  endOfDay,
   mondayOf,
-  zonedInputToUtc,
 } from "@/shared/lib/dates-pure";
 import type {
   BadgeFamily,
@@ -200,7 +200,7 @@ export function occasionTakesBoost(row: {
 
 /** Los boosters emitidos en un término vencen a las 23:59:59.999 de su `endsOn` en Colombia. */
 export function boosterExpiresAt(term: { endsOn: string }): Date {
-  return new Date(zonedInputToUtc(`${term.endsOn}T23:59`, APP_TIME_ZONE).getTime() + 59_999);
+  return endOfDay(term.endsOn);
 }
 
 /** `EXPIRED` es derivado: un AVAILABLE con `expiresAt` pasado; un RESERVED espera su revisión. */

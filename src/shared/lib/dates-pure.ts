@@ -117,6 +117,11 @@ export function atHourIn(timeZone: string, dayKey: string, hour: number): Date {
   return zonedInputToUtc(`${dayKey}T${String(hour).padStart(2, "0")}:00`, timeZone);
 }
 
+/** El último milisegundo de ese día ("AAAA-MM-DD") en Colombia. */
+export function endOfDay(dayKey: string): Date {
+  return new Date(atHourIn(APP_TIME_ZONE, addDays(dayKey, 1), 0).getTime() - 1);
+}
+
 /**
  * Un día ("AAAA-MM-DD") más `days` días, o menos si es negativo, sin zona ni horas. Es la única
  * suma de días de la casa (ADR-121).

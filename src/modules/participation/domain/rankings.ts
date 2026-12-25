@@ -7,6 +7,7 @@ import {
   listTermCommitteeMembers,
 } from "@/modules/people";
 import { getTerm, type TermRow } from "@/modules/terms";
+import { APP_TIME_ZONE, atHourIn, endOfDay } from "@/shared/lib/dates-pure";
 import type { CommitteeScore } from "../committee-ranking-types";
 import { committeeParticipation, occasion, pointEntry, termStanding } from "../schema";
 import { storedCommitteeRanking } from "./committee-snapshot";
@@ -210,8 +211,8 @@ export async function rankCurrentCommittees(
 ): Promise<Ranked<CommitteeScore>[]> {
   const effectiveAt = new Date(
     Math.max(
-      new Date(`${term.startsOn}T00:00:00-05:00`).getTime(),
-      Math.min(now.getTime(), new Date(`${term.endsOn}T23:59:59.999-05:00`).getTime()),
+      atHourIn(APP_TIME_ZONE, term.startsOn, 0).getTime(),
+      Math.min(now.getTime(), endOfDay(term.endsOn).getTime()),
     ),
   );
   const population = await committeePopulation(term.id, exec, liveCommitteeIds, effectiveAt);

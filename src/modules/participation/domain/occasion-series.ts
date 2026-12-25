@@ -3,6 +3,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { endOfDay } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { occasion } from "../schema";
 import { defaultWindow } from "./occasion-pure";
@@ -25,7 +26,7 @@ const MAX_SERIES = 30;
 
 /** Fechas semanales desde la primera hasta el fin del término (inclusive), como instantes UTC. */
 export function weeklyDates(firstStartsAt: Date, termEndsOn: string): Date[] {
-  const end = new Date(`${termEndsOn}T23:59:59.999-05:00`);
+  const end = endOfDay(termEndsOn);
   const dates: Date[] = [];
   for (
     let at = firstStartsAt;
