@@ -1,10 +1,14 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { BOARD_SEATS, type BoardSeat, listAppointmentsForTerm } from "@/modules/people";
+import {
+  BOARD_SEATS,
+  type BoardSeat,
+  isOperative,
+  listAppointmentsForTerm,
+} from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
 import { liveMembersOf, WORK_COMMITTEES } from "./groups";
 import { loadPersonNames } from "./names";
-import { isOperative } from "./work-committees";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),
 // en ese orden, con quién los tiene y el comité de trabajo que dirige cada uno (art. 43 par. 1). Es una

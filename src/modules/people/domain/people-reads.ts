@@ -13,7 +13,7 @@ import {
   membershipTerm,
   person,
 } from "../schema";
-import { OPERATING_STATUSES } from "./access-pure";
+import { canParticipate, OPERATING_STATUSES } from "./access-pure";
 import { LIVE_COMMITTEE_STATUSES, liveMembershipIn } from "./committees";
 import { isNewMemberInTerm } from "./new-member-pure";
 import {
@@ -109,6 +109,11 @@ export async function getMembershipRef(
     .where(eq(membership.personId, personId))
     .limit(1);
   return row ?? null;
+}
+
+/** Si la persona participa hoy, con la membresía activa u honoraria leída de la base. */
+export async function isOperative(personId: string, exec: Executor = getDb()): Promise<boolean> {
+  return canParticipate((await getMembershipRef(personId, exec))?.status);
 }
 
 /** Historia mínima de elegibilidad presencial; se lee por la conexión del comando que la usa. */

@@ -215,6 +215,7 @@ export {
   getMembershipRef,
   getPeopleByIds,
   getPresenceMembershipHistory,
+  isOperative,
   listActiveMemberRefs,
   listAppointmentsForTerm,
   listCommitteeIdsForPersonInTerm,

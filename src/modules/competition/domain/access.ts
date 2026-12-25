@@ -1,12 +1,7 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Actor, Executor } from "@/db/tx";
-import {
-  canParticipate,
-  getMembershipRef,
-  isMacroeventDirector,
-  listDirectedEditionIds,
-} from "@/modules/people";
+import { isMacroeventDirector, isOperative, listDirectedEditionIds } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { competition, competitionStaff } from "../schema";
@@ -43,7 +38,7 @@ export async function competitionRoles(
     .where(eq(competition.id, competitionId))
     .limit(1);
   if (!row) return NONE;
-  if (!canParticipate((await getMembershipRef(actor.personId, exec))?.status)) return NONE;
+  if (!(await isOperative(actor.personId, exec))) return NONE;
   const staff = await exec
     .select({ baseId: competitionStaff.baseId })
     .from(competitionStaff)
@@ -97,7 +92,7 @@ export async function listMyCompetitionRoles(
   actor: Pick<CompetitionActor, "personId" | "isAdmin">,
 ): Promise<MyCompetitionRole[]> {
   const db = getDb();
-  if (!canParticipate((await getMembershipRef(actor.personId))?.status)) return [];
+  if (!(await isOperative(actor.personId))) return [];
   const editionIds = await listDirectedEditionIds(actor.personId, THE_GAMES_ROLE_CODE);
   const staff = await db
     .select({ competitionId: competitionStaff.competitionId, baseId: competitionStaff.baseId })

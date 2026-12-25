@@ -18,12 +18,11 @@ import { APP_TIME_ZONE, dateKeyIn } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
 import { scopeId } from "@/shared/lib/scope-id";
 import { appointment, committee, macroeventRole, person } from "../schema";
-import { canParticipate } from "./access-pure";
 import { APPOINTMENT_KINDS, type AppointmentKind } from "./appointment-kinds";
 import { BOARD_SEATS } from "./board-seats";
 import { assertNoInhabilities, type Override } from "./inhabilities";
 import { lockMacroeventGovernance } from "./macroevent-lock";
-import { getMembershipRef } from "./people-reads";
+import { getMembershipRef, isOperative } from "./people-reads";
 import { lockMembershipCycles } from "./wallet-member";
 
 // Cargos de junta y de GH (ADR-034): visibles, con historia por término; no otorgan permisos. Y los de
@@ -503,8 +502,7 @@ export async function myEditionOffices(
 ) {
   const term = await getCurrentTerm(now, exec);
   if (!term) return [];
-  const member = await getMembershipRef(personId, exec);
-  if (!canParticipate(member?.status)) return [];
+  if (!(await isOperative(personId, exec))) return [];
   return (await listMyMacroeventSeats(personId, term.id, exec)).filter(
     (row) => row.roleCode === "FINANZAS" || row.roleCode === "MERCADEO",
   );

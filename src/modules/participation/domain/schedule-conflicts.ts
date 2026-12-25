@@ -5,10 +5,9 @@ import { requireFound, requireRow } from "@/db/rows";
 import { type Actor, type CommandContext, type Executor, runCommand } from "@/db/tx";
 import { getMacroeventEdition, isMacroeventSlug } from "@/modules/events";
 import {
-  canParticipate,
   getBoardEvent,
-  getMembershipRef,
   getPeopleByIds,
+  isOperative,
   listBoardEventsBetween,
   listMyCommitteeCapabilities,
   listMyMacroeventSeats,
@@ -38,11 +37,11 @@ type Activity = {
   macro: string | null;
 };
 async function scopeFor(personId: string, exec: Executor, now: Date) {
-  const [term, member] = await Promise.all([
+  const [term, operative] = await Promise.all([
     getCurrentTerm(now, exec),
-    getMembershipRef(personId, exec),
+    isOperative(personId, exec),
   ]);
-  if (!term || !canParticipate(member?.status))
+  if (!term || !operative)
     return { termId: null, board: false, seats: [] as Seat[], groups: new Set<string>() };
   const [committees, macros, seats] = await Promise.all([
     listMyCommitteeCapabilities(personId, term.id, exec),

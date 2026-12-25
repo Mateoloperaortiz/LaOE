@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Actor, type CommandContext, type Executor, readSnapshot } from "@/db/tx";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { findTermContaining } from "@/modules/terms";
 import type { colorRun, game2048Run, sudokuRun } from "../schema";
 import { dayKeyFor, nextDayAt } from "./gamification-pure";
@@ -50,11 +50,6 @@ type DailyGameStart =
   | { ok: false; reason: DailyGameRefusal }
   | { ok: true; day: string; term: TermRow; open: boolean; now: Date };
 
-/** Activos y honorarios (ADR-075). Se relee en cada comando: no se confía en el actor. */
-async function isEligibleToPlay(personId: string, exec: Executor): Promise<boolean> {
-  return canParticipate((await getMembershipRef(personId, exec))?.status);
-}
-
 interface TodayInGame {
   now: Date;
   day: string;
@@ -77,7 +72,7 @@ export function readToday<T>(
   const day = dayKeyFor(now);
   return readSnapshot(async (db) => {
     const term = await findTermContaining(day, db);
-    const eligible = await isEligibleToPlay(personId, db);
+    const eligible = await isOperative(personId, db);
     const header = {
       day,
       nextAvailableAt: nextDayAt(day),
@@ -198,7 +193,7 @@ export async function startDailyGame(
   if (dayKeyFor(now) !== day || (expectedDay !== null && expectedDay !== day)) {
     return { ok: false, reason: "EXPIRED" };
   }
-  if (!(await isEligibleToPlay(personId, ctx.tx))) {
+  if (!(await isOperative(personId, ctx.tx))) {
     return { ok: false, reason: "NOT_ELIGIBLE" };
   }
   if (!open && rules.startWhenClosed === "REFUSE") {
@@ -252,7 +247,7 @@ export async function refusalToContinue(
   if ((await findTermContaining(today, ctx.tx))?.id !== input.game.termId) {
     return rules.movedTerm;
   }
-  if (!(await isEligibleToPlay(input.personId, ctx.tx))) {
+  if (!(await isOperative(input.personId, ctx.tx))) {
     return "NOT_ELIGIBLE";
   }
   return null;

@@ -5,10 +5,9 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { listCreativeApprovals } from "@/modules/comms";
 import { listContracts } from "@/modules/finance";
 import {
-  canParticipate,
   currentSeatAuthority,
-  getMembershipRef,
   getPeopleByIds,
+  isOperative,
   listAllCommittees,
   listCommitteeIdsForPersonInTerm,
   listMyCommitteeCapabilities,
@@ -33,7 +32,7 @@ import {
 // ADR-219. Se comprueba el cargo específico, incluida la codirección, y la pertenencia
 // que lo sostiene. Tener permiso técnico para administrar la cartelera no asigna una marca.
 async function assignments(personId: string, termId: string, exec: Executor) {
-  if (!canParticipate((await getMembershipRef(personId, exec))?.status)) return [];
+  if (!(await isOperative(personId, exec))) return [];
   const roles = await listMyCommitteeCapabilities(personId, termId, exec);
   if (!roles.length) return [];
   const ids = await listCommitteeIdsForPersonInTerm(personId, termId, exec);

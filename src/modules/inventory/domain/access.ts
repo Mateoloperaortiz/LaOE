@@ -3,10 +3,9 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import type { Actor, CommandContext, Executor, Tx } from "@/db/tx";
 import {
-  canParticipate,
   currentInventoryManagerRole,
-  getMembershipRef,
   inventoryManagerRoleInTerm,
+  isOperative,
   listLogisticsSources,
   lockMembershipCycles,
   lockPersonAnonymization,
@@ -26,9 +25,8 @@ export async function getInventoryContext(
   personId: string,
   exec: Executor = getDb(),
 ): Promise<InventoryContext> {
-  const member = await getMembershipRef(personId, exec);
+  const operational = await isOperative(personId, exec);
   const current = await getCurrentTerm(new Date(), exec);
-  const operational = canParticipate(member?.status);
   const managerRole =
     operational && current !== null
       ? await inventoryManagerRoleInTerm(personId, current.id, exec)
@@ -63,8 +61,7 @@ export async function getInventoryContext(
 export async function lockActors(tx: Tx, actor: Actor, ids: string[] = []): Promise<string> {
   if (!actor.personId) throw new DomainError(t("T-4200"));
   await lockMembershipCycles(tx, [actor.personId, ...ids]);
-  const member = await getMembershipRef(actor.personId, tx);
-  if (!canParticipate(member?.status)) throw new DomainError(t("T-4200"));
+  if (!(await isOperative(actor.personId, tx))) throw new DomainError(t("T-4200"));
   return actor.personId;
 }
 

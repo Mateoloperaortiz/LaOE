@@ -5,7 +5,7 @@ import { type Actor, type CommandContext, type Executor, runCommand, SYSTEM_ACTO
 import { NOTIFICATION_MAX_RECIPIENTS, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
 import { type FormField, getForm, parseFields, validateAnswers } from "@/modules/forms";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
@@ -135,7 +135,7 @@ export async function getSurveyInviteForActor(
   now = new Date(),
 ): Promise<SurveyInviteState> {
   const valid = typeof key === "string" ? TOKEN.test(key) : INVITE_ID.test(key.inviteId);
-  if (!valid || !canParticipate((await getMembershipRef(personId))?.status)) {
+  if (!valid || !(await isOperative(personId))) {
     return { state: "NOT_FOUND" };
   }
   const db = getDb();
@@ -187,8 +187,7 @@ async function answerSurvey(
   answers: Record<string, unknown>,
   now: Date,
 ): Promise<boolean> {
-  if (!canParticipate((await getMembershipRef(ctx.actor.personId ?? "", ctx.tx))?.status))
-    return false;
+  if (!(await isOperative(ctx.actor.personId ?? "", ctx.tx))) return false;
   const [row] = await ctx.tx
     .select()
     .from(occasionSurveyInvite)

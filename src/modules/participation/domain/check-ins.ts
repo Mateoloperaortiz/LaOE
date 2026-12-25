@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { requireFound, requireRow } from "@/db/rows";
 import type { CommandContext, Executor } from "@/db/tx";
-import { lockPersonAnonymization } from "@/modules/people";
+import { canParticipate, lockPersonAnonymization } from "@/modules/people";
 import { lockOpenTermPoints, lockTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -19,7 +19,6 @@ import {
   canCancelWithOccasion,
   canTransitionCheckIn,
   closedToSelf,
-  ELIGIBLE_STATUSES,
   initialStatus,
   type MembershipRef,
   outcomeFor,
@@ -246,7 +245,7 @@ function assertInvited(
   membership: MembershipRef | null,
   personName: string,
 ): void {
-  if (!membership || !ELIGIBLE_STATUSES.includes(membership.status)) {
+  if (!membership || !canParticipate(membership.status)) {
     throw new DomainError(t("T-673", { nombre: personName }));
   }
   if (row.newMembersOnly && membership.firstTermId !== row.termId) {

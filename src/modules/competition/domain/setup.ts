@@ -6,7 +6,7 @@ import type { CommandContext } from "@/db/tx";
 import { getEnv } from "@/env";
 import { getEdition } from "@/modules/events";
 import { getSubmission } from "@/modules/forms";
-import { canParticipate, getMembershipRef } from "@/modules/people";
+import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -466,7 +466,7 @@ export async function assignStaff(
       : [];
     if (!base) throw new DomainError(t("T-2764"), "baseId");
   }
-  if (!canParticipate((await getMembershipRef(input.personId, ctx.tx))?.status)) {
+  if (!(await isOperative(input.personId, ctx.tx))) {
     throw new DomainError(t("T-2796"), "personId");
   }
   try {
