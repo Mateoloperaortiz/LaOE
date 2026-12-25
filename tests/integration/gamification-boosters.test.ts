@@ -29,7 +29,7 @@ import {
   reward,
 } from "@/modules/participation/schema";
 import { setConfigAs } from "@/modules/system";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { t, tList } from "@/shared/copy";
 import {
@@ -44,6 +44,7 @@ import {
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { firstThenSecond, holdTransaction, outcome } from "../helpers/locks";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Boosters y campañas (ADR-067): apuntado, economía del impulso en retos y asistencias,
@@ -802,9 +803,7 @@ describe("campañas de impulso", () => {
     const rows = await db().select().from(boostCampaign);
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.termId === termId && r.percent === 25)).toBe(true);
-    expect(
-      (await db().select().from(auditLog).where(eq(auditLog.action, "campaign.created"))).length,
-    ).toBe(2);
+    expect((await auditRows("campaign.created")).length).toBe(2);
   });
 
   it("la campaña activa más alta gana, respeta la ventana y se cancela", async () => {
@@ -914,7 +913,7 @@ describe("boosters: administración", () => {
     );
     expect(granted.grantedById).toBe(adminId);
 
-    const audits = await db().select().from(auditLog).where(eq(auditLog.action, "booster.granted"));
+    const audits = await auditRows("booster.granted");
     expect(audits.length).toBeGreaterThan(0);
     const events = await db().select({ type: outbox.eventType }).from(outbox);
     expect(events.map((e) => e.type)).toContain("booster.granted");

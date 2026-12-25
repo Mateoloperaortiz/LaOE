@@ -20,8 +20,9 @@ import {
 } from "@/modules/comms";
 import { campaignRecipient, message } from "@/modules/comms/schema";
 import { recordConsentAs } from "@/modules/people";
-import type { MailMessage, MailTransport } from "@/shared/adapters/mail";
+import type { MailMessage } from "@/shared/adapters/mail";
 import { seedMember, seedMemberships, seedPerson, seedSegment, seedTerm } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -29,16 +30,6 @@ import { truncateAll } from "./db";
 // transporte de desbordamiento, baja por token y cancelación en curso.
 
 const db = () => getDb();
-
-function fakeTransport(name: MailTransport["name"], sent: MailMessage[]): MailTransport {
-  return {
-    name,
-    async send(mail) {
-      sent.push(mail);
-      return { id: `${name}_${sent.length}` };
-    },
-  };
-}
 
 async function seedTemplate(slug = "prueba"): Promise<string> {
   const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -60,8 +51,8 @@ describe("campañas", () => {
     primary.length = 0;
     overflow.length = 0;
     setMailTransportsForTests({
-      primary: fakeTransport("resend", primary),
-      overflow: fakeTransport("ses", overflow),
+      primary: mailInto(primary),
+      overflow: mailInto(overflow, null, "ses"),
     });
   });
   afterAll(async () => {

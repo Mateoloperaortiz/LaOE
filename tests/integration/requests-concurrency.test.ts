@@ -13,7 +13,6 @@ import {
   membership,
   membershipEvent,
 } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { findTermByCode, nextTermCode } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -34,6 +33,7 @@ import {
   whileHeld,
 } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // DT-148: decidir y retirar una solicitud toman su fila con candado y recién después miran si sigue
@@ -60,17 +60,6 @@ async function resignation(email: string) {
 
 async function reviewer(email: string) {
   return { personId: await seedMember(email), ip: null };
-}
-
-function audits(action: string, entityId: string) {
-  return db()
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.action, action), eq(auditLog.entityId, entityId)));
-}
-
-function events(type: string) {
-  return db().select().from(outbox).where(eq(outbox.eventType, type));
 }
 
 /** Cuántas veces quedó dada de baja la membresía de la persona. */
@@ -108,8 +97,8 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     // La baja, la auditoría y el aviso a la persona salen una sola vez.
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
     expect(await departures(personId)).toHaveLength(1);
-    expect(await audits("request.approved", requestId)).toHaveLength(1);
-    expect(await events(requestDecided.type)).toHaveLength(1);
+    expect(await auditRows("request.approved", requestId)).toHaveLength(1);
+    expect(await outboxRows(requestDecided.type)).toHaveLength(1);
   });
 
   it("una aprobación que llega mientras la persona retira su solicitud: espera, recibe que ya no está pendiente y la membresía sigue", async () => {
@@ -137,8 +126,8 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     expect((await getRequest(requestId))?.status).toBe("WITHDRAWN");
     expect(await getMembershipRef(personId)).toMatchObject({ status: "ACTIVE" });
     expect(await departures(personId)).toHaveLength(0);
-    expect(await audits("request.approved", requestId)).toHaveLength(0);
-    expect(await events(requestDecided.type)).toHaveLength(0);
+    expect(await auditRows("request.approved", requestId)).toHaveLength(0);
+    expect(await outboxRows(requestDecided.type)).toHaveLength(0);
   });
 
   it("un retiro de la solicitud que llega mientras GH la aprueba: espera, recibe que ya fue decidida y la baja queda", async () => {
@@ -163,8 +152,8 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
     expect(outcome(withdrawn)).toBe(t("T-1007"));
     expect((await getRequest(requestId))?.status).toBe("APPROVED");
     expect(await getMembershipRef(personId)).toMatchObject({ status: "INACTIVE" });
-    expect(await audits("request.withdrawn", requestId)).toHaveLength(0);
-    expect(await events(requestWithdrawn.type)).toHaveLength(0);
+    expect(await auditRows("request.withdrawn", requestId)).toHaveLength(0);
+    expect(await outboxRows(requestWithdrawn.type)).toHaveLength(0);
   });
 });
 

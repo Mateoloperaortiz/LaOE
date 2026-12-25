@@ -17,9 +17,9 @@ import { electionRecordSchema } from "@/modules/people/domain/macroevent-governa
 import { membership } from "@/modules/people/schema";
 import { loadTermFacts } from "@/modules/permanence/domain/facts";
 import { recomputeSnapshots } from "@/modules/permanence/domain/snapshots";
-import { auditLog } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { seedMember, seedTerm } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const evidence = electionRecordSchema.parse({
@@ -185,12 +185,7 @@ describe("normativa actualizada en la base", () => {
       assemblyNotice: "Comunicación a Asamblea",
     });
     expect((await getMacroeventGovernance(event.id, 2027)).approved).toBe(true);
-    expect(
-      await getDb()
-        .select()
-        .from(auditLog)
-        .where(eq(auditLog.action, "macroevent.reactivation_decided")),
-    ).toHaveLength(1);
+    expect(await auditRows("macroevent.reactivation_decided")).toHaveLength(1);
     await expect(
       decideMacroeventReactivationAs(SYSTEM_ACTOR, {
         eventId: event.id,

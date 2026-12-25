@@ -4,7 +4,6 @@ import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import {
   listMessagesFor,
-  saveSubscriptionAs,
   setMailTransportsForTests,
   setPushSenderForTests,
   splitPush,
@@ -38,6 +37,7 @@ import {
   seedTerm,
   seedWorkGroup,
 } from "../factories";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -45,11 +45,6 @@ import { truncateAll } from "./db";
 // abierta y reconocimiento publicado. El envío real se reemplaza por un contador.
 
 const db = () => getDb();
-const keys = () => ({ p256dh: "p".repeat(32), auth: "a".repeat(16) });
-
-async function subscribe(personId: string, endpoint: string) {
-  await saveSubscriptionAs({ personId, ip: null }, { endpoint, keys: keys() }, null);
-}
 
 async function messagesOf(personId: string) {
   return db().select().from(message).where(eq(message.personId, personId));
@@ -60,10 +55,7 @@ describe("push por evento", () => {
   beforeEach(async () => {
     await truncateAll();
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterAll(async () => {
     setPushSenderForTests(undefined);
@@ -76,8 +68,8 @@ describe("push por evento", () => {
     const dentro = await seedMember("dentro@eafit.edu.co");
     const fuera = await seedMember("fuera@eafit.edu.co");
     await seedCommitteeMembership(dentro, committeeId, termId);
-    await subscribe(dentro, "https://fcm.googleapis.com/fcm/send/dentro");
-    await subscribe(fuera, "https://fcm.googleapis.com/fcm/send/fuera");
+    await subscribeDevice(dentro, fcmEndpoint("dentro"));
+    await subscribeDevice(fuera, fcmEndpoint("fuera"));
 
     const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createAnnouncement(ctx, {
@@ -95,7 +87,7 @@ describe("push por evento", () => {
     expect(row?.pushSentAt).toBeNull();
 
     await drainOutbox();
-    expect(delivered).toEqual(["https://fcm.googleapis.com/fcm/send/dentro"]);
+    expect(delivered).toEqual([fcmEndpoint("dentro")]);
     row = await getAnnouncement(id);
     expect(row?.pushSentAt).toBeInstanceOf(Date);
     expect(row?.pushCount).toBe(1);
@@ -132,7 +124,7 @@ describe("push por evento", () => {
       [honorario, "honorario"],
       [licencia, "licencia"],
     ] as const) {
-      await subscribe(person, `https://fcm.googleapis.com/fcm/send/${endpoint}`);
+      await subscribeDevice(person, fcmEndpoint(endpoint));
     }
     const { id } = await runCommand(SYSTEM_ACTOR, (ctx) =>
       createAnnouncement(ctx, {
@@ -144,17 +136,14 @@ describe("push por evento", () => {
     );
     await runCommand(SYSTEM_ACTOR, (ctx) => publishAndPushAnnouncement(ctx, id));
     await drainOutbox();
-    expect(delivered.sort()).toEqual([
-      "https://fcm.googleapis.com/fcm/send/activo",
-      "https://fcm.googleapis.com/fcm/send/honorario",
-    ]);
+    expect(delivered.sort()).toEqual([fcmEndpoint("activo"), fcmEndpoint("honorario")]);
     void termId;
   });
 
   it("los puntos acreditados mandan T-181 con el saldo, y una ocasión sin puntos no manda nada", async () => {
     const termId = await seedTerm();
     const ana = await seedMember("ana.puntos@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/ana");
+    await subscribeDevice(ana, fcmEndpoint("ana"));
     const conPuntos = await seedOccasion(termId, { title: "Integración", points: 10 });
     const sinPuntos = await seedOccasion(termId, { title: "Reunión", points: 0 });
     expect(
@@ -176,7 +165,7 @@ describe("push por evento", () => {
     const termId = await seedTerm();
     const gh = await seedMember("gh.convocatorias@eafit.edu.co");
     const miembro = await seedMember("a3@eafit.edu.co");
-    await subscribe(miembro, "https://fcm.googleapis.com/fcm/send/a3");
+    await subscribeDevice(miembro, fcmEndpoint("a3"));
     const groupId = await seedWorkGroup(termId, "e2e-gt");
     const actor = { personId: gh, ip: null };
     const draft = {
@@ -226,8 +215,8 @@ describe("push por evento", () => {
     const miembro = await seedMember("a3@eafit.edu.co");
     const otro = await seedMember("otro@eafit.edu.co");
     await seedCommitteeMembership(miembro, committeeId, termId);
-    await subscribe(miembro, "https://fcm.googleapis.com/fcm/send/a3");
-    await subscribe(otro, "https://fcm.googleapis.com/fcm/send/otro");
+    await subscribeDevice(miembro, fcmEndpoint("a3"));
+    await subscribeDevice(otro, fcmEndpoint("otro"));
     const groupId = await seedWorkGroup(termId, "e2e-gt");
     const closesAt = new Date(Date.now() + 7 * 24 * 60 * 60_000);
     const { id: callId } = await runCommand(SYSTEM_ACTOR, (ctx) =>
@@ -275,7 +264,7 @@ describe("push por evento", () => {
   // La respuesta a una solicitud (T-189, ADR-038) tal como le llega al dispositivo: el título y el
   // cuerpo completos, con la decisión escrita donde iba su marcador.
   describe("la respuesta a una solicitud", () => {
-    const DEVICE = "https://fcm.googleapis.com/fcm/send/solicitud";
+    const DEVICE = fcmEndpoint("solicitud");
     // Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
     const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
     const tipoLicencia = tList("T-894")[0];
@@ -302,7 +291,7 @@ describe("push por evento", () => {
       const committeeId = await seedCommittee("a3", "A3");
       const personId = await seedMember("licencia@eafit.edu.co", { firstName: "Nora" });
       await seedCommitteeMembership(personId, committeeId, termId);
-      await subscribe(personId, DEVICE);
+      await subscribeDevice(personId, DEVICE);
       const actor = { personId, ip: null };
       const created = await createRequestAs(actor, "LEAVE", { reason: "Intercambio", until });
       return { personId, actor, requestId: created.id };
@@ -317,7 +306,7 @@ describe("push por evento", () => {
       const personId = await seedMember("cambio@eafit.edu.co", { firstName: "Nora" });
       await seedCommitteeMembership(personId, leaves, termId);
       await seedCommitteeMembership(personId, stays, termId, "GENERAL");
-      await subscribe(personId, DEVICE);
+      await subscribeDevice(personId, DEVICE);
       const created = await createRequestAs({ personId, ip: null }, "TRANSFER", {
         reason: "Quiero cambiar de aire",
         leaveCommitteeIds: [leaves],

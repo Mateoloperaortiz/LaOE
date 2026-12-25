@@ -1,12 +1,10 @@
 import { createPublicKey, verify } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { type Env, getEnv } from "@/env";
 import { ForbiddenError, getCarnetCredential, rotateCarnetTokenAs } from "@/modules/identity";
 import { endMembership } from "@/modules/people/domain/membership";
-import { outbox } from "@/modules/system/schema";
 import { walletFailure } from "@/modules/wallet/domain/failure";
 import {
   issueGoogleSaveUrl,
@@ -18,6 +16,7 @@ import { listPassesFor } from "@/modules/wallet/domain/passes";
 import { seedMember, seedMembership, seedPerson, seedTerm } from "../factories";
 import credentials from "../fixtures/wallet/toy-credentials.json";
 import { deferred } from "../helpers/locks";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 import { FakeGoogleWallet, walletActor } from "./wallet-fixtures";
 
@@ -227,7 +226,7 @@ describe("emisión y reconciliación Google Wallet", () => {
       finish.resolve();
     }
     await Promise.all([refresh, rotation]);
-    const queued = await getDb().select().from(outbox).where(eq(outbox.eventType, "wallet.sync"));
+    const queued = await outboxRows("wallet.sync");
     expect(queued.length).toBeGreaterThan(0);
     await refreshGooglePass(personId);
     const [pass] = await listPassesFor(personId);

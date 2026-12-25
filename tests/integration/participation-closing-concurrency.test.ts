@@ -23,7 +23,6 @@ import {
   termStanding,
 } from "@/modules/participation/schema";
 import { committeesResource } from "@/modules/people/admin";
-import { auditLog, outbox } from "@/modules/system/schema";
 import { closeTermPoints, getTerm, lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
@@ -40,6 +39,7 @@ import {
 } from "../factories";
 import { decideInOwnOccasion } from "../helpers/check-ins";
 import { heldThenSettled, holdCommand, outcome, waitingOn } from "../helpers/locks";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 describe("cierre transaccional de participación", () => {
@@ -88,12 +88,8 @@ describe("cierre transaccional de participación", () => {
     expect(outcome(after)).toBe(t("T-629"));
     expect((await getTerm(termId))?.pointsClosedAt).toBeInstanceOf(Date);
     expect(await getDb().select().from(pointEntry)).toHaveLength(0);
-    expect(
-      await getDb().select().from(auditLog).where(eq(auditLog.action, "points.adjusted")),
-    ).toHaveLength(0);
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "points.adjusted")),
-    ).toHaveLength(0);
+    expect(await auditRows("points.adjusted")).toHaveLength(0);
+    expect(await outboxRows("points.adjusted")).toHaveLength(0);
   });
 
   it("excluye del cierre el comité desactivado mientras esperaba la barrera del término", async () => {
@@ -167,12 +163,8 @@ describe("cierre transaccional de participación", () => {
     expect(outcome(after)).toBe(t("T-646", { n: 1 }));
     expect((await getTerm(termId))?.pointsClosedAt).toBeNull();
     expect(await getDb().select().from(termStanding)).toHaveLength(0);
-    expect(
-      await getDb().select().from(auditLog).where(eq(auditLog.action, "term.points-closed")),
-    ).toHaveLength(0);
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "term.points-closed")),
-    ).toHaveLength(0);
+    expect(await auditRows("term.points-closed")).toHaveLength(0);
+    expect(await outboxRows("term.points-closed")).toHaveLength(0);
   });
 
   it("congela también las asistencias y ocasiones sin puntos", async () => {

@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "@/db/client";
+import { closeDb } from "@/db/client";
 import { decideEntryAs } from "@/modules/crm";
 import {
   addMembersAs,
@@ -19,7 +18,6 @@ import {
   seedWorkCommitteesAs,
 } from "@/modules/permanence";
 import { addMembers, removeMember } from "@/modules/permanence/domain/groups";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCall,
@@ -33,6 +31,7 @@ import {
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Volver a un grupo de trabajo (ADR-116): quien fue retirado vuelve a su misma pertenencia por los
@@ -55,7 +54,7 @@ async function trayOf(termId: string, groupId: string): Promise<string[]> {
 }
 
 async function returnAudits() {
-  return getDb().select().from(auditLog).where(eq(auditLog.action, "work-group.member-returned"));
+  return auditRows("work-group.member-returned");
 }
 
 async function workCommittees(termId: string): Promise<string[]> {

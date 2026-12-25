@@ -27,10 +27,10 @@ import {
 } from "@/modules/competition";
 import { addMacroeventDirector } from "@/modules/people/domain/appointments";
 import { membership } from "@/modules/people/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMember, seedTerm, seedVeteran } from "../factories";
 import { gamesAdmin, gamesMember, seedTheGames } from "../factories/competition";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // El personal desde la hoja del GAP (ADR-101): revisar y guardar por jornada, reemplazar solo esa
@@ -105,7 +105,7 @@ async function load(
 }
 
 async function importAudits() {
-  return getDb().select().from(auditLog).where(eq(auditLog.action, "competition.staff.import"));
+  return auditRows("competition.staff.import");
 }
 
 describe("personal desde la hoja del GAP", () => {
@@ -398,10 +398,7 @@ describe("personal desde la hoja del GAP", () => {
     if (!row) throw new Error("sin veedora");
     await removeSupportAs(gamesMember(operatorId), id, row.id);
     expect((await listSupport(id)).some((item) => item.personId === people.sara)).toBe(false);
-    const [removal] = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "competition.support.remove"));
+    const [removal] = await auditRows("competition.support.remove");
     expect(removal?.entityId).toBe(row.id);
     await expect(removeSupportAs(gamesMember(operatorId), id, row.id)).rejects.toThrow(t("T-2764"));
     const outsiderId = await seedMember("sin-rol-quita@example.com");

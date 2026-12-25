@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
-import { saveSubscriptionAs, setPushSenderForTests } from "@/modules/comms";
+import { setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import {
   answerSurveyAs,
@@ -18,7 +18,6 @@ import {
   occasionSurveyInvite,
   occasionSurveyResponse,
 } from "@/modules/participation/schema";
-import { auditLog } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -29,7 +28,9 @@ import {
   seedOccasion,
   seedTerm,
 } from "../factories";
+import { fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Encuesta anónima tras la ocasión (ADR-038): una invitación por asistente aprobado al cerrar, push
@@ -68,14 +69,7 @@ describe("encuesta tras la ocasión", () => {
     const bruno = await seedMember("bruno.enc@eafit.edu.co");
     const pendiente = await seedMember("pendiente.enc@eafit.edu.co");
     await seedCommitteeMembership(ana, committeeId, termId);
-    await saveSubscriptionAs(
-      { personId: ana, ip: null },
-      {
-        endpoint: "https://fcm.googleapis.com/fcm/send/ana",
-        keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-      },
-      null,
-    );
+    await subscribeDevice(ana, fcmEndpoint("ana"));
     const { id } = await seedOccasion(termId, { title: "Integración", committeeId, points: 10 });
     await db().update(occasion).set({ surveyFormId: formId }).where(eq(occasion.id, id));
     await seedCheckIn(id, ana, "APPROVED");
@@ -154,7 +148,7 @@ describe("encuesta tras la ocasión", () => {
     expect(responses[0]).toMatchObject({ occasionId: created, committeeId });
     expect(responses[0]?.answers).toEqual({ calif: 5, comentario: "Muy bien" });
     expect(Object.keys(responses[0] ?? {})).not.toContain("personId");
-    const audits = await db().select().from(auditLog).where(eq(auditLog.action, "survey.answered"));
+    const audits = await auditRows("survey.answered");
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits[0]?.after)).not.toContain("Muy bien");
 

@@ -8,7 +8,6 @@ import {
   deliverNotification,
   getPreferences,
   listSubscriptionsFor,
-  saveSubscriptionAs,
   setPushSenderForTests,
   updatePreferencesAs,
 } from "@/modules/comms";
@@ -17,22 +16,15 @@ import { message, notificationPreference, pushSubscription } from "@/modules/com
 import { endMembership } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { DEVICE_KEYS, fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { captureLogs, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
 
-function keys() {
-  return { p256dh: "p".repeat(32), auth: "a".repeat(16) };
-}
-
 async function subscribe(personId: string, endpoint: string) {
-  return saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint, keys: keys() },
-    "Chrome/140 Android",
-  );
+  return subscribeDevice(personId, endpoint, "Chrome/140 Android");
 }
 
 function request(personIds: string[], overrides: Partial<NotificationRequested> = {}) {
@@ -60,14 +52,11 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   it("entrega una vez por persona aunque el evento se procese dos veces y registra un message por persona", async () => {
     const ana = await seedMember("ana.push@eafit.edu.co");
     const bruno = await seedMember("bruno.push@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/ana-1");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/ana-2");
-    await subscribe(bruno, "https://fcm.googleapis.com/fcm/send/bruno");
+    await subscribe(ana, fcmEndpoint("ana-1"));
+    await subscribe(ana, fcmEndpoint("ana-2"));
+    await subscribe(bruno, fcmEndpoint("bruno"));
     const sent: string[] = [];
-    setPushSenderForTests(async (subscription) => {
-      sent.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(sent));
     const first = await deliverNotification(request([ana, bruno]));
     expect(first).toMatchObject({ sent: 2, failed: 0, alreadySent: 0, withoutDevice: 0 });
     expect(sent).toHaveLength(3);
@@ -84,7 +73,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   it("respeta la preferencia del tipo, no registra a quien no tiene dispositivo y lo transaccional llega siempre", async () => {
     const ana = await seedMember("ana.pref@eafit.edu.co");
     const sinDispositivo = await seedMember("sin.dispositivo@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/ana");
+    await subscribe(ana, fcmEndpoint("ana"));
     await updatePreferencesAs(
       { personId: ana, ip: null },
       {
@@ -109,8 +98,8 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
 
   it("borra la suscripción que responde 410 y marca FAILED cuando ningún dispositivo aceptó", async () => {
     const ana = await seedMember("ana.gone@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/vieja");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/viva");
+    await subscribe(ana, fcmEndpoint("vieja"));
+    await subscribe(ana, fcmEndpoint("viva"));
     setPushSenderForTests(async (subscription) =>
       subscription.endpoint.endsWith("vieja")
         ? { ok: false, gone: true, statusCode: 410, error: "Received unexpected response code" }
@@ -119,7 +108,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     const stats = await deliverNotification(request([ana]));
     expect(stats).toMatchObject({ sent: 1, removedDevices: 1 });
     const left = await listSubscriptionsFor(ana);
-    expect(left.map((item) => item.endpoint)).toEqual(["https://fcm.googleapis.com/fcm/send/viva"]);
+    expect(left.map((item) => item.endpoint)).toEqual([fcmEndpoint("viva")]);
 
     setPushSenderForTests(async () => ({
       ok: false,
@@ -143,19 +132,16 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     await db()
       .insert(pushSubscription)
       .values([
-        { personId: ana, endpoint: "http://169.254.169.254/latest/meta-data/", ...keys() },
-        { personId: bruno, endpoint: "https://push.example/de-antes", ...keys() },
+        { personId: ana, endpoint: "http://169.254.169.254/latest/meta-data/", ...DEVICE_KEYS },
+        { personId: bruno, endpoint: "https://push.example/de-antes", ...DEVICE_KEYS },
       ]);
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/ana-de-hoy");
+    await subscribe(ana, fcmEndpoint("ana-de-hoy"));
     const sent: string[] = [];
-    setPushSenderForTests(async (subscription) => {
-      sent.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(sent));
 
     const stats = await deliverNotification(request([ana, bruno]));
 
-    expect(sent).toEqual(["https://fcm.googleapis.com/fcm/send/ana-de-hoy"]);
+    expect(sent).toEqual([fcmEndpoint("ana-de-hoy")]);
     // Bruno no tiene a dónde: cuenta como quien no tiene dispositivo y no deja mensaje.
     expect(stats).toMatchObject({ sent: 1, failed: 0, withoutDevice: 1, removedDevices: 0 });
     expect((await db().select().from(message)).map((row) => row.personId)).toEqual([ana]);
@@ -166,7 +152,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
 
   it("sin VAPID el proveedor es console y el mensaje queda SENT; el handler del outbox lo entrega", async () => {
     const ana = await seedMember("ana.console@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/consola");
+    await subscribe(ana, fcmEndpoint("consola"));
     await enqueueEvent(db(), eventOf(notificationRequested, request([ana])));
     expect(await drainOutbox()).toEqual({ processed: 1, failed: 0 });
     const [row] = await db().select().from(message);
@@ -177,7 +163,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   // la línea de `PUSH_SERVICES` (ADR-118).
   it("sin VAPID el push de consola registra el servicio, no el endpoint ni las claves del dispositivo", async () => {
     const ana = await seedMember("ana.registro@eafit.edu.co");
-    const endpoint = "https://fcm.googleapis.com/fcm/send/credencial-del-dispositivo";
+    const endpoint = fcmEndpoint("credencial-del-dispositivo");
     await subscribe(ana, endpoint);
 
     const { result, lines } = await captureLogs(() => deliverNotification(request([ana])));
@@ -187,14 +173,19 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     expect(line?.push).toMatchObject({ host: "fcm.googleapis.com", title: "Anuncio nuevo" });
     expect(line?.push).not.toHaveProperty("endpoint");
     const written = lines.map((entry) => entry.line).join("\n");
-    for (const secret of [endpoint, "credencial-del-dispositivo", keys().p256dh, keys().auth]) {
+    for (const secret of [
+      endpoint,
+      "credencial-del-dispositivo",
+      DEVICE_KEYS.p256dh,
+      DEVICE_KEYS.auth,
+    ]) {
       expect(written).not.toContain(secret);
     }
   });
 
   it("un reto con una audiencia que comms no conoce no le llega a nadie; con ALL llega a los miembros", async () => {
     const ana = await seedMember("ana.audiencia@eafit.edu.co");
-    await subscribe(ana, "https://fcm.googleapis.com/fcm/send/audiencia");
+    await subscribe(ana, fcmEndpoint("audiencia"));
     const reto = {
       challengeId: "reto-1",
       termId: "termino-1",
@@ -215,15 +206,15 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   it("el endpoint de otra persona no se reasigna y salir de la OE borra suscripciones y preferencias", async () => {
     const ana = await seedMember("ana.upsert@eafit.edu.co");
     const bruno = await seedMember("bruno.upsert@eafit.edu.co");
-    const first = await subscribe(ana, "https://fcm.googleapis.com/fcm/send/compartido");
+    const first = await subscribe(ana, fcmEndpoint("compartido"));
     expect(first.created).toBe(true);
     // ADR-113: el mismo endpoint desde otra persona se rechaza y sigue siendo de quien era.
-    await expect(
-      subscribe(bruno, "https://fcm.googleapis.com/fcm/send/compartido"),
-    ).rejects.toMatchObject({ message: t("T-3208") });
+    await expect(subscribe(bruno, fcmEndpoint("compartido"))).rejects.toMatchObject({
+      message: t("T-3208"),
+    });
     expect(await listSubscriptionsFor(ana)).toHaveLength(1);
     expect(await listSubscriptionsFor(bruno)).toHaveLength(0);
-    const own = await subscribe(bruno, "https://fcm.googleapis.com/fcm/send/de-bruno");
+    const own = await subscribe(bruno, fcmEndpoint("de-bruno"));
     expect(own.created).toBe(true);
     expect(await listSubscriptionsFor(bruno)).toHaveLength(1);
     await updatePreferencesAs(

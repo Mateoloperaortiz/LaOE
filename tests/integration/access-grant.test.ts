@@ -38,6 +38,7 @@ import {
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Enlace de un solo uso que emite la junta (ADR-051).
@@ -97,12 +98,8 @@ async function expectNoPrivilegeGain(issuerId: string, recipientId: string): Pro
   await expect(intento).rejects.toBeInstanceOf(DomainError);
   await expect(intento).rejects.toThrow(t("T-3206"));
   expect(await db().select().from(accessGrant)).toHaveLength(0);
-  expect(
-    await db().select().from(auditLog).where(eq(auditLog.action, "access-grant.issued")),
-  ).toHaveLength(0);
-  expect(
-    await db().select().from(outbox).where(eq(outbox.eventType, "access-grant.issued")),
-  ).toHaveLength(0);
+  expect(await auditRows("access-grant.issued")).toHaveLength(0);
+  expect(await outboxRows("access-grant.issued")).toHaveLength(0);
 }
 
 describe("enlace de acceso", () => {

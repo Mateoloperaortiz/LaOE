@@ -6,14 +6,12 @@ import { type NotificationRequested, notificationRequested } from "@/domain-even
 import { announcementPushRequested } from "@/domain-events/content";
 import { eventOf } from "@/domain-events/define";
 import { accessGrantIssued } from "@/domain-events/identity";
-import { registerHandler } from "@/jobs/registry";
 import {
   deliverNotification,
   getPreferences,
   listMessagesFor,
   listSubscriptionsFor,
   removeSubscriptionAs,
-  saveSubscriptionAs,
   setPushSenderForTests,
   updatePreferencesAs,
 } from "@/modules/comms";
@@ -21,22 +19,17 @@ import { recordMessage } from "@/modules/comms/domain/messages";
 import { message, pushDelivery } from "@/modules/comms/schema";
 import { createAnnouncement, getAnnouncement, publishAndPushAnnouncement } from "@/modules/content";
 import { anonymizePersonAs, requestDeletionAs } from "@/modules/people";
-import { outbox } from "@/modules/system/schema";
 import { seedMember } from "../factories";
+import { fcmEndpoint, flakyNeighbour, subscribeDevice } from "../helpers/comms";
 import { deferred, waitingForLock } from "../helpers/locks";
-import { drainOutbox } from "../helpers/outbox";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const MINUTE = 60_000;
 const db = () => getDb();
-const afterBackoff = (minutes = 2) => new Date(Date.now() + minutes * MINUTE);
-const endpoint = (name: string) => `https://fcm.googleapis.com/fcm/send/reintento-${name}`;
-const subscribe = (personId: string, name: string) =>
-  saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: endpoint(name), keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    null,
-  );
+const endpoint = (name: string) => fcmEndpoint(`reintento-${name}`);
+const subscribe = (personId: string, name: string) => subscribeDevice(personId, endpoint(name));
 
 function request(
   personId: string,
@@ -60,25 +53,15 @@ async function enqueueNotification(
   await enqueueEvent(db(), eventOf(notificationRequested, request(personId, overrides)));
 }
 
-let neighbourFailures = 0;
-let neighbourRuns = 0;
+const neighbour = flakyNeighbour();
 
 describe("reintentos de push por dispositivo (ADR-144)", () => {
   beforeAll(() => {
-    const neighbour = async () => {
-      neighbourRuns += 1;
-      if (neighbourFailures > 0) {
-        neighbourFailures -= 1;
-        throw new Error("vecino caído");
-      }
-    };
-    registerHandler(notificationRequested.type, neighbour);
-    registerHandler(announcementPushRequested.type, neighbour);
+    neighbour.listen(notificationRequested, announcementPushRequested);
   });
   beforeEach(async () => {
     await truncateAll();
-    neighbourFailures = 0;
-    neighbourRuns = 0;
+    neighbour.reset();
     setPushSenderForTests(undefined);
   });
   afterAll(async () => {
@@ -108,10 +91,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
       processed: 0,
       failed: 1,
     });
-    const [pending] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, accessGrantIssued.type));
+    const [pending] = await outboxRows(accessGrantIssued.type);
     expect(pending).toMatchObject({ attempts: 1, processedAt: null, deadLetterAt: null });
     expect(pending?.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + 50_000);
     const [first] = await listMessagesFor(personId);
@@ -161,14 +141,14 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
 
     await drainOutbox({ expectFailures: [notificationRequested] });
     expect(sent).toHaveLength(3);
-    expect(neighbourRuns).toBe(0);
+    expect(neighbour.runs).toBe(0);
     down = false;
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ now: afterBackoff(), expectFailures: [notificationRequested] });
     expect(sent).toHaveLength(4);
     expect(sent.filter((value) => value === endpoint("ana-transitorio"))).toHaveLength(2);
     await drainOutbox({ now: afterBackoff(8) });
-    expect(neighbourRuns).toBe(2);
+    expect(neighbour.runs).toBe(2);
     expect(sent).toHaveLength(4);
     expect((await db().select().from(message)).map((row) => row.status)).toEqual(["SENT", "SENT"]);
   });
@@ -189,12 +169,12 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
       };
     });
     await enqueueNotification(personId);
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ expectFailures: [notificationRequested] });
     expect(await listSubscriptionsFor(personId)).toHaveLength(statusCode >= 404 ? 0 : 1);
     await drainOutbox({ now: afterBackoff() });
     expect(attempts).toBe(1);
-    expect(neighbourRuns).toBe(2);
+    expect(neighbour.runs).toBe(2);
     expect(await listMessagesFor(personId)).toEqual([
       expect.objectContaining({ status: "FAILED" }),
     ]);
@@ -272,10 +252,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
         processed: 0,
         failed: 1,
       });
-      const [pending] = await db()
-        .select()
-        .from(outbox)
-        .where(eq(outbox.eventType, notificationRequested.type));
+      const [pending] = await outboxRows(notificationRequested.type);
       expect(pending?.attempts).toBe(attempt);
       if (attempt === 5) expect(pending?.deadLetterAt).not.toBeNull();
       now = pending?.nextAttemptAt ?? now;
@@ -436,7 +413,7 @@ describe("reintentos de push por dispositivo (ADR-144)", () => {
     await runCommand(SYSTEM_ACTOR, (ctx) => publishAndPushAnnouncement(ctx, id));
     await drainOutbox({ expectFailures: [announcementPushRequested] });
     down = false;
-    neighbourFailures = 1;
+    neighbour.failures = 1;
     await drainOutbox({ now: afterBackoff(), expectFailures: [announcementPushRequested] });
     await drainOutbox({ now: afterBackoff(8) });
     expect((await getAnnouncement(id))?.pushCount).toBe(2);

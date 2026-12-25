@@ -5,13 +5,13 @@ import {
   deliverNotification,
   listSubscriptionsFor,
   removeSubscriptionAs,
-  saveSubscriptionAs,
   setPushSenderForTests,
 } from "@/modules/comms";
 import { resolveActor, signOut } from "@/modules/identity";
 import { createSession } from "@/modules/identity/domain/session";
 import { t } from "@/shared/copy";
 import { seedMember } from "../factories";
+import { pushInto, subscribeDevice } from "../helpers/comms";
 import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
@@ -21,12 +21,7 @@ const FCM = "https://fcm.googleapis.com/fcm/send/";
 const MAX_DEVICES = 10;
 
 function save(personId: string, endpoint: string, userAgent = "Chrome/140 Android", now?: Date) {
-  return saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint, keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) } },
-    userAgent,
-    now,
-  );
+  return subscribeDevice(personId, endpoint, userAgent, now);
 }
 
 async function saveMany(personId: string, howMany: number): Promise<string[]> {
@@ -184,10 +179,7 @@ describe("suscripciones de push", () => {
   /** A qué endpoints le escribe la casa un aviso para esa persona. */
   async function notified(personId: string): Promise<string[]> {
     const sent: string[] = [];
-    setPushSenderForTests(async (subscription) => {
-      sent.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(sent));
     try {
       await deliverNotification({
         kind: "ANNOUNCEMENT",

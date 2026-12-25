@@ -39,6 +39,7 @@ import {
 import { itemPattern } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -95,9 +96,7 @@ describe("Wordle diario persistido", () => {
     const games = await Promise.all(Array.from({ length: 20 }, () => started(personId)));
     expect(new Set(games.map((game) => game.id)).size).toBe(1);
     expect(await db().select().from(wordleGame)).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "wordle.started")),
-    ).toHaveLength(1);
+    expect(await auditRows("wordle.started")).toHaveLength(1);
   });
 
   it("asigna respuestas distintas al iniciar miembros simultáneamente", async () => {
@@ -163,12 +162,8 @@ describe("Wordle diario persistido", () => {
     });
     expect(await db().select().from(pointEntry)).toHaveLength(1);
     expect(await db().select().from(wordleAttempt)).toHaveLength(winningAttempt);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "wordle.completed")),
-    ).toHaveLength(1);
-    expect(
-      await db().select().from(auditLog).where(eq(auditLog.action, "wordle.completed")),
-    ).toHaveLength(1);
+    expect(await outboxRows("wordle.completed")).toHaveLength(1);
+    expect(await auditRows("wordle.completed")).toHaveLength(1);
     expect(JSON.stringify(await db().select().from(outbox))).not.toContain(answer);
     expect(JSON.stringify(await db().select().from(auditLog))).not.toContain(answer);
   });
@@ -198,10 +193,7 @@ describe("Wordle diario persistido", () => {
     const answer = await answerFor(game.id);
     await submit(personId, game.id, answer);
     await drainOutbox();
-    const [event] = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "wordle.completed"));
+    const [event] = await outboxRows("wordle.completed");
     if (!event) throw new Error("Evento de prueba ausente");
     await db()
       .update(outbox)
@@ -224,9 +216,7 @@ describe("Wordle diario persistido", () => {
     expect(badgeEntry?.summary).toContain("Palabra a palabra");
     expect(JSON.stringify(timeline)).not.toContain(answer);
     expect(await db().select().from(message)).toHaveLength(0);
-    expect(
-      await db().select().from(outbox).where(eq(outbox.eventType, "notification.requested")),
-    ).toHaveLength(0);
+    expect(await outboxRows("notification.requested")).toHaveLength(0);
   });
 
   it("un rechazo no consume intento y otra pestaña recupera los intentos aceptados", async () => {

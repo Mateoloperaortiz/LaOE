@@ -4,14 +4,10 @@ import { closeDb, getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { type NotificationRequested, notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import {
-  deliverNotification,
-  listSubscriptionsFor,
-  saveSubscriptionAs,
-  setPushSenderForTests,
-} from "@/modules/comms";
+import { deliverNotification, listSubscriptionsFor, setPushSenderForTests } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { seedMember } from "../factories";
+import { DEVICE_KEYS, fcmEndpoint, subscribeDevice } from "../helpers/comms";
 import { captureLogs, type LoggedLine, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
@@ -23,18 +19,13 @@ import { truncateAll } from "./db";
 
 type PushSender = NonNullable<Parameters<typeof setPushSenderForTests>[0]>;
 
-const KEYS = { p256dh: "p".repeat(32), auth: "a".repeat(16) };
 const DELIVERED = "notificación entregada";
 const NOT_DELIVERED = "push sin entregar";
 
 const db = () => getDb();
-const device = (name: string) => `https://fcm.googleapis.com/fcm/send/credencial-${name}`;
+const device = (name: string) => fcmEndpoint(`credencial-${name}`);
 const subscribe = (personId: string, name: string) =>
-  saveSubscriptionAs(
-    { personId, ip: null },
-    { endpoint: device(name), keys: KEYS },
-    "Chrome/140 Android",
-  );
+  subscribeDevice(personId, device(name), "Chrome/140 Android");
 
 function request(personIds: string[], dedupeKey = "announcement:rechazo"): NotificationRequested {
   return {
@@ -78,8 +69,8 @@ async function deliverThroughOutbox(personIds: string[], retryable = false): Pro
 function expectNoDevice(lines: LoggedLine[]): void {
   for (const { line } of lines) {
     expect(line).not.toContain("credencial-");
-    expect(line).not.toContain(KEYS.p256dh);
-    expect(line).not.toContain(KEYS.auth);
+    expect(line).not.toContain(DEVICE_KEYS.p256dh);
+    expect(line).not.toContain(DEVICE_KEYS.auth);
   }
 }
 

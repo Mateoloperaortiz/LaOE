@@ -42,6 +42,7 @@ import {
   waitingOn,
 } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La dirección del comité por áreas (ADR-058): capacidades derivadas de los cargos, alerta de cargos
@@ -215,10 +216,7 @@ describe("agregar, cargos y pedido de retiro", () => {
     ).rejects.toMatchObject({
       message: expect.stringMatching(copyPattern("T-2212", { nuevo: "Mercadeo" })),
     });
-    const [audit] = await db()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "committee-membership.added"))
+    const [audit] = await auditRows("committee-membership.added")
       .orderBy(desc(auditLog.at))
       .limit(1);
     expect(audit?.entityId).toBe(co);

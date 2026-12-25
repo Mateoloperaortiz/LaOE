@@ -22,7 +22,7 @@ import {
 import { getOccasion } from "@/modules/participation/domain/occasions";
 import { checkIn, occasion } from "@/modules/participation/schema";
 import { membership, person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { getTerm } from "@/modules/terms/domain/terms";
 import { term } from "@/modules/terms/schema";
 import { t } from "@/shared/copy";
@@ -37,6 +37,7 @@ import {
 } from "../factories";
 import { copyExact } from "../helpers/copy";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const db = () => getDb();
@@ -371,10 +372,7 @@ describe("asambleas", () => {
       checkIns: 1,
       pointsAwarded: 35,
     });
-    const events = await db()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "term.points-closed"));
+    const events = await outboxRows("term.points-closed");
     expect(events).toHaveLength(1);
 
     await expect(closeTermPointsAs({ personId: admin, ip: null }, termId)).rejects.toThrow(

@@ -25,11 +25,12 @@ import {
 } from "@/modules/people/domain/membership";
 import { getWalletMemberState } from "@/modules/people/domain/wallet-member";
 import { person } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { leaveUntilSoon, seedMember, seedPerson } from "../factories";
 import { adminActor, memberActor } from "../factories/actor";
 import { deferred } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { auditRows, outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 /** La sesión como la entrega `sessionActorContext`: con la IP del request, que acá no hay. */
@@ -116,17 +117,11 @@ describe("credenciales del carnet de billetera", () => {
       expect((await readCarnet(token)).ok).toBe(token === current?.token);
     }
     expect(await readCarnet(app.token)).toMatchObject({ ok: true, source: "APP", personId });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "carnet-token.rotated"));
+    const events = await outboxRows("carnet-token.rotated");
     expect(events).toHaveLength(2);
     expect(events.map((event) => event.dedupeKey)).toEqual([null, null]);
     expect(events.map((event) => event.payload.revision).sort()).toEqual([2, 3]);
-    const audits = await getDb()
-      .select()
-      .from(auditLog)
-      .where(eq(auditLog.action, "carnet-token.rotated"));
+    const audits = await auditRows("carnet-token.rotated");
     expect(audits).toHaveLength(2);
     expect(JSON.stringify({ audits, events })).not.toContain("oe2.");
   });

@@ -30,7 +30,7 @@ import {
   updateBoardEventAs,
 } from "@/modules/people";
 import { appointment, committeeRoleAssignment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { auditLog } from "@/modules/system/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { APP_TIME_ZONE, utcToZonedInput } from "@/shared/lib/dates-pure";
 import {
@@ -46,6 +46,7 @@ import {
   seedTerm,
 } from "../factories";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const now = new Date("2026-09-16T14:00:00Z");
@@ -199,8 +200,8 @@ it("los cruces sin acuerdo van a GH entre macroeventos y a Administrativa con un
 });
 
 const notices = async () =>
-  (await getDb().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))).map(
-    (row) => notificationRequested.schema.parse(row.payload),
+  (await outboxRows(notificationRequested.type)).map((row) =>
+    notificationRequested.schema.parse(row.payload),
   );
 const recipientsOf = async (dedupeKey: string) =>
   (await notices())

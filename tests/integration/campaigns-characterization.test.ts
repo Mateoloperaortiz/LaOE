@@ -31,16 +31,12 @@ import {
   revokeConsentAs,
 } from "@/modules/people";
 import { setConfig } from "@/modules/system";
-import {
-  type MailMessage,
-  type MailProvider,
-  type MailTransport,
-  QuotaExceededError,
-} from "@/shared/adapters/mail";
+import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
 import { withTimeout } from "@/shared/lib/timeout";
 import { seedMember, seedSegment, seedSentEmails } from "../factories";
 import { setPerMinute } from "../helpers/campaigns";
+import { type MailAccept, mailInto } from "../helpers/comms";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
@@ -60,33 +56,12 @@ const minute = (n: number): Date => new Date(DUE.getTime() + n * 60_000);
 
 const delivered: Record<"primary" | "overflow", MailMessage[]> = { primary: [], overflow: [] };
 
-/** Qué hace el proveedor con cada correo, en orden de llegada: devuelve su id, espera o lo rechaza. */
-type Accept = (mail: MailMessage, call: number) => string | Promise<string>;
-
-/** Transporte de pruebas: lo que el proveedor aceptó queda en `inbox`, en el orden en que salió. */
-function fakeTransport(
-  name: MailProvider,
-  inbox: MailMessage[],
-  accept: Accept = (_mail, call) => `${name}_${call}`,
-): MailTransport {
-  let calls = 0;
-  return {
-    name,
-    async send(mail) {
-      calls += 1;
-      const id = await accept(mail, calls);
-      inbox.push(mail);
-      return { id };
-    },
-  };
-}
-
 /** Resend de primario y SES de desbordamiento, como en ADR-023; `overflow: null` deja solo a Resend. */
-function useTransports(accept: { primary?: Accept; overflow?: Accept | null } = {}): void {
+function useTransports(accept: { primary?: MailAccept; overflow?: MailAccept | null } = {}): void {
   setMailTransportsForTests({
-    primary: fakeTransport("resend", delivered.primary, accept.primary),
+    primary: mailInto(delivered.primary, accept.primary),
     overflow:
-      accept.overflow === null ? null : fakeTransport("ses", delivered.overflow, accept.overflow),
+      accept.overflow === null ? null : mailInto(delivered.overflow, accept.overflow, "ses"),
   });
 }
 
@@ -1069,7 +1044,7 @@ function untilHeld(gate: MailGate, tick: Promise<unknown>): Promise<void> {
 function interruptionBeforeMarking(
   id: string,
   provider: (call: number) => string,
-): { accept: Accept; run: () => Promise<string | null> } {
+): { accept: MailAccept; run: () => Promise<string | null> } {
   let letGo = (): void => {};
   const untilLetGo = new Promise<void>((resolve) => {
     letGo = resolve;

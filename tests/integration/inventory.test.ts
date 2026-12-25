@@ -31,7 +31,6 @@ import { inventoryItem, inventoryMovement, inventoryReservation } from "@/module
 import { listLogisticsSources, setLogisticsDirectorAs } from "@/modules/people";
 import { updateOwnContact } from "@/modules/people/domain/own-data";
 import { sanction } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedAppointment,
@@ -49,6 +48,7 @@ import { memberActor } from "../factories/actor";
 import { reserveFromApprovedList } from "../factories/inventory-loan";
 import { firstThenSecond, holdTransaction } from "../helpers/locks";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const actor = (personId: string) => ({ personId, ip: null, isAdmin: false });
@@ -549,10 +549,7 @@ describe("inventario y préstamos de la OE", () => {
     expect((await reservationView(f.cml, r.id)).lines[0]?.outstanding).toBe(2);
     await referIncidentAs(actor(f.vp), { incidentId: incident.id });
     await referIncidentAs(actor(f.vp), { incidentId: incident.id });
-    const events = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, inventoryIncidentReferred.type));
+    const events = await outboxRows(inventoryIncidentReferred.type);
     expect(events).toHaveLength(1);
     expect(events[0]?.payload).not.toHaveProperty("management");
     expect(await getDb().select().from(sanction)).toHaveLength(0);

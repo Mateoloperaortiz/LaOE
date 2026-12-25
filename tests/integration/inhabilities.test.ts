@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -13,7 +12,6 @@ import {
 } from "@/modules/people";
 import { leadershipContext } from "@/modules/people/domain/inhabilities";
 import { loadPeopleFacts, loadTermFacts } from "@/modules/permanence";
-import { auditLog } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { DomainError } from "@/shared/lib/errors";
@@ -27,6 +25,7 @@ import {
   seedTerm,
 } from "../factories";
 import { ghActor } from "../helpers/gh";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Inhabilidades y topes al nombrar cargos (Regl. art. 11 y 27; ADR-060): entre comités,
@@ -125,10 +124,7 @@ describe("inhabilidades y topes de cargos", () => {
       rows({ roleCode: "GENERAL", coDirector: true }),
       { reason: "Decisión de la junta del 2026-09-13" },
     );
-    const [audit] = await getDb()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "inhabilities.overridden"), eq(auditLog.entityId, gala)));
+    const [audit] = await auditRows("inhabilities.overridden", gala);
     expect(audit?.after).toMatchObject({
       termId,
       codes: ["TWO_GENERAL"],

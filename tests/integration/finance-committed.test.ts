@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import {
@@ -23,7 +23,7 @@ import {
 } from "@/modules/finance/domain/commands";
 import { budgetApproval } from "@/modules/finance/schema";
 import { appointment } from "@/modules/people/schema";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t, tList } from "@/shared/copy";
 import { formatExactMoney } from "@/shared/lib/money";
 import {
@@ -34,6 +34,7 @@ import {
   seedMember,
   seedTerm,
 } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // La compra aprobada aparta su saldo y se puede anular (ADR-207, que enmienda la regla 3 de ADR-200):
@@ -123,10 +124,7 @@ async function noticesTo(personId: string) {
 }
 
 async function cancellationsOf(id: string) {
-  return getDb()
-    .select()
-    .from(auditLog)
-    .where(and(eq(auditLog.entityId, id), eq(auditLog.action, "budget-approval.cancelled")));
+  return auditRows("budget-approval.cancelled", id);
 }
 
 describe("lo comprometido por las compras aprobadas", () => {

@@ -7,7 +7,6 @@ import {
   DEFAULT_PREFERENCES,
   deliverNotification,
   getPreferences,
-  saveSubscriptionAs,
   setPushSenderForTests,
   updatePreferencesAs,
 } from "@/modules/comms";
@@ -24,6 +23,7 @@ import { outbox } from "@/modules/system/schema";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedPerson, seedTerm } from "../factories";
+import { fcmEndpoint, pushInto, subscribeDevice } from "../helpers/comms";
 import { drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
@@ -52,14 +52,7 @@ async function winOn(personId: string, day: string): Promise<void> {
 }
 
 async function subscribe(personId: string, suffix: string, optIn = true): Promise<void> {
-  await saveSubscriptionAs(
-    { personId, ip: null },
-    {
-      endpoint: `https://fcm.googleapis.com/fcm/send/${suffix}`,
-      keys: { p256dh: "p".repeat(32), auth: "a".repeat(16) },
-    },
-    null,
-  );
+  await subscribeDevice(personId, fcmEndpoint(suffix));
   if (optIn) {
     await updatePreferencesAs(
       { personId, ip: null },
@@ -78,10 +71,7 @@ describe("aviso nocturno de racha gamer", () => {
     configActor = { personId: await seedPerson("config-gamer@example.test"), ip: null };
     await setGamificationEnabledAs(configActor, false);
     delivered.length = 0;
-    setPushSenderForTests(async (subscription) => {
-      delivered.push(subscription.endpoint);
-      return { ok: true, statusCode: 201 };
-    });
+    setPushSenderForTests(pushInto(delivered));
   });
   afterEach(() => vi.useRealTimers());
   afterAll(async () => {

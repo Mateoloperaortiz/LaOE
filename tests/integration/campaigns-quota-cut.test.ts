@@ -18,6 +18,7 @@ import { type MailMessage, QuotaExceededError } from "@/shared/adapters/mail";
 import { t } from "@/shared/copy";
 import { seedMember, seedSegment } from "../factories";
 import { setPerMinute } from "../helpers/campaigns";
+import { type MailAccept, mailInto } from "../helpers/comms";
 import { truncateAll } from "./db";
 
 // DT-117 (ADR-116, que enmienda ADR-115): el corte de las campañas guarda la causa del rechazo y
@@ -43,23 +44,8 @@ const BEFORE_APRIL = new Date("2031-04-01T04:59:00.000Z");
 
 const delivered: MailMessage[] = [];
 
-/** Qué hace el proveedor con cada correo, en orden de llegada: devuelve su id o lo rechaza. */
-type Accept = (mail: MailMessage, call: number) => string | Promise<string>;
-
-function stubResend(accept: Accept = (_mail, call) => `resend_${call}`): void {
-  let calls = 0;
-  setMailTransportsForTests({
-    primary: {
-      name: "resend",
-      async send(mail) {
-        calls += 1;
-        const id = await accept(mail, calls);
-        delivered.push(mail);
-        return { id };
-      },
-    },
-    overflow: null,
-  });
+function stubResend(accept: MailAccept | null = null): void {
+  setMailTransportsForTests({ primary: mailInto(delivered, accept), overflow: null });
 }
 
 /**
@@ -364,20 +350,8 @@ describe("a quién detiene el corte por cuota (ADR-116 regla 19)", () => {
     const viaResend: MailMessage[] = [];
     const viaSes: MailMessage[] = [];
     setMailTransportsForTests({
-      primary: {
-        name: "resend",
-        async send(mail) {
-          viaResend.push(mail);
-          return { id: `resend_tarde_${viaResend.length}` };
-        },
-      },
-      overflow: {
-        name: "ses",
-        async send(mail) {
-          viaSes.push(mail);
-          return { id: `ses_${viaSes.length}` };
-        },
-      },
+      primary: mailInto(viaResend),
+      overflow: mailInto(viaSes, null, "ses"),
     });
 
     expect(await runCampaignTick(after(2))).toEqual({ started: 0, sent: 3 });

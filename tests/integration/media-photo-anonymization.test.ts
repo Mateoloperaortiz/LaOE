@@ -28,7 +28,7 @@ import { seedForm, seedMember, seedSubmission } from "../factories";
 import { memberActor } from "../factories/actor";
 import { holdCommand, waitingOn } from "../helpers/locks";
 import { noisePng, uploadAsBrowser } from "../helpers/media";
-import { drainOutbox } from "../helpers/outbox";
+import { afterBackoff, drainOutbox } from "../helpers/outbox";
 import { truncateAll } from "./db";
 
 // La foto propia cuando la persona pide la eliminación de sus datos (ADR-030, ADR-116): con el
@@ -99,9 +99,6 @@ vi.mock("@/modules/identity", async (importOriginal) => ({
 }));
 
 const { GET } = await import("@/app/api/media/[id]/route");
-
-/** El instante en que el poller ya reintenta un primer fallo: un minuto después (ADR-012). */
-const afterBackoff = () => new Date(Date.now() + 2 * 60_000);
 
 interface Uploaded {
   id: string;

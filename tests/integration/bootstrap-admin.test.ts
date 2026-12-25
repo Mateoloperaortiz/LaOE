@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
@@ -16,6 +16,7 @@ import {
 } from "../../scripts/lib/bootstrap-admin";
 import { seedPerson, seedTerm } from "../factories";
 import { warmPool } from "../helpers/pool";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const input: BootstrapAdminInput = {
@@ -169,8 +170,6 @@ describe("bootstrap del primer ADMIN (ADR-039)", () => {
     ).rejects.toThrow();
     expect(await getDb().select().from(person)).toHaveLength(0);
     expect(await getDb().select().from(term)).toHaveLength(0);
-    expect(
-      await getDb().select().from(auditLog).where(eq(auditLog.action, "person.created")),
-    ).toHaveLength(0);
+    expect(await auditRows("person.created")).toHaveLength(0);
   });
 });

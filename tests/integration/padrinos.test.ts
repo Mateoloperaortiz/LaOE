@@ -10,9 +10,9 @@ import {
   removeMentorship,
 } from "@/modules/people/domain/mentorship";
 import { mentorship, person } from "@/modules/people/schema";
-import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import { seedMembership, seedPerson, seedTerm } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Padrinos (ADR-185): a un nuevo del semestre, un veterano que participa o un egresado con acceso; uno
@@ -75,10 +75,7 @@ describe("padrinos", () => {
     expect(await getDb().select().from(mentorship)).toHaveLength(1);
 
     // Los dos reciben el aviso, que lleva a la página de padrinos.
-    const avisos = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "notification.requested"));
+    const avisos = await outboxRows("notification.requested");
     const destinatarios = avisos.flatMap(
       (row) => (row.payload as { recipients: { personId: string }[] }).recipients,
     );

@@ -26,6 +26,7 @@ import {
   seedPerson,
   seedTerm,
 } from "../factories";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 const auth = vi.hoisted(() => ({ member: "", sessionId: "" }));
@@ -104,9 +105,7 @@ describe("partidos de los equipos de la OE", () => {
     const delivery = await getSportMatchDelivery(id);
     expect(delivery.followerIds).toEqual([bob]);
     expect(delivery.match).toMatchObject({ status: "final", score, mine: false, following: false });
-    expect(
-      await getDb().select().from(outbox).where(eq(outbox.eventType, "sports.match-updated")),
-    ).toHaveLength(3);
+    expect(await outboxRows("sports.match-updated")).toHaveLength(3);
     auth.member = bob;
     expect((await post(id, "unfollow", 0)).status).toBe(200);
     expect((await getSportMatchDelivery(id)).followerIds).toEqual([]);

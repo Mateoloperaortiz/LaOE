@@ -23,7 +23,6 @@ import { getPublicForm, submitFormAs } from "@/modules/forms";
 import { getMembershipRef, getMyMembership } from "@/modules/people";
 import { person } from "@/modules/people/schema";
 import { auditLog, outbox } from "@/modules/system/schema";
-import type { MailTransport } from "@/shared/adapters/mail";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import {
@@ -36,9 +35,11 @@ import {
   seedPipeline,
   seedTerm,
 } from "../factories";
+import { mailInto } from "../helpers/comms";
 import { copyPattern, itemPattern } from "../helpers/copy";
 import { holdCommand, waitingOn, whileHeld } from "../helpers/locks";
 import { drainOutbox } from "../helpers/outbox";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Pipelines y tarjetas (ADR-037): plantillas por tipo, un sujeto por tarjeta, mover con cierre y
@@ -46,12 +47,6 @@ import { truncateAll } from "./db";
 // patrocinio ganado con tarea y correo de bienvenida al drenar.
 
 const admin = { personId: null, ip: null };
-
-/** Un ítem de una lista del catálogo como patrón: sus variables aceptan cualquier cosa. */
-
-function fakeTransport(): MailTransport {
-  return { name: "resend", send: async () => ({ id: "re_ok" }) };
-}
 
 /** El recurso del kit exige un actor con persona: un ADMIN sintético por prueba. */
 async function pipelineWithTemplate(kind: "ADMISSION" | "SPONSORSHIP" | "CUSTOM", name = "P") {
@@ -442,10 +437,7 @@ describe("pipelines y tarjetas", () => {
       pipelineId: id,
     });
     // El mismo evento otra vez no duplica (idempotente por la respuesta).
-    const [event] = await getDb()
-      .select()
-      .from(outbox)
-      .where(eq(outbox.eventType, "submission.received"));
+    const [event] = await outboxRows("submission.received");
     if (!event) throw new Error("event");
     await getDb().update(outbox).set({ processedAt: null }).where(eq(outbox.id, event.id));
     await drainOutbox();
@@ -460,7 +452,7 @@ describe("pipelines y tarjetas", () => {
   });
 
   it("dar de alta desde la tarjeta crea la membresía, mueve a la etapa ganada y manda la bienvenida", async () => {
-    setMailTransportsForTests({ primary: fakeTransport(), overflow: null });
+    setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
     const { id, stages } = await pipelineWithTemplate("ADMISSION");

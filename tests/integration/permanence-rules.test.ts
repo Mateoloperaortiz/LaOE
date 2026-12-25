@@ -16,7 +16,7 @@ import {
   setTableLockAs,
   updateRuleAs,
 } from "@/modules/permanence";
-import { auditLog, outbox } from "@/modules/system/schema";
+import { outbox } from "@/modules/system/schema";
 import { t } from "@/shared/copy";
 import {
   seedCheckIn,
@@ -28,6 +28,7 @@ import {
   seedRule,
   seedTerm,
 } from "../factories";
+import { auditRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Reglas por término y tabla (ADR-036): claves únicas, bloqueo que el líder no salta, copia solo
@@ -114,10 +115,7 @@ describe("reglas de permanencia", () => {
     expect(await weights(ref)).toEqual([["reuniones", 14]]);
     await deleteRuleAs(admin, ref, own, { bypassLock: false });
     expect(await weights(ref)).toEqual([]);
-    const [deleted] = await getDb()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.action, "permanence-rule.deleted"), eq(auditLog.entityId, own)));
+    const [deleted] = await auditRows("permanence-rule.deleted", own);
     expect(deleted?.before).toEqual({
       termId,
       scope: "COMMITTEE",

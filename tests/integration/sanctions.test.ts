@@ -46,6 +46,7 @@ import {
 import { ghActor } from "../helpers/gh";
 import { drainOutbox } from "../helpers/outbox";
 import { warmPool } from "../helpers/pool";
+import { outboxRows } from "../helpers/records";
 import { truncateAll } from "./db";
 
 // Faltas y sanciones (Regl. cap. 9; ADR-060; ADR-196): registro con fechas derivadas y línea de
@@ -818,18 +819,15 @@ describe("las faltas por avalar", () => {
   }
 
   async function avisos() {
-    return (
-      await db().select().from(outbox).where(eq(outbox.eventType, notificationRequested.type))
-    ).map(
+    return (await outboxRows(notificationRequested.type)).map(
       (row) =>
         row.payload as { dedupeKey: string; body: string; recipients: Array<{ personId: string }> },
     );
   }
 
   async function recorded(id: string): Promise<number> {
-    return (
-      await db().select().from(outbox).where(eq(outbox.eventType, "sanction.recorded"))
-    ).filter((row) => row.payload.sanctionId === id).length;
+    return (await outboxRows("sanction.recorded")).filter((row) => row.payload.sanctionId === id)
+      .length;
   }
 
   it("la falta de un comité queda por avalar, sin efecto, y le avisa a quien decide por la VP de GH", async () => {
