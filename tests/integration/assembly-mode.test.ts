@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/db/client";
+import { SYSTEM_ACTOR } from "@/db/tx";
 import {
   createPollAs,
   listPendingVotes,
@@ -13,6 +14,7 @@ import { assemblyVoter } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
 import { seedCheckIn, seedMember, seedOccasion, seedTerm } from "../factories";
 import { actor } from "../factories/actor";
+import { warmPool } from "../helpers/pool";
 import { truncateAll } from "./db";
 
 // El modo asamblea (ADR-180): vota quien está presente, una vez; una sola consulta abierta por
@@ -92,6 +94,35 @@ describe("modo asamblea", () => {
 
     await setPollStatusAs(actor(ana), pollId, "CLOSED");
     expect((await listPolls(occasionId))[0]?.results?.map((item) => item.votes)).toEqual([0, 2, 0]);
+  });
+
+  it("en la asamblea votan todos a la vez, más gente que conexiones: entran todos y la cuenta cuadra", async () => {
+    // El pool tiene 10 conexiones (`src/db/client.ts`). Si el voto que bloqueó la consulta pide otra, las
+    // nueve restantes las tienen los que esperan ese candado, y nadie avanza.
+    const present: string[] = [];
+    for (let index = 0; index < 40; index += 1) {
+      present.push(await seedMember(`voto${index}.asamblea@eafit.edu.co`));
+    }
+    const occasionId = await assemblyWith(present);
+    const { id: pollId } = await createPollAs(SYSTEM_ACTOR, {
+      occasionId,
+      question: "¿Aprobamos el acta anterior?",
+      options: ["Sí", "No"],
+      secret: false,
+    });
+    await setPollStatusAs(SYSTEM_ACTOR, pollId, "OPEN");
+
+    await warmPool(10);
+    const votes = await Promise.allSettled(
+      present.map((personId, index) =>
+        votePollAs(actor(personId), pollId, index % 4 === 0 ? 1 : 0),
+      ),
+    );
+
+    expect(votes.filter((vote) => vote.status === "rejected")).toEqual([]);
+    const [poll] = await listPolls(occasionId);
+    expect(poll?.results?.map((item) => item.votes)).toEqual([30, 10]);
+    expect(await getDb().$count(assemblyVoter, eq(assemblyVoter.pollId, pollId))).toBe(40);
   });
 
   it("una sola consulta abierta por asamblea, y las opciones dentro del rango", async () => {

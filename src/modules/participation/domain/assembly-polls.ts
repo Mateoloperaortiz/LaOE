@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { duplicateError } from "@/db/errors";
 import { requireFound, requireRow, writtenRow } from "@/db/rows";
-import { type Actor, runCommand } from "@/db/tx";
+import { type Actor, type Executor, runCommand } from "@/db/tx";
 import { isOperative } from "@/modules/people";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
@@ -151,8 +151,12 @@ export async function pollOccasionId(pollId: string): Promise<string | null> {
 }
 
 /** Si la persona puede votar en esta asamblea: asistencia aprobada y puede participar. */
-async function isPresent(personId: string, occasionId: string): Promise<boolean> {
-  const [present] = await getDb()
+async function isPresent(
+  personId: string,
+  occasionId: string,
+  exec: Executor = getDb(),
+): Promise<boolean> {
+  const [present] = await exec
     .select({ id: checkIn.id })
     .from(checkIn)
     .where(
@@ -164,7 +168,7 @@ async function isPresent(personId: string, occasionId: string): Promise<boolean>
     )
     .limit(1);
   if (!present) return false;
-  return isOperative(personId);
+  return isOperative(personId, exec);
 }
 
 export function votePollAs(actor: Actor, pollId: string, optionIndex: number): Promise<void> {
@@ -179,7 +183,10 @@ export function votePollAs(actor: Actor, pollId: string, optionIndex: number): P
     if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= poll.options.length) {
       throw new DomainError(t("T-032"));
     }
-    if (!(await isPresent(personId, poll.occasionId))) throw new DomainError(t("T-4995"));
+    // Por la conexión del voto: con la consulta bloqueada, pedir otra traba el pool cuando votan muchos.
+    if (!(await isPresent(personId, poll.occasionId, ctx.tx))) {
+      throw new DomainError(t("T-4995"));
+    }
     const inserted = await ctx.tx
       .insert(assemblyVoter)
       .values({ pollId, personId, optionIndex: poll.secret ? null : optionIndex })
