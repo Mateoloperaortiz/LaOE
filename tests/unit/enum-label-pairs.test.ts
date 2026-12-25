@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { proposalReason } from "@/modules/permanence/domain/permanence-pure";
 import { tList } from "@/shared/copy";
 import { HAND_WRITTEN, sourceFiles } from "../helpers/ratchet";
+import { STRANGERS } from "../helpers/strangers";
 import {
   DOMAIN_REASONS,
   INDEX_PAIRS,
@@ -206,13 +207,11 @@ describe("cada valor lee una posición literal de su lista", () => {
   });
 
   // Lo que ve la persona cuando no hay etiqueta espera la decisión abierta 75: hasta entonces el
-  // respaldo es el de hoy, el valor crudo. Un `Record` literal que herede de `Object.prototype`
-  // devolvería una función para `constructor` o `toString` y el respaldo no entraría.
+  // respaldo es el de hoy, el valor crudo.
   it.each(
     withLabel,
   )("un valor que $order no trae sale tal cual, sin etiqueta de $code (decisión abierta 75)", (pair) => {
-    const strangers = ["NO_EXISTE", "constructor", "toString", "hasOwnProperty", "__proto__"];
-    expect(strangers.map((value) => pair.label(value))).toEqual(strangers);
+    expect(STRANGERS.map((value) => pair.label(value))).toEqual(STRANGERS);
   });
 });
 
