@@ -11,6 +11,7 @@ import {
 import { isMacroeventDirector, listMacroeventBoard, listMyMacroeventSeats } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { editionFollowUp, followUpEntry } from "../schema";
 import {
@@ -170,8 +171,6 @@ interface EditionFollowUpRow {
   total: number;
   closedAt: Date | null;
 }
-
-const DAY_MS = 86_400_000;
 
 /** Las ediciones del último año y del próximo, con cuántos empalmes van y si se cerró. */
 export async function listEditionFollowUps(now = new Date()): Promise<EditionFollowUpRow[]> {

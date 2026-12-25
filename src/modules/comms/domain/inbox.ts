@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { inboxItem } from "../schema";
 import { unlessAnonymized } from "./unless-anonymized";
 
@@ -7,7 +8,6 @@ import { unlessAnonymized } from "./unless-anonymized";
 // por una campaña, para volver a leerlo.
 
 const INBOX_RETENTION_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Lo que se guarda de un texto: un correo largo no llena la tabla. */
 const INBOX_BODY_MAX = 4000;
 const INBOX_PAGE_SIZE = 50;

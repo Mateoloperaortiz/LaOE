@@ -1,6 +1,7 @@
 import {
   APP_TIME_ZONE,
   addDays,
+  DAY_MS,
   dateKeyIn,
   daysBetween,
   midpointDay,
@@ -449,8 +450,6 @@ interface NoticeContext {
   pendingEvaluations: number;
   isEvaluator: boolean;
 }
-
-const DAY_MS = 86_400_000;
 
 function closedNotices(term: TermLike, evaluated: boolean, now: Date): Notice[] {
   if (!term.permanenceClosedAt || !evaluated) {

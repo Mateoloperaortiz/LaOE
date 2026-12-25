@@ -12,6 +12,7 @@ import {
 } from "@/modules/people";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Banner } from "@/shared/ui/Banner";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
@@ -24,8 +25,6 @@ import { BoardEventList } from "./_ui/BoardEventList";
 
 const [title] = tList("T-5115");
 export const metadata: Metadata = { title };
-
-const DAY_MS = 86_400_000;
 
 function ResultBanner({ error, result }: { error: string; result: string }) {
   const [, , , , saved, removed] = tList("T-5117");

@@ -30,6 +30,7 @@ import {
 } from "@/shared/adapters/review-file";
 import { deleteObject, presignRead } from "@/shared/adapters/storage";
 import { t, tList } from "@/shared/copy";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { creativeApproval } from "../schema";
 import {
@@ -77,7 +78,7 @@ export async function prepareCreativeUpload(
   await enqueueEvent(
     getDb(),
     eventOf(creativeUploadExpires, { key: signed.key }),
-    new Date(Date.now() + 86_400_000),
+    new Date(Date.now() + DAY_MS),
   );
   return signed;
 }

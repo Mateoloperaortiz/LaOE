@@ -1,4 +1,5 @@
 import "server-only";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import puzzlesV1 from "../data/panal/versions/rla-es-2.9-panal-v1/puzzles.json" with {
   type: "json",
 };
@@ -18,7 +19,7 @@ const versions = new Map<string, readonly Puzzle[]>([
 ]);
 
 export function panalPuzzleForDay(day: string): Puzzle {
-  const index = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+  const index = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
   const puzzles = versions.get(panalDictionaryVersion(day)) ?? [];
   const puzzle = puzzles[((index % puzzles.length) + puzzles.length) % puzzles.length];
   if (!puzzle) throw new Error("No hay un panal para esta fecha");

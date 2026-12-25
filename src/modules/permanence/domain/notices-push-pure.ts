@@ -1,4 +1,5 @@
 import { t } from "@/shared/copy";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import type { Notice } from "./permanence-pure";
 
 // Avisos de permanencia por push (ADR-038): cada aviso de `noticesFor` se traduce a su texto del
@@ -17,7 +18,7 @@ export function isoWeek(date: Date): string {
   const weekday = day.getUTCDay() || 7;
   day.setUTCDate(day.getUTCDate() + 4 - weekday);
   const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
-  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  const week = Math.ceil(((day.getTime() - yearStart) / DAY_MS + 1) / 7);
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 

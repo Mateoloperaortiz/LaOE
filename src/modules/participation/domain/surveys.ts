@@ -15,6 +15,7 @@ import { isOperative } from "@/modules/people";
 import { requireConfig } from "@/modules/system";
 import { t } from "@/shared/copy";
 import { splitTitleBody } from "@/shared/copy/render";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { isGeneratedId } from "@/shared/lib/record-id";
 import { sha256Hex } from "@/shared/lib/sha256";
 import { checkIn, occasion, occasionSurveyInvite, occasionSurveyResponse } from "../schema";
@@ -136,7 +137,7 @@ function surveyDueAt(
   row: Pick<typeof occasion.$inferSelect, "closedAt" | "checkInClosesAt">,
   windowDays: number,
 ): Date {
-  return new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * 86_400_000);
+  return new Date((row.closedAt ?? row.checkInClosesAt).getTime() + windowDays * DAY_MS);
 }
 
 /** La invitación del actor por su token o por su id: abierta, ya respondida, vencida o inexistente. */

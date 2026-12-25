@@ -32,6 +32,7 @@ import {
 } from "@/shared/adapters/review-file";
 import { deleteObject, presignRead } from "@/shared/adapters/storage";
 import { t, tLabels, tList } from "@/shared/copy";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { CONTRACT_FILE_SLOTS, type ContractFileSlot, financeContract } from "../schema";
 import { committeeFinanceUrl } from "./committees";
@@ -90,7 +91,7 @@ export async function prepareContractUpload(
   await enqueueEvent(
     getDb(),
     eventOf(contractUploadExpires, { key: signed.key }),
-    new Date(Date.now() + 86_400_000),
+    new Date(Date.now() + DAY_MS),
   );
   return signed;
 }

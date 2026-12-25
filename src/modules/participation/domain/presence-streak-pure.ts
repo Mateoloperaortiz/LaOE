@@ -1,5 +1,5 @@
 import type { MembershipStatus } from "@/modules/people";
-import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
+import { APP_TIME_ZONE, addDays, atHourIn, DAY_MS } from "@/shared/lib/dates-pure";
 import type { PresencePauseReason, PresenceStreak, PresenceWeek } from "../presence-types";
 import {
   type AttendanceExtent,
@@ -49,8 +49,6 @@ function onLeaveDuring(member: PresenceMemberHistory, from: Date, to: Date): boo
     (change) => change.to === "ON_LEAVE" && change.at >= from && change.at < to,
   );
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface PresenceTerm {
   id: string;

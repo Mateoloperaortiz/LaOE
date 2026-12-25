@@ -9,6 +9,7 @@ import {
 } from "@/modules/participation";
 import { getPersonRecord } from "@/modules/people";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 
 // «Te toca» de «Hoy» (ADR-160): lo pendiente de varios módulos en una sola lista. Los pasos de
 // bienvenida no están aquí: se marcan en la misma página, con su botón.
@@ -137,7 +138,7 @@ async function cardItems(personId: string): Promise<TodoItem[]> {
 
 /** Lo que le toca recoger o devolver en las próximas 24 horas, y lo que ya se venció (ADR-191). */
 async function reservationItems(personId: string, now: Date): Promise<TodoItem[]> {
-  const soon = now.getTime() + 86_400_000;
+  const soon = now.getTime() + DAY_MS;
   const reservations = await listMyLiveReservations(personId);
   const pickups = reservations
     .filter((row) => row.status === "CONFIRMED" && row.startsAt.getTime() <= soon)

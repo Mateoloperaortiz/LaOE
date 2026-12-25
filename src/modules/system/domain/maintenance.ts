@@ -1,13 +1,14 @@
 import { and, isNotNull, lt } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { SYSTEM_ACTOR } from "@/db/tx";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { outbox } from "../schema";
 import { readConfigNow, setConfigAs } from "./config";
 
 // Depuración del outbox procesado y verificación de la copia externa (ADR-023).
 
-const OUTBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
-const BACKUP_MAX_AGE_MS = 35 * 24 * 60 * 60_000;
+const OUTBOX_RETENTION_MS = 30 * DAY_MS;
+const BACKUP_MAX_AGE_MS = 35 * DAY_MS;
 
 export async function pruneOutbox(now = new Date()): Promise<number> {
   const deleted = await getDb()

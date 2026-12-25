@@ -1,3 +1,4 @@
+import { DAY_MS } from "@/shared/lib/dates-pure";
 // Reglas puras de la ocasión (ADR-006, ADR-035): ciclo de vida y ventana de check-in.
 
 export const OCCASION_KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
@@ -24,7 +25,7 @@ export function isShortNotice(createdAt: Date, startsAt: Date): boolean {
   let cursor = new Date(createdAt);
   let counted = 0;
   while (counted < 3) {
-    cursor = new Date(cursor.getTime() + 24 * 60 * 60_000);
+    cursor = new Date(cursor.getTime() + DAY_MS);
     const day = cursor.getUTCDay();
     if (day !== 0 && day !== 6) {
       counted += 1;

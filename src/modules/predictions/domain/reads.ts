@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import { balanceFor, findCheckIn, listAthleticMatches } from "@/modules/participation";
 import { getCurrentTerm } from "@/modules/terms";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { groupBy } from "@/shared/lib/group-by";
 import {
   predictionMarket,
@@ -16,7 +17,6 @@ type MarketRow = typeof predictionMarket.$inferSelect;
 type TicketRow = typeof predictionTicket.$inferSelect;
 
 export const SETTINGS_ID = "ATHLETIC";
-const DAY_MS = 86_400_000;
 
 /** Pronostica y cobra quien registró su asistencia al partido y no se la rechazaron. */
 export async function isRegistered(occasionId: string, personId: string): Promise<boolean> {

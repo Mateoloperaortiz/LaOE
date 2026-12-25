@@ -1,3 +1,4 @@
+import { DAY_MS } from "@/shared/lib/dates-pure";
 // Pipelines sin I/O (02-crm.md, ADR-037): plantillas de etapas por tipo y cierre de la tarjeta al
 // llegar a una etapa ganada o perdida.
 
@@ -40,5 +41,5 @@ export function closedAtForStage(
 
 /** Días completos que la tarjeta lleva en su etapa (T-982). */
 export function daysInStage(enteredStageAt: Date, now: Date): number {
-  return Math.max(0, Math.floor((now.getTime() - enteredStageAt.getTime()) / 86_400_000));
+  return Math.max(0, Math.floor((now.getTime() - enteredStageAt.getTime()) / DAY_MS));
 }

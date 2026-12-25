@@ -14,6 +14,7 @@ import { getPrivacyPolicyState } from "@/modules/system";
 import { getCurrentTerm } from "@/modules/terms";
 import { t, tLabels } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 
 export async function requestOptions(personId: string, selected?: RequestKind) {
   const [requests, membership, mine, committees, policy, term] = await Promise.all([
@@ -27,7 +28,7 @@ export async function requestOptions(personId: string, selected?: RequestKind) {
   // Ocasiones que todavía se pueden excusar (ADR-060): del término, no canceladas, sin asistencia
   // ni excusa registrada, hasta 45 días adelante. Fuera del plazo se puede pedir revisión.
   const now = new Date();
-  const horizon = new Date(now.getTime() + 45 * 86_400_000);
+  const horizon = new Date(now.getTime() + 45 * DAY_MS);
   const [termOccasions, myCheckIns] =
     selected === "EXCUSE" && term
       ? await Promise.all([

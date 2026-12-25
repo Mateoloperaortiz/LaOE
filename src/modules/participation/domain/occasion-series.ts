@@ -3,6 +3,7 @@ import { writtenRow } from "@/db/rows";
 import type { CommandContext } from "@/db/tx";
 import { lockOpenTermPoints } from "@/modules/terms";
 import { t } from "@/shared/copy";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { occasion } from "../schema";
 import { defaultWindow } from "./occasion-pure";
@@ -30,7 +31,7 @@ export function weeklyDates(firstStartsAt: Date, termEndsOn: string): Date[] {
   for (
     let at = firstStartsAt;
     at <= end && dates.length < MAX_SERIES;
-    at = new Date(at.getTime() + 7 * 86_400_000)
+    at = new Date(at.getTime() + 7 * DAY_MS)
   ) {
     dates.push(at);
   }

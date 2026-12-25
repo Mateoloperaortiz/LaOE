@@ -18,7 +18,7 @@ import {
 } from "@/shared/adapters/google-calendar";
 import { t, tList } from "@/shared/copy";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
-import { LOCAL_INPUT } from "@/shared/lib/dates-pure";
+import { DAY_MS, LOCAL_INPUT } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { boardCalendarEvent, boardCalendarSync } from "../schema";
 import type { BoardSeat } from "./appointment-kinds";
@@ -424,8 +424,8 @@ export async function pullBoardCalendar(
   if (!isGoogleCalendarConfigured()) return { read: 0, queued: 0 };
   const state = await readSyncState();
   const window = {
-    timeMin: new Date(now.getTime() - PULL_BACK_DAYS * 86_400_000),
-    timeMax: new Date(now.getTime() + PULL_AHEAD_DAYS * 86_400_000),
+    timeMin: new Date(now.getTime() - PULL_BACK_DAYS * DAY_MS),
+    timeMax: new Date(now.getTime() + PULL_AHEAD_DAYS * DAY_MS),
   };
   const { events, complete, full } = await readFromGoogle(window, state?.lastPulledAt);
   let queued = 0;

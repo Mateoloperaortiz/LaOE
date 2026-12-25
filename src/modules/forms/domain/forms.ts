@@ -8,6 +8,7 @@ import { type Page, type PageRequest, readPage, requireRow, writtenRow } from "@
 import { type Actor, type CommandContext, runCommand } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { bogotaDateTime } from "@/shared/lib/date-input";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { DomainError } from "@/shared/lib/errors";
 import { isSlug, SLUG } from "@/shared/lib/slug";
 import { form, formSubmission } from "../schema";
@@ -323,7 +324,7 @@ export async function setFormActions(
 export async function recentSubmissionCounts(
   days: number,
 ): Promise<Array<{ formId: string; title: string; slug: string; count: number }>> {
-  const since = new Date(Date.now() - days * 86_400_000);
+  const since = new Date(Date.now() - days * DAY_MS);
   return getDb()
     .select({
       formId: form.id,

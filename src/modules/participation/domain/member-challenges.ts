@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import type {
   BoosterKind,
   CampaignPercent,
@@ -232,7 +233,7 @@ async function boosterKindsFor(
   );
 }
 
-const CLOSED_VISIBLE_MS = 30 * 86_400_000;
+const CLOSED_VISIBLE_MS = 30 * DAY_MS;
 
 /**
  * Los retos publicados del término que son del público de la persona. Los cerrados se conservan solo

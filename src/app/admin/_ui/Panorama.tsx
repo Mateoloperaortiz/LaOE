@@ -12,13 +12,12 @@ import { boardIndicators, countPendingFor } from "@/modules/permanence";
 import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
 // Los panoramas por rol (ADR-169): un bloque por cada rol del actor, con numerales grandes en la
 // letra condensada. Son agregados sin nombres, salvo la dirección de un comité, que ya ve a su
 // gente.
-
-const DAY_MS = 86_400_000;
 
 type Term = { id: string; code: string };
 type Board = NonNullable<Awaited<ReturnType<typeof boardIndicators>>>;

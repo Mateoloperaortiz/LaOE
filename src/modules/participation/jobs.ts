@@ -32,6 +32,7 @@ import {
   nextTermCode,
   TermPointsClosedError,
 } from "@/modules/terms";
+import { DAY_MS } from "@/shared/lib/dates-pure";
 import { deleteApplauseFor } from "./domain/applause";
 import { clearFeaturedBadges } from "./domain/badge-collection";
 import { recomputeBadgesFor } from "./domain/badges";
@@ -168,7 +169,7 @@ registerHandler("participation.term-check", async (_payload, ctx) => {
     return;
   }
   const endsOn = new Date(`${term.endsOn}T23:59:59Z`);
-  const daysLeft = Math.ceil((endsOn.getTime() - Date.now()) / 86_400_000);
+  const daysLeft = Math.ceil((endsOn.getTime() - Date.now()) / DAY_MS);
   if (daysLeft > TERM_WARNING_DAYS) {
     return;
   }
