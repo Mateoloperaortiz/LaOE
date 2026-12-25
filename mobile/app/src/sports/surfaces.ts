@@ -7,14 +7,15 @@ import { t } from "../copy";
 
 type Kind = "android" | "ios-start" | "ios-update";
 type ActivityToken = { matchId: string; token: string };
-const native = requireOptionalNativeModule<{
+type NativeSports = {
   setWidgetAccess(endpoint: string, token: string): Promise<void>;
   setFixtures(fixtures: string): Promise<void>;
   reconcile(rows: string): Promise<ActivityToken[]>;
   channel(): Promise<void>;
   startToken(): Promise<string | null>;
   addListener(event: string, listener: (value: ActivityToken) => void): { remove(): void };
-}>("OESports");
+};
+const native = requireOptionalNativeModule<NativeSports>("OESports");
 const sent = new Map<string, string>();
 let follows = new Set<string>();
 let sessionEpoch = 0;
@@ -60,12 +61,43 @@ export async function prepareMatchFollow(matchId: string): Promise<boolean> {
   }
 }
 
-export function syncSportsSurfaces(matches: SportMatch[]) {
-  const epoch = sessionEpoch;
-  const followed = matches.filter((m) => m.following);
-  follows = new Set(followed.map((m) => m.id));
-  for (const key of sent.keys()) if (!follows.has(key.split("/")[0])) sent.delete(key);
-  const fixtures = matches
+function listenForTokens(sports: NativeSports) {
+  subscriptions.push(
+    sports.addListener("onActivityToken", ({ matchId, token }) => {
+      if (follows.has(matchId)) void register(matchId, "ios-update", token).catch(() => {});
+    }),
+    sports.addListener("onStartToken", ({ token }) => {
+      void Promise.allSettled(Array.from(follows, (id) => register(id, "ios-start", token)));
+    }),
+  );
+}
+
+// Only a revocable fixtures credential reaches the widget extension.
+async function grantWidgetAccess(sports: NativeSports, epoch: number) {
+  try {
+    const { token } = await request<{ token: string }>("/api/mobile/sports/widget", {
+      method: "POST",
+      body: {},
+    });
+    if (epoch === sessionEpoch)
+      await sports.setWidgetAccess(`${origin}/api/mobile/sports/widget`, token);
+  } catch {
+    if (epoch === sessionEpoch) widgetCredential = undefined;
+  }
+}
+
+async function registerFollowed(followed: SportMatch[], tokens: ActivityToken[], epoch: number) {
+  const target = await platformToken(false).catch(() => null);
+  if (epoch !== sessionEpoch) return;
+  const ongoing = target ? followed.filter((m) => m.status !== "final") : [];
+  await Promise.allSettled([
+    ...tokens.map(({ matchId, token }) => register(matchId, "ios-update", token)),
+    ...ongoing.map((m) => target && register(m.id, target.kind, target.token)),
+  ]);
+}
+
+function upcomingFixtures(matches: SportMatch[]) {
+  return matches
     .filter((m) => m.status === "scheduled" && Date.parse(m.startsAt) > Date.now())
     .map((m) => ({
       id: m.id,
@@ -74,6 +106,14 @@ export function syncSportsSurfaces(matches: SportMatch[]) {
       startsAt: Date.parse(m.startsAt) / 1000,
     }))
     .sort((left, right) => left.startsAt - right.startsAt);
+}
+
+export function syncSportsSurfaces(matches: SportMatch[]) {
+  const epoch = sessionEpoch;
+  const followed = matches.filter((m) => m.following);
+  follows = new Set(followed.map((m) => m.id));
+  for (const key of sent.keys()) if (!follows.has(key.split("/")[0])) sent.delete(key);
+  const fixtures = upcomingFixtures(matches);
   const rows = followed.map((m) => ({
     id: m.id,
     status: m.status,
@@ -83,45 +123,13 @@ export function syncSportsSurfaces(matches: SportMatch[]) {
     .catch(() => {})
     .then(async () => {
       if (!native || epoch !== sessionEpoch) return;
-      if (Platform.OS === "ios" && !subscriptions.length) {
-        subscriptions.push(
-          native.addListener("onActivityToken", ({ matchId, token }) => {
-            if (follows.has(matchId)) void register(matchId, "ios-update", token).catch(() => {});
-          }),
-          native.addListener("onStartToken", ({ token }) => {
-            void Promise.allSettled(Array.from(follows, (id) => register(id, "ios-start", token)));
-          }),
-        );
-      }
-      // Only a revocable fixtures credential reaches the widget extension.
-      if (!widgetCredential)
-        widgetCredential = request<{ token: string }>("/api/mobile/sports/widget", {
-          method: "POST",
-          body: {},
-        })
-          .then(async ({ token }) => {
-            if (epoch === sessionEpoch)
-              await native.setWidgetAccess(`${origin}/api/mobile/sports/widget`, token);
-          })
-          .catch(() => {
-            if (epoch === sessionEpoch) widgetCredential = undefined;
-          });
+      if (Platform.OS === "ios" && !subscriptions.length) listenForTokens(native);
+      if (!widgetCredential) widgetCredential = grantWidgetAccess(native, epoch);
       await native.setFixtures(JSON.stringify(fixtures));
       const tokens = await native.reconcile(JSON.stringify(rows));
       if (epoch !== sessionEpoch || !followed.length) return;
       // Register rotation asynchronously so a slow network cannot delay dismissal/logout.
-      void (async () => {
-        const target = await platformToken(false).catch(() => null);
-        if (epoch !== sessionEpoch) return;
-        await Promise.allSettled([
-          ...tokens.map(({ matchId, token }) => register(matchId, "ios-update", token)),
-          ...(target
-            ? followed
-                .filter((m) => m.status !== "final")
-                .map((m) => register(m.id, target.kind, target.token))
-            : []),
-        ]);
-      })().catch(() => {});
+      void registerFollowed(followed, tokens, epoch).catch(() => {});
     });
   return queue;
 }

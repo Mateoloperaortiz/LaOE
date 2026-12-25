@@ -5,6 +5,61 @@ import { t, tList } from "../copy";
 import { Field } from "../logistics/controls";
 import { isTabletDevice } from "../tabletDevice";
 import { Button, Card, ErrorText, Label, useColors } from "../theme";
+import { matchTeams, setsOf, sides } from "./match";
+
+const pointsOf = { home: "home", away: "away" } as const;
+
+type Values = Record<"home" | "away" | "homeSets" | "awaySets" | "period", string>;
+
+function ScoreRow({
+  label,
+  keys,
+  teams,
+  values,
+  busy,
+  change,
+}: {
+  label: string;
+  keys: typeof setsOf | typeof pointsOf;
+  teams: { home: string; away: string };
+  values: Values;
+  busy: boolean;
+  change: (key: keyof Values, value: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 6 }}>
+      <Label kind="card">{label}</Label>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        {sides.map((side) => {
+          const team = teams[side];
+          const key = keys[side];
+          return (
+            <View key={side} style={{ flex: 1, gap: 4 }}>
+              {!isTabletDevice && <Label kind="secondary">{team}</Label>}
+              <TextInput
+                accessibilityLabel={`${team}, ${label}`}
+                keyboardType="number-pad"
+                maxLength={3}
+                editable={!busy}
+                value={values[key]}
+                onChangeText={(value) => change(key, value)}
+                style={{
+                  color: c.ink,
+                  backgroundColor: c.subtle,
+                  minHeight: 48,
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  fontSize: 20,
+                }}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 export function ScoreEditor({
   match,
@@ -19,11 +74,11 @@ export function ScoreEditor({
   cancel: () => void;
   save: (score: SportScore) => void;
 }) {
-  const c = useColors();
-  const [oe, away, points, sets, current, period] = tList("T-5229");
+  const [, , points, sets, current, period] = tList("T-5229");
+  const teams = matchTeams(match);
   const buttons = tList("T-5228");
   const isSets = match.scoreMode === "sets";
-  const [values, setValues] = useState(() => ({
+  const [values, setValues] = useState<Values>(() => ({
     home: String(match.score?.home ?? 0),
     away: String(match.score?.away ?? 0),
     homeSets: String(match.score?.homeSets ?? 0),
@@ -31,45 +86,15 @@ export function ScoreEditor({
     period: match.score?.period ?? "",
   }));
   const [invalid, setInvalid] = useState(false);
-  function row(label: string, home: "home" | "homeSets", visitor: "away" | "awaySets") {
-    return (
-      <View style={{ gap: 6 }}>
-        <Label kind="card">{label}</Label>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          {([home, visitor] as const).map((key) => {
-            const team = key === home ? oe : match.opponent || away;
-            return (
-              <View key={key} style={{ flex: 1, gap: 4 }}>
-                {!isTabletDevice && <Label kind="secondary">{team}</Label>}
-                <TextInput
-                  accessibilityLabel={`${team}, ${label}`}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  editable={!busy}
-                  value={values[key]}
-                  onChangeText={(value) => setValues((old) => ({ ...old, [key]: value }))}
-                  style={{
-                    color: c.ink,
-                    backgroundColor: c.subtle,
-                    minHeight: 48,
-                    borderRadius: 12,
-                    paddingHorizontal: 12,
-                    fontSize: 20,
-                  }}
-                />
-              </View>
-            );
-          })}
-        </View>
-      </View>
-    );
-  }
+  const change = (key: keyof Values, value: string) =>
+    setValues((old) => ({ ...old, [key]: value }));
   function submit() {
-    if (
-      [values.home, values.away, ...(isSets ? [values.homeSets, values.awaySets] : [])].some(
-        (n) => !/^\d{1,3}$/.test(n),
-      )
-    ) {
+    const counts = [
+      values.home,
+      values.away,
+      ...(isSets ? [values.homeSets, values.awaySets] : []),
+    ];
+    if (counts.some((n) => !/^\d{1,3}$/.test(n))) {
       setInvalid(true);
       return;
     }
@@ -81,41 +106,40 @@ export function ScoreEditor({
       awaySets: isSets ? Number(values.awaySets) : null,
     });
   }
+  const row = { teams, values, busy, change };
+  const submitButton = <Button busy={busy} label={buttons[finish ? 5 : 6]} onPress={submit} />;
+  const cancelButton = <Button secondary disabled={busy} label={buttons[7]} onPress={cancel} />;
   return (
     <Card>
       <Label kind="section">{finish ? buttons[3] : buttons[4]}</Label>
       {isTabletDevice && (
         <View style={{ flexDirection: "row", gap: 12 }}>
           <Label kind="card" style={{ flex: 1 }}>
-            {oe}
+            {teams.home}
           </Label>
           <Label kind="card" style={{ flex: 1 }}>
-            {match.opponent || away}
+            {teams.away}
           </Label>
         </View>
       )}
-      {isSets && row(sets, "homeSets", "awaySets")}
-      {row(isSets ? current : points, "home", "away")}
+      {isSets && <ScoreRow label={sets} keys={setsOf} {...row} />}
+      <ScoreRow label={isSets ? current : points} keys={pointsOf} {...row} />
       <Field
         label={period}
         limit={40}
         value={values.period}
-        change={(v) => setValues((old) => ({ ...old, period: v }))}
+        change={(value) => change("period", value)}
       />
       <ErrorText text={invalid ? t("T-5232") : null} />
       {isTabletDevice ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <View style={{ flexGrow: 2, flexBasis: 180 }}>
-            <Button busy={busy} label={buttons[finish ? 5 : 6]} onPress={submit} />
-          </View>
-          <View style={{ flexGrow: 1, flexBasis: 100 }}>
-            <Button secondary disabled={busy} label={buttons[7]} onPress={cancel} />
-          </View>
+          <View style={{ flexGrow: 2, flexBasis: 180 }}>{submitButton}</View>
+          <View style={{ flexGrow: 1, flexBasis: 100 }}>{cancelButton}</View>
         </View>
       ) : (
         <>
-          <Button busy={busy} label={buttons[finish ? 5 : 6]} onPress={submit} />
-          <Button secondary disabled={busy} label={buttons[7]} onPress={cancel} />
+          {submitButton}
+          {cancelButton}
         </>
       )}
     </Card>

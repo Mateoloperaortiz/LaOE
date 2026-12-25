@@ -1,0 +1,87 @@
+import {
+  isPanalPangram,
+  normalizePanalWord,
+  panalWordError,
+  panalWordScore,
+} from "@domain/participation/panal-engine";
+import type { PanalResult } from "@domain/participation/panal-types";
+import { useEffect, useState } from "react";
+import { t } from "../copy";
+import { panalError } from "./errors";
+import { reward, useGame } from "./game";
+
+export type PanalGame = ReturnType<typeof usePanal>;
+
+function arrange(letters: string, center: string) {
+  return Array.from(letters).filter((letter) => letter !== center);
+}
+
+function wordMessage(word: string, added: boolean) {
+  if (!added) return t("T-2745");
+  return t(isPanalPangram(word) ? "T-2744" : "T-2743", { palabra: word, n: panalWordScore(word) });
+}
+
+export function usePanal(onSessionExpired: () => void) {
+  const c = useGame("panal", onSessionExpired);
+  const today = c.day;
+  const game = today?.game;
+  const puzzle = today?.puzzle;
+  const [draft, setDraft] = useState("");
+  const [outer, setOuter] = useState<string[]>([]);
+  useEffect(() => {
+    setOuter(arrange(puzzle?.letters ?? "", puzzle?.center ?? ""));
+    setDraft("");
+  }, [puzzle?.letters, puzzle?.center]);
+  const active = !!game && !game.complete && today?.availability === "AVAILABLE" && !c.locked;
+  function apply(result: PanalResult, word?: string) {
+    if (result.game) {
+      const next = result.game;
+      c.setDay((previous) => previous && { ...previous, game: next });
+    }
+    if (!result.ok) {
+      c.setMessage(t(panalError[result.reason]));
+      return;
+    }
+    setDraft("");
+    const gained = result.game.points - (game?.points ?? 0);
+    const gain = gained > 0 ? t("T-3009", { premio: reward(gained) }) : "";
+    const confirmation = word ? wordMessage(word, result.added) : "";
+    c.setMessage([confirmation, gain].filter(Boolean).join(" "));
+  }
+  function submit() {
+    if (!game || !puzzle || !active) return;
+    const word = normalizePanalWord(draft);
+    const error = panalWordError(word, puzzle.letters, puzzle.center);
+    if (error) {
+      c.setMessage(t(panalError[error]));
+      return;
+    }
+    if (game.words.includes(word)) {
+      c.setMessage(t("T-2745"));
+      return;
+    }
+    c.send<PanalResult>("word", { gameId: game.id, word }, (result) => apply(result, word));
+  }
+  function shuffle() {
+    const next = [...outer];
+    for (let i = next.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [next[i], next[j]] = [next[j], next[i]];
+    }
+    if (next.join("") === outer.join("") && next.length) next.push(...next.splice(0, 1));
+    setOuter(next);
+  }
+  return {
+    controller: c,
+    locked: c.locked,
+    active,
+    draft,
+    write: (value: string) => setDraft(normalizePanalWord(value).slice(0, 32)),
+    add: (letter: string) => setDraft((value) => (value + letter).slice(0, 32)),
+    erase: () => setDraft(draft.slice(0, -1)),
+    outer,
+    shuffle,
+    submit,
+    start: () => c.send("start", { day: today?.day }, apply),
+  };
+}

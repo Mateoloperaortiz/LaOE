@@ -1,4 +1,4 @@
-import type { Delivery } from "../../../../src/shared/lib/mobile-delivery";
+import type { Delivery, DeliveryItem } from "../../../../src/shared/lib/mobile-delivery";
 
 type Line = {
   lineId: string;
@@ -36,52 +36,48 @@ export function emptyDraft(requestId: string): Draft {
     pending: null,
   };
 }
+const isTexts = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === "string");
+const isAmounts = (v: unknown) =>
+  !!v && typeof v === "object" && Object.values(v).every((n) => Number.isFinite(n));
+const isPendingOf = (requestId: string, pending: Draft["pending"] | undefined) =>
+  pending === null ||
+  (!!pending && pending.requestId === requestId && ["checkout", "return"].includes(pending.kind));
+
 export function readDraft(value: unknown): Draft | null {
   if (!value || typeof value !== "object") return null;
   const d = value as Partial<Draft>;
-  const list = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === "string");
-  const amounts = (v: unknown) =>
-    !!v && typeof v === "object" && Object.values(v).every((n) => Number.isFinite(n));
-  if (
-    typeof d.requestId !== "string" ||
-    !list(d.scans) ||
-    !list(d.damaged) ||
-    !amounts(d.quantities) ||
-    !amounts(d.damagedQuantities) ||
-    typeof d.note !== "string"
-  )
-    return null;
-  if (
-    d.pending !== null &&
-    (!d.pending ||
-      d.pending.requestId !== d.requestId ||
-      !["checkout", "return"].includes(d.pending.kind))
-  )
-    return null;
-  return d as Draft;
+  const valid =
+    typeof d.requestId === "string" &&
+    isTexts(d.scans) &&
+    isTexts(d.damaged) &&
+    isAmounts(d.quantities) &&
+    isAmounts(d.damagedQuantities) &&
+    typeof d.note === "string" &&
+    isPendingOf(d.requestId, d.pending);
+  return valid ? (d as Draft) : null;
 }
-/** A count-based material can be partly returned under one label. */
+/** Con un material por cantidad, una etiqueta sirve para devolver solo una parte. */
+function returned(item: DeliveryItem, d: Draft) {
+  if (item.unitId) return { amount: 1, damaged: Number(d.damaged.includes(item.code)) };
+  return {
+    amount: d.quantities[item.lineId] ?? item.quantity,
+    damaged: d.damagedQuantities[item.lineId] ?? 0,
+  };
+}
 export function review(d: Draft, delivery: Delivery) {
   const codes = new Set(d.scans);
   const items = delivery.items.filter((item) => item.quantity > 0);
-  let count = 0;
-  let partial = false;
+  const scanned = items.filter((item) => codes.has(item.code));
+  const count = scanned.length;
+  let partial = count < items.length;
   let error = "";
-  for (const item of items) {
-    if (!codes.has(item.code)) {
-      partial = true;
-      continue;
+  if (delivery.status === "OUT")
+    for (const item of scanned) {
+      const { amount, damaged } = returned(item, d);
+      if (amount < item.quantity) partial = true;
+      if (amount < 1 || amount > item.quantity || damaged < 0 || damaged > amount) error = "T-4202";
+      else if (!error && damaged && d.note.trim().length < 5) error = "T-4209";
     }
-    count++;
-    if (delivery.status !== "OUT") continue;
-    const amount = item.unitId ? 1 : (d.quantities[item.lineId] ?? item.quantity);
-    const damaged = item.unitId
-      ? Number(d.damaged.includes(item.code))
-      : (d.damagedQuantities[item.lineId] ?? 0);
-    if (amount < item.quantity) partial = true;
-    if (amount < 1 || amount > item.quantity || damaged < 0 || damaged > amount) error = "T-4202";
-    else if (!error && damaged && d.note.trim().length < 5) error = "T-4209";
-  }
   return {
     items,
     count,
