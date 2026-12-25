@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import { parse, type TextFile } from "./test-suite-metrics";
+import { parse, type TextFile } from "./ts-source";
 
 // Lo que un grupo de archivos carga al ejecutarse, siguiendo sus `import` (ADR-129). Cuenta lo que
 // queda después de compilar: un import solo de tipos no cuenta, pero sí el de un nombre que el archivo

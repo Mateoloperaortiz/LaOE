@@ -1,4 +1,5 @@
 import { and, asc, eq, like } from "drizzle-orm";
+import type { Db } from "@/db/client";
 import {
   assignStaffAs,
   type CompetitionActor,
@@ -25,7 +26,7 @@ import {
 } from "@/modules/competition";
 import { membership, person } from "@/modules/people/schema";
 import { logger } from "@/shared/log";
-import { ADMIN_EMAIL, type Db, demoEditionId, personByEmail } from "./seed-common";
+import { ADMIN_EMAIL, demoEditionId, personByEmail } from "./seed-common";
 
 // Ensayo sintético de The Games (ADR-089) para desarrollo y staging, sobre la edición «prueba» que
 // siembra el seed; el de producción usa el mismo armado, sin capitanes. Se crea con los comandos del

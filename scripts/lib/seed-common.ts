@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import type { getDb } from "@/db/client";
+import type { Db } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { scoreRecompute } from "@/domain-events/participation";
@@ -9,9 +9,8 @@ import { membership, person } from "@/modules/people/schema";
 
 // Lo que comparten las semillas sintéticas: a quién nombran y cómo se acredita una asistencia.
 
-export type Db = ReturnType<typeof getDb>;
-
-export const DAY = 24 * 60 * 60_000;
+export const HOUR = 60 * 60_000;
+export const DAY = 24 * HOUR;
 export const ADMIN_EMAIL = "oe.demo.admin@eafit.edu.co";
 
 export const demoEmail = (n: number) => `oe.demo.${String(n).padStart(2, "0")}@eafit.edu.co`;

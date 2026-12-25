@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { parse } from "../../scripts/lib/test-suite-metrics";
+import { parse } from "../../scripts/lib/ts-source";
 import type { TextFile } from "./ratchet";
 
 // El lector de `tests/unit/api-error-texts.test.ts` (ADR-129): saca de los archivos de

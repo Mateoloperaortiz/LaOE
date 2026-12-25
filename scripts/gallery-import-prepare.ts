@@ -23,9 +23,7 @@ import {
   type SourceEntry,
   sourceIndexSchema,
 } from "./gallery-import-model";
-import { sha256 as galleryHash } from "./lib/sha256";
-
-export { galleryHash };
+import { sha256 } from "./lib/sha256";
 
 const execute = promisify(execFile);
 const MAX_SOURCE_BYTES = 128 * 1024 * 1024;
@@ -198,7 +196,7 @@ export async function readPreparedGalleryPhoto(
       throw new GalleryImportError("Una variante sale de su carpeta privada");
     }
     const bytes = await readFile(path);
-    if (bytes.length !== variant.byteSize || galleryHash(bytes) !== variant.sha256) {
+    if (bytes.length !== variant.byteSize || sha256(bytes) !== variant.sha256) {
       throw new GalleryImportError("Una variante local no coincide con su tamaño o SHA256");
     }
   }
@@ -278,7 +276,7 @@ async function writeVariant(
     width: info.width,
     height: info.height,
     byteSize: data.length,
-    sha256: galleryHash(data),
+    sha256: sha256(data),
     contentType: "image/webp",
   };
 }
@@ -294,7 +292,7 @@ async function preparePhoto(
   const folder = join(output, "photos", hash);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const bytes = await readFile(join(sourceRoot, entry.relativePath));
-  if (bytes.length !== entry.byteSize || galleryHash(bytes) !== hash) {
+  if (bytes.length !== entry.byteSize || sha256(bytes) !== hash) {
     throw new GalleryImportError("Un original ya no coincide con el SHA256 del escaneo");
   }
   const decodeFolder = join(folder, "decode");
@@ -345,20 +343,25 @@ export async function writeLock(path: string): Promise<void> {
   await writeFile(path, String(process.pid), { flag: "wx", mode: 0o600 });
 }
 
+/** Toma el bloqueo que dejó un proceso muerto; si sigue vivo, falla con `busy`. */
+export async function replaceDeadLock(path: string, pid: number, busy: string): Promise<void> {
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if (!failedWith(error, "ESRCH")) throw error;
+    await rm(path);
+    await writeLock(path);
+    return;
+  }
+  throw new GalleryImportError(busy);
+}
+
 async function lockPreparation(path: string): Promise<void> {
   try {
     await writeLock(path);
   } catch {
     const pid = Number(await readFile(path, "utf8"));
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if (!failedWith(error, "ESRCH")) throw error;
-      await rm(path);
-      await writeLock(path);
-      return;
-    }
-    throw new GalleryImportError("Hay otra preparación activa en esta carpeta");
+    await replaceDeadLock(path, pid, "Hay otra preparación activa en esta carpeta");
   }
 }
 
@@ -405,17 +408,18 @@ async function planPreparation(
   };
 }
 
-/** Prepara las fotos del plan, sube su `preparedCount` y devuelve las que fallaron. */
+/** Prepara las fotos del plan: cuántas quedaron listas y cuáles fallaron. */
 async function preparePhotos(
   options: PrepareGalleryOptions,
   output: string,
   plan: Preparation,
   groups: Map<string, SourceEntry[]>,
-): Promise<{ sourceHash: string; errorType: string }[]> {
+): Promise<{ preparedCount: number; failures: { sourceHash: string; errorType: string }[] }> {
   const ordered = [
     ...new Set([plan.heroSourceHash, ...plan.featuredSourceHashes, ...groups.keys()]),
   ];
   const selected = options.maxPhotos ? ordered.slice(0, options.maxPhotos) : ordered;
+  let preparedCount = 0;
   const failures: { sourceHash: string; errorType: string }[] = [];
   sharp.cache(false);
   sharp.concurrency(1);
@@ -427,7 +431,7 @@ async function preparePhotos(
     if (!entry) throw new GalleryImportError("Una foto del plan no tiene original");
     try {
       await preparePhoto(plan.sourceRoot, output, plan.collection.slug, entry);
-      plan.preparedCount++;
+      preparedCount++;
     } catch (error) {
       failures.push({
         sourceHash: hash,
@@ -438,19 +442,19 @@ async function preparePhotos(
       });
       process.stderr.write(`Foto ${hash.slice(0, 12)}: preparación pendiente.\n`);
     }
-    if ((plan.preparedCount + failures.length) % 25 === 0) {
+    if ((preparedCount + failures.length) % 25 === 0) {
       await writeGalleryJson(join(output, "progress.json"), {
-        preparedCount: plan.preparedCount,
+        preparedCount,
         uniqueCount: plan.uniqueCount,
         failures: failures.length,
         updatedAt: new Date().toISOString(),
       });
       process.stdout.write(
-        `WebP preparadas: ${plan.preparedCount}/${plan.uniqueCount}; pendientes por error: ${failures.length}.\n`,
+        `WebP preparadas: ${preparedCount}/${plan.uniqueCount}; pendientes por error: ${failures.length}.\n`,
       );
     }
   });
-  return failures;
+  return { preparedCount, failures };
 }
 
 export async function prepareGallery(options: PrepareGalleryOptions): Promise<void> {
@@ -464,12 +468,12 @@ export async function prepareGallery(options: PrepareGalleryOptions): Promise<vo
     const plan = await planPreparation(options, sourceRoot, entries, groups.size);
     preparationSchema.parse(plan);
     await writeGalleryJson(join(output, "manifest.json"), plan);
-    const failures = await preparePhotos(options, output, plan, groups);
-    plan.complete = plan.preparedCount === plan.uniqueCount && failures.length === 0;
-    await writeGalleryJson(join(output, "manifest.json"), plan);
+    const { preparedCount, failures } = await preparePhotos(options, output, plan, groups);
+    const complete = preparedCount === plan.uniqueCount && failures.length === 0;
+    await writeGalleryJson(join(output, "manifest.json"), { ...plan, preparedCount, complete });
     await writeGalleryJson(join(output, "failures.json"), failures);
     process.stdout.write(
-      `Preparación ${plan.complete ? "completa" : "parcial"}: ${plan.preparedCount}/${plan.uniqueCount}. No se consultó la base ni se subió ningún archivo.\n`,
+      `Preparación ${complete ? "completa" : "parcial"}: ${preparedCount}/${plan.uniqueCount}. No se consultó la base ni se subió ningún archivo.\n`,
     );
     if (failures.length)
       throw new GalleryImportError(

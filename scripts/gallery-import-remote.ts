@@ -35,15 +35,16 @@ import {
 } from "./gallery-import-model";
 import {
   failedWith,
-  galleryHash,
   IMAGE_OPTIONS,
   isInRepository,
   optionalGalleryJson,
   readGalleryJson,
   readPreparedGalleryPhoto,
+  replaceDeadLock,
   writeGalleryJson,
   writeLock,
 } from "./gallery-import-prepare";
+import { sha256 } from "./lib/sha256";
 
 export interface ImportGalleryOptions {
   output: string;
@@ -98,15 +99,13 @@ export function galleryTargetHash(
   ) {
     throw new GalleryImportError("El origen elegido no coincide con APP_URL del entorno cargado");
   }
-  return galleryHash(
-    Buffer.from(
-      JSON.stringify([
-        targetOrigin,
-        environment.DATABASE_URL,
-        environment.S3_ENDPOINT,
-        environment.S3_BUCKET,
-      ]),
-    ),
+  return sha256(
+    JSON.stringify([
+      targetOrigin,
+      environment.DATABASE_URL,
+      environment.S3_ENDPOINT,
+      environment.S3_BUCKET,
+    ]),
   );
 }
 
@@ -264,15 +263,7 @@ async function lockImport(path: string): Promise<void> {
     const pid = Number(await readFile(path, "utf8"));
     if (!Number.isSafeInteger(pid) || pid < 1)
       throw new GalleryImportError("El bloqueo de importación no es válido");
-    try {
-      process.kill(pid, 0);
-    } catch (failure) {
-      if (!failedWith(failure, "ESRCH")) throw failure;
-      await rm(path);
-      await writeLock(path);
-      return;
-    }
-    throw new GalleryImportError("Hay otra carga activa para este destino");
+    await replaceDeadLock(path, pid, "Hay otra carga activa para este destino");
   }
 }
 
@@ -353,7 +344,6 @@ function remoteVariantsFor(photo: PreparedPhoto, existing: ExistingPhoto): Remot
       local.width !== variant.width ||
       local.height !== variant.height ||
       local.byteSize !== variant.byteSize ||
-      variant.contentType !== "image/webp" ||
       !new RegExp(`^fotos/[a-z0-9-]+/${photo.sourceHash}/w${local.width}\\.webp$`).test(variant.key)
     ) {
       throw new GalleryImportError(
@@ -364,6 +354,7 @@ function remoteVariantsFor(photo: PreparedPhoto, existing: ExistingPhoto): Remot
   return variants;
 }
 
+/** Si el registro vivo ya es el que se cargaría; sus medidas ya las comprobó `remoteVariantsFor`. */
 function alreadyRegistered(
   existing: ExistingPhoto,
   photo: PreparedPhoto,
@@ -373,8 +364,6 @@ function alreadyRegistered(
   if (
     !existing ||
     existing.alt !== alt ||
-    existing.width !== photo.width ||
-    existing.height !== photo.height ||
     !existing.albums ||
     existing.albums.length !== albums.length
   )
@@ -385,19 +374,9 @@ function alreadyRegistered(
     existing.albums.some((album) => expectedAlbums.get(album.slug) !== album.sortOrder)
   )
     return false;
-  const local = localVariantsFor(photo);
-  if (Object.keys(existing.variants).length !== Object.keys(local).length) return false;
-  return Object.entries(local).every(([name, expected]) => {
-    const stored = existing.variants[name];
-    return (
-      stored !== undefined &&
-      stored.key === expected.key &&
-      stored.width === expected.width &&
-      stored.height === expected.height &&
-      stored.byteSize === expected.byteSize &&
-      stored.contentType === expected.contentType
-    );
-  });
+  return Object.entries(localVariantsFor(photo)).every(
+    ([name, { key }]) => existing.variants[name]?.key === key,
+  );
 }
 
 async function uploadVariant(
@@ -406,7 +385,7 @@ async function uploadVariant(
   local: PreparedPhoto["variants"][number],
 ): Promise<void> {
   const bytes = await readFile(resolve(output, local.path));
-  if (bytes.length !== local.byteSize || galleryHash(bytes) !== local.sha256) {
+  if (bytes.length !== local.byteSize || sha256(bytes) !== local.sha256) {
     throw new GalleryImportError("Una copia preparada cambió antes de subirla");
   }
   await putObject(key, bytes, "image/webp");
@@ -564,9 +543,9 @@ async function readPreparation(
   return { plan, entries: index.entries };
 }
 
-/** Abre el checkpoint del destino y devuelve cómo guardar en él cada cambio, uno detrás de otro. */
+/** Abre el checkpoint del destino: cómo guardar un cambio o anotar una foto, uno detrás de otro. */
 async function openCheckpoint(path: string, targetHash: string, plan: Preparation) {
-  const planHash = galleryHash(Buffer.from(JSON.stringify(plan)));
+  const planHash = sha256(JSON.stringify(plan));
   const previous = await optionalGalleryJson(path, progressSchema);
   if (previous && (previous.targetHash !== targetHash || previous.planHash !== planHash)) {
     throw new GalleryImportError("El checkpoint remoto pertenece a otro destino o plan");
@@ -579,19 +558,19 @@ async function openCheckpoint(path: string, targetHash: string, plan: Preparatio
     registered: {},
     configured: false,
     published: false,
-    updatedAt: now(),
+    updatedAt: new Date().toISOString(),
   };
   let writes = Promise.resolve();
   const save = (change: Partial<ImportProgress>) => {
-    Object.assign(progress, change);
+    Object.assign(progress, change, { updatedAt: new Date().toISOString() });
     writes = writes.then(() => writeGalleryJson(path, progress));
     return writes;
   };
-  return { registered: progress.registered, save };
-}
-
-function now(): string {
-  return new Date().toISOString();
+  const register = (sourceHash: string, id: string) => {
+    progress.registered[sourceHash] = id;
+    return save({});
+  };
+  return { save, register };
 }
 
 async function verifyLocalCopies(
@@ -699,14 +678,13 @@ export async function importGallery(options: ImportGalleryOptions): Promise<void
       const albums = places.get(photo.sourceHash) ?? [];
       const id = await importPhoto(actor, output, photo, collection, albums);
       // Solo la confirmación de la transacción de registro acredita progreso remoto.
-      checkpoint.registered[photo.sourceHash] = id;
-      await checkpoint.save({ updatedAt: now() });
+      await checkpoint.register(photo.sourceHash, id);
     });
     await configureCollection(options, collectionId, plan);
-    await checkpoint.save({ configured: true, updatedAt: now() });
+    await checkpoint.save({ configured: true });
     if (options.publish) {
       await publishCollection(options, collectionId, plan);
-      await checkpoint.save({ published: true, updatedAt: now() });
+      await checkpoint.save({ published: true });
     }
     process.stdout.write(
       `Carga completa: ${plan.uniqueCount} fotos únicas en ${plan.albums.length} álbumes; colección ${options.publish ? "publicada para integrantes" : "en borrador privado"}.\n`,

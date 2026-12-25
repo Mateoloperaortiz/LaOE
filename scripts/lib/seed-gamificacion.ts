@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
+import type { Db } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { createCampaigns, grantBoosterManually } from "@/modules/participation/domain/boosters";
 import { createChallenge, publishChallenge } from "@/modules/participation/domain/challenges";
 import { setGamificationEnabledAs } from "@/modules/participation/domain/gamification-launch";
 import { boostCampaign, boosterItem, challenge, occasion } from "@/modules/participation/schema";
 import { logger } from "@/shared/log";
-import { activeMembers, DAY, type Db } from "./seed-common";
+import { activeMembers, DAY, HOUR } from "./seed-common";
 
 // Datos sintéticos de la gamificación (ADR-067): la activación, un reto publicado por formato
 // (trivia, misión con evidencia y presencial sobre una ocasión sintética con puntos), una
@@ -34,9 +35,9 @@ async function seedOccasion(db: Db, termId: string): Promise<string> {
       title: "Actividad sintética de gamificación",
       description: "Ocasión de prueba para el reto presencial.",
       startsAt: new Date(now + DAY),
-      endsAt: new Date(now + DAY + 2 * 3_600_000),
-      checkInOpensAt: new Date(now + DAY - 3_600_000),
-      checkInClosesAt: new Date(now + DAY + 3 * 3_600_000),
+      endsAt: new Date(now + DAY + 2 * HOUR),
+      checkInOpensAt: new Date(now + DAY - HOUR),
+      checkInClosesAt: new Date(now + DAY + 3 * HOUR),
       points: 10,
       status: "OPEN",
     })
@@ -177,7 +178,7 @@ async function seedBooster(db: Db, termId: string) {
 export async function seedGamificacion(db: Db, termId: string): Promise<void> {
   await setGamificationEnabledAs(SYSTEM_ACTOR, true);
   const now = Date.now();
-  const opensAt = new Date(now - 3_600_000);
+  const opensAt = new Date(now - HOUR);
   const closesAt = new Date(now + 30 * DAY);
   const triviaId = await seedChallenges(db, termId, opensAt, closesAt);
   await seedCampaign(db, termId, triviaId, opensAt, closesAt);

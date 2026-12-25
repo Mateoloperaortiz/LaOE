@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseParams, ruleInputSchema } from "@/modules/permanence/domain/params";
 import { stripAccents } from "@/shared/lib/accents";
+import { sha256 } from "./sha256";
 
 export class GhImportError extends Error {}
 const key = z.string().regex(/^[A-Za-z0-9-]{2,80}$/);
@@ -503,7 +503,11 @@ export function planGhImport(manifest: GhManifest, snapshot: GhSnapshot) {
   const summary = summarize(activities);
   const warnings = snapshot.rules.length === 0 ? ["NO_GENERAL_PERMANENCE_RULES"] : [];
   const core = { termId: term.id, activities, summary, warnings, ruleChanges };
-  const planHash = createHash("sha256").update(stableJson({ manifest, core })).digest("hex");
+  const planHash = sha256(stableJson({ manifest, core }));
   return { ...core, planHash, queriedAt: snapshot.queriedAt, environment: snapshot.environment };
 }
 export type GhPlan = ReturnType<typeof planGhImport>;
+
+/** Si una actividad o una regla del plan está retenida: así no se carga nada. */
+export const hasConflicts = (plan: GhPlan) =>
+  [...plan.activities, ...plan.ruleChanges].some((item) => item.action === "BLOCKED");

@@ -5,11 +5,11 @@ import { positionalLabelCounts } from "./lib/label-position-metrics";
 import { moduleInterfaces } from "./lib/module-interface-metrics";
 import {
   looseInserts,
-  parse,
   schemaTables,
   tableNamesWritten,
   unguardedConcurrencyTests,
 } from "./lib/test-suite-metrics";
+import { nodesIn, parse } from "./lib/ts-source";
 
 // Línea base de la auditoría de código (docs/auditoria-codigo-2026-09-19.md, tramo V0). Solo lee: imprime
 // una tabla Markdown con las métricas que cada tramo de refactor debe mover. Se corre al cerrar un tramo
@@ -72,16 +72,14 @@ const SHORT_CIRCUITS = new Set<ts.SyntaxKind>([
 
 function complexityOf(node: ts.Node): number {
   let total = 1;
-  const visit = (child: ts.Node) => {
+  for (const child of nodesIn(node)) {
     if (
       BRANCHES.has(child.kind) ||
       (ts.isBinaryExpression(child) && SHORT_CIRCUITS.has(child.operatorToken.kind))
     ) {
       total += 1;
     }
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
+  }
   return total;
 }
 
@@ -109,7 +107,7 @@ function analyze(files: SourceFile[]): Analysis {
         topLevelNames.set(statement.name.text, owners);
       }
     }
-    const visit = (node: ts.Node) => {
+    for (const node of nodesIn(source)) {
       const isFunction =
         ts.isFunctionDeclaration(node) ||
         ts.isFunctionExpression(node) ||
@@ -121,9 +119,7 @@ function analyze(files: SourceFile[]): Analysis {
           complexity: complexityOf(node.body),
         });
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    }
   }
   return { functions, topLevelNames };
 }

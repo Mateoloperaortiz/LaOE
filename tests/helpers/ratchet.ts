@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect } from "vitest";
-import type { TextFile } from "../../scripts/lib/test-suite-metrics";
+import type { TextFile } from "../../scripts/lib/ts-source";
 
 // El andamio que comparten los trinquetes de `tests/unit`: las pruebas que leen el código, cuentan
 // lo que una regla no admite y lo comparan con una lista de excepciones, donde una excepción que

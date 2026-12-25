@@ -15,7 +15,6 @@ import {
   type SourceEntry,
 } from "../../scripts/gallery-import-model";
 import {
-  galleryHash,
   prepareGallery,
   readPreparedGalleryPhoto,
   writeGalleryJson,
@@ -26,6 +25,7 @@ import {
   validateGalleryImportPlan,
   validatePreparedGalleryPhoto,
 } from "../../scripts/gallery-import-remote";
+import { sha256 } from "../../scripts/lib/sha256";
 
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),
@@ -144,7 +144,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
     })
       .png()
       .toBuffer();
-    const hash = galleryHash(source);
+    const hash = sha256(source);
     const webp = await sharp(source).webp().toBuffer();
     const folder = join(directory, "photos", hash);
     await mkdir(folder, { recursive: true });
@@ -162,7 +162,7 @@ async function fixture(count = 1): Promise<{ plan: Preparation; entries: SourceE
           width: 24,
           height: 16,
           byteSize: webp.length,
-          sha256: galleryHash(webp),
+          sha256: sha256(webp),
           contentType: "image/webp",
         },
       ],
@@ -308,7 +308,7 @@ describe("inventario de Fotos", () => {
 
     async function readPreparedGalleryPhotoBeforeChange() {
       const prepared = JSON.parse(await readFile(join(folder, "prepared.json"), "utf8"));
-      prepared.variants[0].sha256 = galleryHash(bytes);
+      prepared.variants[0].sha256 = sha256(bytes);
       prepared.variants[0].byteSize = bytes.length;
       return prepared;
     }
@@ -338,7 +338,7 @@ describe("inventario de Fotos", () => {
       expectedUniqueCount: 1,
       concurrency: 1,
     });
-    const photo = await readPreparedGalleryPhoto(output, galleryHash(image));
+    const photo = await readPreparedGalleryPhoto(output, sha256(image));
     expect([photo.width, photo.height]).toEqual([20, 40]);
     const variant = photo.variants[0];
     if (!variant) throw new Error("missing synthetic variant");

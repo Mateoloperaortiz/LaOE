@@ -1,13 +1,9 @@
 import ts from "typescript";
+import { nodesIn, parse, type TextFile } from "./ts-source";
 
 // Las medidas de la base de pruebas que suma `npm run audit:metrics` (spec #244): cuánto del vaciado
 // está escrito a mano, cuánta siembra no pasa por la fábrica y cuántas pruebas de simultaneidad no
 // usan un ayudante que fuerce el cruce. Solo leen texto: quien llama decide qué archivos les pasa.
-
-export interface TextFile {
-  path: string;
-  text: string;
-}
 
 // Las palabras con las que un título nombra una simultaneidad: las de la spec, más «al tiempo» y
 // «simultáne» sin su tilde, que entraron con el trinquete (#301) sin mover la cuenta de ese día.
@@ -15,16 +11,6 @@ const CONCURRENCY =
   /simult[aá]ne|a la vez|al mismo tiempo|al tiempo|concurren|en paralelo|carrera/iu;
 // Una palabra entera: `person_id`, `termId` y `long-term` no nombran a `person` ni a `term`.
 const WORD = /(?<![A-Za-z0-9_-])[a-z][a-z0-9_]*(?![A-Za-z0-9_-])/g;
-
-export function parse(file: TextFile): ts.SourceFile {
-  return ts.createSourceFile(file.path, file.text, ts.ScriptTarget.ES2022, true);
-}
-
-/** El renglón de un nodo, contando desde uno. */
-export function lineOf(node: ts.Node): number {
-  const source = node.getSourceFile();
-  return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-}
 
 /** El texto de cada cadena del código, con los tramos fijos de las plantillas; los imports no cuentan. */
 function stringsOf(file: TextFile): string[] {
@@ -122,7 +108,7 @@ function isTestCall(callee: ts.Expression): boolean {
 
 function testTitles(source: ts.SourceFile): string[] {
   const titles: string[] = [];
-  const visit = (node: ts.Node) => {
+  for (const node of nodesIn(source)) {
     if (ts.isCallExpression(node) && isTestCall(node.expression)) {
       const [title] = node.arguments;
       if (title && ts.isStringLiteralLike(title)) {
@@ -131,9 +117,7 @@ function testTitles(source: ts.SourceFile): string[] {
         titles.push(title.getText(source));
       }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  }
   return titles;
 }
 

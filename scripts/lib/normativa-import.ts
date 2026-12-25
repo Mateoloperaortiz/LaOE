@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
+import { sha256 } from "./sha256";
 
 /** Errores operativos imprimibles; nunca contienen cuerpos, credenciales ni consultas SQL. */
 export class NormativaImportError extends Error {}
@@ -73,12 +73,12 @@ export function normativaContentChecksum(
       if (block.type === "table") {
         return { type: block.type, headers: block.headers, rows: block.rows };
       }
-      const sha256 = imageHashes.get(block.assetId);
-      if (!sha256) throw new NormativaImportError("Falta verificar una imagen del documento");
-      return { type: block.type, sha256, alt: block.alt };
+      const imageHash = imageHashes.get(block.assetId);
+      if (!imageHash) throw new NormativaImportError("Falta verificar una imagen del documento");
+      return { type: block.type, sha256: imageHash, alt: block.alt };
     }),
   }));
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+  return sha256(JSON.stringify(canonical));
 }
 
 interface ImportIdentity {

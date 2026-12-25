@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import type { Db } from "@/db/client";
 import { runCommand } from "@/db/tx";
 import { createTemplate, updatePreferencesAs } from "@/modules/comms";
 import { campaign, campaignRecipient, emailTemplate, message } from "@/modules/comms/schema";
@@ -8,7 +9,7 @@ import { occasion } from "@/modules/participation/schema";
 import { committee, segment } from "@/modules/people/schema";
 import { appConfig } from "@/modules/system/schema";
 import { logger } from "@/shared/log";
-import { activeMembers, DAY, type Db, requireSeedAdmin, seedAttendance } from "./seed-common";
+import { activeMembers, DAY, HOUR, requireSeedAdmin, seedAttendance } from "./seed-common";
 
 // Datos sintéticos de la fase 6 (ADR-038): dos plantillas, una campaña enviada (mensajes por consola,
 // una baja) y una programada, preferencias variadas, unos push registrados, el formulario de encuesta
@@ -199,7 +200,7 @@ async function seedPreferencesAndPushes(db: Db, members: Member[]): Promise<void
   for (const [index, [fragment, kind, subject]] of pushes.entries()) {
     const who = byEmail(fragment);
     if (!who) continue;
-    const sentAt = new Date(Date.now() - (index + 1) * 6 * 60 * 60_000);
+    const sentAt = new Date(Date.now() - (index + 1) * 6 * HOUR);
     await db
       .insert(message)
       .values({
@@ -275,7 +276,7 @@ async function seedSurveyedOccasion(db: Db, admin: string, termId: string, membe
     .orderBy(asc(committee.slug))
     .limit(1);
   const now = Date.now();
-  const hours = (n: number) => new Date(now + n * 3_600_000);
+  const hours = (n: number) => new Date(now + n * HOUR);
   const occasionValues = {
     publicId: "demo000006",
     termId,

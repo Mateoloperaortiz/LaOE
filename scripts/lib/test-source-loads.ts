@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import { parse, type TextFile } from "./test-suite-metrics";
+import { nodesIn, parse, type TextFile } from "./ts-source";
 
 // Las cargas de `src` que no nombran lo que toman (ADR-128): con ellas knip deja de marcar los exports
 // sin uso del archivo. Solo lee texto: quien llama decide qué archivos le pasa.
@@ -144,13 +144,11 @@ function usesOf(variable: ts.Identifier): Use[] {
     scope = scope.parent;
   }
   const uses: Use[] = [];
-  const visit = (node: ts.Node) => {
+  for (const node of nodesIn(scope)) {
     if (ts.isIdentifier(node) && node !== variable && node.text === variable.text) {
       uses.push(howUsed(node));
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(scope);
+  }
   return uses;
 }
 
@@ -251,7 +249,7 @@ function srcSpecifier(from: string, specifier: ts.Expression | undefined): strin
 export function unnamedSourceLoads(files: TextFile[]): UnnamedLoad[] {
   const found: UnnamedLoad[] = [];
   for (const file of files) {
-    const visit = (node: ts.Node) => {
+    for (const node of nodesIn(parse(file))) {
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         const specifier = srcSpecifier(file.path, node.arguments[0]);
         const form = specifier === null ? null : unnamedForm(node);
@@ -264,9 +262,7 @@ export function unnamedSourceLoads(files: TextFile[]): UnnamedLoad[] {
           found.push({ path: file.path, form: "wholeFile", specifier });
         }
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(parse(file));
+    }
   }
   return found;
 }

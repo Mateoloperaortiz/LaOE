@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { Db } from "@/db/client";
 import { requestKindLabel, templateStages } from "@/modules/crm";
 import {
   card,
@@ -18,9 +19,9 @@ import { t, tList } from "@/shared/copy";
 import { addBusinessDays } from "@/shared/lib/dates";
 import {
   DAY,
-  type Db,
   demoEditionId,
   demoEmail,
+  HOUR,
   personByEmail,
   requireSeedAdmin,
 } from "./seed-common";
@@ -636,7 +637,7 @@ async function seedCalls(db: Db, admin: string, termId: string, gapFormId: strin
     for (const [index, [n, status]] of item.entries.entries()) {
       const who = await personByEmail(db, demoEmail(n));
       if (!who) continue;
-      const at = new Date(Date.now() - (item.entries.length - index) * 3_600_000);
+      const at = new Date(Date.now() - (item.entries.length - index) * HOUR);
       const answers = { disponibilidad: n % 2 === 0 ? ["Mañana"] : ["Mañana", "Tarde"] };
       const submissionId = formId ? await seedSubmission(db, formId, who, answers, 0) : null;
       await db
