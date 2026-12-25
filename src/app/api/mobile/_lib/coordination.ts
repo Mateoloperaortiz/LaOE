@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actorContext, type CommandActor } from "@/app/_lib/actor";
-import { bookingActions, loadConflicts, loadSpaces } from "@/app/_reads/coordination";
+import { bookingActions, loadConflicts, loadSpaces, weekStart } from "@/app/_reads/coordination";
 import { parseDayKey } from "@/app/admin/_kit/calendar-grid";
 import { inventoryRange } from "@/app/app/inventario/range";
 import { creativeMentoringFor, leaveCreativeFeedbackAs } from "@/modules/comms";
@@ -261,11 +261,11 @@ function conflictRow(r: Conflict, day: string): MobileRow {
 }
 
 export async function coordinationScreen(actor: Actor, url: URL): Promise<MobileScreen> {
-  const { day, open, reported } = await loadConflicts(
-    actor.personId,
-    url.searchParams.get("fecha") ?? undefined,
-  );
-  const spaces = await loadSpaces(actor.personId, day);
+  const day = weekStart(url.searchParams.get("fecha"));
+  const [{ open, reported }, spaces] = await Promise.all([
+    loadConflicts(actor.personId, day),
+    loadSpaces(actor.personId, day),
+  ]);
   const [title, week, weekOf, show, attempts, send, reports, , , , , noPairs, , noReports] =
     tList("T-5195");
   const seats = tLabels("T-444", APPOINTMENT_KINDS);

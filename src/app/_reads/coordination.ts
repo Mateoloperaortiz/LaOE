@@ -5,16 +5,20 @@ import { reportedConflictsFor, weeklyScheduleConflicts } from "@/modules/partici
 import { todayKey } from "@/shared/lib/dates";
 import { APP_TIME_ZONE, addDays, atHourIn } from "@/shared/lib/dates-pure";
 
-/** Los cruces de la semana de una fecha, o de la actual: los que faltan por enviar y los enviados. */
-export async function loadConflicts(personId: string, fecha: string | undefined) {
-  const date = parseDayKey(fecha) ?? todayKey();
-  const day = visibleDays("semana", date)[0] ?? date;
+/** El lunes de la semana de una fecha, o de la actual. */
+export function weekStart(value: string | null | undefined): string {
+  const date = parseDayKey(value) ?? todayKey();
+  return visibleDays("semana", date)[0] ?? date;
+}
+
+/** Los cruces de la semana que empieza en `day`: los que faltan por enviar y los enviados. */
+export async function loadConflicts(personId: string, day: string) {
   const [pairs, reported] = await Promise.all([
     weeklyScheduleConflicts(personId, day),
     reportedConflictsFor(personId),
   ]);
   const known = new Set(reported.map((item) => item.pairKey));
-  return { day, open: pairs.filter((pair) => !known.has(pair.pairKey)), reported };
+  return { open: pairs.filter((pair) => !known.has(pair.pairKey)), reported };
 }
 
 /** Los espacios de la semana que empieza en `day` y las reservas de la persona. */

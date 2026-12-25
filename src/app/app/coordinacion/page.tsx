@@ -1,5 +1,5 @@
 import { single } from "@/app/_lib/search";
-import { loadConflicts } from "@/app/_reads/coordination";
+import { loadConflicts, weekStart } from "@/app/_reads/coordination";
 import { requireActor } from "@/modules/identity";
 import { tList } from "@/shared/copy";
 import { PendingConflict, ReportedConflict } from "./_ui/Conflicts";
@@ -8,7 +8,8 @@ import { Spaces } from "./Spaces";
 export default async function CoordinationPage({ searchParams }: PageProps<"/app/coordinacion">) {
   const actor = await requireActor("/app/coordinacion");
   const search = await searchParams;
-  const { day, open, reported } = await loadConflicts(actor.personId, single(search.fecha));
+  const day = weekStart(single(search.fecha));
+  const { open, reported } = await loadConflicts(actor.personId, day);
   const [
     title,
     weeklyTitle,
