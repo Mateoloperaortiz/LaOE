@@ -1,4 +1,4 @@
-import { approvalEffect } from "@/app/_lib/approval-effect";
+import { approvalEffect } from "@/app/_lib/request-decision";
 import { TextAreaField } from "@/app/admin/_kit/fields";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { RecordPanel } from "@/app/admin/_kit/RecordPanel";
