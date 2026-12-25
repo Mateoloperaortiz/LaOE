@@ -80,7 +80,6 @@ export function Cabecera({
     liveMembership(data) !== null,
   );
   const [correo, celular, programa, ingreso] = tList("T-511");
-  const { primary, secondary } = headerActions(data);
   const stage = stageCell(person.stage);
   const status = membership && statusCell(membership.status);
   return (
@@ -107,28 +106,7 @@ export function Cabecera({
             )}
           </div>
         </div>
-        <nav aria-label={t("T-1500")} className="flex flex-wrap items-start gap-2">
-          {primary.map((action) => (
-            <Link
-              key={action.href}
-              href={action.href}
-              className={`${action.warm ? "boton-calido" : "boton-secundario"} min-h-10 px-4 py-2 text-sm`}
-            >
-              {action.label}
-            </Link>
-          ))}
-          <AdminActionsMenu label={t("T-1500")}>
-            {secondary.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-fondo-suave focus-visible:bg-fondo-suave"
-              >
-                {action.label}
-              </Link>
-            ))}
-          </AdminActionsMenu>
-        </nav>
+        <Actions data={data} />
       </div>
       <dl className="grid gap-4 rounded-xl border border-borde bg-fondo p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Dato etiqueta={correo} valor={person.email} />
@@ -139,24 +117,7 @@ export function Cabecera({
           valor={membership?.firstTermCode}
         />
       </dl>
-      <div className="flex flex-col gap-2">
-        <p className="eyebrow text-xs text-tinta-suave">{t("T-431")}</p>
-        <ul className="flex list-none flex-wrap gap-2 p-0">
-          {my.committees.length === 0 ? (
-            <li className="text-sm text-tinta-suave">
-              {t(isAdmissible(data) ? "T-1053" : "T-402")}
-            </li>
-          ) : (
-            my.committees.map((item) => (
-              <li key={item.id}>
-                <Insignia fondo={item.isLeadership ? "naranja" : "sky"}>
-                  {item.committeeName} · {committeeRolesLabel(item.roles, item.roleLabel)}
-                </Insignia>
-              </li>
-            ))
-          )}
-        </ul>
-      </div>
+      <CurrentCommittees committees={my.committees} admissible={isAdmissible(data)} />
       {current.length > 0 ? (
         <section aria-label={t("T-374")} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold text-titulo">{t("T-374")}</h2>
@@ -164,5 +125,60 @@ export function Cabecera({
         </section>
       ) : null}
     </header>
+  );
+}
+
+function Actions({ data }: { data: Person360 }) {
+  const { primary, secondary } = headerActions(data);
+  return (
+    <nav aria-label={t("T-1500")} className="flex flex-wrap items-start gap-2">
+      {primary.map((action) => (
+        <Link
+          key={action.href}
+          href={action.href}
+          className={`${action.warm ? "boton-calido" : "boton-secundario"} min-h-10 px-4 py-2 text-sm`}
+        >
+          {action.label}
+        </Link>
+      ))}
+      <AdminActionsMenu label={t("T-1500")}>
+        {secondary.map((action) => (
+          <Link
+            key={action.href}
+            href={action.href}
+            className="rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-fondo-suave focus-visible:bg-fondo-suave"
+          >
+            {action.label}
+          </Link>
+        ))}
+      </AdminActionsMenu>
+    </nav>
+  );
+}
+
+function CurrentCommittees({
+  committees,
+  admissible,
+}: {
+  committees: MyMembershipView["committees"];
+  admissible: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="eyebrow text-xs text-tinta-suave">{t("T-431")}</p>
+      <ul className="flex list-none flex-wrap gap-2 p-0">
+        {committees.length === 0 ? (
+          <li className="text-sm text-tinta-suave">{t(admissible ? "T-1053" : "T-402")}</li>
+        ) : (
+          committees.map((item) => (
+            <li key={item.id}>
+              <Insignia fondo={item.isLeadership ? "naranja" : "sky"}>
+                {item.committeeName} · {committeeRolesLabel(item.roles, item.roleLabel)}
+              </Insignia>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
   );
 }
