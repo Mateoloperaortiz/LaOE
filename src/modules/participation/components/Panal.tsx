@@ -306,7 +306,7 @@ export function Panal({ initial, onStart, onWord }: Props) {
   const inputId = useId();
   const { busy, message, setMessage, retry, setRetry, pending, ask } =
     useGameRequest<SubmitPanalInput>("T-2751");
-  const newDay = useNewDay(initial.nextAvailableAt, busy);
+  const newDay = useNewDay(initial.nextAvailableAt, busy, { byClock: true });
   const [game, setGame] = useState(initial.game);
   const [draft, setDraft] = useState("");
   const [blocked, setBlocked] = useState(false);
