@@ -44,16 +44,12 @@ describe("emisión Apple Wallet", () => {
       barcodes: [{ format: "PKBarcodeFormatQR", message: credential?.token }],
       generic: { primaryFields: [{ key: "member", value: "Alma Sintética" }] },
     });
-    const manifest: Record<string, string> = JSON.parse(
-      files.get("manifest.json")?.toString() ?? "{}",
+    const hashes = [...files]
+      .filter(([name]) => name !== "manifest.json" && name !== "signature")
+      .map(([name, content]) => [name, createHash("sha1").update(content).digest("hex")]);
+    expect(JSON.parse(files.get("manifest.json")?.toString() ?? "{}")).toEqual(
+      Object.fromEntries(hashes),
     );
-    for (const [name, hash] of Object.entries(manifest)) {
-      expect(
-        createHash("sha1")
-          .update(files.get(name) as Buffer)
-          .digest("hex"),
-      ).toBe(hash);
-    }
     expect(files.get("signature")?.length).toBeGreaterThan(100);
     const [record] = await listPassesFor(personId);
     expect(record).toMatchObject({

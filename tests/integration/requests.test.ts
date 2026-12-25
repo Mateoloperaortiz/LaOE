@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import { runCommand, SYSTEM_ACTOR } from "@/db/tx";
 import { requestDecided } from "@/domain-events/crm";
@@ -66,7 +66,12 @@ async function activeMember(email: string, slug = "a3") {
 }
 
 describe("solicitudes", () => {
-  beforeEach(truncateAll);
+  // El reloj quieto en el instante de la corrida: ni el día ni el semestre cambian a mitad de una prueba.
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await truncateAll();
+  });
+  afterEach(() => vi.useRealTimers());
   afterAll(async () => {
     setMailTransportsForTests(undefined);
     await closeDb();
@@ -104,9 +109,15 @@ describe("solicitudes", () => {
     await expect(
       createRequestAs({ personId: prospect, ip: null }, "LEAVE", { reason: "Viaje" }),
     ).rejects.toThrow(t("T-892"));
-    await expect(createRequestAs(actor, "LEAVE", { reason: "x", until })).rejects.toThrow();
+    await expect(createRequestAs(actor, "LEAVE", { reason: "x", until })).rejects.toMatchObject({
+      name: "DomainError",
+      field: "reason",
+    });
     // Sin regreso o fuera de la ventana de un año no hay solicitud.
-    await expect(createRequestAs(actor, "LEAVE", { reason: "Sin fecha" })).rejects.toThrow();
+    await expect(createRequestAs(actor, "LEAVE", { reason: "Sin fecha" })).rejects.toMatchObject({
+      name: "DomainError",
+      field: "until",
+    });
     await expect(
       createRequestAs(actor, "LEAVE", { reason: "Muy larga", until: "2099-01-01" }),
     ).rejects.toThrow(copyPattern("T-2275"));
@@ -243,7 +254,7 @@ describe("solicitudes", () => {
         leaveCommitteeIds: [],
         joinCommitteeIds: [],
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(t("T-887"));
     await expect(
       createRequestAs(actor, "TRANSFER", {
         reason: "Todo",

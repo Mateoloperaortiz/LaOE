@@ -1,10 +1,9 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { DEFAULT_PREFERENCES, setPushSenderForTests, updatePreferencesAs } from "@/modules/comms";
 import { message } from "@/modules/comms/schema";
 import { runWordleReminder, startWordleAs } from "@/modules/participation";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { term } from "@/modules/terms/schema";
 import { tList } from "@/shared/copy";
 import { seedMember, seedTerm } from "../factories";
@@ -18,11 +17,14 @@ import { db, truncateAll } from "./db";
 
 describe("aviso diario del Wordle", () => {
   const delivered: string[] = [];
+  const day = "2026-10-15";
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T14:00:00Z`) });
     await truncateAll();
     delivered.length = 0;
     setPushSenderForTests(pushInto(delivered));
   });
+  afterEach(() => vi.useRealTimers());
   afterAll(async () => {
     setPushSenderForTests(undefined);
     await closeDb();
@@ -43,7 +45,6 @@ describe("aviso diario del Wordle", () => {
     );
     expect((await startWordleAs({ personId: alreadyPlayed, ip: null })).ok).toBe(true);
 
-    const day = dayKeyFor(new Date());
     expect(await runWordleReminder()).toEqual({ day, audience: 2, enqueued: 1 });
     await drainOutbox();
     const rows = await db().select().from(message);
@@ -68,22 +69,14 @@ describe("aviso diario del Wordle", () => {
   });
 
   it("no encola nada sin término vigente ni con los puntos del término ya cerrados", async () => {
-    expect(await runWordleReminder()).toEqual({
-      day: dayKeyFor(new Date()),
-      audience: 0,
-      enqueued: 0,
-    });
+    expect(await runWordleReminder()).toEqual({ day, audience: 0, enqueued: 0 });
 
     const termId = await seedTerm();
     const personId = await seedMember("cerrado@eafit.edu.co");
     await subscribeDevice(personId, fcmEndpoint("cerrado"));
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
 
-    expect(await runWordleReminder()).toEqual({
-      day: dayKeyFor(new Date()),
-      audience: 0,
-      enqueued: 0,
-    });
+    expect(await runWordleReminder()).toEqual({ day, audience: 0, enqueued: 0 });
     await drainOutbox();
     expect(await db().select().from(message)).toHaveLength(0);
     expect(delivered).toHaveLength(0);

@@ -6,7 +6,6 @@ import { isCheckViolation, isUniqueViolation } from "@/db/errors";
 import { message } from "@/modules/comms/schema";
 import { interaction } from "@/modules/crm/schema";
 import { getGamerProfile } from "@/modules/participation";
-import { dayKeyFor } from "@/modules/participation/domain/gamification-pure";
 import { balanceFor } from "@/modules/participation/domain/ledger";
 import {
   abandonSudokuAs,
@@ -84,7 +83,10 @@ function wrong(solution: string): string {
 }
 
 describe("Sudoku con la solución en el servidor", () => {
-  beforeEach(truncateAll);
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T18:00:00Z") });
+    await truncateAll();
+  });
   afterEach(() => vi.useRealTimers());
   afterAll(() => closeDb());
 
@@ -95,7 +97,7 @@ describe("Sudoku con la solución en el servidor", () => {
       open: null,
       credited: null,
       solved: { EASY: 0, MEDIUM: 0, HARD: 0 },
-      day: dayKeyFor(new Date()),
+      day: "2026-10-15",
     });
     expect(await db().select().from(sudokuRun)).toHaveLength(0);
 
@@ -500,9 +502,8 @@ describe("Sudoku con la solución en el servidor", () => {
   });
 
   it("cruzar la medianoche vence la partida y no acredita", async () => {
-    const personId = await seedMember("sudoku.medianoche@eafit.edu.co");
-    vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
+    const personId = await seedMember("sudoku.medianoche@eafit.edu.co");
     const run = await openRun(personId);
     const { solution } = await rowOf(run.id);
     // 05:00 UTC es la medianoche de Colombia: ya es otro día del juego.
@@ -515,9 +516,8 @@ describe("Sudoku con la solución en el servidor", () => {
   });
 
   it("empezar al día siguiente vence la partida vieja y reparte un tablero nuevo", async () => {
-    const personId = await seedMember("sudoku.dia-nuevo@eafit.edu.co");
-    vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-05T15:00:00Z"));
+    const personId = await seedMember("sudoku.dia-nuevo@eafit.edu.co");
     const old = await openRun(personId, { difficulty: "HARD" });
     vi.setSystemTime(new Date("2026-10-06T15:00:00Z"));
     const nextRun = await openRun(personId, { difficulty: "EASY" });
