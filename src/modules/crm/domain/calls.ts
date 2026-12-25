@@ -246,34 +246,36 @@ export async function updateCall(ctx: CommandContext, id: string, input: CallInp
   }
 }
 
-export async function setCallStatus(
-  ctx: CommandContext,
+export function setCallStatusAs(
+  actor: Actor,
   id: string,
   status: "OPEN" | "CLOSED",
 ): Promise<void> {
-  const before = await requireRow(
-    ctx.tx
-      .select({ status: internalCall.status })
-      .from(internalCall)
-      .where(eq(internalCall.id, id)),
-  );
-  if (before.status === status) {
-    return;
-  }
-  await ctx.tx.update(internalCall).set({ status }).where(eq(internalCall.id, id));
-  await ctx.audit({
-    action: status === "OPEN" ? "call.opened" : "call.closed",
-    entityType: "internal_call",
-    entityId: id,
-    before,
-    after: { status },
-  });
-  if (status === "OPEN") {
-    const [row] = await ctx.tx.select().from(internalCall).where(eq(internalCall.id, id));
-    if (row) {
-      await emitCallOpened(ctx, id, row);
+  return runCommand(actor, async (ctx) => {
+    const before = await requireRow(
+      ctx.tx
+        .select({ status: internalCall.status })
+        .from(internalCall)
+        .where(eq(internalCall.id, id)),
+    );
+    if (before.status === status) {
+      return;
     }
-  }
+    await ctx.tx.update(internalCall).set({ status }).where(eq(internalCall.id, id));
+    await ctx.audit({
+      action: status === "OPEN" ? "call.opened" : "call.closed",
+      entityType: "internal_call",
+      entityId: id,
+      before,
+      after: { status },
+    });
+    if (status === "OPEN") {
+      const [row] = await ctx.tx.select().from(internalCall).where(eq(internalCall.id, id));
+      if (row) {
+        await emitCallOpened(ctx, id, row);
+      }
+    }
+  });
 }
 
 interface GroupCheck {
@@ -497,12 +499,4 @@ export async function decideEntryAs(
     });
     await emitEntryChanged(ctx, locked, entry.personId, status);
   });
-}
-
-export function setCallStatusAs(
-  actor: Actor,
-  id: string,
-  status: "OPEN" | "CLOSED",
-): Promise<void> {
-  return runCommand(actor, (ctx) => setCallStatus(ctx, id, status));
 }

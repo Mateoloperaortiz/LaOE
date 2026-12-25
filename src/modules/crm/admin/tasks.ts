@@ -6,7 +6,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import {
   completeTask,
-  createTask,
+  createTaskAs,
   getTask,
   listTasks,
   TASK_KINDS,
@@ -156,7 +156,7 @@ export const tasksResource: ResourceDefinition<TaskRow, TaskInput> = {
     dueAt: row.dueAt ? utcToBogotaInput(row.dueAt) : "",
     kind: row.kind,
   }),
-  create: (actor, input) => runCommand(actor, (ctx) => createTask(ctx, input)),
+  create: createTaskAs,
   rowActions: [{ key: "done", label: t("T-462"), applies: (row) => row.status === "OPEN" }],
   batchActions: ["done"],
   runRowAction: async (actor, actionKey, id) => {

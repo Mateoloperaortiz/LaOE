@@ -261,35 +261,29 @@ export function createOrganizationAs(
   return runCommand(actor, (ctx) => createOrganization(ctx, input));
 }
 
-export async function updateOrganization(
-  ctx: CommandContext,
-  id: string,
-  input: OrganizationInput,
-): Promise<void> {
-  const before = await requireRow(
-    ctx.tx.select().from(organization).where(eq(organization.id, id)),
-  );
-  const values = toValues(input);
-  await ctx.tx
-    .update(organization)
-    .set(values)
-    .where(eq(organization.id, id))
-    .catch(rejectTakenName);
-  await ctx.audit({
-    action: "organization.updated",
-    entityType: "organization",
-    entityId: id,
-    before,
-    after: values,
-  });
-}
-
 export function updateOrganizationAs(
   actor: Actor,
   id: string,
   input: OrganizationInput,
 ): Promise<void> {
-  return runCommand(actor, (ctx) => updateOrganization(ctx, id, input));
+  return runCommand(actor, async (ctx) => {
+    const before = await requireRow(
+      ctx.tx.select().from(organization).where(eq(organization.id, id)),
+    );
+    const values = toValues(input);
+    await ctx.tx
+      .update(organization)
+      .set(values)
+      .where(eq(organization.id, id))
+      .catch(rejectTakenName);
+    await ctx.audit({
+      action: "organization.updated",
+      entityType: "organization",
+      entityId: id,
+      before,
+      after: values,
+    });
+  });
 }
 
 const contactOf = (organizationId: string, personId: string) =>
