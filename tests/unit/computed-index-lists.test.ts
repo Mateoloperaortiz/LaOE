@@ -93,6 +93,11 @@ const GAME_STATES = writtenIn("src/app/app/juegos/page.tsx", /type Estado = ([\d
   .split("|")
   .map(Number);
 
+const IMPORT_PAGE = "src/app/admin/personas/importar/page.tsx";
+const IMPORT_STEPS = distinct(
+  [...sourceOf(IMPORT_PAGE).matchAll(/\bstep: (\d+)/g)].map(([, n]) => Number(n)),
+).sort((a, b) => a - b);
+
 const ROSTER = "src/modules/people/domain/roster-pure.ts";
 const ASSIGNMENT_ERRORS = distinct(
   [...sourceOf(ROSTER).matchAll(/return \{ bySlug, error: (\d+) \}/g)].map(([, n]) => Number(n)),
@@ -193,6 +198,14 @@ const LISTS: ListRow[] = [
     seen: "text",
     pieces: GAME_STATES.length,
     positions: GAME_STATES,
+  },
+  {
+    code: "T-1487",
+    number: "el paso de la importación del roster",
+    source: `los \`step: n\` que escribe \`${IMPORT_PAGE}\``,
+    seen: "text",
+    pieces: IMPORT_STEPS.length,
+    positions: IMPORT_STEPS,
   },
   {
     code: "T-165",

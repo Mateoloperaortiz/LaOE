@@ -97,4 +97,10 @@ export const COMPUTED_INDEX_READS: ComputedIndexRead[] = [
     reason: `${DOMAIN_NUMBER} la posición del error que devuelve el validador de asignaciones.`,
     lists: ["T-165"],
   },
+  {
+    path: "src/app/admin/personas/importar/page.tsx",
+    read: "stepNames[step]",
+    reason: `${DOMAIN_NUMBER} el paso de la importación del roster.`,
+    lists: ["T-1487"],
+  },
 ];

@@ -130,6 +130,12 @@ const OTHER_FORMS: (Exception & { form: Exclude<PositionalForm, "computedIndex">
     reason: `${NOT_LABELS} intercambia dos etapas en una copia de la lista donde buscó la posición.`,
   },
   {
+    path: "src/modules/crm/domain/pipelines.ts",
+    form: "zip",
+    read: "templateStages(input.kind,tList(TEMPLATE_COPY[input.kind]))",
+    reason: `${NOT_LABELS} los nombres de las etapas con que nace un pipeline, uno por etapa y en su orden.`,
+  },
+  {
     path: "src/modules/permanence/domain/groups-pure.ts",
     form: "storedIndex",
     read: "row[column]",
