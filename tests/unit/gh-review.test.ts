@@ -63,7 +63,7 @@ describe("La rúbrica es de GH y la consulta solo lleva evidencia desidentificad
     });
     expect(raw).not.toMatch(/interno|Miembro de prueba|Teatro|reservado/);
     form.set("C2", "Nombre privado");
-    expect(() => reviewPacket(record, rubric.criteria, form, code)).toThrow();
+    expect(() => reviewPacket(record, rubric.criteria, form, code)).toThrow("Missing evidence");
   });
   it("en postulación no comparte nombres de cargo o comité ni el semestre", () => {
     const form = formData({ C1: t("T-5773") });

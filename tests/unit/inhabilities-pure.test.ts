@@ -96,8 +96,7 @@ describe("inhabilidades para cargos", () => {
     ).toEqual([]);
   });
 
-  it("reemplazar los cargos del mismo ámbito no cuenta lo que se está cambiando", () => {
-    // El llamador excluye el ámbito; aquí solo se comprueba que dos cargos en el mismo comité cuentan.
+  it("dos cargos en el mismo comité cuentan como dos y piden codirección", () => {
     expect(
       inhabilities({ ...base, existing: [], wanted: [general("a3"), logistics("a3")] }),
     ).toEqual(["NEEDS_CODIRECTION"]);

@@ -5,7 +5,7 @@ import { daysUntil, homeMoment } from "@/app/(public)/_ui/home-moment";
 const timeZone = "America/Bogota";
 const now = new Date("2026-03-10T15:00:00Z"); // martes 10 de marzo, 10:00 a. m. en Bogotá
 
-describe("portadaMomento", () => {
+describe("homeMoment", () => {
   it("la convocatoria abierta manda, aunque haya un evento esta semana", () => {
     expect(
       homeMoment({
@@ -33,7 +33,7 @@ describe("portadaMomento", () => {
   });
 });
 
-describe("diasHasta", () => {
+describe("daysUntil", () => {
   it("cuenta días civiles de la zona de la app, no periodos de 24 horas", () => {
     // 11:30 p. m. del martes en Bogotá ya es miércoles en UTC: sigue siendo hoy.
     expect(daysUntil(new Date("2026-03-11T04:30:00Z"), now, timeZone)).toBe(0);

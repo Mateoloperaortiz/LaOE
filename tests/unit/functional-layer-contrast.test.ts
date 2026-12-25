@@ -189,10 +189,7 @@ describe("contraste de la capa funcional (ADR-158 regla 8 y ADR-163 regla 11)", 
   });
 
   it("la preferencia del sistema y el tema elegido dan el mismo oscuro", () => {
-    const names = [...darkChosen.keys()].filter((name) => name !== "grano");
-    for (const name of names) {
-      expect([name, darkPreference.get(name)]).toEqual([name, darkChosen.get(name)]);
-    }
+    expect(Object.fromEntries(darkPreference)).toEqual(Object.fromEntries(darkChosen));
   });
 });
 
