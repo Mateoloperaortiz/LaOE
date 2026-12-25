@@ -32,8 +32,8 @@ import {
 // campaña solo se edita en borrador; su detalle es UI a medida) y el registro de mensajes de solo
 // lectura, cuyo export lleva nombre y correo y por eso exige step-up.
 
-type Empty = Record<string, never>;
-const emptySchema = z.object({}) as z.ZodType<Empty, unknown>;
+const emptySchema = z.object({});
+type Empty = z.infer<typeof emptySchema>;
 
 const [mensajesPlural] = tList("T-1142");
 const [colFecha, colPersona, colCanal, colTipo, colAsunto, colEstado, colProveedor, colCampaña] =

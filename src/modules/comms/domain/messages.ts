@@ -187,7 +187,8 @@ interface MessageListParams extends PageRequest {
   campaignId?: string | undefined;
 }
 
-const KINDS = [
+// Sin WORDLE ni GAMER_STREAK, que /admin/mensajes sí ofrece: hoy filtrar por ellos no filtra nada.
+const FILTERABLE_KINDS = [
   "TRANSACTIONAL",
   "ANNOUNCEMENT",
   "POINTS",
@@ -200,16 +201,14 @@ export async function listMessages(params: MessageListParams): Promise<Page<Mess
   // Los nombres viven en people: la búsqueda cruza sus coincidencias con el asunto (ADR-001).
   const matches = params.q ? await searchPeople(params.q, 50) : [];
   const ids = matches.map((item) => item.id);
+  const kind = FILTERABLE_KINDS.find((item) => item === params.kind);
   const where = and(
     or(
       containsText(params.q, message.subject),
       ids.length > 0 ? inArray(message.personId, ids) : undefined,
     ),
     hasValue(message.channel, params.channel),
-    hasValue(
-      message.kind,
-      KINDS.find((kind) => kind === params.kind),
-    ),
+    hasValue(message.kind, kind),
     hasValue(message.status, params.status),
     hasValue(message.campaignId, params.campaignId),
   );
