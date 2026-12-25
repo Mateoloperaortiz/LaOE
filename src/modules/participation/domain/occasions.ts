@@ -425,7 +425,7 @@ export async function cancelOccasion(
 export async function setRotatingCode(
   ctx: CommandContext,
   id: string,
-  enabled: boolean,
+  { enabled }: { enabled: boolean },
 ): Promise<void> {
   const before = await requireRow(ctx.tx.select().from(occasion).where(eq(occasion.id, id)));
   const rotatingSecret = enabled

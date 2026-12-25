@@ -191,8 +191,12 @@ export async function decideManyAs(
   );
 }
 
-export function setRotatingCodeAs(actor: Actor, id: string, enabled: boolean): Promise<void> {
-  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, enabled));
+export function setRotatingCodeAs(
+  actor: Actor,
+  id: string,
+  code: { enabled: boolean },
+): Promise<void> {
+  return runCommand(actor, (ctx) => setRotatingCode(ctx, id, code));
 }
 
 export function rotateSecretAs(actor: Actor, id: string): Promise<void> {

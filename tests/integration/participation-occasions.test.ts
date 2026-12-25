@@ -243,7 +243,7 @@ describe("ocasiones", () => {
         occasionInputSchema.parse({ ...same, points: "50" }),
       ),
     ).rejects.toThrow(t("T-577"));
-    await setRotatingCodeAs(SYSTEM_ACTOR, created.id, true);
+    await setRotatingCodeAs(SYSTEM_ACTOR, created.id, { enabled: true });
     expect((await getOccasion(created.id))?.requireRotatingCode).toBe(true);
   });
 

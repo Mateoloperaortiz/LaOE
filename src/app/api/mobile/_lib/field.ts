@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { adminAreaRoles } from "@/app/_authz/admin-area";
 import { canOperateOccasion } from "@/app/_authz/occasion";
 import { actorContext } from "@/app/_lib/actor";
+import { manualAttendance } from "@/app/_lib/manual-check-in";
 import { getFieldDay, isLate } from "@/app/_reads/field-day";
 import { loadHostMode } from "@/app/_reads/occasion-console";
 import { decideRequestAs, getRequest } from "@/modules/crm";
@@ -228,9 +229,7 @@ export const fieldActions: Record<string, MobileCommand> = {
       occasionId,
       personId,
       personName: person.fullName.trim(),
-      source: actor.isAdmin ? "ADMIN" : "HOST",
-      attendanceExtent: "FULL",
-      attendanceList: null,
+      ...manualAttendance(actor, "FULL"),
     });
   }),
   "field.decide": hostCommand(async (actor, occasionId, v) => {

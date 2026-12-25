@@ -141,7 +141,7 @@ function occasionView(
   now: Date,
   result: CheckInResultCode | null,
 ): CheckInView {
-  const denial = selfCheckInEligibilityDenial({ occasion: occasion, termClosed, membership, now });
+  const denial = selfCheckInEligibilityDenial({ occasion, termClosed, membership, now });
   if (denial) return { kind: "message", text: denialText(denial, occasion) };
   if (result === "inactivo") return { kind: "message", text: notEligibleText() };
   return {

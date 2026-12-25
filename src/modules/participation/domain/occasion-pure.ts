@@ -85,6 +85,11 @@ export function canOpenOccasion(
   return actor.isAdmin || occasion.points === 0;
 }
 
+/** Cancelarla revierte GH Points ya entregados: antes se vuelve a verificar la identidad. */
+export function cancelRevokesPoints(occasion: { points: number; approvedCount: number }): boolean {
+  return occasion.points > 0 && occasion.approvedCount > 0;
+}
+
 /** Una ocasión abierta cuya ventana venció hace más de `hours` horas se cierra sola. */
 export function isAutoCloseDue(
   occasion: { status: OccasionStatus; checkInClosesAt: Date },

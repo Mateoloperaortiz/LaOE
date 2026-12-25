@@ -2,7 +2,8 @@ import { z } from "zod";
 import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { optionsOf, termOptions } from "@/shared/admin-kit/options";
 import type { Badge, FilterDefinition } from "@/shared/admin-kit/types";
-import { tLabels, tList } from "@/shared/copy";
+import { t, tLabels, tList } from "@/shared/copy";
+import { formatDateTime } from "@/shared/lib/dates";
 import {
   ASSEMBLY_KINDS,
   OCCASION_CATEGORIES,
@@ -10,6 +11,7 @@ import {
   OCCASION_STATUSES,
   type OccasionStatus,
 } from "../domain/occasion-pure";
+import type { OccasionRow } from "../domain/occasion-reads";
 import { occasionApproval } from "../schema";
 
 // Lo que comparten los recursos del admin de este módulo: etiquetas, celdas, filtros y exportes.
@@ -43,6 +45,22 @@ export function occasionStatusCell(status: OccasionStatus): { text: string; badg
     text: statusLabels[status] ?? status,
     badge: STATUS_BADGE[status],
   };
+}
+
+/** Cuándo se cerró, o cuándo y por qué se canceló; `null` si sigue en pie. */
+export function occasionEnding(
+  row: Pick<OccasionRow, "status" | "closedAt" | "updatedAt" | "cancelReason">,
+): string | null {
+  if (row.status === "CLOSED" && row.closedAt) {
+    return t("T-612", { fecha: formatDateTime(row.closedAt) });
+  }
+  if (row.status === "CANCELLED") {
+    return t("T-613", {
+      fecha: formatDateTime(row.updatedAt),
+      motivo: row.cancelReason ?? "—",
+    });
+  }
+  return null;
 }
 
 /** Cómo se nombra una ocasión ante un miembro: asamblea con su tipo, actividad por su categoría. */

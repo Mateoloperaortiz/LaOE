@@ -12,12 +12,13 @@ export const CHECK_IN_STATUSES = [
   "EXCUSED",
 ] as const;
 export const CHECK_IN_SOURCES = ["SELF_QR", "HOST", "ADMIN", "IMPORT"] as const;
+export const CHECK_IN_DECISIONS = ["APPROVE", "REJECT", "CANCEL"] as const;
 export const ATTENDANCE_EXTENTS = ["FULL", "PARTIAL"] as const;
 export const ATTENDANCE_LISTS = ["FIRST", "SECOND"] as const;
 
 export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
 export type CheckInSource = (typeof CHECK_IN_SOURCES)[number];
-export type CheckInDecision = "APPROVE" | "REJECT" | "CANCEL";
+export type CheckInDecision = (typeof CHECK_IN_DECISIONS)[number];
 export type AttendanceExtent = (typeof ATTENDANCE_EXTENTS)[number];
 export type AttendanceList = (typeof ATTENDANCE_LISTS)[number];
 

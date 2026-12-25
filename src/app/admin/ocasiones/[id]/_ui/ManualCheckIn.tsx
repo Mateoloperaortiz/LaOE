@@ -1,13 +1,10 @@
 import { FoundPeople } from "@/app/admin/_kit/FoundPeople";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
-import {
-  ATTENDANCE_EXTENTS,
-  ATTENDANCE_LISTS,
-  type OccasionListRow,
-} from "@/modules/participation";
+import type { OccasionListRow } from "@/modules/participation";
+import { attendanceChoices } from "@/modules/participation/admin";
 import type { searchMembersByName } from "@/modules/people";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { inputClass } from "@/shared/ui/field-class";
 import { LabeledField } from "@/shared/ui/LabeledField";
@@ -15,8 +12,6 @@ import { registerAction } from "../actions";
 
 /** En una asamblea se firman todas las listas o solo una. */
 function AttendanceChoice() {
-  const extents = tLabels("T-3578", ATTENDANCE_EXTENTS);
-  const lists = tLabels("T-3579", ATTENDANCE_LISTS);
   return (
     <label className="flex flex-col gap-1 text-sm">
       <span className="font-semibold">{t("T-3577")}</span>
@@ -26,10 +21,9 @@ function AttendanceChoice() {
         aria-describedby="asistencia-ayuda"
         className={inputClass}
       >
-        <option value="FULL">{extents.FULL}</option>
-        {ATTENDANCE_LISTS.map((list) => (
-          <option key={list} value={list}>
-            {t("T-3586", { lista: lists[list] })}
+        {attendanceChoices().map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
           </option>
         ))}
       </select>

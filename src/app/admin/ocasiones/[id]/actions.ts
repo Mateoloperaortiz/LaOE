@@ -9,18 +9,22 @@ import { attempt } from "@/app/_lib/action";
 import { actorContext, requireStepUp } from "@/app/_lib/actor";
 import { formChecked, formLines, formText, idSchema } from "@/app/_lib/form";
 import { recordHostScan } from "@/app/_lib/host-scan";
+import {
+  approvePendingAs,
+  attendanceChoiceSchema,
+  manualAttendance,
+} from "@/app/_lib/manual-check-in";
 import { withQuery } from "@/app/_lib/search";
 import {
-  ATTENDANCE_LISTS,
+  CHECK_IN_DECISIONS,
   CHECK_IN_STATUSES,
   cancelOccasionAs,
+  cancelRevokesPoints,
   canOpenOccasion,
   closeOccasionAs,
   createPollAs,
   decideCheckInAs,
-  decideManyAs,
   hostCheckInAs,
-  listCheckIns,
   openOccasionAs,
   pollOccasionId,
   rotateSecretAs,
@@ -91,13 +95,13 @@ export async function cancelAction(formData: FormData): Promise<void> {
   const screen = screenOf(id);
   const { actor, occasion, context } = await adminOperator(id, screen);
   const failedAt = withQuery(screen, { accion: "cancelar" });
-  if (occasion.points > 0 && occasion.approvedCount > 0) requireStepUp(actor, failedAt);
+  if (cancelRevokesPoints(occasion)) requireStepUp(actor, failedAt);
   await run(screen, () => cancelOccasionAs(context, id, formText(formData, "reason")), {
     failedAt,
   });
 }
 
-const decisionSchema = z.enum(["APPROVE", "REJECT", "CANCEL"]);
+const decisionSchema = z.enum(CHECK_IN_DECISIONS);
 // El estado que mostraba la fila: el comando rechaza la decisión si ya no es ese (ADR-116).
 const seenStatusSchema = z.enum(CHECK_IN_STATUSES);
 
@@ -128,18 +132,8 @@ export async function approveAllAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
   const screen = screenOf(id);
   const { context } = await adminOperator(id, screen);
-  await run(screen, async () => {
-    const pending = await listCheckIns(id, ["PENDING"]);
-    await decideManyAs(
-      context,
-      id,
-      pending.map((item) => item.id),
-      "APPROVE",
-    );
-  });
+  await run(screen, () => approvePendingAs(context, id));
 }
-
-const attendanceChoiceSchema = z.enum(["FULL", ...ATTENDANCE_LISTS]);
 
 export async function registerAction(formData: FormData): Promise<void> {
   const id = idSchema.parse(formData.get("occasionId"));
@@ -158,9 +152,7 @@ export async function registerAction(formData: FormData): Promise<void> {
         occasionId: id,
         personId,
         personName,
-        source: actor.isAdmin ? "ADMIN" : "HOST",
-        attendanceExtent: attendanceChoice === "FULL" ? "FULL" : "PARTIAL",
-        attendanceList: attendanceChoice === "FULL" ? null : attendanceChoice,
+        ...manualAttendance(actor, attendanceChoice),
       }),
     { done: { nombre: personName } },
   );
@@ -173,7 +165,7 @@ export async function rotatingAction(formData: FormData): Promise<void> {
   const { context } = await operator(id, screen);
   await run(screen, async () => {
     if (op === "enable" || op === "disable") {
-      await setRotatingCodeAs(context, id, op === "enable");
+      await setRotatingCodeAs(context, id, { enabled: op === "enable" });
     } else if (op === "rotate") {
       await rotateSecretAs(context, id);
     }

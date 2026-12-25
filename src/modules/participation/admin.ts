@@ -2,6 +2,7 @@ export { aliasesResource } from "./admin/aliases";
 export {
   assembliesResource,
   attendanceCell,
+  attendanceChoices,
   checkInsResource,
   excuseCell,
 } from "./admin/attendance";
@@ -18,4 +19,4 @@ export {
   rewardClaimsResource,
   thresholdRewardsResource,
 } from "./admin/rewards";
-export { occasionKindLabel, occasionStatusCell } from "./admin/shared";
+export { occasionEnding, occasionKindLabel, occasionStatusCell } from "./admin/shared";

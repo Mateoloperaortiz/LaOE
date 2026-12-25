@@ -2,10 +2,9 @@ import { canRegisterByHand } from "@/app/_lib/manual-check-in";
 import { loadOccasionConsole } from "@/app/_reads/occasion-console";
 import type { Actor } from "@/modules/identity";
 import {
-  ATTENDANCE_EXTENTS,
-  ATTENDANCE_LISTS,
   CHECK_IN_SOURCES,
   CHECK_IN_STATUSES,
+  type CheckInDecision,
   canOpenOccasion,
   canRequestExcuse,
   type OccasionListRow,
@@ -14,7 +13,9 @@ import {
 } from "@/modules/participation";
 import {
   attendanceCell,
+  attendanceChoices,
   excuseCell,
+  occasionEnding,
   occasionKindLabel,
   occasionPointsText,
   occasionStatusCell,
@@ -59,7 +60,7 @@ function commandRow(
 
 function decisionRow(
   checkIn: CheckIn,
-  decision: "APPROVE" | "REJECT" | "CANCEL",
+  decision: CheckInDecision,
   label: string,
   name: string | undefined,
   fields?: MobileField[],
@@ -75,14 +76,7 @@ function summary(occasion: OccasionListRow): string {
     formatDateRange(occasion.startsAt, occasion.endsAt),
     occasion.location,
     occasionPointsText(occasion),
-    occasion.status === "CLOSED" &&
-      occasion.closedAt &&
-      t("T-612", { fecha: formatDateTime(occasion.closedAt) }),
-    occasion.status === "CANCELLED" &&
-      t("T-613", {
-        fecha: formatDateTime(occasion.updatedAt),
-        motivo: occasion.cancelReason ?? "—",
-      }),
+    occasionEnding(occasion),
   );
 }
 
@@ -151,16 +145,12 @@ function pendingSection(
 }
 
 function attendanceField(): MobileField {
-  const lists = tLabels("T-3579", ATTENDANCE_LISTS);
   return {
     name: "attendanceChoice",
     label: t("T-3577"),
     help: t("T-3587"),
     type: "select",
-    options: [
-      { value: "FULL", label: tLabels("T-3578", ATTENDANCE_EXTENTS).FULL },
-      ...ATTENDANCE_LISTS.map((l) => ({ value: l, label: t("T-3586", { lista: lists[l] }) })),
-    ],
+    options: attendanceChoices(),
   };
 }
 

@@ -1,10 +1,10 @@
 import { RecordButton } from "@/app/admin/_kit/RecordForm";
-import type { CheckInRow } from "@/modules/participation";
+import type { CheckInDecision, CheckInRow } from "@/modules/participation";
 import { tList } from "@/shared/copy";
 import { decideAction } from "../actions";
 
 /** Los campos de una decisión; `seen` es el estado que se estaba viendo al decidir. */
-export function decisionFields(checkIn: CheckInRow, decision: "APPROVE" | "REJECT" | "CANCEL") {
+export function decisionFields(checkIn: CheckInRow, decision: CheckInDecision) {
   return {
     occasionId: checkIn.occasionId,
     checkInId: checkIn.id,
@@ -21,7 +21,7 @@ export function DecideCheckIn({
   back,
 }: {
   checkIn: CheckInRow;
-  decision: "APPROVE" | "REJECT";
+  decision: Exclude<CheckInDecision, "CANCEL">;
   className: string;
   /** A dónde vuelve; sin él, a la consola. */
   back?: "anfitrion";
