@@ -51,14 +51,14 @@ export async function prepareTheGamesRehearsal(input: {
 
   const [diasEafit] = await db.select().from(event).where(eq(event.slug, "dias-eafit")).limit(1);
   if (!diasEafit) throw new RehearsalError("Falta el evento dias-eafit");
-  let editionCreated = false;
-  let [edition] = await db
+  const [existingEdition] = await db
     .select({ id: eventEdition.id })
     .from(eventEdition)
     .where(and(eq(eventEdition.eventId, diasEafit.id), eq(eventEdition.slug, "2026")))
     .limit(1);
-  if (!edition) {
-    edition = await runCommand(actor, (ctx) =>
+  const edition =
+    existingEdition ??
+    (await runCommand(actor, (ctx) =>
       createEdition(ctx, {
         eventId: diasEafit.id,
         slug: "2026",
@@ -71,9 +71,7 @@ export async function prepareTheGamesRehearsal(input: {
         publicationStatus: "DRAFT",
         committeeIds: [],
       }),
-    );
-    editionCreated = true;
-  }
+    ));
 
   const { id, codes } = await buildTheGamesRehearsal({
     editionId: edition.id,
@@ -83,5 +81,5 @@ export async function prepareTheGamesRehearsal(input: {
     rotationsPerDay: input.rotationsPerDay ?? 15,
     judgeIds: [admin.id],
   });
-  return { competitionId: id, editionCreated, created: true, codes };
+  return { competitionId: id, editionCreated: !existingEdition, created: true, codes };
 }

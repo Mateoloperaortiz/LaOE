@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textos } from "@/shared/copy/textos.generated";
+import { copyCatalog } from "@/shared/copy/textos.generated";
 import { apiErrorTexts, type ErrorSource, errorTextKey } from "../helpers/api-error-texts";
 import {
   countByKey,
@@ -99,7 +99,7 @@ describe("los textos con que las rutas de API responden un error", () => {
 
   it("el código de una fila del catálogo existe en el inventario", () => {
     const codes = rows.flatMap(({ row }) => (row.class === "catalog" ? [row.code] : []));
-    expect(codes.filter((code) => !(code in textos))).toEqual([]);
+    expect(codes.filter((code) => !(code in copyCatalog))).toEqual([]);
   });
 
   it("hoy son 39 escritos en 20 archivos, y 18 los puede leer una persona sin que hayan pasado por el catálogo: qué lee espera la decisión abierta 82", () => {

@@ -23,10 +23,7 @@ function pointsToSrc(from: string, specifier: string): boolean {
   if (specifier.startsWith("@/")) {
     return true;
   }
-  return (
-    specifier.startsWith(".") &&
-    posix.normalize(posix.join(posix.dirname(from), specifier)).startsWith("src/")
-  );
+  return specifier.startsWith(".") && posix.join(posix.dirname(from), specifier).startsWith("src/");
 }
 
 /**

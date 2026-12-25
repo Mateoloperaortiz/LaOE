@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@/db/client";
 import { term } from "@/modules/terms/schema";
+import { LOCAL_HOSTS } from "@/shared/lib/local-hosts";
 import {
   seedCommitteeMembership,
   seedConfig,
@@ -46,7 +47,7 @@ export default async function globalSetup(): Promise<void> {
   // Las identidades y archivos sintéticos solo se siembran en servicios de loopback.
   for (const key of ["DATABASE_URL", "S3_ENDPOINT"]) {
     const hostname = new URL(process.env[key] ?? "http://sin-configurar.invalid").hostname;
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    if (!LOCAL_HOSTS.has(hostname)) {
       throw new Error(`La suite E2E necesita ${key} local; no puede usar un servicio remoto`);
     }
   }

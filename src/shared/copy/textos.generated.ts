@@ -2,7 +2,7 @@
 // Catálogo completo, con sus metadatos editoriales: solo servidor (ADR-081).
 import "server-only";
 
-export const textos = {
+export const copyCatalog = {
   "T-001": {
     where: "Nombre del sitio (pestaña, buscadores)",
     text: "Organización Estudiantil EAFIT",

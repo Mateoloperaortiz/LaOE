@@ -1,11 +1,34 @@
 import { readFileSync } from "node:fs";
+import { sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 /** Una entrada de `meta/_journal.json`, con el hash que el migrador le calcula a su archivo. */
 type JournalMigration = { tag: string; when: number; hash: string };
 
 /** Una fila de la tabla de migraciones: el migrador guarda en `created_at` el `when` de la entrada. */
 export type AppliedMigration = { createdAt: number; hash: string };
+
+/** Dónde registra el migrador lo aplicado; sin nada, el esquema y la tabla que Drizzle usa por defecto. */
+export type MigrationRegistry = { migrationsSchema?: string; migrationsTable?: string };
+
+/** Las filas de la tabla de migraciones. En una base vacía la tabla todavía no existe: no hay ninguna, y no la crea. */
+export async function readAppliedMigrations(
+  db: Pick<NodePgDatabase, "execute">,
+  { migrationsSchema = "drizzle", migrationsTable = "__drizzle_migrations" }: MigrationRegistry,
+): Promise<AppliedMigration[]> {
+  const exists = await db.execute(
+    sql`select 1 from pg_tables where schemaname = ${migrationsSchema} and tablename = ${migrationsTable}`,
+  );
+  if (exists.rows.length === 0) {
+    return [];
+  }
+  const table = sql`${sql.identifier(migrationsSchema)}.${sql.identifier(migrationsTable)}`;
+  const applied = await db.execute<{ hash: string; created_at: string | null }>(
+    sql`select hash, created_at from ${table}`,
+  );
+  return applied.rows.map((row) => ({ hash: row.hash, createdAt: Number(row.created_at) }));
+}
 
 /** Las entradas del diario de una carpeta, leídas con el mismo lector que usa el migrador. */
 export function readJournalMigrations(migrationsFolder: string): JournalMigration[] {

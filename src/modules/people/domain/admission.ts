@@ -27,11 +27,8 @@ export const admitInputSchema = z.object({
 
 export type AdmitInput = z.infer<typeof admitInputSchema>;
 
-export function isInstitutionalEmail(
-  email: string,
-  domains = getEnv().INSTITUTIONAL_EMAIL_DOMAINS,
-) {
-  return hasInstitutionalDomain(email, domains);
+export function isInstitutionalEmail(email: string) {
+  return hasInstitutionalDomain(email, getEnv().INSTITUTIONAL_EMAIL_DOMAINS);
 }
 
 export async function admitPerson(

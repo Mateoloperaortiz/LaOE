@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
+import { LOCAL_HOSTS } from "../../src/shared/lib/local-hosts.ts";
 
 export interface SmokeOptions {
   base: string;
@@ -14,7 +15,7 @@ function origin(value: string | undefined, flag: string): string {
   const url = new URL(value);
   assert(["https:", "http:"].includes(url.protocol), `--${flag} exige HTTP(S)`);
   assert(
-    url.protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
+    url.protocol === "https:" || LOCAL_HOSTS.has(url.hostname),
     `--${flag} exige HTTPS fuera de loopback`,
   );
   assert(!url.username && !url.password, `--${flag} no admite credenciales`);
@@ -159,7 +160,7 @@ async function checkSitemap(options: SmokeOptions): Promise<void> {
   const { body } = await read(options, "/sitemap.xml", /(?:application|text)\/xml/i);
   assert.match(body, /<urlset\b/);
   assert.match(body, /<\/urlset>/);
-  const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] as string);
+  const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url = ""]) => url);
   assert(locations.includes(`${options.canonicalBase}/`), "Falta portada canónica en sitemap");
   assert(
     locations.every((location) => new URL(location).origin === options.canonicalBase),
