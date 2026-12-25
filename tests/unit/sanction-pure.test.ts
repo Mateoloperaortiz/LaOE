@@ -61,7 +61,7 @@ describe("fechas derivadas", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
   });
 
-  // Qué etiqueta le toca a cada tipo lo fija enum-label-pairs.test.ts.
+  // Qué posición de la lista lee cada valor lo fija enum-label-pairs.test.ts.
   it("T-2229 trae una etiqueta por cada tipo y T-2243 una por cada estado", () => {
     expect(tList("T-2229")).toHaveLength(SANCTION_KINDS.length);
     expect(tList("T-2243")).toHaveLength(SANCTION_STATES.length);
