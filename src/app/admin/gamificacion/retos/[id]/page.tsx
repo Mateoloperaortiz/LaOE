@@ -12,11 +12,11 @@ import {
 } from "@/modules/participation";
 import { getPeopleByIds, listCommitteesForSelection } from "@/modules/people";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { evidenceState } from "../../_ui/evidence-state";
+import { deliveryStatusLabel, evidenceUnavailableReason } from "../../_ui/delivery-labels";
 import { HeaderCells } from "../../_ui/HeaderCells";
 import {
   ActionPanel,
@@ -31,10 +31,6 @@ import {
 // miembro, acciones de ciclo de vida y la tabla de participantes con revisión.
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
-
-// Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
-// muestra su código: es el respaldo de siempre.
-const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
 export default async function RetoPage({
   params,
@@ -55,7 +51,6 @@ export default async function RetoPage({
   const committees = await listCommitteesForSelection(detail.challenge.audienceCommitteeIds);
   const { challenge, participants } = detail;
   const columns = tList("T-2518");
-  const states: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
   const granted = challenge.status !== "CANCELLED" ? await hasGrantedRewards(id) : false;
   if (accion === "cancelar" && granted && !hasRecentStepUp(actor)) {
     redirect(`/ingresar/paso?next=${encodeURIComponent(`${back}?accion=cancelar`)}`);
@@ -120,7 +115,7 @@ export default async function RetoPage({
                       {row.personName}
                     </td>
                     <td data-label={columns[1]} className="py-2 pr-4">
-                      {states[row.participation.status] ?? row.participation.status}
+                      {deliveryStatusLabel(row.participation.status)}
                     </td>
                     <td data-label={columns[2]} className="py-2 pr-4 whitespace-nowrap">
                       {formatDateTime(row.participation.submittedAt)}
@@ -142,20 +137,23 @@ export default async function RetoPage({
                       />
                       {row.files.length > 0 ? (
                         <ul className="mt-2 flex list-none flex-col gap-1 p-0 text-xs">
-                          {row.files.map((file) => (
-                            <li key={file.id}>
-                              {evidenceState(file) ? (
-                                <span className="text-tinta-suave">{evidenceState(file)}</span>
-                              ) : (
-                                <Link
-                                  href={downloadHref(`/api/retos/evidencia/${file.id}`, back)}
-                                  className="underline"
-                                >
-                                  {file.objectKey}
-                                </Link>
-                              )}
-                            </li>
-                          ))}
+                          {row.files.map((file) => {
+                            const unavailable = evidenceUnavailableReason(file);
+                            return (
+                              <li key={file.id}>
+                                {unavailable ? (
+                                  <span className="text-tinta-suave">{unavailable}</span>
+                                ) : (
+                                  <Link
+                                    href={downloadHref(`/api/retos/evidencia/${file.id}`, back)}
+                                    className="underline"
+                                  >
+                                    {file.objectKey}
+                                  </Link>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       ) : null}
                     </td>

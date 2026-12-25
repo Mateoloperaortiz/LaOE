@@ -7,13 +7,13 @@ import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
-import { t, tLabels, tList } from "@/shared/copy";
+import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { inputClass } from "@/shared/ui/field-class";
 import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
-import { evidenceState } from "../_ui/evidence-state";
+import { deliveryStatusLabel, evidenceUnavailableReason } from "../_ui/delivery-labels";
 import { AnnulPanel } from "../_ui/ReasonPanel";
 import { reviewAction } from "./actions";
 
@@ -21,10 +21,6 @@ import { reviewAction } from "./actions";
 // reservado; aprobar entrega, rechazar con motivo y anular con step-up.
 
 export const metadata: Metadata = { title: tList("T-2405")[2] };
-
-// Los estados que T-2410 nombra, en su orden. Uno que no está entre ellos (una entrega anulada)
-// muestra su código: es el respaldo de siempre.
-const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
 /** Aprobar o rechazar con motivo una evidencia pendiente. */
 function ReviewForms({ participationId, back }: { participationId: string; back: string }) {
@@ -66,7 +62,6 @@ export default async function RevisionPage({
   const { terms, term } = await resolveTerm(search.termId);
   const rows = term ? await listPendingReviews(term.id, { all }) : [];
   const filters = tList("T-2531");
-  const states: Readonly<Record<string, string>> = tLabels("T-2410", MEMBER_STATES);
   const base = `/admin/gamificacion/revision?termId=${term?.id ?? ""}${all ? "&todas=1" : ""}`;
 
   // Anular un premio entregado exige step-up: la página vuelve a pedirlo antes de abrir el
@@ -135,7 +130,7 @@ export default async function RevisionPage({
                       {row.challenge.title}
                     </Link>{" "}
                     · {formatDateTime(row.participation.submittedAt)} ·{" "}
-                    {states[row.participation.status] ?? row.participation.status}
+                    {deliveryStatusLabel(row.participation.status)}
                   </p>
                 </div>
                 {row.reward ? (
@@ -158,20 +153,23 @@ export default async function RevisionPage({
 
               {row.files.length > 0 ? (
                 <ul className="flex list-none flex-wrap gap-3 p-0 text-sm">
-                  {row.files.map((file) => (
-                    <li key={file.id}>
-                      {evidenceState(file) ? (
-                        <span className="text-tinta-suave">{evidenceState(file)}</span>
-                      ) : (
-                        <Link
-                          href={downloadHref(`/api/retos/evidencia/${file.id}`, base)}
-                          className="underline"
-                        >
-                          {file.objectKey.split("/").pop()}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
+                  {row.files.map((file) => {
+                    const unavailable = evidenceUnavailableReason(file);
+                    return (
+                      <li key={file.id}>
+                        {unavailable ? (
+                          <span className="text-tinta-suave">{unavailable}</span>
+                        ) : (
+                          <Link
+                            href={downloadHref(`/api/retos/evidencia/${file.id}`, base)}
+                            className="underline"
+                          >
+                            {file.objectKey.split("/").pop()}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : null}
 
