@@ -1,7 +1,7 @@
 import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { logger } from "@/shared/log";
-import { QUERY, queryError, VALUE } from "../helpers/log-fixtures";
+import { QUERY, queryError, VALUE, withCode } from "../helpers/log-fixtures";
 import { errOf, written } from "../helpers/logs";
 
 // Cada forma en que una de las cuatro claves ocultas llega al registro, y qué se perdona en cada
@@ -90,11 +90,8 @@ describe("cada forma en que una clave oculta llega al registro", () => {
 
   it("bajo `code`, un valor que no es un texto ni un número no es un código, tampoco en un error agrupado", async () => {
     const lines = await written(() => {
-      logger.error({ err: Object.assign(new Error("falló"), { code: true }) }, "falló");
-      logger.error(
-        { err: new AggregateError([Object.assign(new Error("intento"), { code: true })], "falló") },
-        "falló",
-      );
+      logger.error({ err: withCode("falló", true) }, "falló");
+      logger.error({ err: new AggregateError([withCode("intento", true)], "falló") }, "falló");
     });
 
     expect(errOf(lines[0]).code).toBe("[oculto]");
@@ -388,8 +385,7 @@ describe("un `Error` que se interpola en el mensaje", () => {
 // de sí mismo, su nombre y su mensaje ya recortado. Antes, si su JSON nombraba una clave oculta, se
 // cambiaba por una copia plana, que con `%s` sale «[object Object]»; y si no, pasaba como llegó,
 // con los valores de su consulta en el mensaje y en `params`.
-const conversionError = () =>
-  Object.assign(new Error(`invalid input syntax for type date: "${VALUE}"`), { code: "22007" });
+const conversionError = () => withCode(`invalid input syntax for type date: "${VALUE}"`, "22007");
 
 describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => {
   it.each([
@@ -399,17 +395,13 @@ describe("un `Error` interpolado no escribe nada de lo que trae colgado", () => 
     ["%j", "{}"],
   ])("con %s, un `Error` con `code` propio, con otro campo o con una clave oculta sale igual que sin ellos", async (placeholder, plain) => {
     const lines = await written(() => {
-      info(`falló ${placeholder}`, Object.assign(new Error("mensaje"), { code: "57P01" }));
+      info(`falló ${placeholder}`, withCode("mensaje", "57P01"));
       info(`falló ${placeholder}`, Object.assign(new Error("mensaje"), { status: 503 }));
       info(
         `falló ${placeholder}`,
         Object.assign(new Error("mensaje"), { token: SECRET, response: { code: SECRET } }),
       );
-      info(
-        { evento: "ev-1" },
-        `falló ${placeholder}`,
-        Object.assign(new Error("mensaje"), { code: 7 }),
-      );
+      info({ evento: "ev-1" }, `falló ${placeholder}`, withCode("mensaje", 7));
     });
 
     expect(lines.map(({ record }) => record.msg)).toEqual(

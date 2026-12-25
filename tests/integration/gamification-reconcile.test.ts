@@ -17,6 +17,7 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { seedMember, seedOccasion, seedTerm, seedWordleGame } from "../factories";
 import { seedImportedCheckIn } from "../helpers/check-ins";
+import { withCode } from "../helpers/log-fixtures";
 import { drainOutbox } from "../helpers/outbox";
 import { auditRows, outboxRows } from "../helpers/records";
 import { db, truncateAll } from "./db";
@@ -170,9 +171,7 @@ describe("conciliación histórica", () => {
     const runId = await startRun("APPLY");
     const query = 'select "id" from "achievement" where "person_id" = $1 and "detail" = $2';
     const values = ["valor.privado@eafit.edu.co", "203.0.113.7"];
-    const cause = Object.assign(new Error("terminating connection due to administrator command"), {
-      code: "57P01",
-    });
+    const cause = withCode("terminating connection due to administrator command", "57P01");
     const spy = vi
       .spyOn(badges, "recomputeBadgesFor")
       .mockRejectedValueOnce(new DrizzleQueryError(query, values, cause));

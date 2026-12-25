@@ -110,14 +110,11 @@ describe("la redacción del registro a cualquier profundidad", () => {
       );
       logger.error(
         {
-          err: new AggregateError(
-            [Object.assign(new Error("intento"), { code: [SECRETS.password] })],
-            "todos fallaron",
-          ),
+          err: new AggregateError([withCode("intento", [SECRETS.password])], "todos fallaron"),
         },
         "falló",
       );
-      logger.error({ err: Object.assign(new Error("falló"), { code: 42 }) }, "falló");
+      logger.error({ err: withCode("falló", 42) }, "falló");
     });
     expect(errOf(lines[0]).code).toBe("[oculto]");
     expect(errOf(lines[1]).aggregateErrors).toMatchObject([{ code: "[oculto]" }]);

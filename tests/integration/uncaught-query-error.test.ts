@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/db/client";
 import * as instrumentation from "@/instrumentation";
 import { requestOtp, signInWithPassword } from "@/modules/identity";
+import { withCode } from "../helpers/log-fixtures";
 import { captureLogs, expectNoEmail, recordsOf } from "../helpers/logs";
 
 // Un error de consulta que nadie captura durante el ingreso (ADR-120). Las actions del ingreso
@@ -27,9 +28,7 @@ afterAll(closeDb);
 
 /** La base se cae en la primera consulta del ingreso; devuelve lo que el comando deja escapar. */
 async function uncaughtFrom(run: () => Promise<unknown>): Promise<Error> {
-  const down = Object.assign(new Error("terminating connection due to administrator command"), {
-    code: "57P01",
-  });
+  const down = withCode("terminating connection due to administrator command", "57P01");
   const spy = vi.spyOn(getDb().$client, "query").mockRejectedValue(down);
   try {
     await run();

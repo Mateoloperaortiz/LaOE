@@ -7,6 +7,7 @@ import { deleteSavedViewsOf, listSavedViews } from "@/modules/system/domain/save
 import { t } from "@/shared/copy";
 import { seedMember, seedTask } from "../factories";
 import { adminActor } from "../factories/actor";
+import { IP } from "../helpers/admin-session";
 import { session } from "../helpers/current-actor";
 import { formData, kitForm, settle } from "../helpers/next";
 import { auditActors, auditRows } from "../helpers/records";
@@ -120,8 +121,8 @@ describe("acciones en lote", () => {
       .where(inArray(task.id, ids));
     expect(rows.every((row) => row.status === "DONE")).toBe(true);
     expect(await auditActors("task.completed")).toEqual([
-      { actorId: adminId, ip: "203.0.113.7" },
-      { actorId: adminId, ip: "203.0.113.7" },
+      { actorId: adminId, ip: IP },
+      { actorId: adminId, ip: IP },
     ]);
   });
 
