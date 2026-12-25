@@ -143,7 +143,7 @@ export {
   prepareEvidenceUpload,
   resolveEvidenceRedirect,
 } from "./domain/evidence";
-export { listCheckInsForExport, listPresenceHistoryFor } from "./domain/exports";
+export { listCheckInsForExport } from "./domain/exports";
 export {
   finishGame2048As,
   getTodayGame2048,
@@ -231,7 +231,7 @@ export {
   searchOccasions,
 } from "./domain/occasion-reads";
 export { occasionInputSchema } from "./domain/occasions";
-export { collectOwnParticipationData } from "./domain/own-data";
+export { collectOwnParticipationData, listPresenceHistoryFor } from "./domain/own-data";
 export { getTodayPanal, listPanalGamesFor, startPanalAs, submitPanalWordAs } from "./domain/panal";
 export { activatePresenceNotice24hAs } from "./domain/presence-notice-policy";
 export { getPresenceStreak } from "./domain/presence-streak";

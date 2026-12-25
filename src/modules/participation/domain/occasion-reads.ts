@@ -6,9 +6,8 @@ import type { Executor } from "@/db/tx";
 import { occasion, occasionKind } from "../schema";
 import { OCCASION_STATUSES, type OccasionStatus } from "./occasion-pure";
 
-// Ocasiones (ADR-006, ADR-035): ciclo DRAFT → OPEN → CLOSED, CANCELLED con motivo; fuera de borrador
-// solo cambian título, descripción y lugar. Las lecturas cruzadas (término, comités, ediciones) se
-// resuelven fuera de la transacción: aquí solo se tocan tablas propias.
+// Lecturas de ocasiones (ADR-006, ADR-035). Las cruzadas (término, comités, ediciones) se resuelven
+// fuera de la transacción: aquí solo se tocan tablas propias.
 
 export type OccasionRow = typeof occasion.$inferSelect;
 

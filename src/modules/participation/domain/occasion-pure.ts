@@ -1,5 +1,4 @@
-// Reglas puras de la ocasión (ADR-006, ADR-035): ciclo de vida, ventana de check-in y qué campos se
-// congelan al abrir.
+// Reglas puras de la ocasión (ADR-006, ADR-035): ciclo de vida y ventana de check-in.
 
 export const OCCASION_KINDS = ["ACTIVITY", "ASSEMBLY", "EDITION_SESSION"] as const;
 export const ASSEMBLY_KINDS = ["ORDINARY", "BOARD_ELECTION", "RUNOFF"] as const;
