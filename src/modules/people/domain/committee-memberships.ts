@@ -378,6 +378,46 @@ async function assertNoneInactive(tx: Tx, committeeIds: string[]): Promise<void>
   }
 }
 
+/** Cierra, actualiza y crea las pertenencias hasta dejar las de la lista. */
+async function applyCommittees(
+  ctx: CommandContext,
+  ref: { personId: string; termId: string },
+  existing: (typeof committeeMembership.$inferSelect)[],
+  wanted: WantedCommittees,
+  now: Date,
+): Promise<void> {
+  // Primero se cierran las que sobran, con sus cargos: así un cargo que pasa a otra pertenencia no
+  // choca con el anterior dentro de la misma transacción.
+  for (const row of existing) {
+    if (!wanted.has(row.committeeId) && row.leftAt === null) {
+      await closeCommitteeMembership(ctx, row, now);
+    }
+  }
+  for (const row of existing) {
+    const target = wanted.get(row.committeeId);
+    if (!target) {
+      continue;
+    }
+    await ctx.tx
+      .update(committeeMembership)
+      .set({ transferredIn: target.transferredIn, leftAt: null })
+      .where(eq(committeeMembership.id, row.id));
+    await replaceRoles(ctx.tx, row, target.roles, now);
+  }
+  for (const [committeeId, target] of wanted) {
+    if (existing.some((row) => row.committeeId === committeeId)) {
+      continue;
+    }
+    const created = await createCommitteeMembership(ctx.tx, {
+      ...ref,
+      committeeId,
+      transferredIn: target.transferredIn,
+      joinedAt: now,
+    });
+    await replaceRoles(ctx.tx, created, target.roles, now);
+  }
+}
+
 async function writeCommitteeMemberships(
   ctx: CommandContext,
   personId: string,
@@ -431,37 +471,7 @@ async function writeCommitteeMemberships(
   if (mode === "IF_CHANGED" && alreadyHolds(before, wanted)) {
     return;
   }
-  // Primero se cierran las que sobran, con sus cargos: así un cargo que pasa a otra pertenencia no
-  // choca con el anterior dentro de la misma transacción.
-  for (const row of existing) {
-    if (!wanted.has(row.committeeId) && row.leftAt === null) {
-      await closeCommitteeMembership(ctx, row, now);
-    }
-  }
-  for (const row of existing) {
-    const target = wanted.get(row.committeeId);
-    if (!target) {
-      continue;
-    }
-    await ctx.tx
-      .update(committeeMembership)
-      .set({ transferredIn: target.transferredIn, leftAt: null })
-      .where(eq(committeeMembership.id, row.id));
-    await replaceRoles(ctx.tx, row, target.roles, now);
-  }
-  for (const [committeeId, target] of wanted) {
-    if (existing.some((row) => row.committeeId === committeeId)) {
-      continue;
-    }
-    const created = await createCommitteeMembership(ctx.tx, {
-      personId,
-      committeeId,
-      termId,
-      transferredIn: target.transferredIn,
-      joinedAt: now,
-    });
-    await replaceRoles(ctx.tx, created, target.roles, now);
-  }
+  await applyCommittees(ctx, { personId, termId }, existing, wanted, now);
   const after = await liveCommitteesPayload(ctx.tx, personId, termId);
   await ctx.audit({
     action: "committee-membership.set",
