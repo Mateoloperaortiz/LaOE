@@ -5,10 +5,9 @@ import type { Row, Screen } from "./api";
 import { t } from "./copy";
 import { PrivateImage } from "./Media";
 import { type PhotoGroup, tabletPhotoRows } from "./tabletPhotoLayout";
-import { Label, useColors } from "./theme";
+import { brand, Label, useColors } from "./theme";
 
-const navy = "#001f3e";
-const paper = "#f6f6f6";
+const { navy, yellow, paper } = brand;
 type Open = (path: string) => void;
 const icons = {
   arrow: "M6 18 18 6M6 6h12v12",
@@ -140,22 +139,7 @@ type Tab = "featured" | "albums";
 const rowsOf = (screen: Screen, id: string) =>
   screen.sections.find((section) => section.id === id)?.rows ?? [];
 
-export function TabletPhotos({
-  screen,
-  path,
-  width,
-  open,
-}: {
-  screen: Screen;
-  path: string;
-  width: number;
-  open: Open;
-}) {
-  if (path.split("?")[0] !== "/app/fotos") return <AlbumHeading screen={screen} open={open} />;
-  return <Gallery screen={screen} width={width} open={open} />;
-}
-
-function AlbumHeading({ screen, open }: { screen: Screen; open: Open }) {
+export function TabletAlbumHeading({ screen, open }: { screen: Screen; open: Open }) {
   const c = useColors();
   const title = screen.album?.collectionTitle;
   return (
@@ -186,7 +170,15 @@ function AlbumHeading({ screen, open }: { screen: Screen; open: Open }) {
   );
 }
 
-function Gallery({ screen, width, open }: { screen: Screen; width: number; open: Open }) {
+export function TabletGallery({
+  screen,
+  width,
+  open,
+}: {
+  screen: Screen;
+  width: number;
+  open: Open;
+}) {
   const [tab, setTab] = useState<Tab>("featured");
   const c = useColors();
   const [cover] = rowsOf(screen, "cover");
@@ -253,7 +245,7 @@ function Cover({ cover, width }: { cover: Row; width: number }) {
       >
         <Label
           kind="section"
-          color="#ffd84b"
+          color={yellow}
           style={[styles.heroTitle, { fontSize: size, lineHeight: size * 0.92 }]}
         >
           {cover.title.replace(/ (\d{4})$/, "\n$1")}

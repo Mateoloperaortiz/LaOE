@@ -21,7 +21,7 @@ export function screenFrame(
   const metrics = tabletPageMetrics(Math.min(viewportWidth, desktopPageWidth), fontScale);
   const roomForSidebar = metrics.columns && height >= 500;
   const reading = isTabletReadingPage(path);
-  const agenda = desktop && page === "/app/agenda";
+  const agendaPage = desktop && page === "/app/agenda";
   const articleSidebar = desktop && roomForSidebar && reading && page.startsWith("/app/normativa/");
   return {
     page,
@@ -29,14 +29,14 @@ export function screenFrame(
     metrics,
     roomForSidebar,
     reading,
-    agenda,
+    agendaPage,
     fontScale,
     viewportWidth,
     pad: desktop ? metrics.inset : width >= 900 && !sidePane ? 28 : 18,
     gallery: desktop && page === "/app/fotos",
     album: desktop && page.startsWith("/app/fotos/"),
     memberCards: desktop || (sidePane && page === "/app/asistencia"),
-    source: agenda ? page : articleSidebar ? `${path}&indice=lateral` : path,
+    requestPath: agendaPage ? page : articleSidebar ? `${path}&indice=lateral` : path,
   };
 }
 type Frame = ReturnType<typeof screenFrame>;
@@ -55,7 +55,7 @@ export function screenLayout(frame: Frame, screen: Screen | null) {
   const { page, desktop, metrics, pad } = frame;
   const sections = screen?.sections ?? [];
   const home = isTabletDevice && page === "/app" && !!screen?.home;
-  const agenda = frame.agenda && sections.some((section) => section.id === "agenda");
+  const agenda = frame.agendaPage && sections.some((section) => section.id === "agenda");
   const photos = frame.gallery || frame.album;
   const games = page === "/app/juegos";
   const workspace =
@@ -77,7 +77,6 @@ export function screenLayout(frame: Frame, screen: Screen | null) {
     ...frame,
     home,
     agenda,
-    photos,
     games,
     workspace,
     tools,

@@ -19,6 +19,7 @@ export type RowLine = {
 export type Line =
   | RowLine
   | { kind: "section" | "directory" | "member-card"; key: string; section: Section }
+  | { kind: "game-hero" | "game-row"; key: string; section: Section; row: Row }
   | { kind: "catalogue"; key: string; section: Section; catalogue: "games" | "profile" }
   | { kind: "attendance"; key: string; section: Section; card: Section }
   | { kind: "tablet-links"; key: string; section: Section; rows: Row[] }
@@ -92,16 +93,12 @@ function sectionLines(layout: Layout, section: Section): Line[] {
     ];
   return [
     ...heading,
-    ...rows.map(
-      (row, i): Line => ({
-        kind: "row",
-        key: `${id}/${row.id}`,
-        section,
-        row,
-        first: i === 0,
-        last: i === rows.length - 1,
-      }),
-    ),
+    ...rows.map((row, i): Line => {
+      const line = { key: `${id}/${row.id}`, section, row };
+      if (games && row.href && id === "color") return { kind: "game-hero", ...line };
+      if (games && row.href && id === "catalogue") return { kind: "game-row", ...line };
+      return { kind: "row", ...line, first: i === 0, last: i === rows.length - 1 };
+    }),
   ];
 }
 

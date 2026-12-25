@@ -74,14 +74,12 @@ export function ScreenLine({
       return <TabletLinks rows={line.rows} open={pressRow} busy={busy} />;
     case "section":
       return <SectionHeading section={section} open={open} focused={focused} />;
-    case "row": {
-      const { row } = line;
-      if (layout.games && row.href && section.id === "color")
-        return <GameHero title={section.title ?? row.title} row={row} open={open} />;
-      if (layout.games && row.href && section.id === "catalogue")
-        return <GameRow row={row} open={open} />;
+    case "game-hero":
+      return <GameHero title={section.title ?? line.row.title} row={line.row} open={open} />;
+    case "game-row":
+      return <GameRow row={line.row} open={open} />;
+    case "row":
       return <ScreenRow line={line} reader={layout.reader} focused={focused} actions={actions} />;
-    }
   }
 }
 

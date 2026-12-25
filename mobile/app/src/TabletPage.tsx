@@ -1,33 +1,21 @@
 import { Pressable, View } from "react-native";
 import type { Row, Screen, Section } from "./api";
 import { Icon } from "./Icon";
+import type { Layout } from "./screen/layout";
+import type { ScreenActions } from "./screen/useScreenActions";
 import { Label, useColors } from "./theme";
 
 type PageHeadingProps = {
   screen: Screen;
-  tools: Section[];
-  sections: Section[];
-  selected: string | undefined;
-  sidebar: boolean;
+  layout: Layout;
+  actions: ScreenActions;
   path: string;
-  busy: boolean;
-  jump: (id: string) => void;
-  open: (href: string) => void;
-  pressRow: (row: Row) => void;
+  /** La sección que se ve en la lista. */
+  selected: string | undefined;
 };
 
-export function TabletPageHeading({
-  screen,
-  tools,
-  sections,
-  selected,
-  sidebar,
-  path,
-  busy,
-  jump,
-  open,
-  pressRow,
-}: PageHeadingProps) {
+export function TabletPageHeading({ screen, layout, actions, path, selected }: PageHeadingProps) {
+  const { tools, anchors, sidebar } = layout;
   const c = useColors();
   return (
     <View testID="tablet-page-heading" style={{ gap: 20 }}>
@@ -49,23 +37,16 @@ export function TabletPageHeading({
               key={link.id}
               title={link.title}
               selected={link.href === path}
-              onPress={() => open(link.href)}
+              onPress={() => actions.activate(link.href)}
             />
           ))}
         </View>
       )}
       {tools.map((section) => (
-        <ToolSection
-          key={section.id}
-          section={section}
-          path={path}
-          busy={busy}
-          open={open}
-          pressRow={pressRow}
-        />
+        <ToolSection key={section.id} section={section} path={path} actions={actions} />
       ))}
-      {sidebar && sections.length > 1 && (
-        <SectionIndex sections={sections} selected={selected} jump={jump} />
+      {sidebar && anchors.length > 1 && (
+        <SectionIndex sections={anchors} selected={selected} activate={actions.activate} />
       )}
     </View>
   );
@@ -110,23 +91,21 @@ function Chip({
 function ToolSection({
   section: { title, description, link, rows },
   path,
-  busy,
-  open,
-  pressRow,
-}: { section: Section } & Pick<PageHeadingProps, "path" | "busy" | "open" | "pressRow">) {
+  actions,
+}: { section: Section } & Pick<PageHeadingProps, "path" | "actions">) {
   return (
     <View style={{ gap: 8 }}>
       {title && <Label kind="card">{title}</Label>}
       {description && <Label kind="secondary">{description}</Label>}
-      {link && <Chip title={link.title} onPress={() => open(link.href)} />}
+      {link && <Chip title={link.title} onPress={() => actions.activate(link.href)} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {rows.map((row) => (
           <Chip
             key={row.id}
             title={[...new Set([row.title, row.action?.label])].filter(Boolean).join(" · ")}
             selected={row.href === path}
-            disabled={busy}
-            onPress={() => pressRow(row)}
+            disabled={!!actions.busy}
+            onPress={() => actions.pressRow(row)}
           />
         ))}
       </View>
@@ -138,8 +117,12 @@ function ToolSection({
 function SectionIndex({
   sections,
   selected,
-  jump,
-}: Pick<PageHeadingProps, "sections" | "selected" | "jump">) {
+  activate,
+}: {
+  sections: Section[];
+  selected: string | undefined;
+  activate: ScreenActions["activate"];
+}) {
   const c = useColors();
   return (
     <View style={{ gap: 2, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}>
@@ -148,7 +131,7 @@ function SectionIndex({
           key={section.id}
           accessibilityRole="button"
           accessibilityState={{ selected: selected === section.id }}
-          onPress={() => jump(section.id)}
+          onPress={() => activate("#" + section.id)}
           style={({ pressed }) => ({
             minHeight: 44,
             justifyContent: "center",

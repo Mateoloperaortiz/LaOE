@@ -88,34 +88,34 @@ export function Login({
         </View>
       )}
       {mode !== "requestCode" && (
-        <View style={{ gap: 6 }}>
-          <AccessInput
-            label={t(mode === "code" ? "T-238" : "T-2094")}
-            key={mode}
-            ref={nextField}
-            testID="login-secret"
-            value={secret}
-            onChangeText={setSecret}
-            editable={!busy}
-            secureTextEntry={mode === "password"}
-            keyboardType={mode === "code" ? "number-pad" : "default"}
-            autoComplete={mode === "password" ? "current-password" : "one-time-code"}
-            maxLength={mode === "code" ? 6 : undefined}
-            onSubmitEditing={submit}
-            returnKeyType="done"
-          />
-        </View>
-      )}
-      {mode !== "requestCode" && (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Switch
-            accessibilityLabel={t("T-047")}
-            value={remember}
-            disabled={busy}
-            onValueChange={setRemember}
-          />
-          <Label style={{ flexShrink: 1 }}>{t("T-047")}</Label>
-        </View>
+        <>
+          <View style={{ gap: 6 }}>
+            <AccessInput
+              label={t(mode === "code" ? "T-238" : "T-2094")}
+              key={mode}
+              ref={nextField}
+              testID="login-secret"
+              value={secret}
+              onChangeText={setSecret}
+              editable={!busy}
+              secureTextEntry={mode === "password"}
+              keyboardType={mode === "code" ? "number-pad" : "default"}
+              autoComplete={mode === "password" ? "current-password" : "one-time-code"}
+              maxLength={mode === "code" ? 6 : undefined}
+              onSubmitEditing={submit}
+              returnKeyType="done"
+            />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Switch
+              accessibilityLabel={t("T-047")}
+              value={remember}
+              disabled={busy}
+              onValueChange={setRemember}
+            />
+            <Label style={{ flexShrink: 1 }}>{t("T-047")}</Label>
+          </View>
+        </>
       )}
       <ErrorText text={error} />
       <Button
