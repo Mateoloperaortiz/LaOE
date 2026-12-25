@@ -7,6 +7,7 @@ import { requireCompetitionOperator, requireCompetitionStaff } from "@/app/_auth
 import { rejectionMessage } from "@/app/_lib/action";
 import { formOptional, formRaw, formText } from "@/app/_lib/form";
 import {
+  type CompetitionActor,
   dayName,
   declarePowerAs,
   type IssuedCode,
@@ -220,27 +221,39 @@ export async function importDayAction(
   }
 }
 
+/** Una carga que solo lleva la hoja pegada. `save` devuelve el resumen o, si no guardó, los problemas. */
+async function importSheet(
+  previous: ImportCaptainsState | ImportPowersState,
+  form: FormData,
+  area: (typeof AREAS)[number],
+  save: (
+    actor: CompetitionActor,
+    id: string,
+    input: { text: string },
+  ) => Promise<{ notice: string } | { errors: string[] }>,
+): Promise<ImportCaptainsState & ImportPowersState> {
+  const operator = await operatorOf(form, area);
+  if (!operator) return { ...previous, errors: [t("T-2764")] };
+  const state = { text: formRaw(form, "text"), attempt: previous.attempt + 1 };
+  try {
+    const result = await save(await operator.commandActor(), operator.id, { text: state.text });
+    if ("errors" in result) return { ...state, errors: result.errors };
+    finishImport(operator.base, area, result.notice);
+  } catch (error) {
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
+  }
+}
+
 /** Carga los capitanes pegando tres columnas de la hoja de la OE (ADR-095). */
 export async function importCaptainsAction(
   previous: ImportCaptainsState,
   form: FormData,
 ): Promise<ImportCaptainsState> {
-  const operator = await operatorOf(form, "equipos");
-  if (!operator) return { ...previous, errors: [t("T-2764")] };
-  const state = { text: formRaw(form, "text"), attempt: previous.attempt + 1 };
-  try {
-    const result = await importCaptainsAs(await operator.commandActor(), operator.id, {
-      text: state.text,
-    });
-    if (!result.saved) return { ...state, errors: result.errors };
-    finishImport(
-      operator.base,
-      "equipos",
-      t("T-3021", { capitanes: result.captains, equipos: result.teams }),
-    );
-  } catch (error) {
-    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
-  }
+  return importSheet(previous, form, "equipos", async (actor, id, input) => {
+    const result = await importCaptainsAs(actor, id, input);
+    if (!result.saved) return { errors: result.errors };
+    return { notice: t("T-3021", { capitanes: result.captains, equipos: result.teams }) };
+  });
 }
 
 /** Carga el reparto de poderes pegando tres columnas. */
@@ -248,22 +261,11 @@ export async function importPowersAction(
   previous: ImportPowersState,
   form: FormData,
 ): Promise<ImportPowersState> {
-  const operator = await operatorOf(form, "poderes");
-  if (!operator) return { ...previous, errors: [t("T-2764")] };
-  const state = { text: formRaw(form, "text"), attempt: previous.attempt + 1 };
-  try {
-    const result = await importPowerGrantsAs(await operator.commandActor(), operator.id, {
-      text: state.text,
-    });
-    if (!result.saved) return { ...state, errors: result.errors };
-    finishImport(
-      operator.base,
-      "poderes",
-      t("T-3068", { tarjetas: result.grants, equipos: result.teams }),
-    );
-  } catch (error) {
-    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
-  }
+  return importSheet(previous, form, "poderes", async (actor, id, input) => {
+    const result = await importPowerGrantsAs(actor, id, input);
+    if (!result.saved) return { errors: result.errors };
+    return { notice: t("T-3068", { tarjetas: result.grants, equipos: result.teams }) };
+  });
 }
 
 /** La revisión del personal como la muestra la pantalla: cada base con sus cuatro funciones. */
