@@ -1,12 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import type { CommandContext } from "@/db/tx";
+import type { CommandContext, Tx } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { inventoryItem, inventoryUnit } from "../schema";
-import { assertManager, lockActors } from "./access";
-import { peakReserved } from "./availability-pure";
+import { lockManager } from "./access";
+import { FOREVER, peakReserved } from "./availability-pure";
 import { allocationsFor, busyUnitIds } from "./reads";
 import { INVENTORY_MODES } from "./types";
 
@@ -31,6 +31,25 @@ const adjustSchema = z.object({
 });
 export type AdjustStockInput = z.input<typeof adjustSchema>;
 
+type Item = typeof inventoryItem.$inferSelect;
+
+async function lockItem(tx: Tx, id: string): Promise<Item> {
+  const [item] = await tx
+    .select()
+    .from(inventoryItem)
+    .where(eq(inventoryItem.id, id))
+    .for("update");
+  if (!item) throw new DomainError(t("T-032"));
+  return item;
+}
+
+/** Bloquea los materiales de a uno y siempre en el mismo orden, para que dos comandos no se traben. */
+export async function lockItems(tx: Tx, ids: string[]): Promise<Item[]> {
+  const items = [];
+  for (const id of [...new Set(ids)].sort()) items.push(await lockItem(tx, id));
+  return items;
+}
+
 async function addUnits(ctx: CommandContext, itemId: string, quantity: number): Promise<void> {
   if (quantity)
     await ctx.tx.insert(inventoryUnit).values(
@@ -46,8 +65,7 @@ export async function createItem(
   raw: CreateItemInput,
 ): Promise<{ id: string }> {
   const input = createSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
+  await lockManager(ctx);
   const code = `OE-I-${createId().toUpperCase()}`;
   const [item] = await ctx.tx
     .insert(inventoryItem)
@@ -66,14 +84,8 @@ export async function createItem(
 
 export async function updateItem(ctx: CommandContext, raw: UpdateItemInput): Promise<void> {
   const input = updateSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
-  const [item] = await ctx.tx
-    .select()
-    .from(inventoryItem)
-    .where(eq(inventoryItem.id, input.itemId))
-    .for("update");
-  if (!item) throw new DomainError(t("T-032"));
+  await lockManager(ctx);
+  const item = await lockItem(ctx.tx, input.itemId);
   const after = {
     name: input.name,
     location: input.location,
@@ -90,16 +102,40 @@ export async function updateItem(ctx: CommandContext, raw: UpdateItemInput): Pro
   });
 }
 
+/** Da de baja las unidades elegidas o las devuelve al servicio; un ajuste no hace las dos cosas. */
+async function adjustUnits(
+  tx: Tx,
+  itemId: string,
+  { delta, releaseQuarantine, unitIds }: z.output<typeof adjustSchema>,
+  now: Date,
+): Promise<void> {
+  const removing = delta < 0;
+  if (removing && releaseQuarantine) throw new DomainError(t("T-4202"));
+  if (delta > 0 && unitIds.length) throw new DomainError(t("T-4202"));
+  if (unitIds.length !== (removing ? -delta : releaseQuarantine))
+    throw new DomainError(t("T-4202"));
+  if (!unitIds.length) return;
+  const units = await tx
+    .select()
+    .from(inventoryUnit)
+    .where(and(eq(inventoryUnit.itemId, itemId), inArray(inventoryUnit.id, unitIds)));
+  const busy = await busyUnitIds(itemId, now, FOREVER, tx);
+  const from = removing ? "AVAILABLE" : "QUARANTINED";
+  if (
+    units.length !== unitIds.length ||
+    units.some((unit) => unit.state !== from || (removing && busy.has(unit.id)))
+  )
+    throw new DomainError(t("T-4203"));
+  await tx
+    .update(inventoryUnit)
+    .set({ state: removing ? "LOST" : "AVAILABLE" })
+    .where(inArray(inventoryUnit.id, unitIds));
+}
+
 export async function adjustStock(ctx: CommandContext, raw: AdjustStockInput): Promise<void> {
   const input = adjustSchema.parse(raw);
-  const actorId = await lockActors(ctx.tx, ctx.actor);
-  await assertManager(actorId, ctx.tx);
-  const [item] = await ctx.tx
-    .select()
-    .from(inventoryItem)
-    .where(eq(inventoryItem.id, input.itemId))
-    .for("update");
-  if (!item) throw new DomainError(t("T-032"));
+  await lockManager(ctx);
+  const item = await lockItem(ctx.tx, input.itemId);
   const total = item.total + input.delta;
   const quarantined = item.quarantined - input.releaseQuarantine;
   if (
@@ -111,30 +147,10 @@ export async function adjustStock(ctx: CommandContext, raw: AdjustStockInput): P
     throw new DomainError(t("T-4202"));
   const now = new Date();
   const allocations = await allocationsFor(item.id, ctx.tx, now);
-  if (peakReserved(allocations, now, new Date(8640000000000000)) > total - quarantined)
+  if (peakReserved(allocations, now, FOREVER) > total - quarantined)
     throw new DomainError(t("T-4203"));
   if (item.mode === "UNIT") {
-    if (input.delta > 0 && input.unitIds.length) throw new DomainError(t("T-4202"));
-    if (input.delta < 0 && input.releaseQuarantine) throw new DomainError(t("T-4202"));
-    const expected = input.delta < 0 ? -input.delta : input.releaseQuarantine;
-    if (input.unitIds.length !== expected) throw new DomainError(t("T-4202"));
-    if (input.unitIds.length) {
-      const units = await ctx.tx
-        .select()
-        .from(inventoryUnit)
-        .where(and(eq(inventoryUnit.itemId, item.id), inArray(inventoryUnit.id, input.unitIds)));
-      const expectedState = input.delta < 0 ? "AVAILABLE" : "QUARANTINED";
-      const busy = await busyUnitIds(item.id, now, new Date(8640000000000000), ctx.tx);
-      if (
-        units.length !== expected ||
-        units.some((unit) => unit.state !== expectedState || (input.delta < 0 && busy.has(unit.id)))
-      )
-        throw new DomainError(t("T-4203"));
-      await ctx.tx
-        .update(inventoryUnit)
-        .set({ state: input.delta < 0 ? "LOST" : "AVAILABLE" })
-        .where(inArray(inventoryUnit.id, input.unitIds));
-    }
+    await adjustUnits(ctx.tx, item.id, input, now);
     if (input.delta > 0) await addUnits(ctx, item.id, input.delta);
   } else if (input.unitIds.length) throw new DomainError(t("T-4202"));
   await ctx.tx

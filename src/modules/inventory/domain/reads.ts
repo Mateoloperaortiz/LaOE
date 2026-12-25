@@ -14,7 +14,13 @@ import {
   inventoryUnit,
 } from "../schema";
 import { getInventoryContext } from "./access";
-import { conflictedReservationIds, outstanding, peakReserved } from "./availability-pure";
+import {
+  allocationOf,
+  conflictedReservationIds,
+  outstanding,
+  overlaps,
+  peakReserved,
+} from "./availability-pure";
 import type { InventoryIncidentView, InventoryItemView, InventoryReservationView } from "./types";
 
 export async function readCatalog(exec: Executor = getDb()): Promise<InventoryItemView[]> {
@@ -45,19 +51,23 @@ export async function allocationsFor(itemId: string, exec: Executor, now = new D
         inArray(inventoryReservation.status, ["CONFIRMED", "OUT"]),
       ),
     );
-  return rows.map(({ reservation, line }) => ({
-    ...line,
-    status: reservation.status,
-    startsAt: reservation.startsAt,
-    endsAt:
-      reservation.status === "OUT" && reservation.endsAt <= now
-        ? new Date(8640000000000000)
-        : reservation.endsAt,
-    quantity:
-      reservation.status === "OUT"
-        ? outstanding(line.quantity, line.returned, line.lost)
-        : line.quantity,
-  }));
+  return rows.map(({ reservation, line }) => allocationOf(line, reservation, now));
+}
+
+/** Las unidades de esas líneas que nadie ha devuelto ni se dieron por perdidas. */
+export async function unitsStillOut(lineIds: string[], exec: Executor): Promise<Set<string>> {
+  if (!lineIds.length) return new Set();
+  const rows = await exec
+    .select({ unitId: inventoryReservationUnit.unitId })
+    .from(inventoryReservationUnit)
+    .where(
+      and(
+        inArray(inventoryReservationUnit.lineId, lineIds),
+        isNull(inventoryReservationUnit.returnedAt),
+        isNull(inventoryReservationUnit.lostAt),
+      ),
+    );
+  return new Set(rows.map((row) => row.unitId));
 }
 
 export async function busyUnitIds(
@@ -65,26 +75,14 @@ export async function busyUnitIds(
   startsAt: Date,
   endsAt: Date,
   exec: Executor,
-  now = new Date(),
 ): Promise<Set<string>> {
-  const allocations = (await allocationsFor(itemId, exec, now)).filter(
-    (row) => row.startsAt < endsAt && row.endsAt > startsAt && row.quantity > 0,
+  const busy = (await allocationsFor(itemId, exec)).filter((row) =>
+    overlaps(row, { startsAt, endsAt }),
   );
-  if (!allocations.length) return new Set();
-  const rows = await exec
-    .select({ unitId: inventoryReservationUnit.unitId })
-    .from(inventoryReservationUnit)
-    .where(
-      and(
-        inArray(
-          inventoryReservationUnit.lineId,
-          allocations.map((row) => row.id),
-        ),
-        isNull(inventoryReservationUnit.returnedAt),
-        isNull(inventoryReservationUnit.lostAt),
-      ),
-    );
-  return new Set(rows.map((row) => row.unitId));
+  return unitsStillOut(
+    busy.map((row) => row.id),
+    exec,
+  );
 }
 
 export async function getAvailability(
