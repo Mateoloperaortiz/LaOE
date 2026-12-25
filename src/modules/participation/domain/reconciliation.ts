@@ -10,20 +10,11 @@ import { DomainError } from "@/shared/lib/errors";
 import { badgeReconciliationRun, reconciliationStatus } from "../schema";
 import { recomputeBadgesFor } from "./badges";
 
-// Conciliación histórica (ADR-067): reconoce insignias por hechos de cualquier semestre — incluidos
-// los importados de GHPOINTS y la historia de egresados (ADR-030) — sin puntos, boosters ni avisos.
-// Corre por lotes encadenados por el outbox con cursor por personId: cada lote es idempotente y una
-// corrida FAILED reanuda desde donde quedó.
+// Conciliación histórica (ADR-067): reconoce insignias por hechos de cualquier semestre sin puntos,
+// boosters ni avisos. Corre por lotes encadenados por el outbox con cursor por personId: cada lote
+// es idempotente y una corrida FAILED reanuda desde donde quedó.
 
 type ReconciliationRunRow = typeof badgeReconciliationRun.$inferSelect;
-
-/**
- * El estado de una corrida con la palabra del catálogo (T-2559, en el orden del enum): es lo que
- * nombra el error de reanudar una que no quedó con error (ADR-123).
- */
-function reconciliationStatusLabel(status: ReconciliationRunRow["status"]): string {
-  return tLabels("T-2559", reconciliationStatus.enumValues)[status] ?? status;
-}
 
 const RECONCILE_BATCH = 100;
 const REPORT_SAMPLE_MAX = 50;
@@ -40,8 +31,10 @@ interface ReconciliationReport {
   batches: number;
 }
 
-export function reconciliationReport(run: ReconciliationRunRow): ReconciliationReport {
-  const report = (run.report ?? {}) as Partial<ReconciliationReport>;
+export function reconciliationReport(
+  run: Pick<ReconciliationRunRow, "report">,
+): ReconciliationReport {
+  const report = run.report as Partial<ReconciliationReport>;
   return { sample: report.sample ?? [], batches: report.batches ?? 0 };
 }
 
@@ -89,9 +82,8 @@ export async function resumeReconciliation(ctx: CommandContext, runId: string): 
     throw new DomainError(t("T-032"));
   }
   if (row.status !== "FAILED") {
-    throw new DomainError(
-      t("T-3268", { estado: reconciliationStatusLabel(row.status).toLowerCase() }),
-    );
+    const label = tLabels("T-2559", reconciliationStatus.enumValues)[row.status] ?? row.status;
+    throw new DomainError(t("T-3268", { estado: label.toLowerCase() }));
   }
   await ctx.tx
     .update(badgeReconciliationRun)
@@ -115,6 +107,51 @@ export async function resumeReconciliation(ctx: CommandContext, runId: string): 
   );
 }
 
+type RecomputedBadges = Awaited<ReturnType<typeof recomputeBadgesFor>>;
+
+function reportEntries(personId: string, result: RecomputedBadges): ReportSampleEntry[] {
+  const entry =
+    (action: ReportSampleEntry["action"]) => (item: { code: string; level: number }) => ({
+      personId,
+      code: item.code,
+      level: item.level,
+      action,
+    });
+  return [...result.unlocked.map(entry("UNLOCK")), ...result.revoked.map(entry("REVOKE"))];
+}
+
+async function recomputeBatch(people: readonly string[], dryRun: boolean) {
+  const batch = { unlocked: 0, revoked: 0, sample: [] as ReportSampleEntry[] };
+  for (const personId of people) {
+    const result = await recomputeBadgesFor(personId, { historical: true, dryRun });
+    batch.unlocked += result.unlocked.length;
+    batch.revoked += result.revoked.length;
+    batch.sample.push(...reportEntries(personId, result));
+  }
+  return batch;
+}
+
+async function failRun(runId: string, error: unknown): Promise<void> {
+  // Sin los valores de la consulta que falló ni los datos de la conexión: el mensaje queda en la
+  // corrida, a la vista en el admin, y en su auditoría (ADR-120).
+  const message = (
+    error instanceof Error ? withoutQueryValues(error, error.message) : String(error)
+  ).slice(0, 500);
+  await runCommand(SYSTEM_ACTOR, async (ctx) => {
+    await ctx.tx
+      .update(badgeReconciliationRun)
+      .set({ status: "FAILED", error: message, finishedAt: new Date() })
+      .where(eq(badgeReconciliationRun.id, runId));
+    await ctx.audit({
+      action: "reconciliation.failed",
+      entityType: "badge_reconciliation_run",
+      entityId: runId,
+      before: null,
+      after: { error: message },
+    });
+  });
+}
+
 /**
  * Un lote de la corrida: personas con membresía (cualquier estado) tras el cursor, en orden.
  * Devuelve cuántas procesó y si la corrida terminó (DONE) o sigue.
@@ -123,66 +160,25 @@ export async function processReconciliationBatch(
   runId: string,
   batchSize = RECONCILE_BATCH,
 ): Promise<{ processed: number; done: boolean }> {
-  const [run] = await getDb()
-    .select()
-    .from(badgeReconciliationRun)
-    .where(eq(badgeReconciliationRun.id, runId))
-    .limit(1);
-  if (!run || run.status !== "RUNNING") {
+  const run = await getReconciliationRun(runId);
+  if (run?.status !== "RUNNING") {
     return { processed: 0, done: true };
   }
 
   const people = await listMembershipPersonIds(run.cursor, batchSize);
   if (people.length === 0) {
-    await finishRun(runId, "DONE");
+    await finishRun(runId);
     return { processed: 0, done: true };
   }
 
-  const delta = { unlocked: 0, revoked: 0 };
-  const sample: ReportSampleEntry[] = [];
+  let batch: Awaited<ReturnType<typeof recomputeBatch>>;
   try {
-    for (const personId of people) {
-      const result = await recomputeBadgesFor(personId, {
-        historical: true,
-        dryRun: run.mode === "DRY_RUN",
-      });
-      delta.unlocked += result.unlocked.length;
-      delta.revoked += result.revoked.length;
-      if (sample.length < REPORT_SAMPLE_MAX) {
-        for (const item of result.unlocked) {
-          if (sample.length >= REPORT_SAMPLE_MAX) break;
-          sample.push({ personId, code: item.code, level: item.level, action: "UNLOCK" });
-        }
-        for (const item of result.revoked) {
-          if (sample.length >= REPORT_SAMPLE_MAX) break;
-          sample.push({ personId, code: item.code, level: item.level, action: "REVOKE" });
-        }
-      }
-    }
+    batch = await recomputeBatch(people, run.mode === "DRY_RUN");
   } catch (error) {
-    // Lo que se guarda pasa por el recorte del registro: sin los valores de la consulta que falló
-    // ni los datos de una conexión que no abrió, que quedarían en la corrida, a la vista en el
-    // admin, y en su auditoría (ADR-120).
-    const message = (
-      error instanceof Error ? withoutQueryValues(error, error.message) : String(error)
-    ).slice(0, 500);
-    await runCommand(SYSTEM_ACTOR, async (ctx) => {
-      await ctx.tx
-        .update(badgeReconciliationRun)
-        .set({ status: "FAILED", error: message, finishedAt: new Date() })
-        .where(eq(badgeReconciliationRun.id, runId));
-      await ctx.audit({
-        action: "reconciliation.failed",
-        entityType: "badge_reconciliation_run",
-        entityId: runId,
-        before: null,
-        after: { error: message },
-      });
-    });
+    await failRun(runId, error);
     return { processed: 0, done: true };
   }
 
-  const lastCursor = people.at(-1) ?? run.cursor;
   const full = people.length === batchSize;
   await runCommand(SYSTEM_ACTOR, async (ctx) => {
     const [current] = await ctx.tx
@@ -195,17 +191,20 @@ export async function processReconciliationBatch(
       .from(badgeReconciliationRun)
       .where(eq(badgeReconciliationRun.id, runId))
       .limit(1);
-    const prevReport = (current?.report ?? {}) as Partial<ReconciliationReport>;
-    const merged = [...(prevReport.sample ?? []), ...sample].slice(0, REPORT_SAMPLE_MAX);
-    const batches = (prevReport.batches ?? 0) + 1;
+    if (!current) return;
+    const previous = reconciliationReport(current);
+    const batches = previous.batches + 1;
     await ctx.tx
       .update(badgeReconciliationRun)
       .set({
-        cursor: lastCursor,
-        processed: (current?.processed ?? 0) + people.length,
-        unlocked: (current?.unlocked ?? 0) + delta.unlocked,
-        revoked: (current?.revoked ?? 0) + delta.revoked,
-        report: { sample: merged, batches },
+        cursor: people.at(-1) ?? run.cursor,
+        processed: current.processed + people.length,
+        unlocked: current.unlocked + batch.unlocked,
+        revoked: current.revoked + batch.revoked,
+        report: {
+          sample: [...previous.sample, ...batch.sample].slice(0, REPORT_SAMPLE_MAX),
+          batches,
+        },
         ...(full ? {} : { status: "DONE" as const, finishedAt: new Date() }),
       })
       .where(eq(badgeReconciliationRun.id, runId));
@@ -224,11 +223,11 @@ export async function processReconciliationBatch(
   return { processed: people.length, done: !full };
 }
 
-async function finishRun(runId: string, status: "DONE"): Promise<void> {
+async function finishRun(runId: string): Promise<void> {
   await runCommand(SYSTEM_ACTOR, async (ctx) => {
     await ctx.tx
       .update(badgeReconciliationRun)
-      .set({ status, finishedAt: new Date() })
+      .set({ status: "DONE", finishedAt: new Date() })
       .where(eq(badgeReconciliationRun.id, runId));
   });
 }

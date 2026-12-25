@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
 import {
@@ -30,6 +30,7 @@ async function totalsFor(
   exec: Executor,
   termId: string,
   personIds: string[],
+  condition: SQL | undefined,
 ): Promise<Map<string, number>> {
   if (personIds.length === 0) {
     return new Map();
@@ -37,9 +38,7 @@ async function totalsFor(
   const rows = await exec
     .select({ personId: pointEntry.personId, total: sql<number>`sum(${pointEntry.points})::int` })
     .from(pointEntry)
-    .where(
-      and(eq(pointEntry.termId, termId), inArray(pointEntry.personId, personIds), ghPointCondition),
-    )
+    .where(and(eq(pointEntry.termId, termId), inArray(pointEntry.personId, personIds), condition))
     .groupBy(pointEntry.personId);
   return new Map(rows.map((row) => [row.personId, row.total]));
 }
@@ -63,6 +62,7 @@ export async function rankPeopleFromMembers(
     exec,
     termId,
     members.map((member) => member.personId),
+    ghPointCondition,
   );
   const rows: Array<RankedPerson & { total: number }> = members.map((member) => ({
     personId: member.personId,
@@ -92,11 +92,7 @@ interface PeopleBoards {
   position(personId: string, firstTermId: string): Promise<MyPosition>;
 }
 
-/**
- * Los tableros de personas de un término para una sola vista: lee a los activos una vez y arma cada
- * tablero a lo sumo una vez, se lo pidan para el puesto propio, para el top 10 o para los dos. No
- * guarda nada entre vistas: quien lo crea de nuevo lee de nuevo.
- */
+/** Los tableros de personas para una sola vista: lee a los activos y arma cada tablero a lo sumo una vez. */
 export function peopleBoards(termId: string): PeopleBoards {
   let members: Promise<ActiveMemberRef[]> | undefined;
   const rankings = new Map<Board, Promise<Ranked<RankedPerson>[]>>();
@@ -151,6 +147,71 @@ export async function rankCommittees(
   return rankCurrentCommittees(term, exec, live);
 }
 
+/** Miembros activos de cada comité en el instante evaluado. */
+async function committeePopulation(
+  termId: string,
+  exec: Executor,
+  live: ReadonlySet<string> | undefined,
+  at: Date,
+): Promise<Map<string, Set<string>>> {
+  const population = new Map<string, Set<string>>();
+  const members = await listTermCommitteeMembers(termId, exec, {
+    liveCommitteesOnly: live === undefined,
+  });
+  for (const member of members) {
+    if (
+      (live !== undefined && !live.has(member.committeeId)) ||
+      member.status !== "ACTIVE" ||
+      (member.joinedAt && member.joinedAt > at) ||
+      (member.leftAt && member.leftAt <= at)
+    )
+      continue;
+    const people = population.get(member.committeeId) ?? new Set<string>();
+    people.add(member.personId);
+    population.set(member.committeeId, people);
+  }
+  return population;
+}
+
+interface CommitteeRates {
+  smoothed: number[];
+  raw: number[];
+}
+
+/** Las tasas de cada comité en las ocasiones cerradas con puntos del término. */
+async function committeeRates(
+  termId: string,
+  exec: Executor,
+  committees: { has(id: string): boolean },
+): Promise<Map<string, CommitteeRates>> {
+  const rows = await exec
+    .select({
+      committeeId: committeeParticipation.committeeId,
+      rate: committeeParticipation.rate,
+      smoothedRate: committeeParticipation.smoothedRate,
+    })
+    .from(committeeParticipation)
+    .innerJoin(occasion, eq(occasion.id, committeeParticipation.occasionId))
+    .where(
+      and(
+        eq(committeeParticipation.termId, termId),
+        eq(occasion.status, "CLOSED"),
+        sql`${occasion.points} > 0`,
+      ),
+    );
+  const byCommittee = new Map<string, CommitteeRates>();
+  for (const row of rows) {
+    if (!committees.has(row.committeeId)) {
+      continue;
+    }
+    const bucket = byCommittee.get(row.committeeId) ?? { smoothed: [], raw: [] };
+    bucket.smoothed.push(row.smoothedRate);
+    bucket.raw.push(row.rate);
+    byCommittee.set(row.committeeId, bucket);
+  }
+  return byCommittee;
+}
+
 /** Proyección definitiva también después de sellar el término, dentro del cierre exclusivo. */
 export async function rankCurrentCommittees(
   term: TermRow,
@@ -164,75 +225,44 @@ export async function rankCurrentCommittees(
       Math.min(now.getTime(), new Date(`${term.endsOn}T23:59:59.999-05:00`).getTime()),
     ),
   );
-  const population = new Map<string, Set<string>>();
-  for (const member of await listTermCommitteeMembers(term.id, exec, {
-    liveCommitteesOnly: live === undefined,
-  })) {
-    if (
-      (live !== undefined && !live.has(member.committeeId)) ||
-      member.status !== "ACTIVE" ||
-      (member.joinedAt && member.joinedAt > effectiveAt) ||
-      (member.leftAt && member.leftAt <= effectiveAt)
-    )
-      continue;
-    const people = population.get(member.committeeId) ?? new Set<string>();
-    people.add(member.personId);
-    population.set(member.committeeId, people);
-  }
+  const population = await committeePopulation(term.id, exec, live, effectiveAt);
   if (population.size === 0) return [];
   const people = [...new Set([...population.values()].flatMap((members) => [...members]))];
-  const ghRows = await exec
-    .select({ personId: pointEntry.personId, total: sql<number>`sum(${pointEntry.points})::int` })
-    .from(pointEntry)
-    .where(
-      and(
-        eq(pointEntry.termId, term.id),
-        inArray(pointEntry.personId, people),
-        strictGhPointCondition,
-      ),
-    )
-    .groupBy(pointEntry.personId);
-  const ghTotals = new Map(ghRows.map((row) => [row.personId, row.total]));
-  const rows = await exec
-    .select({
-      committeeId: committeeParticipation.committeeId,
-      rate: committeeParticipation.rate,
-      smoothedRate: committeeParticipation.smoothedRate,
-    })
-    .from(committeeParticipation)
-    .innerJoin(occasion, eq(occasion.id, committeeParticipation.occasionId))
-    .where(
-      and(
-        eq(committeeParticipation.termId, term.id),
-        eq(occasion.status, "CLOSED"),
-        sql`${occasion.points} > 0`,
-      ),
-    );
-  const byCommittee = new Map<string, { smoothed: number[]; raw: number[] }>();
-  for (const row of rows) {
-    if (!population.has(row.committeeId)) {
-      continue;
-    }
-    const bucket = byCommittee.get(row.committeeId) ?? { smoothed: [], raw: [] };
-    bucket.smoothed.push(row.smoothedRate);
-    bucket.raw.push(row.rate);
-    byCommittee.set(row.committeeId, bucket);
-  }
+  const ghTotals = await totalsFor(exec, term.id, people, strictGhPointCondition);
+  const rates = await committeeRates(term.id, exec, population);
   // Una observación neta de cero sí es historia; un roster vacío de hechos no fabrica ganadores.
-  if (ghRows.length === 0 && byCommittee.size === 0) return [];
+  if (ghTotals.size === 0 && rates.size === 0) return [];
   const components = [...population].map(([committeeId, members]) => {
-    const bucket = byCommittee.get(committeeId);
+    const { smoothed, raw } = rates.get(committeeId) ?? { smoothed: [], raw: [] };
     const ghTotal = [...members].reduce((sum, personId) => sum + (ghTotals.get(personId) ?? 0), 0);
     return {
       committeeId,
-      attendanceScore: termCommitteeScore(bucket?.smoothed ?? []) ?? 0,
-      rawScore: termCommitteeScore(bucket?.raw ?? []) ?? 0,
-      occasions: bucket?.smoothed.length ?? 0,
+      attendanceScore: termCommitteeScore(smoothed) ?? 0,
+      rawScore: termCommitteeScore(raw) ?? 0,
+      occasions: smoothed.length,
       ghTotal,
       activeMembers: members.size,
       ghAverage: ghTotal / members.size,
     };
   });
+  return competitionRanks(
+    combineScores(components, effectiveAt),
+    (row) => Math.round(row.score * 10_000),
+    (a, b) => a.committeeId.localeCompare(b.committeeId),
+  );
+}
+
+type CombinedScore = Extract<CommitteeScore, { rankingMetric: "COMBINED" }>;
+type CommitteeComponents = Omit<
+  CombinedScore,
+  "rankingMetric" | "ghNormalized" | "attendanceNormalized" | "score" | "policy"
+>;
+
+/** Mitad promedio de GH Points y mitad asistencia, cada una contra el mejor comité. */
+function combineScores(
+  components: readonly CommitteeComponents[],
+  effectiveAt: Date,
+): CombinedScore[] {
   const ghAverageMax = Math.max(0, ...components.map((row) => row.ghAverage));
   const attendanceMax = Math.max(...components.map((row) => row.attendanceScore));
   const policy = {
@@ -243,7 +273,7 @@ export async function rankCurrentCommittees(
     ghAverageMax,
     attendanceMax,
   } as const;
-  const scores: CommitteeScore[] = components.map((row) => {
+  return components.map((row) => {
     const ghNormalized = ghAverageMax > 0 ? Math.max(0, row.ghAverage) / ghAverageMax : 0;
     const attendanceNormalized = attendanceMax > 0 ? row.attendanceScore / attendanceMax : 0;
     return {
@@ -255,9 +285,4 @@ export async function rankCurrentCommittees(
       policy,
     };
   });
-  return competitionRanks(
-    scores,
-    (row) => Math.round(row.score * 10_000),
-    (a, b) => a.committeeId.localeCompare(b.committeeId),
-  );
 }
