@@ -12,6 +12,24 @@ import type {
 
 // Lo que una persona lleva en un criterio y lo que aún puede sumar: una función por tipo de cálculo.
 
+interface Scoring {
+  facts: TermFacts;
+  person: PersonFacts;
+  now: Date;
+  /** Con el término cerrado no queda nada posible y los estados son finales. */
+  closed: boolean;
+  windowOpen: boolean;
+}
+
+/** Lo que da cada cálculo; `remaining` es lo que aún es posible con el término abierto. */
+interface Outcome {
+  achieved: number;
+  remaining: number;
+  detail: CriterionDetail;
+}
+
+type RuleOf<C extends Computation> = Extract<Rule, { computation: C }>;
+
 export function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -114,9 +132,15 @@ function groupIdentity(group: GroupFact): string {
 
 function groupStanding(
   { facts, person }: Scoring,
-  groupKind: WorkGroupKind,
-  code?: string,
-  alsoCounts: readonly WorkGroupKind[] = [],
+  {
+    groupKind,
+    code,
+    alsoCounts = [],
+  }: {
+    groupKind: WorkGroupKind;
+    code?: string | undefined;
+    alsoCounts?: readonly WorkGroupKind[] | undefined;
+  },
 ): { groups: GroupStanding[]; goodCount: number; pendingCount: number } {
   // Un criterio fijado a un grupo concreto se evalúa contra ese grupo: el código ignora la
   // equivalencia de ADR-071.
@@ -169,7 +193,7 @@ export function tierFor(
 }
 
 function groupAchieved(
-  params: Extract<Rule, { computation: "GROUP_EVALUATED" }>["params"],
+  params: RuleOf<"GROUP_EVALUATED">["params"],
   weight: number,
   goodCount: number,
 ): { achieved: number; tier: number | null } {
@@ -182,24 +206,6 @@ function groupAchieved(
   }
   return { achieved: goodCount >= 1 ? weight : 0, tier: null };
 }
-
-interface Scoring {
-  facts: TermFacts;
-  person: PersonFacts;
-  now: Date;
-  /** Con el término cerrado no queda nada posible y los estados son finales. */
-  closed: boolean;
-  windowOpen: boolean;
-}
-
-/** Lo que da cada cálculo; `remaining` es lo que aún es posible con el término abierto. */
-interface Outcome {
-  achieved: number;
-  remaining: number;
-  detail: CriterionDetail;
-}
-
-type RuleOf<C extends Computation> = Extract<Rule, { computation: C }>;
 
 function checkInCount(rule: RuleOf<"CHECKIN_COUNT">, scoring: Scoring): Outcome {
   const { weight } = rule;
@@ -252,22 +258,21 @@ function checkInRate(rule: RuleOf<"CHECKIN_RATE">, { facts, person, now }: Scori
   const future = eligible.filter((item) => isUpcoming(item, now)).length;
   const rate = held === 0 ? 0 : attended / held;
   const achieved = capped(weight * rate, weight);
-  const projected = (attended + future) / (held + future);
+  let remaining = weight;
+  if (held + future > 0) {
+    const projected = (attended + future) / (held + future);
+    remaining = capped(weight * projected - achieved, weight);
+  }
   return {
     achieved,
-    remaining: held + future === 0 ? weight : capped(weight * projected - achieved, weight),
+    remaining,
     detail: { type: "CHECKIN_RATE", attended, held, future, rate: round2(rate) },
   };
 }
 
 function groupEvaluated(rule: RuleOf<"GROUP_EVALUATED">, scoring: Scoring): Outcome {
   const { weight, params } = rule;
-  const { groups, goodCount, pendingCount } = groupStanding(
-    scoring,
-    params.groupKind,
-    params.code,
-    params.alsoCounts,
-  );
+  const { groups, goodCount, pendingCount } = groupStanding(scoring, params);
   const { achieved: raw, tier } = groupAchieved(params, weight, goodCount);
   const achieved = capped(raw, weight);
   const potential = groupAchieved(params, weight, goodCount + pendingCount).achieved;
@@ -281,21 +286,21 @@ function groupEvaluated(rule: RuleOf<"GROUP_EVALUATED">, scoring: Scoring): Outc
 }
 
 function composite(rule: RuleOf<"COMPOSITE">, scoring: Scoring): Outcome {
-  const { checkIns, group: wanted } = rule.params;
+  const { checkIns } = rule.params;
   const { minCount } = checkIns;
   const counts = countCheckIns(scoring, checkIns, rule.committeeId);
-  const { groups, goodCount, pendingCount } = groupStanding(scoring, wanted.groupKind, wanted.code);
+  const { groups, goodCount, pendingCount } = groupStanding(scoring, rule.params.group);
   const group =
     groups.find((item) => item.evaluation === "GOOD") ??
     groups.find((item) => item.evaluation === "PENDING") ??
     groups[0] ??
     null;
   const eitherEvidence = rule.params.eitherEvidence === true;
-  const both = (checkInsOk: boolean, groupOk: boolean) =>
+  const meets = (checkInsOk: boolean, groupOk: boolean) =>
     eitherEvidence ? checkInsOk || groupOk : checkInsOk && groupOk;
   const good = goodCount >= 1;
-  const fulfilled = both(counts.attended >= minCount, good);
-  const possible = both(
+  const fulfilled = meets(counts.attended >= minCount, good);
+  const possible = meets(
     canReach(counts, minCount),
     good || !scoring.windowOpen || pendingCount > 0,
   );
@@ -364,24 +369,7 @@ function outcomeOf(rule: Rule, scoring: Scoring): Outcome {
   }
 }
 
-function computeCriterion(rule: Rule, scoring: Scoring): CriterionResult {
-  const { achieved, remaining, detail } = outcomeOf(rule, scoring);
-  return {
-    ruleId: rule.id,
-    key: rule.key,
-    label: rule.label,
-    computation: rule.computation,
-    weight: rule.weight,
-    achieved,
-    remaining: scoring.closed ? 0 : remaining,
-    detail,
-  };
-}
-
-export function withBonuses(
-  criterion: CriterionResult,
-  bonuses: PersonFacts["bonuses"],
-): CriterionResult {
+function withBonuses(criterion: CriterionResult, bonuses: PersonFacts["bonuses"]): CriterionResult {
   const grants = bonuses.filter((bonus) => bonus.ruleId === criterion.ruleId);
   if (grants.length === 0) return criterion;
 
@@ -399,7 +387,18 @@ export function withBonuses(
   };
 }
 
-/** El criterio con sus bonos aplicados. */
-export function scoreCriterion(rule: Rule, scoring: Scoring): CriterionResult {
-  return withBonuses(computeCriterion(rule, scoring), scoring.person.bonuses);
+/** El resultado de un criterio, con sus bonos aplicados. */
+export function criterionResult(rule: Rule, scoring: Scoring): CriterionResult {
+  const { achieved, remaining, detail } = outcomeOf(rule, scoring);
+  const criterion: CriterionResult = {
+    ruleId: rule.id,
+    key: rule.key,
+    label: rule.label,
+    computation: rule.computation,
+    weight: rule.weight,
+    achieved,
+    remaining: scoring.closed ? 0 : remaining,
+    detail,
+  };
+  return withBonuses(criterion, scoring.person.bonuses);
 }

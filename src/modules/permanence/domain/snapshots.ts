@@ -6,7 +6,7 @@ import { permanenceSnapshot } from "../schema";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { closedResults, computePerson } from "./permanence-pure";
 import type { PersonPermanence } from "./permanence-types";
-import { recomputeTerm } from "./recompute";
+import { requestRecompute } from "./recompute";
 import { parseGeneral, parseMandatory, parseResults, parseStoredResults } from "./snapshot-pure";
 
 // Snapshots persistidos (ADR-036): el recompute corre por outbox con clave por término o por
@@ -72,6 +72,14 @@ export async function listSnapshots(
     .from(permanenceSnapshot)
     .where(eq(permanenceSnapshot.termId, termId));
   return rows.map(toView);
+}
+
+/** Cuándo se calculó el más reciente; nulo si no hay ninguno. */
+export function latestComputedAt(snapshots: readonly SnapshotView[]): Date | null {
+  return snapshots.reduce<Date | null>(
+    (latest, item) => (latest === null || item.computedAt > latest ? item.computedAt : latest),
+    null,
+  );
 }
 
 /**
@@ -171,5 +179,5 @@ function storedResults(row: { id: string; general: unknown; results: unknown }) 
 
 /** Recalcular ahora desde el admin: encola el recompute del término con su clave. */
 export function requestRecomputeAs(actor: Actor, termId: string): Promise<void> {
-  return runCommand(actor, (ctx) => recomputeTerm(ctx, termId));
+  return runCommand(actor, (ctx) => requestRecompute(ctx, termId));
 }

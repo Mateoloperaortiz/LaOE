@@ -1,11 +1,12 @@
 import { listApprovedCheckInsForTerm, listOccasionsForTerm } from "@/modules/participation";
-import { listCommitteesByIds, listTermRoster, type TermRosterRow } from "@/modules/people";
+import { listTermRoster, type TermRosterRow } from "@/modules/people";
 import { getTerm, listAllTerms } from "@/modules/terms";
 import { tList } from "@/shared/copy";
 import { round2 } from "./criteria-pure";
 import { groupBy } from "./group-by-pure";
+import { loadCommitteeNames } from "./names";
 import { type Distribution, distribution } from "./permanence-pure";
-import { listSnapshots } from "./snapshots";
+import { latestComputedAt, listSnapshots } from "./snapshots";
 
 // Panel de la junta (ADR-036): indicadores agregados del término sin nombres ni ids de personas. Se
 // arma con las lecturas existentes de `people`, `participation` y los snapshots; los comités se
@@ -159,7 +160,7 @@ export async function boardIndicators(
   const checkIns = await listApprovedCheckInsForTerm(termId);
   const retention = await retentionByTerm();
   const committeeIds = [...new Set(roster.map((row) => row.committeeId))];
-  const names = new Map((await listCommitteesByIds(committeeIds)).map((c) => [c.id, c.name]));
+  const committeeName = await loadCommitteeNames(committeeIds);
   const held = occasions.filter((item) => item.startsAt <= now);
   const byOccasion = groupBy(checkIns, (item) => item.occasionId);
   const checkInsOf: CheckInsOf = (item) => byOccasion.get(item.id)?.length ?? 0;
@@ -177,7 +178,7 @@ export async function boardIndicators(
       );
       return {
         committeeId,
-        committeeName: names.get(committeeId) ?? "",
+        committeeName: committeeName(committeeId),
         members: distinct(rows.filter((row) => row.leftAt === null && row.status === "ACTIVE"))
           .size,
         newcomers: distinct(rows.filter((row) => row.firstTermId === termId)).size,
@@ -218,10 +219,7 @@ export async function boardIndicators(
     integrations,
     assemblies,
     states,
-    computedAt: snapshots.reduce<Date | null>(
-      (acc, item) => (acc === null || item.computedAt > acc ? item.computedAt : acc),
-      null,
-    ),
+    computedAt: latestComputedAt(snapshots),
   };
 }
 

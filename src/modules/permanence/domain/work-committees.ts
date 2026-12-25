@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Executor } from "@/db/tx";
-import { getMembershipRef } from "@/modules/people";
+import { canParticipate, getMembershipRef } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { workGroup, workGroupMembership } from "../schema";
 
@@ -58,9 +58,9 @@ export function isWorkCommittee(termId: string, code: string) {
   );
 }
 
-async function isOperative(personId: string, exec: Executor): Promise<boolean> {
-  const member = await getMembershipRef(personId, exec);
-  return member?.status === "ACTIVE" || member?.status === "HONORARY";
+/** Con membresía activa u honoraria. */
+export async function isOperative(personId: string, exec: Executor = getDb()): Promise<boolean> {
+  return canParticipate((await getMembershipRef(personId, exec))?.status);
 }
 
 /** Pertenencia viva al comité de trabajo y membresía activa u honoraria. */

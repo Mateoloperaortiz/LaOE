@@ -6,9 +6,7 @@ import { type Actor, type CommandContext, type Executor, runCommand } from "@/db
 import { eventOf } from "@/domain-events/define";
 import { workGroupMembershipChanged } from "@/domain-events/permanence";
 import {
-  getPeopleByIds,
   listAppointmentsForTerm,
-  listCommitteesByIds,
   listMembershipStatuses,
   listTermRoster,
   lockMembershipCycles,
@@ -18,13 +16,14 @@ import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceRule, workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { resolveGroupEvent } from "./group-links";
+import { loadCommitteeNames, loadPersonNames } from "./names";
 import { GROUP_CODE, groupParamsSchema, WORK_GROUP_KINDS } from "./params";
-import { recomputePerson } from "./recompute";
+import { requestRecompute } from "./recompute";
 
 export { hasCurrentCmlMembership } from "./work-committees";
 
-// Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin,
-// importación desde CSV y los roles derivados de los datos.
+// Grupos de trabajo (ADR-036): comandos, siembra de los comités de trabajo, lecturas del admin y
+// los roles derivados de los datos.
 
 export interface GroupRef {
   id: string;
@@ -318,7 +317,7 @@ async function membershipChanged(
       change,
     }),
   );
-  await recomputePerson(ctx, group.termId, personId);
+  await requestRecompute(ctx, group.termId, personId);
 }
 
 /**
@@ -539,15 +538,13 @@ export async function listGroups(
     .from(workGroupEvaluator)
     .where(inArray(workGroupEvaluator.groupId, ids))
     .groupBy(workGroupEvaluator.groupId);
-  const leaders = await getPeopleByIds(
-    rows.flatMap((row) => (row.leaderPersonId ? [row.leaderPersonId] : [])),
-  );
+  const leaderName = await loadPersonNames(rows.map((row) => row.leaderPersonId));
   const memberCounts = new Map(members.map((row) => [row.groupId, row]));
   const evaluatorCounts = new Map(evaluators.map((row) => [row.groupId, row.total]));
   return {
     rows: rows.map((row) => ({
       ...row,
-      leaderName: row.leaderPersonId ? (leaders.get(row.leaderPersonId)?.fullName ?? "") : "",
+      leaderName: leaderName(row.leaderPersonId),
       members: memberCounts.get(row.id)?.total ?? 0,
       pending: Number(memberCounts.get(row.id)?.pending ?? 0),
       evaluators: evaluatorCounts.get(row.id) ?? 0,
@@ -606,28 +603,18 @@ export async function getGroupDetail(id: string): Promise<GroupDetail | null> {
     .from(workGroupMembership)
     .where(eq(workGroupMembership.groupId, id))
     .orderBy(asc(workGroupMembership.joinedAt));
-  const mentioned = [
+  const name = await loadPersonNames([
     ...evaluatorRows.map((row) => row.personId),
     ...memberRows.flatMap((row) => [row.personId, row.evaluatedById]),
     group.leaderPersonId,
-  ];
-  const people = await getPeopleByIds([
-    ...new Set(mentioned.filter((personId) => personId !== null)),
   ]);
-  const name = (personId: string | null) =>
-    personId ? (people.get(personId)?.fullName ?? "") : "";
   const memberIds = memberRows.map((row) => row.personId);
   const roster = memberIds.length > 0 ? await listTermRoster(group.termId, memberIds) : [];
-  const committeeNames = new Map(
-    (await listCommitteesByIds([...new Set(roster.map((row) => row.committeeId))])).map((c) => [
-      c.id,
-      c.name,
-    ]),
-  );
+  const committeeName = await loadCommitteeNames(roster.map((row) => row.committeeId));
   const committeesOf = (personId: string) =>
     roster
       .filter((row) => row.personId === personId && row.leftAt === null)
-      .map((row) => committeeNames.get(row.committeeId) ?? "")
+      .map((row) => committeeName(row.committeeId))
       .filter((value) => value !== "")
       .sort((a, b) => a.localeCompare(b, "es"));
   return {

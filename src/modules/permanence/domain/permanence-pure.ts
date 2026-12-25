@@ -5,7 +5,7 @@ import {
   daysBetween,
   midpointDay,
 } from "@/shared/lib/dates-pure";
-import { round2, scoreCriterion, sum } from "./criteria-pure";
+import { criterionResult, round2, sum } from "./criteria-pure";
 import { mandatoryFor } from "./mandatory-pure";
 import type { AppliesTo, Rule } from "./params";
 import type {
@@ -39,13 +39,19 @@ export type {
 // por persona, el desglose general, un resultado por comité y las asambleas obligatorias. Todo lo
 // que se muestra o se decide sale de aquí; el snapshot solo persiste el resultado.
 
-/** Quiénes evaluaron los grupos que aparecen en un resultado, sin repetir. */
-export function resultEvaluatorIds(result: {
+interface ScoredTables {
   general: readonly CriterionResult[];
   results: readonly Pick<CommitteeResult, "criteria">[];
-}): string[] {
-  const criteria = [...result.general, ...result.results.flatMap((item) => item.criteria)];
-  const ids = criteria.flatMap(({ detail }) => {
+}
+
+/** Todos los criterios de un resultado: los generales y los de cada comité. */
+export function allCriteria(result: ScoredTables): CriterionResult[] {
+  return [...result.general, ...result.results.flatMap((item) => item.criteria)];
+}
+
+/** Quiénes evaluaron los grupos que aparecen en un resultado, sin repetir. */
+export function resultEvaluatorIds(result: ScoredTables): string[] {
+  const ids = allCriteria(result).flatMap(({ detail }) => {
     if (detail.type === "GROUP_EVALUATED") return detail.groups.flatMap((g) => g.evaluatorIds);
     return detail.type === "COMPOSITE" ? (detail.group?.evaluatorIds ?? []) : [];
   });
@@ -224,14 +230,14 @@ export function computePerson(facts: TermFacts, person: PersonFacts, now: Date):
     .filter((rule) => ruleApplies(rule.appliesTo, person.isNew))
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const generalRules = applicable.filter((rule) => rule.scope === "GENERAL");
-  const general = evaluated ? generalRules.map((rule) => scoreCriterion(rule, scoring)) : [];
+  const general = evaluated ? generalRules.map((rule) => criterionResult(rule, scoring)) : [];
   const generalTotals = tableTotals(generalRules, general, term.generalNominal, closed);
 
   const committeeResult = (membership: CommitteeFact): CommitteeResult => {
     const rules = applicable.filter(
       (rule) => rule.scope === "COMMITTEE" && rule.committeeId === membership.committeeId,
     );
-    const criteria = rules.map((rule) => scoreCriterion(rule, scoring));
+    const criteria = rules.map((rule) => criterionResult(rule, scoring));
     const own = tableTotals(rules, criteria, term.committeeNominal, closed);
     const total = round2(generalTotals.total + own.total);
     const remaining = round2(generalTotals.remaining + own.remaining);
@@ -299,6 +305,13 @@ export const PROPOSAL_REASON = {
 /** Motivo automático de una propuesta, en el orden de T-801. */
 export type ProposalReason = (typeof PROPOSAL_REASON)[keyof typeof PROPOSAL_REASON];
 
+/** Lo que el cierre propone para un comité según su estado final. */
+export const DECISION_BY_FINAL_STATE = {
+  CUMPLE: "CONTINUES",
+  PRUEBA: "PROBATION",
+  NO_CUMPLE: "EXIT_COMMITTEE",
+} as const satisfies Record<FinalState, CommitteeDecision>;
+
 export interface Proposal {
   committees: Array<{ committeeId: string; proposed: CommitteeDecision; reason: ProposalReason }>;
   person: { proposed: "CONTINUES" | "EXIT_OE"; reason: ProposalReason };
@@ -330,12 +343,7 @@ export function exitEndReason(
 /** Propuesta del cierre: por comité según el estado final; por persona si no queda comité, faltó a una obligatoria o la expulsan sus sanciones. */
 export function proposeDecisions(result: PersonPermanence): Proposal {
   const committees = result.results.map((item) => {
-    let proposed: CommitteeDecision = "EXIT_COMMITTEE";
-    if (item.finalState === "CUMPLE") {
-      proposed = "CONTINUES";
-    } else if (item.finalState === "PRUEBA") {
-      proposed = "PROBATION";
-    }
+    const proposed = DECISION_BY_FINAL_STATE[item.finalState];
     return { committeeId: item.committeeId, proposed, reason: PROPOSAL_REASON[proposed] };
   });
   const forced = forcedExitReason(result);

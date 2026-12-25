@@ -16,7 +16,7 @@ import {
 import { loadPeopleFacts, loadRules, loadTermFacts } from "./facts";
 import { type Rule, type RuleInput, ruleInputSchema, type Scope, toRule } from "./params";
 import { computePerson, type Distribution, distribution, tableSums } from "./permanence-pure";
-import { recomputeTerm } from "./recompute";
+import { requestRecompute } from "./recompute";
 import { referenceCommitteeRules, referenceGeneralRules } from "./templates";
 
 // Reglas por término y tabla (ADR-036): GH edita la general y cada líder la de su comité mientras
@@ -180,7 +180,7 @@ export async function createRule(
       entityId: row.id,
       after: toValues(ref, input),
     });
-    await recomputeTerm(ctx, ref.termId);
+    await requestRecompute(ctx, ref.termId);
     return row;
   } catch (error) {
     throw isUniqueViolation(error) ? new DomainError(t("T-729"), "key") : error;
@@ -221,7 +221,7 @@ async function updateRule(
     before: { key: before.key, weight: before.weight, params: before.params },
     after: toValues(ref, input),
   });
-  await recomputeTerm(ctx, ref.termId);
+  await requestRecompute(ctx, ref.termId);
 }
 
 async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, context: RuleContext) {
@@ -248,20 +248,12 @@ async function deleteRule(ctx: CommandContext, ref: TableRef, id: string, contex
       weight: before.weight,
     },
   });
-  await recomputeTerm(ctx, ref.termId);
+  await requestRecompute(ctx, ref.termId);
 }
 
-async function insertMany(
-  ctx: CommandContext,
-  ref: TableRef,
-  inputs: RuleInput[],
-): Promise<number> {
-  if (inputs.length === 0) {
-    return 0;
-  }
+async function insertMany(ctx: CommandContext, ref: TableRef, inputs: RuleInput[]): Promise<void> {
   await ctx.tx.insert(permanenceRule).values(inputs.map((input) => toValues(ref, input)));
-  await recomputeTerm(ctx, ref.termId);
-  return inputs.length;
+  await requestRecompute(ctx, ref.termId);
 }
 
 async function assertEmpty(ctx: CommandContext, ref: TableRef) {
@@ -289,14 +281,14 @@ async function copyRules(
     throw new DomainError(t("T-734"));
   }
   const inputs = source.map((row) => ruleInputSchema.parse(row));
-  const n = await insertMany(ctx, ref, inputs);
+  await insertMany(ctx, ref, inputs);
   await ctx.audit({
     action: "permanence-rules.copied",
     entityType: "permanence_table",
     entityId: tableKey(ref),
-    after: { fromTermId, rules: n },
+    after: { fromTermId, rules: inputs.length },
   });
-  return n;
+  return inputs.length;
 }
 
 /** Carga la tabla de referencia (general de 2026-2 o la de A3) sobre una tabla vacía. */
@@ -310,14 +302,14 @@ async function applyTemplate(
   const inputs = (
     ref.committeeId ? referenceCommitteeRules() : referenceGeneralRules(context.assembliesForCredit)
   ).map((input) => ruleInputSchema.parse(input));
-  const n = await insertMany(ctx, ref, inputs);
+  await insertMany(ctx, ref, inputs);
   await ctx.audit({
     action: "permanence-rules.template",
     entityType: "permanence_table",
     entityId: tableKey(ref),
-    after: { rules: n },
+    after: { rules: inputs.length },
   });
-  return n;
+  return inputs.length;
 }
 
 async function upsertTable(

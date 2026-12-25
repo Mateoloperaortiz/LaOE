@@ -10,8 +10,9 @@ import { t } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupEvaluator, workGroupMembership } from "../schema";
 import { loadPermanenceConfig } from "./facts";
+import { loadPersonNames } from "./names";
 import { evaluationWindow } from "./permanence-pure";
-import { recomputePerson } from "./recompute";
+import { requestRecompute } from "./recompute";
 
 // Evaluaciones de desempeño (ADR-028, ADR-036): el evaluador del grupo dentro de la ventana, ADMIN
 // en cualquier momento; insuficiente exige observación; cada evaluación va a la línea de tiempo.
@@ -105,7 +106,7 @@ export async function evaluate(
       evaluatorName: context.evaluatorName,
     }),
   );
-  await recomputePerson(ctx, group.termId, input.personId);
+  await requestRecompute(ctx, group.termId, input.personId);
 }
 
 export async function loadEvaluationContext(
@@ -198,10 +199,7 @@ export async function listEvaluationTray(
       ),
     )
     .orderBy(asc(workGroupMembership.evaluation), asc(workGroupMembership.joinedAt));
-  const people = await getPeopleByIds([
-    ...new Set(members.flatMap((row) => [row.personId, row.evaluatedById ?? ""])),
-  ]);
-  const name = (id: string | null) => (id ? (people.get(id)?.fullName ?? "") : "");
+  const name = await loadPersonNames(members.flatMap((row) => [row.personId, row.evaluatedById]));
   return groups.map((group) => {
     const rows = members.filter((row) => row.groupId === group.id);
     return {

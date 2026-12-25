@@ -9,7 +9,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { workGroup, workGroupMembership } from "../schema";
 import { evaluate, loadEvaluationContext } from "./evaluations";
 import { addMembers, loadAddMembersContext } from "./groups";
-import { recomputePerson } from "./recompute";
+import { requestRecompute } from "./recompute";
 import { macroeventAreas, TEAM_AREA_CODES, teamAreaLabel } from "./team-areas";
 
 export const teamMemberInputSchema = z.object({
@@ -85,7 +85,7 @@ export async function saveMacroeventMemberAs(
         { groupId, personId: input.personId, evaluation: "GOOD", note: "" },
         evaluation,
       );
-    await recomputePerson(ctx, termId, input.personId);
+    await requestRecompute(ctx, termId, input.personId);
   });
 }
 

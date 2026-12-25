@@ -4,6 +4,7 @@ import { loadPeopleFacts, loadTermFacts } from "./facts";
 import { listMyGroupRoles } from "./groups";
 import { computePerson, evaluationWindow, type Notice, noticesFor } from "./permanence-pure";
 import type { PermanenceConfig, PersonPermanence, TermLike } from "./permanence-types";
+import { EMPTY_MANDATORY } from "./snapshot-pure";
 import { getSnapshot, snapshotToResult } from "./snapshots";
 
 // La vista propia (ADR-036): en vivo mientras el término está abierto, congelada después. Sirve a
@@ -33,16 +34,7 @@ function emptyResult(personId: string): PersonPermanence {
     generalTotal: 0,
     generalMax: 0,
     results: [],
-    mandatory: {
-      required: { ordinary: 0, boardElection: false, runoff: false },
-      attended: { ordinary: 0, boardElection: false, runoff: false },
-      met: true,
-      missing: [],
-      lost: [],
-      excused: [],
-      upcoming: [],
-      induction: { required: false, attended: false, excused: false, pending: false },
-    },
+    mandatory: EMPTY_MANDATORY,
   };
 }
 

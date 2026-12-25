@@ -158,7 +158,7 @@ export const mandatorySchema: z.ZodType<MandatoryView> = z.object({
     .default({ required: false, attended: false, excused: false, pending: false }),
 });
 
-const EMPTY_MANDATORY: MandatoryView = {
+export const EMPTY_MANDATORY: MandatoryView = {
   required: { ordinary: 0, boardElection: false, runoff: false },
   attended: { ordinary: 0, boardElection: false, runoff: false },
   met: true,

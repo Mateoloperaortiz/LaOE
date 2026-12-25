@@ -1,15 +1,10 @@
 import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import {
-  BOARD_SEATS,
-  type BoardSeat,
-  canParticipate,
-  getMembershipRef,
-  getPeopleByIds,
-  listAppointmentsForTerm,
-} from "@/modules/people";
+import { BOARD_SEATS, type BoardSeat, listAppointmentsForTerm } from "@/modules/people";
 import { workGroup, workGroupMembership } from "../schema";
 import { WORK_COMMITTEES } from "./groups";
+import { loadPersonNames } from "./names";
+import { isOperative } from "./work-committees";
 
 // La junta del semestre y sus comités de trabajo (ADR-194): los seis cargos de los Estatutos (art. 21),
 // en ese orden, con quién los tiene y el comité de trabajo que dirige cada uno (art. 43 par. 1). Es una
@@ -111,22 +106,16 @@ export async function boardComposition(termId: string): Promise<BoardComposition
     termId,
     catalog.map((item) => item.code),
   );
-  const people = await getPeopleByIds([
-    ...new Set([
-      ...appointments.map((row) => row.personId),
-      ...groups.flatMap((group) => (group.leaderPersonId ? [group.leaderPersonId] : [])),
-    ]),
+  const nameOf = await loadPersonNames([
+    ...appointments.map((row) => row.personId),
+    ...groups.map((group) => group.leaderPersonId),
   ]);
   const holderIds = [...new Set(appointments.map((row) => row.personId))];
   const operational = new Map(
     await Promise.all(
-      holderIds.map(
-        async (personId) =>
-          [personId, canParticipate((await getMembershipRef(personId))?.status)] as const,
-      ),
+      holderIds.map(async (personId) => [personId, await isOperative(personId)] as const),
     ),
   );
-  const nameOf = (personId: string) => people.get(personId)?.fullName ?? "";
 
   const seats = BOARD_SEATS.map((kind): BoardSeatRow => {
     const holders = appointments

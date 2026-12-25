@@ -4,21 +4,18 @@ import { getDb } from "@/db/client";
 import { type Actor, type CommandContext, type Executor, runCommand, type Tx } from "@/db/tx";
 import { eventOf } from "@/domain-events/define";
 import { permanenceClosed, permanenceDecided } from "@/domain-events/permanence";
-import {
-  endMembershipAs,
-  getPeopleByIds,
-  leaveCommitteeAs,
-  listCommitteesByIds,
-  setProbationAs,
-} from "@/modules/people";
+import { endMembershipAs, leaveCommitteeAs, setProbationAs } from "@/modules/people";
 import { closeTermPermanence, ensureNextTerm, getTerm } from "@/modules/terms";
 import { t, tList } from "@/shared/copy";
 import { DomainError } from "@/shared/lib/errors";
 import { MAX_INPUT_COLLECTION_ITEMS } from "@/shared/lib/input-collections";
 import { permanenceDecision } from "../schema";
 import { groupBy } from "./group-by-pure";
+import { loadCommitteeNames, loadPersonNames, type NameOf } from "./names";
 import {
+  allCriteria,
   type CommitteeDecision,
+  DECISION_BY_FINAL_STATE,
   exitEndReason,
   PROPOSAL_REASON,
   type ProposalReason,
@@ -97,12 +94,12 @@ type ClosingFilter = (typeof CLOSING_FILTERS)[number];
 
 /** Evaluaciones pendientes en los criterios de grupo de una persona: al cerrar cuentan como no logradas. */
 function pendingOf(result: PersonPermanence): number {
-  const criteria = [...result.general, ...result.results.flatMap((item) => item.criteria)];
-  return criteria.reduce((pending, { detail }) => {
-    if (detail.type === "GROUP_EVALUATED") return pending + detail.pendingCount;
-    const waiting = detail.type === "COMPOSITE" && detail.group?.evaluation === "PENDING";
-    return waiting ? pending + 1 : pending;
-  }, 0);
+  let pending = 0;
+  for (const { detail } of allCriteria(result)) {
+    if (detail.type === "GROUP_EVALUATED") pending += detail.pendingCount;
+    else if (detail.type === "COMPOSITE" && detail.group?.evaluation === "PENDING") pending += 1;
+  }
+  return pending;
 }
 
 async function listDecisions(termId: string, exec: Executor = getDb()): Promise<DecisionRow[]> {
@@ -152,21 +149,16 @@ export async function listPersonDecisions(
   if (rows.length === 0) {
     return [];
   }
-  const committees = await listCommitteesByIds(
-    rows.flatMap((row) => (row.committeeId ? [row.committeeId] : [])),
-  );
-  const people = await getPeopleByIds(
-    rows.flatMap((row) => (row.decidedById ? [row.decidedById] : [])),
-  );
-  const names = new Map(committees.map((item) => [item.id, item.name]));
+  const committeeName = await loadCommitteeNames(rows.map((row) => row.committeeId));
+  const personName = await loadPersonNames(rows.map((row) => row.decidedById));
   return rows.map((row) => ({
     committeeId: row.committeeId,
-    committeeName: row.committeeId ? (names.get(row.committeeId) ?? "") : "",
+    committeeName: committeeName(row.committeeId),
     proposed: row.proposed,
     proposalReason: proposalReason(row.proposalReason, result, row.proposed),
     decision: row.decision,
     reason: row.reason ?? "",
-    decidedByName: row.decidedById ? (people.get(row.decidedById)?.fullName ?? "") : "",
+    decidedByName: personName(row.decidedById),
     decidedAt: row.decidedAt,
     appliedAt: row.appliedAt,
   }));
@@ -194,22 +186,23 @@ export function filterClosingRows(
 function closingRow(
   snapshot: SnapshotView,
   decisions: DecisionRow[],
-  names: { person: (id: string) => string; committee: (id: string) => string },
+  personName: NameOf,
+  committeeName: NameOf,
 ): ClosingPersonRow {
   const result = snapshotToResult(snapshot);
   const proposal = proposeDecisions(result);
   const decisionFor = (committeeId: string | null) =>
     decisions.find((item) => item.committeeId === committeeId) ?? null;
   const committees: ClosingCommitteeRow[] = result.results.map((item) => {
-    const proposed = proposal.committees.find((c) => c.committeeId === item.committeeId);
+    const proposed = DECISION_BY_FINAL_STATE[item.finalState];
     return {
       committeeId: item.committeeId,
-      committeeName: names.committee(item.committeeId),
+      committeeName: committeeName(item.committeeId),
       total: item.total,
       threshold: item.threshold,
       finalState: item.finalState,
-      proposed: proposed?.proposed ?? "CONTINUES",
-      reason: proposed?.reason ?? PROPOSAL_REASON.CONTINUES,
+      proposed,
+      reason: PROPOSAL_REASON[proposed],
       decision: decisionFor(item.committeeId),
     };
   });
@@ -221,7 +214,7 @@ function closingRow(
   const confirmed = personDecision?.decision;
   return {
     personId: snapshot.personId,
-    name: names.person(snapshot.personId),
+    name: personName(snapshot.personId),
     isNew: snapshot.isNew,
     probation: snapshot.probation,
     mandatoryMet: result.mandatory.met,
@@ -230,7 +223,7 @@ function closingRow(
     personProposed: proposal.person.proposed,
     personReason: proposal.person.reason,
     personDecision,
-    decidedByName: personDecision?.decidedById ? names.person(personDecision.decidedById) : "",
+    decidedByName: personName(personDecision?.decidedById),
     decided: all.every(({ decision }) => decision !== null),
     overridden: all.some(({ decision }) => decision && decision.decision !== decision.proposed),
     drifted: all.some(({ decision, proposed }) => decision && decision.proposed !== proposed),
@@ -270,23 +263,18 @@ export async function listClosingRows(
   const snapshots = await listSnapshots(termId, exec);
   const decisions = await listDecisions(termId, exec);
   const evaluated = snapshots.filter((item) => item.status === "ACTIVE" && item.results.length > 0);
-  const people = await getPeopleByIds([
-    ...new Set([
-      ...evaluated.map((item) => item.personId),
-      ...decisions.flatMap((item) => (item.decidedById ? [item.decidedById] : [])),
-    ]),
+  const personName = await loadPersonNames([
+    ...evaluated.map((item) => item.personId),
+    ...decisions.map((item) => item.decidedById),
   ]);
-  const committees = await listCommitteesByIds([
-    ...new Set(evaluated.flatMap((item) => item.results.map((r) => r.committeeId))),
-  ]);
-  const committeeNames = new Map(committees.map((item) => [item.id, item.name]));
-  const names = {
-    person: (id: string) => people.get(id)?.fullName ?? "",
-    committee: (id: string) => committeeNames.get(id) ?? "",
-  };
+  const committeeName = await loadCommitteeNames(
+    evaluated.flatMap((item) => item.results.map((r) => r.committeeId)),
+  );
   const byPerson = groupBy(decisions, (item) => item.personId);
   const rows = evaluated
-    .map((snapshot) => closingRow(snapshot, byPerson.get(snapshot.personId) ?? [], names))
+    .map((snapshot) =>
+      closingRow(snapshot, byPerson.get(snapshot.personId) ?? [], personName, committeeName),
+    )
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   return { rows, summary: summarize(rows, decisions) };
 }

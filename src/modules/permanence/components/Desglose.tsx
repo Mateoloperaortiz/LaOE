@@ -3,6 +3,7 @@ import {
   COMPLIANCE_STATES,
   type CommitteeResult,
   type CriterionResult,
+  type GroupStanding,
   type MandatoryView,
   mandatoryCounts,
   type PersonPermanence,
@@ -12,6 +13,21 @@ import { Insignia, Progreso } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { hasProjection } from "./projection";
+
+// Desglose de permanencia compartido por /app/permanencia y la pestaña Permanencia de la Persona 360.
+
+type Names = ReadonlyMap<string, string>;
+
+type Props = {
+  result: PersonPermanence;
+  closed: boolean;
+  committeeNames: Names;
+  personNames: Names;
+  /** Cuando la tabla general no tiene criterios (T-678). */
+  generalMissing: boolean;
+  /** Voseo para la persona (Mi OE) o tercera persona (admin): solo cambia los textos de estado. */
+  voice: "self" | "admin";
+};
 
 function pendingText(generalMissing: boolean, committeeMissing: boolean, committee: string) {
   if (!generalMissing) return t("T-679", { comité: committee });
@@ -37,21 +53,6 @@ export function ProjectionPending({
   );
 }
 
-// Desglose de permanencia compartido por /app/permanencia y la pestaña Permanencia de la Persona 360.
-
-type Names = ReadonlyMap<string, string>;
-
-type Props = {
-  result: PersonPermanence;
-  closed: boolean;
-  committeeNames: Names;
-  personNames: Names;
-  /** Cuando la tabla general no tiene criterios (T-678). */
-  generalMissing: boolean;
-  /** Voseo para la persona (Mi OE) o tercera persona (admin): solo cambia los textos de estado. */
-  voice: "self" | "admin";
-};
-
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 const MEMBER_STATUSES = ["ACTIVE", "ON_LEAVE", "HONORARY", "INACTIVE"] as const;
@@ -68,7 +69,6 @@ function stateText(item: CommitteeResult, committee: string, closed: boolean): s
   return item.state === "EN_RIESGO" ? t("T-115", values) : t("T-116", values);
 }
 
-type GroupStanding = NonNullable<DetailOf<"COMPOSITE">["group"]>;
 type DetailOf<T extends CriterionResult["detail"]["type"]> = Extract<
   CriterionResult["detail"],
   { type: T }
@@ -108,7 +108,7 @@ function CompositeDetail({
       {detail.eitherEvidence ? <p>{t("T-4859")}</p> : null}
       <p>{t("T-686", { n: detail.attended, minimo: detail.minCount })}</p>
       {detail.group ? (
-        <Grupo group={detail.group} personNames={personNames} />
+        <GroupLine group={detail.group} personNames={personNames} />
       ) : (
         <p>{t("T-688")}</p>
       )}
@@ -124,14 +124,14 @@ function GroupsDetail({ groups, personNames }: { groups: GroupStanding[]; person
     <ul className="flex list-none flex-col gap-1 p-0">
       {groups.map((group) => (
         <li key={group.groupId}>
-          <Grupo group={group} personNames={personNames} />
+          <GroupLine group={group} personNames={personNames} />
         </li>
       ))}
     </ul>
   );
 }
 
-function Detalle({
+function CriterionDetailText({
   criterion,
   personNames,
   closed,
@@ -169,7 +169,7 @@ function Detalle({
   }
 }
 
-function Grupo({ group, personNames }: { group: GroupStanding; personNames: Names }) {
+function GroupLine({ group, personNames }: { group: GroupStanding; personNames: Names }) {
   const { equivalentKind } = group;
   const evaluators = group.evaluatorIds.map((id) => personNames.get(id)).filter(Boolean);
   return (
@@ -225,7 +225,7 @@ function BonusBreakdown({
   );
 }
 
-function Criterios({
+function CriteriaList({
   criteria,
   personNames,
   closed,
@@ -254,7 +254,7 @@ function Criterios({
           </div>
           <Progreso valor={criterion.achieved} maximo={criterion.weight} nombre={criterion.label} />
           <div className="text-sm">
-            <Detalle criterion={criterion} personNames={personNames} closed={closed} />
+            <CriterionDetailText criterion={criterion} personNames={personNames} closed={closed} />
           </div>
           {criterion.bonusBreakdown ? (
             <BonusBreakdown breakdown={criterion.bonusBreakdown} />
@@ -430,7 +430,7 @@ export function Desglose({
           {t("T-120")}
         </h3>
         {generalMissing ? null : (
-          <Criterios criteria={result.general} personNames={personNames} closed={closed} />
+          <CriteriaList criteria={result.general} personNames={personNames} closed={closed} />
         )}
         {generalMissing && (closed || committees.length === 0) ? (
           <p className="text-tinta-suave">{t("T-678")}</p>
@@ -450,7 +450,7 @@ export function Desglose({
             {item.criteria.length === 0 ? (
               <p className="text-tinta-suave">{t("T-679", { comité: committee })}</p>
             ) : (
-              <Criterios criteria={item.criteria} personNames={personNames} closed={closed} />
+              <CriteriaList criteria={item.criteria} personNames={personNames} closed={closed} />
             )}
           </section>
         ))}

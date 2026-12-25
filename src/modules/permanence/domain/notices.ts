@@ -3,13 +3,14 @@ import { getDb } from "@/db/client";
 import { enqueueEvent } from "@/db/tx";
 import { notificationRequested } from "@/domain-events/comms";
 import { eventOf } from "@/domain-events/define";
-import { listCommitteesByIds, listTermRoster } from "@/modules/people";
+import { listTermRoster } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { splitTitleBody } from "@/shared/copy/render";
 import { formatDate } from "@/shared/lib/dates";
 import { workGroup, workGroupEvaluator } from "../schema";
 import { countPendingFor } from "./evaluations";
 import { loadPeopleFacts, loadTermFacts } from "./facts";
+import { loadCommitteeNames } from "./names";
 import { noticePush } from "./notices-push-pure";
 import { computePerson, type Notice, noticesFor } from "./permanence-pure";
 
@@ -70,12 +71,7 @@ export async function runNotices(now = new Date()): Promise<NoticesResult> {
   const personIds = [
     ...new Set(roster.filter((row) => row.status === "ACTIVE").map((row) => row.personId)),
   ];
-  const committeeNames = new Map(
-    (await listCommitteesByIds([...new Set(roster.map((row) => row.committeeId))])).map((item) => [
-      item.id,
-      item.name,
-    ]),
-  );
+  const committeeName = await loadCommitteeNames(roster.map((row) => row.committeeId));
   const evaluators = await listEvaluatorIds(termId);
   let enqueued = 0;
   for (let start = 0; start < personIds.length; start += BATCH) {
@@ -90,7 +86,7 @@ export async function runNotices(now = new Date()): Promise<NoticesResult> {
         const push = noticePush(withReadableDate(notice), {
           termId,
           personId: person.personId,
-          committeeName: notice.committeeId ? (committeeNames.get(notice.committeeId) ?? "") : "",
+          committeeName: committeeName(notice.committeeId),
           now,
         });
         if (!push) {
