@@ -53,6 +53,7 @@ export {
   type BoardSeat,
   currentSeatAuthority,
   currentSeatDeciders,
+  isBoardSeat,
   type SeatAuthority,
   seatDeciders,
   seatsDecidedBy,

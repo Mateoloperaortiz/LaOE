@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import {
   BOARD_SEATS,
   type BoardSeat,
+  isBoardSeat,
   isOperative,
   listAppointmentsForTerm,
 } from "@/modules/people";
@@ -91,12 +92,11 @@ async function loadCommitteeGroups(termId: string, codes: string[]) {
 }
 
 export async function boardComposition(termId: string): Promise<BoardComposition> {
-  const seatKinds: readonly string[] = BOARD_SEATS;
   const appointments = (await listAppointmentsForTerm(termId)).filter((row) =>
-    seatKinds.includes(row.kind),
+    isBoardSeat(row.kind),
   );
   const catalog = WORK_COMMITTEES.filter(
-    (item) => item.leaderKind !== null && seatKinds.includes(item.leaderKind),
+    (item) => item.leaderKind !== null && isBoardSeat(item.leaderKind),
   );
   const groups = await loadCommitteeGroups(
     termId,

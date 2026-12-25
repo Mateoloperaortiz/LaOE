@@ -11,7 +11,7 @@ import {
   membership,
   membershipTerm,
 } from "../schema";
-import { BOARD_SEATS } from "./board-seats";
+import { isBoardSeat } from "./board-seats";
 import {
   type HeldRole,
   INHABILITY_CODES,
@@ -96,7 +96,7 @@ export async function leadershipContext(
   ];
   return {
     existing,
-    hasBoardAppointment: appointments.some((row) => BOARD_SEATS.some((seat) => seat === row.kind)),
+    hasBoardAppointment: appointments.some((row) => isBoardSeat(row.kind)),
     isNew,
     officeBan: sanctions.officeBan,
   };

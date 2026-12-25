@@ -9,7 +9,7 @@ import {
   committeeRoleAssignment,
 } from "../schema";
 import { blockedBenefits } from "./benefits";
-import { BOARD_SEATS } from "./board-seats";
+import { isBoardSeat } from "./board-seats";
 import type { HonoraryFacts } from "./honorary-pure";
 import { leftOnProbationOf } from "./membership";
 
@@ -71,8 +71,6 @@ export async function honoraryFacts(
         return row.leftAt === null || (termEnd !== undefined && row.leftAt >= termEnd);
       })
       .map((row) => row.termId),
-    boardTermIds: appointments
-      .filter((row) => BOARD_SEATS.some((seat) => seat === row.kind))
-      .map((row) => row.termId),
+    boardTermIds: appointments.filter((row) => isBoardSeat(row.kind)).map((row) => row.termId),
   };
 }
