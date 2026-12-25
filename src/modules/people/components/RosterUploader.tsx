@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
 import { UploadError, uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Paso 1 del asistente del roster (ADR-034): el archivo va al servidor, que lo guarda en el bucket y
@@ -86,12 +87,7 @@ export function RosterUploader({ endpoint, terms, defaultTermId, labels }: Props
           <label htmlFor={termId} className="eyebrow text-xs">
             {labels.term}
           </label>
-          <select
-            id={termId}
-            name="termId"
-            defaultValue={defaultTermId}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
-          >
+          <select id={termId} name="termId" defaultValue={defaultTermId} className={controlClass}>
             {terms.map((term) => (
               <option key={term.id} value={term.id}>
                 {term.code}

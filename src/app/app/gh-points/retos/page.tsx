@@ -18,8 +18,6 @@ import { Vacio } from "../../_ui/Vacio";
 
 export const metadata: Metadata = { title: t("T-2406") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 const FILTROS = ["abiertos", "mios", "cerrados"] as const;
 type Filtro = (typeof FILTROS)[number];
 
@@ -40,7 +38,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/app/gh-poi
   if (!settings.enabled) {
     redirect("/app/gh-points");
   }
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const filtroParam = single(search.filtro);
   const filtro: Filtro = FILTROS.includes(filtroParam as Filtro)
     ? (filtroParam as Filtro)

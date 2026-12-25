@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { CHALLENGE_KINDS, type ChallengeState, listChallengesAdmin } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { Pagination } from "@/shared/admin-kit";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
@@ -10,16 +10,14 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
 // Lista de retos del admin (ADR-067 regla 16): filtros por semestre, estado y formato.
 
 export const metadata: Metadata = { title: tList("T-2405")[1] };
 
-type Search = Record<string, string | string[] | undefined>;
-
 const PAGE_SIZE = 50;
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 const STATES = [
   "DRAFT",
   "SCHEDULED",
@@ -30,15 +28,14 @@ const STATES = [
 
 export default async function RetosPage({ searchParams }: PageProps<"/admin/gamificacion/retos">) {
   await requireAdminActor("/admin/gamificacion/retos");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const termId = single(search.termId);
   const state = single(search.estado);
   const kind = single(search.formato);
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === termId) ?? current ?? terms[0];
+  const { terms, term } = await resolveTerm(search.termId);
   const columns = tList("T-2582");
   const filters = tList("T-2565");
   const kindLabels = tLabels("T-2409", CHALLENGE_KINDS);
@@ -73,14 +70,8 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{title}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
         <Link href="/admin/gamificacion/retos/nuevo" className="boton-calido">
           {t("T-2503")}
@@ -95,7 +86,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
       >
         <label className="flex flex-col gap-1">
           <span className="eyebrow text-xs">{filters[0]}</span>
-          <select name="termId" defaultValue={term?.id ?? ""} className={inputClass}>
+          <select name="termId" defaultValue={term?.id ?? ""} className={controlClass}>
             {terms.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.code}
@@ -105,7 +96,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
         </label>
         <label className="flex flex-col gap-1">
           <span className="eyebrow text-xs">{filters[1]}</span>
-          <select name="estado" defaultValue={state} className={inputClass}>
+          <select name="estado" defaultValue={state} className={controlClass}>
             <option value="">—</option>
             {STATES.map((value) => (
               <option key={value} value={value}>
@@ -116,7 +107,7 @@ export default async function RetosPage({ searchParams }: PageProps<"/admin/gami
         </label>
         <label className="flex flex-col gap-1">
           <span className="eyebrow text-xs">{filters[2]}</span>
-          <select name="formato" defaultValue={kind} className={inputClass}>
+          <select name="formato" defaultValue={kind} className={controlClass}>
             <option value="">—</option>
             {CHALLENGE_KINDS.map((value) => (
               <option key={value} value={value}>

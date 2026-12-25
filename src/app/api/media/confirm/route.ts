@@ -1,8 +1,8 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { confirmUploadAs, confirmUploadSchema, type UploadScope } from "@/modules/content";
 import { getActor } from "@/modules/identity";
 import { lockPersonAnonymization } from "@/modules/people";
-import { DomainError } from "@/shared/lib/errors";
 
 // Paso 2 de la subida directa (ADR-022): comprueba el objeto, registra el medio y encola las variantes.
 // La ruta declara el alcance con la sesión; qué clave se confirma con él lo decide el comando
@@ -32,9 +32,6 @@ export async function POST(request: Request) {
     });
     return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

@@ -8,6 +8,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideRequestAction } from "../actions";
 
 // Panel de una solicitud (bandeja y Persona 360): detalle, texto de lo que pasa al aprobar y los dos
@@ -47,14 +48,7 @@ export function PanelSolicitud({
       closeHref={closeHref}
       closeLabel={t("T-291")}
     >
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-        >
-          {error}
-        </p>
-      ) : null}
+      <ErrorNotice look="box">{error}</ErrorNotice>
       <dl className="grid gap-3">
         <Dato
           etiqueta={tList("T-998")[0]}

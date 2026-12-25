@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCompetitionOperator, requireCompetitionStaff } from "@/app/_authz/competition";
+import { rejectionMessage } from "@/app/_lib/action";
 import { formOptional, formRaw, formText } from "@/app/_lib/form";
 import {
   addAdjustmentAs,
@@ -434,9 +435,7 @@ export async function competitionAction(form: FormData): Promise<void> {
   try {
     outcome = await run(form, input, access.commandActor);
   } catch (error) {
-    if (error instanceof DomainError) outcome = error.message;
-    else if (error instanceof z.ZodError) outcome = t("T-260");
-    else throw error;
+    outcome = rejectionMessage(error, t("T-260"));
   }
   if (outcome?.startsWith("ok:")) query.set("aviso", outcome.slice(3));
   else if (outcome) query.set("error", outcome);
@@ -461,9 +460,7 @@ export async function judgeResultAction(form: FormData): Promise<void> {
     });
     query.set("guardado", formText(form, "label"));
   } catch (error) {
-    if (error instanceof DomainError) query.set("error", error.message);
-    else if (error instanceof z.ZodError) query.set("error", t("T-260"));
-    else throw error;
+    query.set("error", rejectionMessage(error, t("T-260")));
   }
   redirect(`${base}?${query}`);
 }
@@ -505,9 +502,7 @@ export async function judgePowerAction(form: FormData): Promise<void> {
       query.set("aviso", t("T-3117"));
     }
   } catch (error) {
-    if (error instanceof DomainError) query.set("error", error.message);
-    else if (error instanceof z.ZodError) query.set("error", t("T-260"));
-    else throw error;
+    query.set("error", rejectionMessage(error, t("T-260")));
   }
   const anchor = cuid.safeParse(matchupId).success ? `#m-${matchupId}` : "";
   redirect(`${base}?${query}${anchor}`);
@@ -534,8 +529,7 @@ export async function issueCodesAction(
     revalidatePath(`/admin/the-games/${competitionId.data}`);
     return { codes, error: null };
   } catch (error) {
-    if (error instanceof DomainError) return { codes: [], error: error.message };
-    throw error;
+    return { codes: [], error: rejectionMessage(error) };
   }
 }
 
@@ -564,9 +558,7 @@ export async function importDayAction(
       confirmWarnings: checkbox(form, "confirmWarnings"),
     });
   } catch (error) {
-    if (error instanceof DomainError) return { ...state, errors: [error.message], warnings: [] };
-    if (error instanceof z.ZodError) return { ...state, errors: [t("T-260")], warnings: [] };
-    throw error;
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))], warnings: [] };
   }
   if (!result.saved) return { ...state, errors: result.errors, warnings: result.warnings };
   revalidatePath(base);
@@ -601,9 +593,7 @@ export async function importCaptainsAction(
       text: state.text,
     });
   } catch (error) {
-    if (error instanceof DomainError) return { ...state, errors: [error.message] };
-    if (error instanceof z.ZodError) return { ...state, errors: [t("T-260")] };
-    throw error;
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
   }
   if (!result.saved) return { ...state, errors: result.errors };
   revalidatePath(base);
@@ -631,9 +621,7 @@ export async function importPowersAction(
       text: state.text,
     });
   } catch (error) {
-    if (error instanceof DomainError) return { ...state, errors: [error.message] };
-    if (error instanceof z.ZodError) return { ...state, errors: [t("T-260")] };
-    throw error;
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
   }
   if (!result.saved) return { ...state, errors: result.errors };
   revalidatePath(base);
@@ -711,9 +699,7 @@ export async function importStaffAction(
       fingerprint: apply ? formText(form, "fingerprint") || null : null,
     });
   } catch (error) {
-    if (error instanceof DomainError) return { ...state, errors: [error.message] };
-    if (error instanceof z.ZodError) return { ...state, errors: [t("T-260")] };
-    throw error;
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
   }
   if (result.errors.length > 0) return { ...state, errors: result.errors };
   if (result.saved) {
@@ -759,9 +745,7 @@ export async function importJuryAction(
       text: state.text,
     });
   } catch (error) {
-    if (error instanceof DomainError) return { ...state, errors: [error.message] };
-    if (error instanceof z.ZodError) return { ...state, errors: [t("T-260")] };
-    throw error;
+    return { ...state, errors: [rejectionMessage(error, t("T-260"))] };
   }
   if (!result.saved) return { ...state, errors: result.errors };
   revalidatePath(base);

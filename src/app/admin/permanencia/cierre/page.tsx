@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import {
   CLOSING_FILTERS,
@@ -10,7 +11,6 @@ import {
   filterClosingRows,
   listClosingRows,
 } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -19,14 +19,13 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { applyAction, confirmAction, confirmAllAction } from "./actions";
 
 // Cierre de permanencia para GH (ADR-027, ADR-036 regla 9): propuestas derivadas del snapshot,
 // confirmación por persona (cambiar exige motivo), en bloque y aplicación con step-up.
 
 export const metadata: Metadata = { title: t("T-798") };
-
-type Search = Record<string, string | string[] | undefined>;
 
 const DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE", "EXIT_OE"] as const;
 const COMMITTEE_DECISIONS = ["CONTINUES", "PROBATION", "EXIT_COMMITTEE"] as const;
@@ -38,9 +37,8 @@ export default async function CierrePermanenciaPage({
   searchParams,
 }: PageProps<"/admin/permanencia/cierre">) {
   const actor = await requireAdminActor("/admin/permanencia/cierre");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const filterParam = single(search.filtro);
   const filter: ClosingFilter = CLOSING_FILTERS.includes(filterParam as ClosingFilter)
     ? (filterParam as ClosingFilter)
@@ -60,14 +58,7 @@ export default async function CierrePermanenciaPage({
   const filterNames = tLabels("T-816", CLOSING_FILTERS);
   const stateLabels = tLabels("T-791", COMPLIANCE_STATES);
   const conditionLabels = tList("T-792");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-798")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-798")} />;
   const base = `/admin/permanencia/cierre?termId=${term.id}`;
   const withFilter = filter === "ALL" ? base : `${base}&filtro=${filter}`;
   const closable = Boolean(term.pointsClosedAt) && !term.permanenceClosedAt;
@@ -94,48 +85,17 @@ export default async function CierrePermanenciaPage({
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-798")}</h1>
           <p className="text-sm text-tinta-suave">{t("T-644", { término: term.code })}</p>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {bloque ? (
-            <output className="block font-semibold text-oe-blue">
-              {t("T-812", { n: bloque })}
-            </output>
-          ) : null}
-          {aplicado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-811")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+          <DoneNotice look="blue">{bloque ? t("T-812", { n: bloque }) : null}</DoneNotice>
+          <DoneNotice look="blue">{aplicado ? t("T-811") : null}</DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
+        <TermFilter
           action="/admin/permanencia/cierre"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+          label={tList("T-570")[0]}
+          term={term}
+          terms={terms}
+        />
       </header>
 
       {term.permanenceClosedAt ? (

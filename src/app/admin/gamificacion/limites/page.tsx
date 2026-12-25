@@ -7,6 +7,8 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { saveLimitsAction } from "./actions";
 
 // Límites y activación (ADR-067 regla 15): topes diario/semanal, premios por defecto y la
@@ -14,16 +16,11 @@ import { saveLimitsAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-2405")[5] };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function LimitesPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/limites">) {
   await requireAdminActor("/admin/gamificacion/limites");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const [settings, launch] = await Promise.all([
@@ -43,14 +40,8 @@ export default async function LimitesPage({
             ? t("T-3465", { fecha: formatDateTime(new Date(launch.launchedAt)) })
             : t("T-3464")}
         </p>
-        {guardado ? (
-          <output className="block font-semibold text-oe-blue">{t("T-2554")}</output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{guardado ? t("T-2554") : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
 
       <ActionForm action={saveLimitsAction} className="flex flex-col gap-5">

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -17,7 +18,6 @@ import {
   rosterColumnCountSchema,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 
 // Acciones del asistente del roster (ADR-034): corregir el mapeo, aplicar con step-up y descartar. Los
@@ -49,10 +49,7 @@ export async function remapAction(formData: FormData): Promise<void> {
   try {
     await remapRosterPreviewAs(await actorContext(actor), jobId, mapping);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { paso: "columnas", error: error.message }));
-    }
-    throw error;
+    redirect(jobUrl(jobId, { paso: "columnas", error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/personas/importar");
   redirect(jobUrl(jobId, { paso: "revision" }));
@@ -64,10 +61,7 @@ export async function discardAction(formData: FormData): Promise<void> {
   try {
     await discardRosterImportAs(await actorContext(actor), jobId);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { error: error.message }));
-    }
-    throw error;
+    redirect(jobUrl(jobId, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/sistema/importaciones");
   redirect("/admin/sistema/importaciones");
@@ -102,10 +96,7 @@ export async function applyAction(formData: FormData): Promise<void> {
   try {
     summary = await applyRosterImportAs(await actorContext(actor), jobId);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(jobUrl(jobId, { ...selectionParams, error: error.message }));
-    }
-    throw error;
+    redirect(jobUrl(jobId, { ...selectionParams, error: rejectionMessage(error) }));
   }
   const granted: string[] = [];
   const failed: string[] = [];
@@ -122,11 +113,7 @@ export async function applyAction(formData: FormData): Promise<void> {
       });
       granted.push(`${proposal.personName} · ${proposal.committeeName}`);
     } catch (error) {
-      if (error instanceof DomainError) {
-        failed.push(`${proposal.personName} · ${proposal.committeeName}: ${error.message}`);
-      } else {
-        throw error;
-      }
+      failed.push(`${proposal.personName} · ${proposal.committeeName}: ${rejectionMessage(error)}`);
     }
   }
   await recordLeaderGrantsAs(await actorContext(actor), jobId, { granted, failed });

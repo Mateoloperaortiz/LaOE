@@ -49,6 +49,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Areas } from "./_ui/Areas";
 import { Comunicacion } from "./_ui/Comunicacion";
 import { Finanzas } from "./_ui/Finanzas";
@@ -59,11 +61,6 @@ import { createSeriesAction, proposeOccasionAction } from "./actions";
 // dirección por sus cargos, cada uno con las pestañas de sus capacidades. Personas (roster y cargos),
 // Actividades (score, ocasiones, encuestas y ediciones), Comunicación (cartelera interna y ficha),
 // Aliados y Finanzas (llegan en fases siguientes). Nunca correos ni celulares.
-
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 export async function generateMetadata({
   params,
@@ -78,7 +75,7 @@ export default async function ComitePage({
   searchParams,
 }: PageProps<"/admin/comites/[slug]">) {
   const { slug } = await params;
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const base = `/admin/comites/${slug}`;
   const access = await requireCommitteeAccess(slug, base);
   const { roster, capabilities } = access;
@@ -151,33 +148,19 @@ export default async function ComitePage({
             ))}
           </ul>
         ) : null}
-        {guardado ? (
-          <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-        ) : null}
+        <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
         {area === "comunicacion" && single(search.guardado) === "pieza" && (
           <output>{tList("T-5179")[2]}</output>
         )}
         {area === "comunicacion" && single(search.guardado) === "difusion" && (
           <output>{tList("T-5182")[2]}</output>
         )}
-        {agregado ? (
-          <output className="block font-semibold text-oe-blue">
-            {t("T-2161", { nombre: agregado })}
-          </output>
-        ) : null}
-        {pedido ? (
-          <output className="block font-semibold text-oe-blue">{t("T-2160")}</output>
-        ) : null}
-        {serie ? (
-          <output className="block font-semibold text-oe-blue">
-            {t("T-655", { n: serie, fecha: hasta ? formatDate(new Date(hasta)) : "" })}
-          </output>
-        ) : null}
-        {error && !accion ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{agregado ? t("T-2161", { nombre: agregado }) : null}</DoneNotice>
+        <DoneNotice look="blue">{pedido ? t("T-2160") : null}</DoneNotice>
+        <DoneNotice look="blue">
+          {serie ? t("T-655", { n: serie, fecha: hasta ? formatDate(new Date(hasta)) : "" }) : null}
+        </DoneNotice>
+        <ErrorNotice>{error && !accion ? error : null}</ErrorNotice>
       </header>
 
       <Areas base={base} active={area} areas={areas} />
@@ -530,11 +513,7 @@ async function Actividades({
           <ActionForm action={proposeOccasionAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />
-              {error ? (
-                <p role="alert" className="font-semibold text-oe-orange">
-                  {error}
-                </p>
-              ) : null}
+              <ErrorNotice>{error}</ErrorNotice>
               <label className="flex flex-col gap-1">
                 <span className="eyebrow text-xs">{fieldLabels[0]}</span>
                 <input name="title" required className={inputClass} />
@@ -625,11 +604,7 @@ async function Actividades({
           <ActionForm action={createSeriesAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="slug" value={slug} />
-              {error ? (
-                <p role="alert" className="font-semibold text-oe-orange">
-                  {error}
-                </p>
-              ) : null}
+              <ErrorNotice>{error}</ErrorNotice>
               <label className="flex flex-col gap-1">
                 <span className="eyebrow text-xs">{serieTitulo}</span>
                 <input name="title" required className={inputClass} />

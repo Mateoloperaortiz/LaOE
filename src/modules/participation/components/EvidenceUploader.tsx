@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { type ClientCopyCode, t, tList } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
+import { inputClass } from "@/shared/ui/field-class";
 import { XIcon } from "@/shared/ui/icons/XIcon";
 import type { ChallengeSubmitReply, SubmitDenial } from "../gamification-types";
 
@@ -208,7 +209,7 @@ export function EvidenceUploader({
           rows={4}
           required
           aria-describedby={`${inputId}-help ${inputId}-count`}
-          className="w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
+          className={inputClass}
         />
         <span id={`${inputId}-count`} className="text-xs text-tinta-suave">
           {cleanText.length} / {textMin}–{textMax}

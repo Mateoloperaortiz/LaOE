@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { DOWNLOAD_SCREEN_PARAM } from "@/app/_lib/download";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listSavedViews, savedViewQuery } from "@/modules/system";
@@ -35,11 +35,9 @@ import {
 import { DownloadNotice } from "./DownloadNotice";
 
 const PAGE_SIZE = 25;
-type Search = Record<string, string | string[] | undefined>;
-
 type Props = {
   resource: AnyResource;
-  searchParams: Search;
+  searchParams: SearchParams;
   /** Ruta donde se monta el recurso cuando no es su basePath (ediciones bajo un evento). */
   basePath?: string;
   /** Los filtros de contexto acotan listado, exportación y formulario. */

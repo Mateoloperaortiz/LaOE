@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { getActor } from "@/modules/identity";
 import { loadGamificationSettings, prepareEvidenceUpload } from "@/modules/participation";
 import { getMembershipRef } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Subida de evidencia de una misión (ADR-067 regla 6): sesión, gamificación activa y membresía
 // elegible; el POST prefirmado apunta a `evidence/<personId>/` con tipo y tamaño acotados.
@@ -36,9 +36,6 @@ export async function POST(request: Request) {
     const upload = await prepareEvidenceUpload(parsed.data, { personId: actor.personId });
     return Response.json(upload, { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

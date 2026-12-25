@@ -1,8 +1,8 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { sessionActorContext } from "@/app/_lib/actor";
 import { registerSportSurface, removeSportSurface, sportDeviceInput } from "@/modules/comms";
 import { nativePushConfigured } from "@/shared/adapters/native-push";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
 
 export async function POST(req: Request) {
@@ -21,8 +21,7 @@ export async function POST(req: Request) {
     await registerSportSurface(actor && (await sessionActorContext(actor)), input);
     return mobileJson({ ok: true });
   } catch (e) {
-    if (e instanceof DomainError) return mobileJson({ error: e.message }, 409);
-    throw e;
+    return mobileJson({ error: rejectionMessage(e) }, 409);
   }
 }
 

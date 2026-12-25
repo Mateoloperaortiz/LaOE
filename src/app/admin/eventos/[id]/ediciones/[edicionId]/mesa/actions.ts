@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,7 +14,6 @@ import {
   removeAppointmentAs,
   requireEditionTerm,
 } from "@/modules/people";
-import { DomainError } from "@/shared/lib/errors";
 
 // Mesa directiva de una edición (ADR-060 regla 9): ADMIN registra el resultado de la elección de la
 // Asamblea; el cargo queda en el término que contiene la fecha de la edición, y si ese término
@@ -74,10 +74,7 @@ export async function addDirectorAction(formData: FormData): Promise<void> {
       overrideReason ? { reason: overrideReason } : undefined,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${back}?error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+    redirect(`${back}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(back);
   redirect(`${back}?guardado=1`);
@@ -101,10 +98,7 @@ export async function removeDirectorAction(formData: FormData): Promise<void> {
       editionId: parsed.data.editionId,
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${back}?error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+    redirect(`${back}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(back);
   redirect(`${back}?guardado=1`);

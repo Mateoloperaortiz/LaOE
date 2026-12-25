@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,7 +9,6 @@ import { actorContext } from "@/app/_lib/actor";
 import { formRaw } from "@/app/_lib/form";
 import { getMemberActor } from "@/modules/identity";
 import { deleteApplauseAs, giveApplauseAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Aplaudir y borrar un aplauso propio desde el muro del comité (ADR-176): el dominio comprueba que las
 // dos personas sean del comité en el semestre y el tope del día.
@@ -31,9 +31,7 @@ export async function applaudAction(formData: FormData): Promise<void> {
       message: formRaw(formData, "message"),
     });
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(back(slug, `?error=${encodeURIComponent(error.message)}`));
-    throw error;
+    redirect(back(slug, `?error=${encodeURIComponent(rejectionMessage(error))}`));
   }
   revalidatePath(back(slug));
   redirect(back(slug, "?aplauso=1"));
@@ -46,9 +44,7 @@ export async function deleteApplauseAction(formData: FormData): Promise<void> {
   try {
     await deleteApplauseAs(await actorContext(actor), idSchema.parse(formData.get("id")));
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(back(slug, `?error=${encodeURIComponent(error.message)}`));
-    throw error;
+    redirect(back(slug, `?error=${encodeURIComponent(rejectionMessage(error))}`));
   }
   revalidatePath(back(slug));
   redirect(back(slug));

@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { listEditions, listMacroevents } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { findMacroeventGroup, getGroupDetail } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { inputClass } from "@/shared/admin-kit/AdminFields";
 import { AdminSectionSelect } from "@/shared/admin-kit/AdminSectionSelect";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { Board } from "./_ui/Board";
 import { Team } from "./_ui/Team";
 
@@ -34,14 +35,12 @@ export default async function MacroeventPage({
   const search = await searchParams;
   const event = (await listMacroevents()).find((row) => row.slug === slug);
   if (!event) notFound();
-  const [terms, current, editionsResult, roles, active] = await Promise.all([
-    listAllTerms(),
-    getCurrentTerm(),
+  const [{ terms, term }, editionsResult, roles, active] = await Promise.all([
+    resolveTerm(search.termId),
     listEditions({ q: "", eventId: event.id, page: 1, pageSize: 1000 }),
     listMacroeventRoles(event.slug),
     listActiveMemberRefs(),
   ]);
-  const term = terms.find((row) => row.id === single(search.termId)) ?? current ?? terms[0];
   if (!term) return <p>{t("T-650")}</p>;
   const editions = editionsResult.rows.sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   const edition = editions.find((row) => row.id === single(search.editionId)) ?? editions[0];
@@ -125,11 +124,7 @@ export default async function MacroeventPage({
       {single(search.guardado) === "1" ? (
         <output className="rounded-xl border border-borde px-4 py-3">{t("T-259")}</output>
       ) : null}
-      {single(search.error) ? (
-        <p role="alert" className="text-sm font-semibold text-oe-orange">
-          {single(search.error)}
-        </p>
-      ) : null}
+      <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
       <nav aria-label={t("T-2344")}>
         <AdminSectionSelect label={t("T-2344")} value={area} options={options} />
         <ul className="m-0 hidden list-none flex-wrap gap-1 border-b border-borde p-0 md:flex">

@@ -1,9 +1,9 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
@@ -15,7 +15,6 @@ import {
   updateBoardEventAs,
 } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Agendar, cambiar o quitar una fecha del calendario de la junta (ADR-197 regla 6). El dominio
 // comprueba el cargo; la acción lee el formulario y vuelve con lo que pasó.
@@ -27,11 +26,10 @@ async function run(work: () => Promise<unknown>, back: Record<string, string>, o
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery(PAGE, {
         ...back,
-        error: error instanceof DomainError ? error.message : t("T-260"),
+        error: rejectionMessage(error, t("T-260")),
       }),
     );
   }

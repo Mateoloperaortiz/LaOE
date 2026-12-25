@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   APPROVERS,
   approvalStatusLabel,
@@ -38,8 +38,6 @@ import {
 const ID = /^[a-z0-9-]{10,40}$/;
 const BLANK_LINES = 3;
 
-type Search = Record<string, string | string[] | undefined>;
-
 function civil(key: string): string {
   return formatDate(new Date(`${key}T12:00:00Z`));
 }
@@ -67,7 +65,7 @@ export default async function Page({
     notFound();
   }
   await requireAdminActor(`/admin/presupuestos/${id}`);
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const { budget, lines, rawLines, totals, prerequests, approvals, expenses, transfers } = summary;

@@ -11,6 +11,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice } from "@/shared/ui/Notice";
 import { cargoEnComite } from "../_ui/PersonaTarjeta";
 import { revokeCarnetAction } from "./actions";
 
@@ -101,12 +102,8 @@ export default async function CarnetPage({ searchParams }: PageProps<"/app/carne
           {available.apple || available.google ? (
             <p className="max-w-prose">{t("T-1190")}</p>
           ) : null}
-          {saved ? (
-            <output className="block text-sm font-semibold text-titulo">{t("T-1195")}</output>
-          ) : null}
-          {downloadPending ? (
-            <output className="block text-sm font-semibold text-titulo">{t("T-3211")}</output>
-          ) : null}
+          <DoneNotice look="small">{saved ? t("T-1195") : null}</DoneNotice>
+          <DoneNotice look="small">{downloadPending ? t("T-3211") : null}</DoneNotice>
           {error === "google" || error === "apple" ? (
             <p role="alert" className="rounded-xl bg-oe-orange px-4 py-3 text-sm text-oe-navy">
               {t(error === "google" ? "T-1208" : "T-1216")}

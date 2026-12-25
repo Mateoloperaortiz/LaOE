@@ -15,6 +15,7 @@ import { Insignia, Progreso } from "@/shared/brand";
 import { type CopyCode, t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { controlClass } from "@/shared/ui/field-class";
 import { Vacio } from "../../_ui/Vacio";
 import { badgeCondition } from "../point-labels";
 import { markSeenAction, setFeaturedAction } from "./actions";
@@ -171,12 +172,7 @@ export default async function ColeccionPage({
             <label htmlFor="semestre" className="eyebrow text-xs">
               {t("T-2489")}
             </label>
-            <select
-              id="semestre"
-              name="semestre"
-              defaultValue={semester}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
-            >
+            <select id="semestre" name="semestre" defaultValue={semester} className={controlClass}>
               <option value="">{t("T-2490")}</option>
               {collection.terms.map((id) => (
                 <option key={id} value={id}>

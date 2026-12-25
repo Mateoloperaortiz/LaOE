@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,7 +11,6 @@ import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { campaignInputSchema, cancelCampaignAs, createCampaignsAs } from "@/modules/participation";
 import { bogotaInputToUtc } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 
 // Campañas de puntos (ADR-067 regla 9): una fila por objetivo, ventana en hora de Bogotá.
 
@@ -40,10 +40,7 @@ export async function createCampaignAction(formData: FormData): Promise<void> {
   try {
     await createCampaignsAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
@@ -60,10 +57,7 @@ export async function cancelCampaignAction(formData: FormData): Promise<void> {
   try {
     await cancelCampaignAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));

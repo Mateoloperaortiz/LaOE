@@ -18,6 +18,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Vacio } from "../../_ui/Vacio";
 import { setBoosterTargetAction } from "./actions";
 
@@ -25,8 +26,6 @@ import { setBoosterTargetAction } from "./actions";
 // o a una actividad voluntaria con puntos, y las campañas vigentes del término se listan abajo.
 
 export const metadata: Metadata = { title: t("T-2452") };
-
-type Search = Record<string, string | string[] | undefined>;
 
 const STATE_FONDO: Record<BoosterState, "sky" | "naranja" | "cream"> = {
   AVAILABLE: "sky",
@@ -94,16 +93,10 @@ function BoosterCard({
           </div>
         ) : null}
       </dl>
-      {guardado ? (
-        <output className="block font-semibold text-titulo">
-          {t("T-2459", { booster: name, objetivo: booster.target?.title ?? "—" })}
-        </output>
-      ) : null}
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice>
+        {guardado ? t("T-2459", { booster: name, objetivo: booster.target?.title ?? "—" }) : null}
+      </DoneNotice>
+      <ErrorNotice>{error}</ErrorNotice>
       {booster.state === "AVAILABLE" ? (
         <details className="rounded-xl border border-borde bg-fondo-suave p-4">
           <summary className="cursor-pointer font-semibold">{t("T-2457")}</summary>
@@ -167,7 +160,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
   if (!settings.enabled) {
     redirect("/app/gh-points");
   }
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const guardadoId = single(search.guardado);
   const error = single(search.error);
   const errorBooster = single(search.booster);
@@ -193,11 +186,7 @@ export default async function BoostersPage({ searchParams }: PageProps<"/app/gh-
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2452")}</h1>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-2453")}</p>
-        {error && !errorBooster ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNotice>{error && !errorBooster ? error : null}</ErrorNotice>
       </header>
 
       {boosters.length === 0 ? (

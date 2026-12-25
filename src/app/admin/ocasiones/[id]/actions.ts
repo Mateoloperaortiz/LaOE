@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -62,10 +63,7 @@ async function run(
   try {
     done = await command();
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(pageUrl(id, back, { ...extra, error: error.message }));
-    }
-    throw error;
+    redirect(pageUrl(id, back, { ...extra, error: rejectionMessage(error) }));
   }
   revalidatePath(pageUrl(id, back));
   redirect(pageUrl(id, back, { guardado: "1", ...done }));

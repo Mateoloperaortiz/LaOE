@@ -1,10 +1,10 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { actorContext } from "@/app/_lib/actor";
 import { type Actor, readCarnet } from "@/modules/identity";
 import { hostCheckInAs } from "@/modules/participation";
 import { getPeopleByIds } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 export async function recordHostScan(
   actor: Actor,
@@ -35,10 +35,7 @@ export async function recordHostScan(
       source: actor.isAdmin ? "ADMIN" : "HOST",
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return { ok: false, message: error.message };
-    }
-    throw error;
+    return { ok: false, message: rejectionMessage(error) };
   }
   return { ok: true, message: t("T-602", { nombre: personName }) };
 }

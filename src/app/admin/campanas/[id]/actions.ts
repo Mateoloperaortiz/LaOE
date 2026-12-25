@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,7 +11,6 @@ import { withQuery } from "@/app/_lib/search";
 import { cancelCampaignAs, scheduleCampaignAs, sendTemplateTestAs } from "@/modules/comms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 
 // Detalle de una campaña (ADR-038 regla 8): programar y enviar ahora exigen ADMIN con step-up;
 // cancelar y la prueba al propio correo solo ADMIN.
@@ -34,10 +34,7 @@ export async function scheduleAction(formData: FormData): Promise<void> {
   try {
     await scheduleCampaignAs(await actorContext(actor), id, bogotaInputToUtc(when));
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
+    redirect(back(id, { error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/campanas/${id}`);
   redirect(back(id, { guardado: "programada" }));
@@ -52,10 +49,7 @@ export async function sendNowAction(formData: FormData): Promise<void> {
   try {
     await scheduleCampaignAs(await actorContext(actor), id, new Date());
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
+    redirect(back(id, { error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/campanas/${id}`);
   redirect(back(id, { guardado: "enviando" }));
@@ -67,10 +61,7 @@ export async function cancelAction(formData: FormData): Promise<void> {
   try {
     await cancelCampaignAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(id, { error: error.message }));
-    }
-    throw error;
+    redirect(back(id, { error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/campanas/${id}`);
   redirect(back(id, { guardado: "cancelada" }));

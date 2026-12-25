@@ -3,10 +3,8 @@
 import { useId, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { stripAccents } from "@/shared/lib/accents";
+import { adminInputClass } from "@/shared/ui/field-class";
 import { type FieldDefinition, MULTI_SEPARATOR } from "./types";
-
-const inputClass =
-  "admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo aria-[invalid=true]:border-oe-orange disabled:opacity-60";
 
 type FieldProps = {
   field: FieldDefinition;
@@ -51,7 +49,7 @@ export function ResourceMultiSelect({ field, value, error, editing, onChange }: 
           onChange={(event) => setQuery(event.target.value)}
           aria-label={`${t("T-1428")} · ${field.label}`}
           placeholder={t("T-1428")}
-          className={inputClass}
+          className={adminInputClass}
         />
       ) : null}
       <p className="text-xs text-tinta-suave" aria-live="polite">

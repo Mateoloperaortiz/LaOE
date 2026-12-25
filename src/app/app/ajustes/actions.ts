@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -119,10 +120,7 @@ export async function setPhotoAction(
   try {
     await setOwnPhotoAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      return { ok: false, error: error.message };
-    }
-    throw error;
+    return { ok: false, error: rejectionMessage(error) };
   }
   revalidatePath("/app/ajustes");
   return { ok: true };

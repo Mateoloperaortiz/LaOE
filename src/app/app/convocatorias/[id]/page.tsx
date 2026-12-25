@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { getCall } from "@/modules/crm";
 import { getFormView } from "@/modules/forms";
 import { FormFields } from "@/modules/forms/components/FormFields";
@@ -21,8 +21,6 @@ import { applyAction } from "../actions";
 
 const ID = /^[a-z0-9-]{10,40}$/;
 
-type Search = Record<string, string | string[] | undefined>;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/app/convocatorias/[id]">): Promise<Metadata> {
@@ -41,7 +39,7 @@ export default async function ConvocatoriaPage({
   if (!call) {
     notFound();
   }
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const error = single(search.error);
   const [groups, form, policy] = await Promise.all([
     listGroupRefs([call.groupId]),

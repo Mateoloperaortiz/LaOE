@@ -79,7 +79,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: ROSTER_UPLOADER },
     { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: ROSTER_UPLOADER },
     { status: 400, via: "error", class: "catalog", code: "T-488", count: 2 },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "mobile/_lib/access.ts": [
     { status: 401, via: "error", class: "catalog", code: "T-051" },
@@ -132,8 +132,8 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
   ],
   "mobile/inventory/movement/route.ts": [
     { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
-    { status: 422, via: "error", class: "catalog", code: "T-4357", count: 2 },
-    { status: 422, via: "error", class: "passed", expression: "e.message" },
+    { status: 422, via: "error", class: "catalog", code: "T-4357" },
+    { status: 422, via: "error", class: "passed", expression: 'rejectionMessage(e, t("T-4357"))' },
   ],
   "mobile/sports/widget/route.ts": [
     { status: 401, via: "error", class: "catalog", code: "T-051" },
@@ -149,7 +149,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
     { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
     { status: 503, via: "error", class: "catalog", code: "T-1069" },
-    { status: 409, via: "error", class: "passed", expression: "e.message" },
+    { status: 409, via: "error", class: "passed", expression: "rejectionMessage(e)" },
   ],
   "mobile/push/route.ts": [
     { status: 403, via: "error", class: "catalog", code: "T-412" },
@@ -197,7 +197,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       text: "Petición inválida",
       reader: DOCUMENT_UPLOADER,
     },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "documentos/presign/route.ts": [
     { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: DOCUMENT_UPLOADER },
@@ -209,7 +209,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       text: "Petición inválida",
       reader: DOCUMENT_UPLOADER,
     },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "export/[tipo]/route.ts": [
     { status: 404, via: "body", class: "shown", text: "No existe", reader: EXPORT_LINKS },
@@ -242,7 +242,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       reader: MEDIA_UPLOADERS,
     },
     { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: MEDIA_UPLOADERS },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "media/presign/route.ts": [
     { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: MEDIA_UPLOADERS },
@@ -254,7 +254,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       reader: MEDIA_UPLOADERS,
     },
     { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: MEDIA_UPLOADERS },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "mis-datos/route.ts": [
     { status: 404, via: "body", class: "shown", text: "No existe", reader: PERSONAL_DATA_LINKS },
@@ -331,7 +331,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     },
     { status: 403, via: "error", class: "catalog", code: "T-2442" },
     { status: 403, via: "error", class: "catalog", code: "T-2440" },
-    { status: 400, via: "error", class: "passed", expression: "error.message" },
+    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "v1/ediciones/[id]/route.ts": [
     { status: 404, via: "error", class: "unread", text: "NOT_FOUND", reader: EDITION_API },

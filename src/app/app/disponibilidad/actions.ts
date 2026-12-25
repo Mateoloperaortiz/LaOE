@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -49,9 +50,7 @@ export async function saveAvailabilityAction(
     revalidatePath("/app/disponibilidad", "layout");
     return { status: "done", revision: saved.revision, slots: saved.slots, message: t("T-4607") };
   } catch (error) {
-    if (error instanceof DomainError)
-      return { ...previous, status: "error", message: error.message };
-    throw error;
+    return { ...previous, status: "error", message: rejectionMessage(error) };
   }
 }
 
@@ -72,8 +71,7 @@ export async function createMeetingPollAction(
     });
     pollId = poll.id;
   } catch (error) {
-    if (error instanceof DomainError) return { status: "error", message: error.message };
-    throw error;
+    return { status: "error", message: rejectionMessage(error) };
   }
   revalidatePath("/app/disponibilidad", "layout");
   redirect(`/app/disponibilidad/reuniones/${pollId}`);
@@ -89,8 +87,7 @@ export async function closeMeetingPollAction(
   try {
     await closeMeetingPollAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) return { status: "error", message: error.message };
-    throw error;
+    return { status: "error", message: rejectionMessage(error) };
   }
   revalidatePath("/app/disponibilidad", "layout");
   return { status: "done", message: t("T-4637") };

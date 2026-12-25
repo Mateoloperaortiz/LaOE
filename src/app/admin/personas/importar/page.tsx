@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import {
   committeeRolesLabel,
@@ -30,8 +30,6 @@ import { parseProposalIndexes, proposalSelectionVersion } from "./selection";
 const [, importar] = tList("T-509");
 
 export const metadata: Metadata = { title: importar };
-
-type Search = Record<string, string | string[] | undefined>;
 
 const inputClass =
   "min-w-0 w-full rounded-xl border border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
@@ -366,7 +364,7 @@ export default async function ImportarPage({
   searchParams,
 }: PageProps<"/admin/personas/importar">) {
   const actor = await requireAdminActor("/admin/personas/importar");
-  const params: Search = await searchParams;
+  const params: SearchParams = await searchParams;
   const jobId = single(params.job);
   let error = single(params.error);
   const policy = await getPrivacyPolicyState();

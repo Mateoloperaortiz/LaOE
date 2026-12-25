@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   getRequest,
   getRequestByTask,
@@ -15,6 +15,7 @@ import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PanelSolicitud } from "./_ui/PanelSolicitud";
 
 // Bandeja de solicitudes (06-mapa-del-sitio.md, ADR-037 regla 9): filtros por estado y tipo y el panel
@@ -24,8 +25,6 @@ export const metadata: Metadata = { title: t("T-997") };
 
 const PAGE_SIZE = 25;
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 function buildHref(params: Record<string, string>): string {
   const query = new URLSearchParams();
@@ -40,7 +39,7 @@ function buildHref(params: Record<string, string>): string {
 
 export default async function Page({ searchParams }: PageProps<"/admin/solicitudes">) {
   await requireAdminActor("/admin/solicitudes");
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const estado = single(search.estado) || "PENDING";
   const tipo = single(search.tipo);
   const page = Math.max(1, Number.parseInt(single(search.pagina) || "1", 10) || 1);
@@ -89,19 +88,8 @@ export default async function Page({ searchParams }: PageProps<"/admin/solicitud
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-display-lg">{t("T-997")}</h1>
-      {decidedLabel ? (
-        <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-          {decidedLabel}
-        </output>
-      ) : null}
-      {error && !selected ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-        >
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice look="box">{decidedLabel}</DoneNotice>
+      <ErrorNotice look="box">{error && !selected ? error : null}</ErrorNotice>
       <div className="flex flex-col gap-4 rounded-xl border border-borde bg-fondo p-4">
         <nav aria-label={columns[4]} className="flex flex-wrap gap-2">
           {statusValues.map((value) => (

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -129,9 +130,6 @@ export async function importAction(
     revalidatePath(`/admin/permanencia/grupos/${groupId}`);
     return { ...outcomes(result), applied: result.added };
   } catch (error) {
-    if (error instanceof DomainError) {
-      return { ...previous, error: error.message, summary: null, rows: [] };
-    }
-    throw error;
+    return { ...previous, error: rejectionMessage(error), summary: null, rows: [] };
   }
 }

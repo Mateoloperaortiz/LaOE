@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { DoneNotice } from "@/shared/ui/Notice";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { changePasswordAction, type PasswordState } from "./actions";
@@ -91,9 +92,7 @@ export function PasswordForm({ hasPassword, labels }: Props) {
           {state.message}
         </p>
       ) : null}
-      {state.status === "done" ? (
-        <output className="block text-sm font-semibold text-titulo">{state.message}</output>
-      ) : null}
+      <DoneNotice look="small">{state.status === "done" ? state.message : null}</DoneNotice>
       <button
         type="submit"
         disabled={pending}

@@ -8,6 +8,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { createCompetitionAction } from "./actions";
 
 // The Games en el admin (ADR-089): ADMIN ve todas las competencias y crea la de cada edición; la
@@ -46,11 +47,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/adm
         <h1 className="text-display-lg">{t("T-2763")}</h1>
         <p className="max-w-prose text-tinta-suave">{t("T-2799")}</p>
       </header>
-      {single(search.error) ? (
-        <p role="alert" className="text-sm font-semibold text-oe-orange">
-          {single(search.error)}
-        </p>
-      ) : null}
+      <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
       {rows.length === 0 ? (
         <p className="text-tinta-suave">{t("T-2800")}</p>
       ) : (

@@ -1,7 +1,7 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { confirmDocumentAs, confirmDocumentSchema } from "@/modules/content";
 import { getActor } from "@/modules/identity";
-import { DomainError } from "@/shared/lib/errors";
 
 // Paso 2 de la subida de un PDF: comprueba el objeto, calcula el sha256 y registra el documento.
 
@@ -23,9 +23,6 @@ export async function POST(request: Request) {
     const result = await confirmDocumentAs(await actorContext(actor), parsed.data);
     return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -196,10 +197,7 @@ export async function inlineEditAction(
   try {
     await resource.update(await actorContext(actor), id, parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      return { ok: false, message: error.message, at };
-    }
-    throw error;
+    return { ok: false, message: rejectionMessage(error), at };
   }
   revalidateReturn(returnTo);
   return { ok: true, message: null, at };
@@ -224,12 +222,9 @@ export async function saveViewAction(formData: FormData): Promise<void> {
   try {
     await saveViewAs(await actorContext(actor), { basePath, name, query, shared });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(
-        `${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}`,
-      );
-    }
-    throw error;
+    redirect(
+      `${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(rejectionMessage(error))}`,
+    );
   }
   revalidateReturn(basePath);
   redirect(`${back}${back.includes("?") ? "&" : "?"}vista=guardada`);
@@ -242,12 +237,9 @@ export async function deleteViewAction(formData: FormData): Promise<void> {
   try {
     await deleteSavedViewAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(
-        `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}`,
-      );
-    }
-    throw error;
+    redirect(
+      `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(rejectionMessage(error))}`,
+    );
   }
   revalidateReturn(returnTo);
   redirect(returnTo);

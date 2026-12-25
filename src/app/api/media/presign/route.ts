@@ -1,6 +1,6 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { prepareUpload, prepareUploadSchema } from "@/modules/content";
 import { getActor } from "@/modules/identity";
-import { DomainError } from "@/shared/lib/errors";
 
 // Paso 1 de la subida directa (ADR-022): ADMIN pide un POST prefirmado con tipo y tamaño acotados.
 
@@ -23,9 +23,6 @@ export async function POST(request: Request) {
     const upload = await prepareUpload(parsed.data, { personId: actor.personId });
     return Response.json(upload, { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

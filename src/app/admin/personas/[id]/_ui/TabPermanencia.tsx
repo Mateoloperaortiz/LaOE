@@ -14,6 +14,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { grantCreditAction } from "../actions";
 
 // Pestaña Permanencia de la Persona 360 (ADR-036): el mismo desglose que ve la persona, en vivo
@@ -152,11 +153,7 @@ export async function TabPermanencia({ personId, termId, terms, accion, error, c
       </Bloque>
       {accion === "credito" && !closed ? (
         <ResourcePanel title={creditoTitulo} closeHref={closeHref} closeLabel={t("T-291")}>
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice>{error}</ErrorNotice>
           <ActionForm action={grantCreditAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="personId" value={personId} />

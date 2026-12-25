@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { actorContext } from "@/app/_lib/actor";
@@ -8,7 +9,6 @@ import { requireActor } from "@/modules/identity";
 import { requireEditionOfficer } from "@/modules/people";
 import { reviewId } from "@/shared/adapters/review-file";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 export async function submitEditionContractAction(
   editionId: string,
@@ -21,8 +21,7 @@ export async function submitEditionContractAction(
     await requireEditionOfficer(actor.personId, editionId, "FINANZAS");
     await requestContractAs(await actorContext(actor), request.data, { editionId });
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
-    throw error;
+    return { error: rejectionMessage(error) };
   }
   revalidatePath(`/app/macroeventos/${editionId}/contratos`);
   revalidatePath("/admin/avales");

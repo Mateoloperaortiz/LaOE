@@ -12,21 +12,18 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { adjustAction, reverseAction } from "./actions";
 
 // Ledger de GH Points para GH (ADR-007, ADR-035 regla 9): filtros, ajustes con motivo y reversiones.
 
 export const metadata: Metadata = { title: t("T-622") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 const PAGE_SIZE = 50;
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function LedgerPage({ searchParams }: PageProps<"/admin/ledger">) {
   await requireAdminActor("/admin/ledger");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const q = single(search.q).trim();
   const personId = single(search.personId);
   const termId = single(search.termId);
@@ -83,14 +80,8 @@ export default async function LedgerPage({ searchParams }: PageProps<"/admin/led
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <h1 className="text-display-lg">{t("T-622")}</h1>
-        {guardado ? (
-          <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-        ) : null}
-        {errorText ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {errorText}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{errorText}</ErrorNotice>
       </header>
 
       <ActionForm

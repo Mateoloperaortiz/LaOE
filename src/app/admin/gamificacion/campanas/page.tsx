@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
   isVoluntaryOccasion,
@@ -7,12 +8,13 @@ import {
   listChallengesAdmin,
   listOccasionsForTerm,
 } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { cancelCampaignAction, createCampaignAction } from "./actions";
 
 // Campañas de puntos (ADR-067 regla 9): GH crea una campaña por objetivo elegido sobre una ventana
@@ -20,30 +22,17 @@ import { cancelCampaignAction, createCampaignAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-2532") };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 const STATE_INDEX = { SCHEDULED: 1, ACTIVE: 2, ENDED: 3, CANCELLED: 4 } as const;
 
 export default async function CampanasPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/campanas">) {
   await requireAdminActor("/admin/gamificacion/campanas");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-2532")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  const { terms, term } = await resolveTerm(search.termId);
+  if (!term) return <NoTerms title={t("T-2532")} />;
   const [campaigns, challengesResult, occasions] = await Promise.all([
     listCampaignsAdmin(term.id),
     listChallengesAdmin({ termId: term.id, page: 1, pageSize: 200 }),
@@ -65,40 +54,15 @@ export default async function CampanasPage({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-2532")}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
+        <TermFilter
           action="/admin/gamificacion/campanas"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-2565")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+          label={tList("T-2565")[0]}
+          term={term}
+          terms={terms}
+        />
       </header>
 
       {campaigns.length === 0 ? (

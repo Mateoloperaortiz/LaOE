@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,7 +9,6 @@ import { actorContext } from "@/app/_lib/actor";
 import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 import { seedWorkCommitteesAs } from "@/modules/permanence";
 import { getTerm } from "@/modules/terms";
-import { DomainError } from "@/shared/lib/errors";
 
 // Sembrar los comités de trabajo del término (ADR-036 regla 6): ADMIN; idempotente por código.
 
@@ -33,10 +33,7 @@ export async function seedWorkCommitteesAction(formData: FormData): Promise<void
   try {
     created = await seedWorkCommitteesAs(await actorContext(actor), termId);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${back}&error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   const term = await getTerm(termId);
   revalidatePath("/admin/permanencia/grupos");

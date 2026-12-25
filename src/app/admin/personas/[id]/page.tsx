@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { getPreferences, listMessagesFor, subscriptionSummaryFor } from "@/modules/comms";
 import {
   countOpenTasksFor,
@@ -49,6 +49,7 @@ import { getConfig, getPrivacyPolicyState } from "@/modules/system";
 import { listAllTerms } from "@/modules/terms";
 import { listPassesFor } from "@/modules/wallet";
 import { t, tList } from "@/shared/copy";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Cabecera } from "./_ui/Cabecera";
 import { isTab, isTimelineFilter, type Tab, tabLabels } from "./_ui/etiquetas";
 import { Paneles } from "./_ui/Paneles";
@@ -67,8 +68,6 @@ import {
 } from "./_ui/Tabs";
 
 // Persona 360 (02-crm.md, ADR-034): UI a medida con pestañas por URL y acciones en panel lateral.
-
-type Search = Record<string, string | string[] | undefined>;
 
 /** Cuántas entradas de la línea muestra la ficha como actividad reciente. */
 const RECENT_ACTIVITY = 8;
@@ -101,7 +100,7 @@ export default async function PersonaPage({
   searchParams,
 }: PageProps<"/admin/personas/[id]">) {
   const { id } = await params;
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const actor = await requireAdminActor(`/admin/personas/${id}`);
   const data = await getPerson360(id);
   if (!data) {
@@ -371,19 +370,10 @@ export default async function PersonaPage({
         committeeNames={committeeNames}
         tags={personTags}
       />
-      {saved || carnetSaved ? (
-        <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-          {t(carnetSaved ? "T-1213" : "T-259")}
-        </output>
-      ) : null}
-      {error && !accion ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-        >
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice look="box">
+        {saved || carnetSaved ? t(carnetSaved ? "T-1213" : "T-259") : null}
+      </DoneNotice>
+      <ErrorNotice look="box">{error && !accion ? error : null}</ErrorNotice>
       <Pestanas personId={id} active={tab} />
       <section aria-label={tabLabels()[tab]}>{content}</section>
       {accion ? (

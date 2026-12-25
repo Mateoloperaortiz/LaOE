@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { preservePageScroll } from "@/shared/lib/navigation-scroll";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
+import { controlClass } from "@/shared/ui/field-class";
 import { uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Subida directa al bucket (ADR-022) por `uploadToBucket` (ADR-121 regla 14): presign → POST al
@@ -165,7 +166,7 @@ export function MediaUploader({ allowedTypes, minBytes, maxBytes, labels, succes
             onChange={(event) =>
               setVisibility(event.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")
             }
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
+            className={controlClass}
           >
             <option value="PUBLIC">{labels.visibilityOptions[0]}</option>
             <option value="PRIVATE">{labels.visibilityOptions[1]}</option>

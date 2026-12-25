@@ -46,6 +46,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateRange, formatDateTime, formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { PrintButton } from "@/shared/ui/PrintButton";
 import {
   approveAllAction,
@@ -61,11 +63,6 @@ import {
 // Consola de la ocasión (ADR-035 reglas 4, 6, 7, 15 y 16): QR con el código rotativo, contador en vivo,
 // pendientes, alta manual, ciclo de vida y score por comité. UI a medida sobre el mismo kit visual.
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/ocasiones/[id]">): Promise<Metadata> {
@@ -79,7 +76,7 @@ export default async function ConsolaPage({
   searchParams,
 }: PageProps<"/admin/ocasiones/[id]">) {
   const { id } = await params;
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const accion = single(search.accion);
   const q = single(search.q).trim();
   const estado = single(search.estado);
@@ -167,14 +164,8 @@ export default async function ConsolaPage({
             })}
           </p>
         ) : null}
-        {guardado ? (
-          <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">

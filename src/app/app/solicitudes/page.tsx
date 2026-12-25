@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { PrivacyPolicyNotice } from "@/modules/system/components/PrivacyPolicyNotice";
 import { Insignia } from "@/shared/brand";
@@ -14,11 +14,9 @@ import { RequestForm, RequestResult, WithdrawRequest } from "./RequestForm";
 
 export const metadata: Metadata = { title: t("T-138") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function SolicitudesPage({ searchParams }: PageProps<"/app/solicitudes">) {
   const actor = await requireActor("/app/solicitudes");
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const selected = requestTypes[single(search.tipo)];
   const error = single(search.error);
   const { requests, membership, mine, committees, policy, occasionOptions, causeOptions } =

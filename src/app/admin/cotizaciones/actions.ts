@@ -1,9 +1,10 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { formOptional, formText } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
@@ -17,7 +18,6 @@ import {
   sendQuoteAs,
 } from "@/modules/finance";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { base, financeAccess } from "./access";
 
 async function run(
@@ -31,8 +31,7 @@ async function run(
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof DomainError || error instanceof ZodError)) throw error;
-    redirect(withQuery(back, { error: error instanceof DomainError ? error.message : invalid }));
+    redirect(withQuery(back, { error: rejectionMessage(error, invalid) }));
   }
   revalidatePath(base);
   redirect(withQuery(success, { guardado: code }));

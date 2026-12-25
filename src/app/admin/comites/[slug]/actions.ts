@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -53,7 +54,6 @@ import {
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 
 // Acciones de ocasiones de la vista del comité (ADR-035 regla 15, ADR-058): quien tiene la capacidad
 // OCCASIONS (ADMIN, líder técnico o la dirección por su cargo); una ocasión nueva nace en borrador con
@@ -105,10 +105,7 @@ export async function proposeOccasionAction(formData: FormData): Promise<void> {
   try {
     await createOccasionAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...actividades, accion: "nueva", error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...actividades, accion: "nueva", error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...actividades, guardado: "1" }));
@@ -156,10 +153,7 @@ export async function createSeriesAction(formData: FormData): Promise<void> {
       }),
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...actividades, accion: "serie", error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...actividades, accion: "serie", error: rejectionMessage(error) }));
   }
 }
 
@@ -219,10 +213,7 @@ export async function addMemberAction(formData: FormData): Promise<void> {
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...panel, error: rejectionMessage(error) }));
   }
   const people = await getPeopleByIds([parsed.data.personId]);
   revalidatePath(back(slug));
@@ -265,10 +256,7 @@ export async function setRolesAction(formData: FormData): Promise<void> {
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...panel, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...personas, guardado: "1" }));
@@ -295,10 +283,7 @@ export async function requestRemovalAction(formData: FormData): Promise<void> {
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...panel, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...personas, pedido: "1" }));
@@ -327,8 +312,7 @@ export async function submitCreativeAction(
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
-    throw error;
+    return { error: rejectionMessage(error) };
   }
   revalidatePath(back(validSlug));
   revalidatePath("/admin/avales");
@@ -344,9 +328,7 @@ export async function publishCreativeAction(data: FormData) {
   try {
     await publishCreativeAs(await actorContext(access.actor), access.roster.committee.id, id.data);
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(back(slug, { ...comunicacion, error: error.message }));
-    throw error;
+    redirect(back(slug, { ...comunicacion, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   revalidatePath(`/app/comites/${slug}`);
@@ -373,10 +355,7 @@ export async function createCommitteeAnnouncementAction(formData: FormData): Pro
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...panel, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...panel, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...comunicacion, guardado: "1" }));
@@ -400,10 +379,7 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
       parsed.data,
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...comunicacion, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...comunicacion, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...comunicacion, guardado: "1" }));
@@ -432,10 +408,7 @@ export async function setRepresentativesAction(formData: FormData): Promise<void
       });
     }
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { area: "personas", error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { area: "personas", error: rejectionMessage(error) }));
   }
   revalidatePath(returnTo);
   revalidatePath("/admin/asambleas");
@@ -466,10 +439,7 @@ async function runFinance(
   try {
     await work();
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { ...finanzas, error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { ...finanzas, error: rejectionMessage(error) }));
   }
   revalidatePath(back(slug));
   redirect(back(slug, { ...finanzas, guardado }));
@@ -525,8 +495,7 @@ export async function submitContractAction(
   try {
     await requestContractAs(actor, input.data, { committeeId: committee.id });
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
-    throw error;
+    return { error: rejectionMessage(error) };
   }
   revalidatePath(back(validSlug));
   revalidatePath("/admin/avales");

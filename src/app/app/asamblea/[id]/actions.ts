@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { getMemberActor } from "@/modules/identity";
 import { votePollAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Votar en una consulta de la asamblea (ADR-180): el dominio comprueba la asistencia aprobada, que la
 // consulta esté abierta y que sea el primer voto de la persona.
@@ -26,9 +26,7 @@ export async function voteAction(formData: FormData): Promise<void> {
       z.coerce.number().int().min(0).parse(formData.get("optionIndex")),
     );
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(`${back}?error=${encodeURIComponent(error.message)}`);
-    throw error;
+    redirect(`${back}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(back);
   redirect(`${back}?votado=1`);

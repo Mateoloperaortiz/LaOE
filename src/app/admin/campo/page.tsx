@@ -9,6 +9,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateRange } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideRequestAction } from "../solicitudes/actions";
 import { getFieldDay, isLate } from "./data";
 
@@ -50,11 +51,7 @@ export default async function CampoPage({ searchParams }: PageProps<"/admin/camp
           })}
         </output>
       ) : null}
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNotice>{error}</ErrorNotice>
 
       {nothing ? <p className="admin-campo-vacio">{t("T-4914")}</p> : null}
 

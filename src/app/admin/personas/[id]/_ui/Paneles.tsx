@@ -21,6 +21,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import {
   addAppointmentAction,
   addNoteAction,
@@ -107,14 +108,7 @@ export function Paneles({
   const acciones = tList("T-433");
   const campos = tList("T-427");
   const [estudiante, externo] = tList("T-428");
-  const alerta = error ? (
-    <p
-      role="alert"
-      className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-    >
-      {error}
-    </p>
-  ) : null;
+  const alerta = <ErrorNotice look="box">{error}</ErrorNotice>;
   const hidden = <input type="hidden" name="personId" value={person.id} />;
 
   if (accion === "editar") {

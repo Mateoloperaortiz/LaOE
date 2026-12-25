@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { type CloseOthersState, closeOtherSessionsAction } from "../actions";
@@ -29,14 +30,8 @@ export function SessionsPanel({ buttonLabel, doneMessage, disabled }: Props) {
       >
         {buttonLabel}
       </button>
-      {state.done ? (
-        <output className="block text-sm font-semibold text-titulo">{doneMessage}</output>
-      ) : null}
-      {state.failed ? (
-        <p role="alert" className="text-sm font-semibold text-oe-orange">
-          {state.failed}
-        </p>
-      ) : null}
+      <DoneNotice look="small">{state.done ? doneMessage : null}</DoneNotice>
+      <ErrorNotice look="small">{state.failed}</ErrorNotice>
     </ActionForm>
   );
 }

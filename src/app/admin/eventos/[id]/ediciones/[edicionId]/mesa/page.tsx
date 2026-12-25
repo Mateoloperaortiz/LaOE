@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { getEdition } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
@@ -19,8 +19,6 @@ import { addDirectorAction, removeDirectorAction } from "./actions";
 // aquí el resultado con un titular y una codirección por cargo del catálogo.
 
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 /** Los errores llegan como el código T-260 (validación) o como el texto del dominio. */
 function errorText(value: string): string {
@@ -46,7 +44,7 @@ export default async function Page({
   }
   const base = `/admin/eventos/${id}/ediciones/${edicion.id}/mesa`;
   await requireAdminActor(base);
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const [board, roles, members] = await Promise.all([

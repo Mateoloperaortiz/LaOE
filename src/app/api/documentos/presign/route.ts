@@ -1,6 +1,6 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { prepareDocumentSchema, prepareDocumentUpload } from "@/modules/content";
 import { getActor } from "@/modules/identity";
-import { DomainError } from "@/shared/lib/errors";
 
 // Paso 1 de la subida de un PDF de normativa (ADR-034 regla 9): ADMIN pide un POST prefirmado.
 
@@ -22,9 +22,6 @@ export async function POST(request: Request) {
     const upload = await prepareDocumentUpload(parsed.data);
     return Response.json(upload, { headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

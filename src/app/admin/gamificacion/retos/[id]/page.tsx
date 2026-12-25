@@ -21,6 +21,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { annulAction, reviewAction } from "../../revision/actions";
 import {
   cancelChallengeAction,
@@ -38,18 +40,13 @@ export const metadata: Metadata = { title: tList("T-2405")[1] };
 // muestra su código: es el respaldo de siempre (decisión abierta 75).
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function RetoPage({
   params,
   searchParams,
 }: PageProps<"/admin/gamificacion/retos/[id]">) {
   const { id } = await params;
   const actor = await requireAdminActor(`/admin/gamificacion/retos/${id}`);
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const accion = single(search.accion);
   const participationId = single(search.participationId);
   const error = single(search.error);
@@ -97,14 +94,8 @@ export default async function RetoPage({
             </Link>
           </p>
           <h1 className="text-display-lg">{challenge.title}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
       </header>
 

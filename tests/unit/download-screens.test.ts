@@ -15,6 +15,7 @@ import DocumentoPage from "@/app/app/normativa/[id]/page";
 import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { EXPORT_ROW_LIMIT } from "@/shared/admin-kit/types";
 import { t, tList } from "@/shared/copy";
+import { DoneNotice } from "@/shared/ui/Notice";
 import { type AnyElement, elements } from "../helpers/react-tree";
 
 // Las pantallas que originan una descarga (ADR-113, regla 10), con sus módulos simulados y sin
@@ -263,14 +264,15 @@ const screens = {
   reto: (search: Search) => RetoPage(props({ id: challengeId }, search)),
 };
 
-/** Lo que pinta la pantalla, con el aviso del admin y el lector de normativa ya resueltos. */
+const RESOLVED: readonly unknown[] = [DownloadNotice, DocumentReader, DoneNotice];
+
+/** Lo que pinta la pantalla, con los avisos y el lector de normativa ya resueltos. */
 async function painted(render: Promise<ReactNode>): Promise<AnyElement[]> {
   const found: AnyElement[] = [];
   for (const element of elements(await render)) {
-    if (element.type === DownloadNotice) {
-      found.push(...elements(DownloadNotice(element.props as never)));
-    } else if (element.type === DocumentReader) {
-      found.push(...elements(await DocumentReader(element.props as never)));
+    if (RESOLVED.includes(element.type)) {
+      const component = element.type as (props: unknown) => ReactNode | Promise<ReactNode>;
+      found.push(...elements(await component(element.props)));
     } else {
       found.push(element);
     }

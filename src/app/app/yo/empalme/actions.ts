@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { formRaw } from "@/app/_lib/form";
 import { getMemberActor } from "@/modules/identity";
 import { saveHandoverAs, verifyHandoverAs } from "@/modules/people";
 import { saveEditionHandoverAs } from "@/modules/permanence";
-import { DomainError } from "@/shared/lib/errors";
 
 // Guardar y verificar el empalme de un cargo propio (ADR-172): el dominio comprueba que la persona
 // tenga el cargo en el semestre actual.
@@ -26,10 +26,9 @@ async function run(
   try {
     await command(await actorContext(actor));
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${BACK}?error=${encodeURIComponent(error.message)}#${formData.get("committeeId")}`);
-    }
-    throw error;
+    redirect(
+      `${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#${formData.get("committeeId")}`,
+    );
   }
   revalidatePath(BACK);
   redirect(`${BACK}?guardado=1`);
@@ -64,10 +63,7 @@ export async function saveEditionHandoverAction(formData: FormData): Promise<voi
       answers: formData.getAll("answers").map((value) => String(value)),
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${BACK}?error=${encodeURIComponent(error.message)}#empalme-macro`);
-    }
-    throw error;
+    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}#empalme-macro`);
   }
   revalidatePath(BACK);
   redirect(`${BACK}?entregado=1#empalme-macro`);

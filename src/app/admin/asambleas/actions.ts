@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { assertAdmin, ForbiddenError, getActor } from "@/modules/identity";
 import { adjustRequirementAs, recomputeCommitteeAssembly } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Ajuste individual del requisito de asambleas (ADR-024, ADR-035 regla 12): ADMIN con motivo.
 
@@ -54,12 +54,9 @@ export async function adjustRequirementAction(formData: FormData): Promise<void>
   try {
     await adjustRequirementAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(
-        `${back}&accion=ajustar&personId=${parsed.data.personId}&error=${encodeURIComponent(error.message)}`,
-      );
-    }
-    throw error;
+    redirect(
+      `${back}&accion=ajustar&personId=${parsed.data.personId}&error=${encodeURIComponent(rejectionMessage(error))}`,
+    );
   }
   revalidatePath("/admin/asambleas");
   redirect(`${back}&guardado=${encodeURIComponent(parsed.data.personId)}`);

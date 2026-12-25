@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { checkoutAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
 import { deliveryPath, mayDeliver, refreshInventory } from "../../_lib/field-operations";
 
@@ -47,8 +47,6 @@ export async function POST(request: Request) {
     refreshInventory();
     return mobileJson({ ok: true });
   } catch (e) {
-    if (e instanceof DomainError) return mobileJson({ error: e.message }, 422);
-    if (e instanceof z.ZodError) return mobileJson({ error: t("T-4357") }, 422);
-    throw e;
+    return mobileJson({ error: rejectionMessage(e, t("T-4357")) }, 422);
   }
 }

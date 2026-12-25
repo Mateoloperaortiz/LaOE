@@ -110,7 +110,7 @@ describe("los textos con que las rutas de API responden un error", () => {
       files: new Set(written.map(({ key }) => key.split(" › ")[0])).size,
       catalog: total("catalog"),
       passed: total("passed"),
-    }).toEqual({ shown: 32, unread: 31, files: 26, catalog: 65, passed: 20 });
+    }).toEqual({ shown: 32, unread: 31, files: 26, catalog: 64, passed: 20 });
   });
 });
 

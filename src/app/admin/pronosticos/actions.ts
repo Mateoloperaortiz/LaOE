@@ -1,9 +1,9 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
@@ -16,7 +16,6 @@ import {
   setMatchCapAs,
 } from "@/modules/predictions";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Los pronósticos del Athletic, del lado de quien los maneja (ADR-197 regla 7). El dominio comprueba
 // quién lidera el Athletic y quién decide por Gestión Humana; la acción lee el formulario.
@@ -30,8 +29,7 @@ async function run(work: (actor: Awaited<ReturnType<typeof actorContext>>) => Pr
   try {
     await work(actor);
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
-    redirect(withQuery(PAGE, { error: error instanceof DomainError ? error.message : t("T-260") }));
+    redirect(withQuery(PAGE, { error: rejectionMessage(error, t("T-260")) }));
   }
   revalidatePath(PAGE);
   revalidatePath("/app/pronosticos");

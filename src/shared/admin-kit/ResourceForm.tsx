@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { adminInputClass } from "@/shared/ui/field-class";
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 import { ResourceMultiSelect } from "./AdminMultiSelect";
 import type { FieldDefinition, FormState } from "./types";
@@ -20,9 +21,6 @@ type Props = {
   cancelHref: string;
   labels: { save: string; cancel: string };
 };
-
-const inputClass =
-  "admin-input w-full min-w-0 rounded-xl border border-borde bg-fondo px-3 py-2.5 text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titulo aria-[invalid=true]:border-oe-orange disabled:opacity-60";
 
 type FieldProps = {
   field: FieldDefinition;
@@ -56,7 +54,7 @@ function Field(props: FieldProps) {
         onChange={(event) => onChange(event.target.value)}
         readOnly={locked}
         rows={field.rows ?? 5}
-        className={`${inputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
+        className={`${adminInputClass} ${field.textVariant === "code" ? "font-mono text-sm" : "font-sans"}`}
       />
     );
   } else if (field.type === "select") {
@@ -67,7 +65,7 @@ function Field(props: FieldProps) {
           value={value}
           onChange={(event) => onChange(event.target.value)}
           disabled={locked}
-          className={inputClass}
+          className={adminInputClass}
         >
           <option value="">{field.emptyOption ?? "—"}</option>
           {(field.options ?? []).map((option) => (
@@ -108,7 +106,7 @@ function Field(props: FieldProps) {
         readOnly={locked}
         placeholder={field.type === "color" ? "#94B6F0" : field.placeholder}
         pattern={field.type === "color" ? "#[0-9a-fA-F]{6}" : undefined}
-        className={inputClass}
+        className={adminInputClass}
       />
     );
   }

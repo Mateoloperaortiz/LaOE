@@ -31,6 +31,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice } from "@/shared/ui/Notice";
 import {
   consentAction,
   removeDeviceAction,
@@ -108,10 +109,9 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
   })).filter((section) => section.id !== "calendario" || calendarUrl !== null);
   const purposeLabels = tLabels("T-516", CONSENT_PURPOSES);
   const [autorizar, retirar] = tList("T-413");
-  const aviso = (seccion: string) =>
-    guardado === seccion ? (
-      <output className="block text-sm font-semibold text-titulo">{t("T-259")}</output>
-    ) : null;
+  const aviso = (seccion: string) => (
+    <DoneNotice look="small">{guardado === seccion ? t("T-259") : null}</DoneNotice>
+  );
   return (
     <div className="member-settings flex flex-col gap-6">
       <header className="flex flex-col gap-4">
@@ -276,9 +276,7 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
               </table>
             </div>
           )}
-          {guardado === "dispositivo" ? (
-            <output className="block text-sm font-semibold text-titulo">{t("T-1110")}</output>
-          ) : null}
+          <DoneNotice look="small">{guardado === "dispositivo" ? t("T-1110") : null}</DoneNotice>
           <h3 className="text-display-md">{t("T-1079")}</h3>
           <PreferencesForm items={preferencias} />
 
@@ -294,11 +292,11 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
                 <button type="submit" className="boton-secundario text-sm">
                   {tList("T-4965")[3]}
                 </button>
-                {guardado === "comunidad-on" || guardado === "comunidad-off" ? (
-                  <output className="block text-sm font-semibold text-titulo">
-                    {tList("T-4966")[guardado === "comunidad-on" ? 0 : 1]}
-                  </output>
-                ) : null}
+                <DoneNotice look="small">
+                  {guardado === "comunidad-on" || guardado === "comunidad-off"
+                    ? tList("T-4966")[guardado === "comunidad-on" ? 0 : 1]
+                    : null}
+                </DoneNotice>
               </SettingsFormBody>
             </ActionForm>
           </div>
@@ -329,9 +327,9 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
                 <button type="submit" className="boton-secundario text-sm">
                   {t("T-1089")}
                 </button>
-                {guardado === "calendario" ? (
-                  <output className="block text-sm font-semibold text-titulo">{t("T-1090")}</output>
-                ) : null}
+                <DoneNotice look="small">
+                  {guardado === "calendario" ? t("T-1090") : null}
+                </DoneNotice>
               </SettingsFormBody>
             </ActionForm>
           </section>
@@ -474,9 +472,7 @@ export default async function AjustesPage({ searchParams }: PageProps<"/app/ajus
           <a href="/api/mis-datos" className="boton-secundario self-start">
             {t("T-135")}
           </a>
-          {downloadPending ? (
-            <output className="block text-sm font-semibold text-titulo">{t("T-3211")}</output>
-          ) : null}
+          <DoneNotice look="small">{downloadPending ? t("T-3211") : null}</DoneNotice>
           {who?.deletionRequestedAt ? (
             <p className="max-w-prose font-semibold">
               {t("T-416", { fecha: formatDate(who.deletionRequestedAt), n: deletionDays })}

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { applyToCallAs, getCall } from "@/modules/crm";
 import { answersFromFormData, getFormView } from "@/modules/forms";
 import { getMemberActor } from "@/modules/identity";
 import { groupJoinBlocker, listGroupIdsOf } from "@/modules/permanence";
-import { DomainError } from "@/shared/lib/errors";
 
 // "Me apunto" (ADR-037 regla 10): valida las respuestas del formulario de la convocatoria si lo tiene y
 // entra por orden de llegada o queda pendiente del líder. Si la persona ya está en el grupo, no aplica.
@@ -37,9 +37,6 @@ export async function applyAction(formData: FormData): Promise<void> {
     revalidatePath("/app/convocatorias");
     redirect(`/app/convocatorias?inscrita=${result.status}&convocatoria=${callId}`);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`/app/convocatorias/${callId}?error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+    redirect(`/app/convocatorias/${callId}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
 }

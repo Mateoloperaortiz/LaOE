@@ -1,9 +1,10 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
@@ -20,7 +21,6 @@ import {
 } from "@/modules/finance";
 import { decideCandidacyAs, decideSanctionAs } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Decidir un aval (ADR-195 reglas 1 y 2). El dominio comprueba que quien decide tenga el cargo; la
 // acción solo lee el formulario y vuelve a la pantalla con el aval abierto y lo que pasó.
@@ -57,11 +57,10 @@ export async function decideAvalAction(formData: FormData): Promise<void> {
     };
     await decide[kind](actor, id, input);
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery(volver, {
         ...open,
-        error: error instanceof DomainError ? error.message : t("T-260"),
+        error: rejectionMessage(error, t("T-260")),
       }),
     );
   }
@@ -80,11 +79,10 @@ async function runEventApproval(
   try {
     await work(await actorContext(roles.actor), id);
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery("/admin/avales", {
         aval: id,
-        error: error instanceof DomainError ? error.message : t("T-260"),
+        error: rejectionMessage(error, t("T-260")),
       }),
     );
   }
@@ -105,11 +103,10 @@ export async function revokePurchaseAction(formData: FormData): Promise<void> {
       note: formText(formData, "note"),
     });
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery("/admin/avales", {
         finanzas: id,
-        error: error instanceof DomainError ? error.message : t("T-260"),
+        error: rejectionMessage(error, t("T-260")),
       }),
     );
   }

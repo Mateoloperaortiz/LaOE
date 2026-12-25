@@ -1,15 +1,14 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { checkoutAs, recordIncidentAs, returnAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Las acciones del CML (ADR-150 reglas 5 a 8): entregar, recibir y registrar una novedad. Entregar y
 // recibir responden con el resultado a la consola, que conserva su borrador si algo falla.
@@ -26,9 +25,7 @@ async function movement(work: () => Promise<unknown>): Promise<{ ok: boolean; er
   try {
     await work();
   } catch (error) {
-    if (error instanceof DomainError) return { ok: false, error: error.message };
-    if (error instanceof ZodError) return { ok: false, error: t("T-4357") };
-    throw error;
+    return { ok: false, error: rejectionMessage(error, t("T-4357")) };
   }
   refresh();
   return { ok: true };

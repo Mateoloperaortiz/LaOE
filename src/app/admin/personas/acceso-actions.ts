@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -14,7 +15,6 @@ import {
   issueAccessGrantAs,
 } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import type { IssueGrantState } from "./acceso-state";
 
 // Emisión del enlace de acceso (ADR-051). Vive en src/app porque compone identity —actor, guard y
@@ -66,9 +66,12 @@ export async function issueGrantAction(
       error: null,
     };
   } catch (error) {
-    if (error instanceof DomainError) {
-      return { personId: null, url: null, qrSvg: null, expiresAt: null, error: error.message };
-    }
-    throw error;
+    return {
+      personId: null,
+      url: null,
+      qrSvg: null,
+      expiresAt: null,
+      error: rejectionMessage(error),
+    };
   }
 }

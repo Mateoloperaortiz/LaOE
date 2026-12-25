@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,7 +14,6 @@ import {
 } from "@/modules/content";
 import { requireAdminActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Acciones de /admin/documentos: publicar, despublicar y cargar los artículos desde el JSON del extractor.
 
@@ -43,10 +43,7 @@ export async function publicationAction(formData: FormData): Promise<void> {
       await unpublishDocumentAs(await actorContext(actor), id.data);
     }
   } catch (error) {
-    if (error instanceof DomainError) {
-      back(id.data, { error: error.message });
-    }
-    throw error;
+    back(id.data, { error: rejectionMessage(error) });
   }
   revalidatePath("/admin/documentos");
   revalidatePath(`/admin/documentos/${id.data}`);
@@ -74,9 +71,6 @@ export async function loadArticlesAction(formData: FormData): Promise<void> {
     revalidatePath(`/app/normativa/${id.data}`);
     back(id.data, { cargado: String(loaded) });
   } catch (error) {
-    if (error instanceof DomainError) {
-      back(id.data, { error: error.message });
-    }
-    throw error;
+    back(id.data, { error: rejectionMessage(error) });
   }
 }

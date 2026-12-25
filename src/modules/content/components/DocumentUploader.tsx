@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { labelsFromProps } from "@/shared/copy/client";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
+import { controlClass } from "@/shared/ui/field-class";
 import { uploadErrorMessage } from "@/shared/ui/upload-error";
 
 // Subida de un PDF de normativa (ADR-034 regla 9): título, tipo, versión y audiencia, luego la
@@ -44,9 +45,6 @@ type State =
   | { kind: "uploading"; name: string }
   | { kind: "done" }
   | { kind: "error"; message: string };
-
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Props) {
   const router = useRouter();
@@ -136,7 +134,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             minLength={2}
             maxLength={200}
             onChange={(event) => setTitle(event.target.value)}
-            className={`${inputClass} w-full min-w-0`}
+            className={`${controlClass} w-full min-w-0`}
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -147,7 +145,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             id={`${base}-kind`}
             value={kind}
             onChange={(event) => setKind(event.target.value)}
-            className={inputClass}
+            className={controlClass}
           >
             {kindCodes.map((code) => (
               <option key={code} value={code}>
@@ -166,7 +164,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             required
             maxLength={60}
             onChange={(event) => setVersion(event.target.value)}
-            className={`${inputClass} w-full min-w-0`}
+            className={`${controlClass} w-full min-w-0`}
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -179,7 +177,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             onChange={(event) =>
               setAudience(event.target.value === "PUBLIC" ? "PUBLIC" : "MEMBERS")
             }
-            className={inputClass}
+            className={controlClass}
           >
             <option value="PUBLIC">{labels.audiences[0]}</option>
             <option value="MEMBERS">{labels.audiences[1]}</option>

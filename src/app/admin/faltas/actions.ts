@@ -1,9 +1,10 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
@@ -11,7 +12,6 @@ import { withQuery } from "@/app/_lib/search";
 import { recordSanctionAs, revokeSanctionAs, sanctionInputSchema } from "@/modules/people";
 import { getCurrentTerm } from "@/modules/terms";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Lo que registra y anula quien decide por la VP de Gestión Humana (ADR-196 regla 5). El dominio
 // comprueba el cargo; la acción lee el formulario y vuelve a «Faltas» con lo que pasó.
@@ -23,11 +23,10 @@ async function run(work: () => Promise<unknown>, keep: Record<string, string>) {
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery(BASE, {
         ...keep,
-        error: error instanceof DomainError ? error.message : t("T-260"),
+        error: rejectionMessage(error, t("T-260")),
       }),
     );
   }

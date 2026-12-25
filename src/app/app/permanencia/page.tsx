@@ -27,11 +27,9 @@ import { Ruta } from "./_ui/Ruta";
 
 export const metadata: Metadata = { title: t("T-110") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function PermanenciaPage({ searchParams }: PageProps<"/app/permanencia">) {
   const actor = await requireActor("/app/permanencia");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
   const term = terms.find((item) => item.id === single(search.semestre)) ?? current;
   if (!term) {

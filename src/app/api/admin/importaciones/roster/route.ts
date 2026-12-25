@@ -1,8 +1,8 @@
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { getActor } from "@/modules/identity";
 import { createRosterPreviewAs, ROSTER_MAX_BYTES } from "@/modules/people";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // Paso 1 del asistente del roster (ADR-034): el archivo (menos de 5 MB) llega al servidor, que lo guarda
 // en el bucket privado, lo lee y deja la vista previa en un ImportJob.
@@ -35,9 +35,6 @@ export async function POST(request: Request) {
     });
     return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof DomainError) {
-      return Response.json({ error: error.message }, { status: 400 });
-    }
-    throw error;
+    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
   }
 }

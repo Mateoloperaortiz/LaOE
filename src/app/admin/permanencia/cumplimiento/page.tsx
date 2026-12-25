@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { single, withQuery } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { statusLabel } from "@/modules/people/admin";
 import {
@@ -11,7 +12,6 @@ import {
   complianceSummary,
   listCompliance,
 } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
@@ -28,17 +28,14 @@ import { BonusPanel } from "./BonusPanel";
 
 export const metadata: Metadata = { title: t("T-788") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 const CONDITIONS = ["ACTIVE", "NEW", "PROBATION", "TRANSFER"] as const;
 
 export default async function CumplimientoPage({
   searchParams,
 }: PageProps<"/admin/permanencia/cumplimiento">) {
   await requireAdminActor("/admin/permanencia/cumplimiento");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const filterParam = single(search.filtro);
   const filter: ComplianceFilter = COMPLIANCE_FILTERS.includes(filterParam as ComplianceFilter)
     ? (filterParam as ComplianceFilter)
@@ -49,14 +46,7 @@ export default async function CumplimientoPage({
   const columns = tList("T-790");
   const stateLabels: Readonly<Record<string, string>> = tLabels("T-791", COMPLIANCE_STATES);
   const conditionLabels: Readonly<Record<string, string>> = tLabels("T-792", CONDITIONS);
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-788")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-788")} />;
   const [rows, summary] = await Promise.all([
     listCompliance(term.id, filter),
     complianceSummary(term.id),
@@ -77,31 +67,12 @@ export default async function CumplimientoPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ActionForm
-            key={term.id}
+          <TermFilter
             action="/admin/permanencia/cumplimiento"
-            method="get"
-            className="flex items-center gap-2 text-sm"
-          >
-            <label htmlFor="termId" className="eyebrow text-xs">
-              {tList("T-570")[0]}
-            </label>
-            <select
-              id="termId"
-              name="termId"
-              defaultValue={term.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-              {t("T-250")}
-            </AdminSubmitButton>
-          </ActionForm>
+            label={tList("T-570")[0]}
+            term={term}
+            terms={terms}
+          />
           <ActionForm action={recomputeAction}>
             <AdminFormBody>
               <input type="hidden" name="termId" value={term.id} />

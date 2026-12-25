@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { formText } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { adjustPointsAs, reverseEntryAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Ajustes y reversiones del ledger (ADR-007, ADR-035 regla 9): solo ADMIN, siempre con motivo; vuelven
 // al ledger (o a la Persona 360 si se abrió desde ahí) con `guardado=1` o con el error del dominio.
@@ -41,10 +41,7 @@ export async function adjustAction(formData: FormData): Promise<void> {
   try {
     await adjustPointsAs(await actorContext(actor), { personId, termId, points, reason });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { accion: "ajustar", personId, error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { accion: "ajustar", personId, error: rejectionMessage(error) }));
   }
   revalidatePath(back);
   redirect(withQuery(back, { guardado: "1" }));
@@ -57,10 +54,9 @@ export async function reverseAction(formData: FormData): Promise<void> {
   try {
     await reverseEntryAs(await actorContext(actor), entryId, formText(formData, "reason"));
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { accion: "revertir", entrada: entryId, error: error.message }));
-    }
-    throw error;
+    redirect(
+      withQuery(back, { accion: "revertir", entrada: entryId, error: rejectionMessage(error) }),
+    );
   }
   revalidatePath(back);
   redirect(withQuery(back, { guardado: "1" }));

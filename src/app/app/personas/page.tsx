@@ -8,6 +8,7 @@ import { listTeamParticipations } from "@/modules/permanence";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
 import { cargoEnComite, cargoEtiqueta, PersonaTarjeta } from "../_ui/PersonaTarjeta";
 import { Vacio } from "../_ui/Vacio";
 
@@ -91,12 +92,7 @@ export default async function PersonasPage({ searchParams }: PageProps<"/app/per
           <label htmlFor="comite" className="eyebrow text-xs">
             {t("T-372")}
           </label>
-          <select
-            id="comite"
-            name="comite"
-            defaultValue={comite}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
-          >
+          <select id="comite" name="comite" defaultValue={comite} className={controlClass}>
             <option value="">{t("T-373")}</option>
             {committees.map((item) => (
               <option key={item.id} value={item.id}>

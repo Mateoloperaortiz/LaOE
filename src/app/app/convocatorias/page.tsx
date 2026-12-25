@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { CALL_ENTRY_STATUSES, getCall, listMyEntries, listOpenCalls } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { listGroupIdsOf, listGroupRefs } from "@/modules/permanence";
@@ -15,11 +15,9 @@ import { Vacio } from "../_ui/Vacio";
 
 export const metadata: Metadata = { title: t("T-144") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function ConvocatoriasPage({ searchParams }: PageProps<"/app/convocatorias">) {
   const actor = await requireActor("/app/convocatorias");
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const inscrita = single(search.inscrita);
   const convocatoriaId = single(search.convocatoria);
   const [term, mine, myGroups] = await Promise.all([

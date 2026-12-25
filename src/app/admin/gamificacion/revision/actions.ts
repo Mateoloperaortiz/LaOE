@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { formText } from "@/app/_lib/form";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { annulParticipationAs, reviewParticipationAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Revisión de evidencias y anulación de premios (ADR-067 reglas 5 y 17): solo ADMIN; anular un
 // premio entregado exige step-up (T-2586).
@@ -32,10 +32,7 @@ export async function reviewAction(formData: FormData): Promise<void> {
       reason: formText(formData, "reason") || null,
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion");
   redirect(withQuery(back, { guardado: "1" }));
@@ -61,10 +58,7 @@ export async function annulAction(formData: FormData): Promise<void> {
       formText(formData, "reason"),
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion");
   redirect(withQuery(back, { guardado: "1" }));

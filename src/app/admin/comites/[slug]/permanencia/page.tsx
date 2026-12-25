@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireCommitteeCapability } from "@/app/_authz/committee";
 import { single } from "@/app/_lib/search";
+import { NoTerms } from "@/app/admin/_kit/terms";
 import {
   listCommitteeRecognitions,
   listPendingExcusesForCommittee,
@@ -27,6 +28,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { reglaFormLabels, reglaFormValues } from "../../../permanencia/_ui/reglas";
 import {
   applyCommitteeTemplateAction,
@@ -52,11 +55,6 @@ export async function generateMetadata({
   return { title: t("T-818", { comité: roster?.committee.name ?? slug }) };
 }
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function PermanenciaComitePage({
   params,
   searchParams,
@@ -68,7 +66,7 @@ export default async function PermanenciaComitePage({
   const roster = access.roster;
   const committee = roster.committee;
   const term = roster.term ?? (await getCurrentTerm());
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const accion = single(search.accion);
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
@@ -76,14 +74,7 @@ export default async function PermanenciaComitePage({
   const faltaAnotada = single(search.sancion) === "1";
   const referencia = single(search.referencia);
   const [nuevoCriterio, copiar, referenciaBtn] = tList("T-715");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-818", { comité: committee.name })}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-818", { comité: committee.name })} />;
   const view = await getTableView({
     termId: term.id,
     scope: "COMMITTEE",
@@ -141,9 +132,9 @@ export default async function PermanenciaComitePage({
           <p className="max-w-prose text-tinta-suave">
             {t("T-739", { nominal: term.permanenceCommitteeNominal })}
           </p>
-          {guardado ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {faltaAnotada
+          <DoneNotice look="box">
+            {guardado
+              ? faltaAnotada
                 ? t("T-5095")
                 : referencia
                   ? t("T-735", { n: referencia })
@@ -151,26 +142,22 @@ export default async function PermanenciaComitePage({
                     ? t("T-781", { nombre: destacadoNombre, mes: destacadoMes })
                     : destacado === "registrado"
                       ? t("T-782", { nombre: destacadoNombre, mes: destacadoMes })
-                      : t("T-259")}
-            </output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+                      : t("T-259")
+              : null}
+          </DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
         <Link href={`/admin/comites/${slug}`} className="boton-secundario ml-auto self-start">
           {committee.name}
         </Link>
       </header>
-      {excusa ? (
-        <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-          {t("T-2228", {
-            estado: tList("T-876")[excusa === "APPROVED" ? 1 : 2].toLowerCase(),
-          })}
-        </output>
-      ) : null}
+      <DoneNotice look="box">
+        {excusa
+          ? t("T-2228", {
+              estado: tList("T-876")[excusa === "APPROVED" ? 1 : 2].toLowerCase(),
+            })
+          : null}
+      </DoneNotice>
 
       <section aria-labelledby="excusas" className="flex flex-col gap-3">
         <h2 id="excusas" className="text-display-md">

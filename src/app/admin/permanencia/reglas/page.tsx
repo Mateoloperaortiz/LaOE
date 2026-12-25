@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { listCommitteesForSelection } from "@/modules/people";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@/modules/permanence";
 import { ReglaForm } from "@/modules/permanence/components/ReglaForm";
 import { TablaReglas } from "@/modules/permanence/components/TablaReglas";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -18,6 +18,8 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { reglaFormLabels, reglaFormValues } from "../_ui/reglas";
 import {
   applyTemplateAction,
@@ -33,11 +35,6 @@ import {
 // sumas frente al nominal, copia, referencia, comentario, bloqueo y vista previa del impacto.
 
 export const metadata: Metadata = { title: t("T-710") };
-
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 function emptyView(termId: string, committeeId: string | null): TableView {
   return {
@@ -55,13 +52,11 @@ function emptyView(termId: string, committeeId: string | null): TableView {
 
 export default async function ReglasPage({ searchParams }: PageProps<"/admin/permanencia/reglas">) {
   await requireAdminActor("/admin/permanencia/reglas");
-  const search = (await searchParams) as Search;
-  const [terms, current, committees] = await Promise.all([
-    listAllTerms(),
-    getCurrentTerm(),
+  const search = await searchParams;
+  const [{ terms, term }, committees] = await Promise.all([
+    resolveTerm(search.termId),
     listCommitteesForSelection(),
   ]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
   const [
     nuevoCriterio,
     copiar,
@@ -73,14 +68,7 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
     bloquearTodas,
   ] = tList("T-715");
   const [tablaGeneral, tablasComite] = tList("T-712");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-710")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-710")} />;
   const slug = single(search.comite);
   const committee = committees.find((item) => item.slug === slug) ?? null;
   const accion = single(search.accion);
@@ -187,46 +175,23 @@ export default async function ReglasPage({ searchParams }: PageProps<"/admin/per
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-710")}</h1>
           <p className="max-w-prose text-tinta-suave">{t("T-711")}</p>
-          {guardado ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {referenciaCargada
+          <DoneNotice look="box">
+            {guardado
+              ? referenciaCargada
                 ? t("T-735", { n: referenciaCargada })
                 : bloqueadas
                   ? t("T-741", { n: bloqueadas })
-                  : t("T-259")}
-            </output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+                  : t("T-259")
+              : null}
+          </DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
+        <TermFilter
           action="/admin/permanencia/reglas"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+          label={tList("T-570")[0]}
+          term={term}
+          terms={terms}
+        />
       </header>
 
       {selected && committee ? (

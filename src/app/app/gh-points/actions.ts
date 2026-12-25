@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { getMemberActor } from "@/modules/identity";
 import { claimRewardAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Reclamar una recompensa por umbral (ADR-177 regla 2): no gasta puntos; deja la entrega pendiente.
 
@@ -20,10 +20,7 @@ export async function claimRewardAction(formData: FormData): Promise<void> {
   try {
     await claimRewardAs(await actorContext(actor), rewardId);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${BACK}?recompensa_error=${encodeURIComponent(error.message)}#recompensas`);
-    }
-    throw error;
+    redirect(`${BACK}?recompensa_error=${encodeURIComponent(rejectionMessage(error))}#recompensas`);
   }
   revalidatePath(BACK);
   redirect(`${BACK}?recompensa=1#recompensas`);

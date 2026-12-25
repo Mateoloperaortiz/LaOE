@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { ErrorNotice } from "@/shared/ui/Notice";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -65,11 +66,7 @@ export function TarjetasCodigo({ competitionId, action, labels }: Props) {
           {labels.all}
         </button>
       </ActionForm>
-      {state.error ? (
-        <p role="alert" className="text-sm font-semibold text-oe-orange">
-          {state.error}
-        </p>
-      ) : null}
+      <ErrorNotice look="small">{state.error}</ErrorNotice>
       {state.codes.length > 0 ? (
         <>
           <button

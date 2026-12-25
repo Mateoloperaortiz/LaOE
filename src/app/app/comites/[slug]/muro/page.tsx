@@ -16,6 +16,7 @@ import { MomentoExito } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { applaudAction, deleteApplauseAction } from "./actions";
 
 // El muro del comité (ADR-176 regla 2): lo ven sus miembros del semestre. Trae los aplausos entre
@@ -68,14 +69,8 @@ export default async function MuroPage({
         <h2 id="muro-aplaudir" className="titulo-seccion">
           {aplaudir}
         </h2>
-        {single(search.aplauso) === "1" ? (
-          <output className="block font-semibold text-titulo">{t("T-259")}</output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice>{single(search.aplauso) === "1" ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
         <ActionForm action={applaudAction} className="flex flex-col gap-3">
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="committeeId" value={committee.id} />

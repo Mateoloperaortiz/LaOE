@@ -6,6 +6,7 @@ import { Actualizador } from "@/modules/competition/components/Actualizador";
 import { Cronometro } from "@/modules/competition/components/Cronometro";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { JudgeMatchup } from "../_ui/Judge";
 
 // Pantalla del juez (ADR-089 regla 10): primero celular. Su base, el enfrentamiento de la rotación en
@@ -80,11 +81,7 @@ export default async function JudgePage({
           {notice}
         </output>
       ) : null}
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNotice>{error}</ErrorNotice>
       {view.debts.map((debt) => (
         <p
           key={debt.matchupId}

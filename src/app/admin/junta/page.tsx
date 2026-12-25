@@ -1,22 +1,17 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
 import { exportLimitNotice } from "@/app/admin/_kit/export-limit-notice";
+import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireBoardActor } from "@/modules/identity";
 import { boardExportRows, boardIndicators } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
-import { ActionForm } from "@/shared/ui/ActionForm";
 
 // Panel de la junta (ADR-036 regla 12): ADMIN o BOARD ven agregados del término sin nombres ni
 // correos; el CSV sale por `/api/export/junta` sin step-up porque no lleva datos personales.
 
 export const metadata: Metadata = { title: t("T-821") };
-
-type Search = Record<string, string | string[] | undefined>;
 
 function pct(value: number | null): string {
   return value === null ? "—" : `${value} %`;
@@ -26,9 +21,8 @@ const cellClass = "py-2 pr-3 tabular-nums";
 
 export default async function JuntaPage({ searchParams }: PageProps<"/admin/junta">) {
   await requireBoardActor("/admin/junta");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const cardLabels = tList("T-823");
   const sectionLabels = tList("T-824");
   const retentionColumns = tList("T-825");
@@ -70,31 +64,7 @@ export default async function JuntaPage({ searchParams }: PageProps<"/admin/junt
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ActionForm
-            key={term.id}
-            action="/admin/junta"
-            method="get"
-            className="flex items-center gap-2 text-sm"
-          >
-            <label htmlFor="termId" className="eyebrow text-xs">
-              {tList("T-570")[0]}
-            </label>
-            <select
-              id="termId"
-              name="termId"
-              defaultValue={term.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-              {t("T-250")}
-            </AdminSubmitButton>
-          </ActionForm>
+          <TermFilter action="/admin/junta" label={tList("T-570")[0]} term={term} terms={terms} />
           <a
             href={`/api/export/junta?termId=${term.id}`}
             className="boton-secundario min-h-8 px-3 py-1 text-sm"

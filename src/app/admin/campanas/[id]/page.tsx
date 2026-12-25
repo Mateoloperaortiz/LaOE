@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   type CampaignHold,
   estimateAudience,
@@ -21,6 +21,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime, utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice } from "@/shared/ui/Notice";
 import { cancelAction, scheduleAction, sendNowAction, sendTestFromCampaignAction } from "./actions";
 
 // Detalle de una campaña (ADR-038 regla 8): destinatarios estimados y excluidos por motivo, programar
@@ -55,8 +56,6 @@ function holdText(hold: CampaignHold | null): string {
   return hold.by === "ROOM" ? t("T-3221", { fecha: formatDateTime(hold.until) }) : t("T-3222");
 }
 
-type Search = Record<string, string | string[] | undefined>;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/campanas/[id]">): Promise<Metadata> {
@@ -73,7 +72,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
   if (!campaign) {
     notFound();
   }
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const accion = single(search.accion);
   const error = single(search.error);
   const guardado = single(search.guardado);
@@ -165,12 +164,8 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
             <p>{holdText(backlog.hold)}</p>
           </div>
         ) : null}
-        {aviso ? <output className="block font-semibold text-titulo">{aviso}</output> : null}
-        {prueba ? (
-          <output className="block text-sm font-semibold text-titulo">
-            {t("T-1121", { correo: prueba })}
-          </output>
-        ) : null}
+        <DoneNotice>{aviso}</DoneNotice>
+        <DoneNotice look="small">{prueba ? t("T-1121", { correo: prueba }) : null}</DoneNotice>
         {pruebaRechazada ? (
           <p role="alert" className="text-sm font-semibold text-titulo">
             {t("T-3250", { correo: pruebaRechazada })}

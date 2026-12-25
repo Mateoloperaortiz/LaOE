@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DoneNotice } from "@/shared/ui/Notice";
 import {
   activateSubscription,
   checkSubscription,
@@ -196,9 +197,7 @@ export function NotificationsPanel({ vapidPublicKey, serverEndpointsKey, labels 
     case "just-enabled":
       body = (
         <div className="flex flex-col items-start gap-3">
-          <output className="block font-semibold text-titulo">
-            {status === "just-enabled" ? labels.enabledNow : labels.enabled}
-          </output>
+          <DoneNotice>{status === "just-enabled" ? labels.enabledNow : labels.enabled}</DoneNotice>
           <button type="button" className="boton-secundario" onClick={disable}>
             {labels.disable}
           </button>

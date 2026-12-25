@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { requireEvaluator } from "@/app/_authz/group";
 import { formText } from "@/app/_lib/form";
 import { evaluateAs, evaluationInputSchema, getGroup } from "@/modules/permanence";
-import { DomainError } from "@/shared/lib/errors";
 
 // Evaluar a un miembro de un grupo (ADR-028, ADR-036 regla 6): evaluador dentro de la ventana o ADMIN.
 
@@ -31,10 +31,7 @@ export async function evaluateAction(formData: FormData): Promise<void> {
   try {
     await evaluateAs(actor, parsed.data, { isAdmin });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${back}&error=${encodeURIComponent(error.message)}&grupo=${groupId}`);
-    }
-    throw error;
+    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error))}&grupo=${groupId}`);
   }
   revalidatePath("/admin/permanencia/evaluaciones");
   redirect(`${back}&guardado=1&grupo=${groupId}`);

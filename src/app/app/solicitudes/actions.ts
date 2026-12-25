@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -118,8 +119,7 @@ export async function withdrawRequestAction(
   try {
     await withdrawRequestAs(actor, requestId.data);
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
-    throw error;
+    return { error: rejectionMessage(error) };
   }
   revalidatePath("/app/solicitudes");
   return { success: true };

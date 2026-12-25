@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import { listPipelineOptions } from "@/modules/crm";
 import { listEditionOptions } from "@/modules/events";
 import { FIELD_TYPES, type FormField, getFormView } from "@/modules/forms";
@@ -15,14 +15,13 @@ import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { deleteFieldAction, moveFieldAction, saveActionsAction, saveFieldAction } from "./actions";
 
 // Constructor de un formulario (ADR-037 regla 3): campos tipados con orden y panel por URL, acciones
 // de cada respuesta y enlace público. Los datos generales se editan en el listado del kit.
 
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({
   params,
@@ -39,7 +38,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
   if (!view) {
     notFound();
   }
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const campo = single(search.campo);
   const guardado = single(search.guardado);
   const error = single(search.error);
@@ -96,19 +95,10 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
           </Link>
         </div>
       </header>
-      {guardado ? (
-        <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-          {guardado === "campos" ? camposGuardados : accionesGuardadas}
-        </output>
-      ) : null}
-      {error && !campo ? (
-        <p
-          role="alert"
-          className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-        >
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice look="box">
+        {guardado ? (guardado === "campos" ? camposGuardados : accionesGuardadas) : null}
+      </DoneNotice>
+      <ErrorNotice look="box">{error && !campo ? error : null}</ErrorNotice>
 
       <section aria-labelledby="campos" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -281,14 +271,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/f
           closeHref={closeHref}
           closeLabel={t("T-291")}
         >
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-            >
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice look="box">{error}</ErrorNotice>
           <ActionForm action={saveFieldAction} className="flex flex-col gap-4">
             <AdminFormBody>
               <input type="hidden" name="formId" value={view.id} />

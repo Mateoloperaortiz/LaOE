@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
   ASSEMBLY_KINDS,
@@ -10,7 +11,6 @@ import {
 } from "@/modules/participation";
 import { occasionStatusCell } from "@/modules/participation/admin";
 import { getPeopleByIds } from "@/modules/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -20,6 +20,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { adjustRequirementAction, recomputeRepresentationAction } from "./actions";
 
 // Asambleas del término para GH (ADR-024, ADR-028, ADR-035 regla 12): las asambleas, el cumplimiento
@@ -27,18 +29,12 @@ import { adjustRequirementAction, recomputeRepresentationAction } from "./action
 
 export const metadata: Metadata = { title: tList("T-665")[0] };
 
-type Search = Record<string, string | string[] | undefined>;
-
 const FILTERS = ["todos", "cumplen", "no-cumplen", "ajustados"] as const;
 type Filter = (typeof FILTERS)[number];
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function AsambleasPage({ searchParams }: PageProps<"/admin/asambleas">) {
   await requireAdminActor("/admin/asambleas");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const filterParam = single(search.filtro);
   const filter: Filter = FILTERS.includes(filterParam as Filter)
     ? (filterParam as Filter)
@@ -89,42 +85,12 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-637", { término: term.code })}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">
-              {t("T-641", { nombre: people.get(guardado)?.fullName?.trim() ?? "" })}
-            </output>
-          ) : null}
-          {errorText && !accion ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {errorText}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">
+            {guardado ? t("T-641", { nombre: people.get(guardado)?.fullName?.trim() ?? "" }) : null}
+          </DoneNotice>
+          <ErrorNotice>{errorText && !accion ? errorText : null}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
-          action="/admin/asambleas"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+        <TermFilter action="/admin/asambleas" label={tList("T-570")[0]} term={term} terms={terms} />
       </header>
 
       <section aria-label={tList("T-565")[0]} className="flex flex-col gap-3">
@@ -317,11 +283,7 @@ export default async function AsambleasPage({ searchParams }: PageProps<"/admin/
               <input type="hidden" name="termId" value={term.id} />
               <input type="hidden" name="personId" value={target.personId} />
               <p className="font-semibold">{target.name}</p>
-              {errorText ? (
-                <p role="alert" className="font-semibold text-oe-orange">
-                  {errorText}
-                </p>
-              ) : null}
+              <ErrorNotice>{errorText}</ErrorNotice>
               <label className="flex flex-col gap-1">
                 <span className="eyebrow text-xs">{campoOrdinarias}</span>
                 <input

@@ -1,14 +1,14 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { formText } from "@/app/_lib/form";
 import { cancelReservationAs, requestLoanApprovalAs, reserveAs } from "@/modules/inventory";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { inventoryRange } from "./range";
 
 // Reservar y cancelar desde Mi OE (ADR-150 reglas 3 y 4, ADR-191 regla 5). La disponibilidad y el
@@ -84,8 +84,7 @@ async function submitMaterials(formData: FormData, request: boolean): Promise<vo
       });
     }
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
-    query.set("error", error instanceof DomainError ? error.message : t("T-4357"));
+    query.set("error", rejectionMessage(error, t("T-4357")));
     redirect(back());
   }
   refresh();
@@ -102,10 +101,7 @@ export async function cancelReservationAction(formData: FormData): Promise<void>
       reason: formText(formData, "reason"),
     });
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
-    redirect(
-      `/app/inventario?error=${encodeURIComponent(error instanceof DomainError ? error.message : t("T-4357"))}`,
-    );
+    redirect(`/app/inventario?error=${encodeURIComponent(rejectionMessage(error, t("T-4357")))}`);
   }
   refresh();
   redirect("/app/inventario?guardado=1");

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -16,7 +17,6 @@ import {
   sanctionBudgetSchema,
   setBudgetLinesAs,
 } from "@/modules/finance";
-import { DomainError } from "@/shared/lib/errors";
 
 // Detalle de un presupuesto (ADR-059 regla 2, ADR-060 regla 12): ADMIN fija rubros, anota la aprobación
 // de Desarrollo Estudiantil, pide el aval de la VP Financiera, abre, cierra y anota la sanción. Los avales
@@ -33,10 +33,7 @@ async function run(id: string, work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(`${base(id)}?error=${encodeURIComponent(error.message)}`);
-    }
-    throw error;
+    redirect(`${base(id)}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(base(id));
   revalidatePath("/admin/presupuestos");

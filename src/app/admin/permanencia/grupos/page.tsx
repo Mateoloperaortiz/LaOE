@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { workGroupsResource } from "@/modules/permanence/admin";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { DoneNotice } from "@/shared/ui/Notice";
 import { ResourcePage } from "../../_kit/ResourcePage";
 import { seedWorkCommitteesAction } from "./actions";
 
@@ -14,13 +15,10 @@ import { seedWorkCommitteesAction } from "./actions";
 
 export const metadata: Metadata = { title: workGroupsResource.names.plural };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function Page({ searchParams }: PageProps<"/admin/permanencia/grupos">) {
   await requireAdminActor("/admin/permanencia/grupos");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const sembrados = single(search.sembrados);
   const termino = single(search.termino);
   const [, sembrar] = tList("T-746");
@@ -29,11 +27,9 @@ export default async function Page({ searchParams }: PageProps<"/admin/permanenc
       <ResourcePage resource={workGroupsResource} searchParams={search} />
       {term ? (
         <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo p-4">
-          {sembrados ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {t("T-756", { n: sembrados, término: termino })}
-            </output>
-          ) : null}
+          <DoneNotice look="box">
+            {sembrados ? t("T-756", { n: sembrados, término: termino }) : null}
+          </DoneNotice>
           <ActionForm action={seedWorkCommitteesAction} className="flex items-center gap-2">
             <AdminFormBody>
               <input type="hidden" name="termId" value={term.id} />

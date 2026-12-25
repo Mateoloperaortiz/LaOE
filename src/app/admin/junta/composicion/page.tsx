@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { BOARD_COMMITTEE_STATES, boardComposition } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { t, tLabels, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
@@ -29,8 +26,7 @@ const STATE_TONE = {
 export default async function Page({ searchParams }: PageProps<"/admin/junta/composicion">) {
   await requireAdminActor("/admin/junta/composicion");
   const search = await searchParams;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const { terms, term } = await resolveTerm(search.termId);
   const [heading, intro] = tList("T-5078");
   const [cargo, quien, comite, lidera, estado] = tList("T-5079");
   const states = tLabels("T-5080", BOARD_COMMITTEE_STATES);
@@ -49,31 +45,12 @@ export default async function Page({ searchParams }: PageProps<"/admin/junta/com
         title={heading}
         description={intro}
         actions={
-          <ActionForm
-            key={term.id}
+          <TermFilter
             action="/admin/junta/composicion"
-            method="get"
-            className="flex items-center gap-2 text-sm"
-          >
-            <label htmlFor="termId" className="eyebrow text-xs">
-              {tList("T-570")[0]}
-            </label>
-            <select
-              id="termId"
-              name="termId"
-              defaultValue={term.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-              {t("T-250")}
-            </AdminSubmitButton>
-          </ActionForm>
+            label={tList("T-570")[0]}
+            term={term}
+            terms={terms}
+          />
         }
       />
       {issues === 0 ? (

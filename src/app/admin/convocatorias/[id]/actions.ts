@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { decideEntryAs, getCall, setCallStatusAs } from "@/modules/crm";
 import { groupJoinBlocker } from "@/modules/permanence";
-import { DomainError } from "@/shared/lib/errors";
 
 // Detalle de una convocatoria (ADR-037 regla 10): el líder del grupo o ADMIN acepta, rechaza o promueve
 // inscripciones y abre o cierra la convocatoria. Decidir recibe la convocatoria autorizada y el dominio
@@ -41,10 +41,7 @@ export async function decideEntryAction(formData: FormData): Promise<void> {
       joinBlocker: groupJoinBlocker,
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(callId, { error: error.message }));
-    }
-    throw error;
+    redirect(back(callId, { error: rejectionMessage(error) }));
   }
   revalidatePath(`/admin/convocatorias/${callId}`);
   redirect(back(callId, { decidida: status }));

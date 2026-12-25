@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { listOccasionsForTerm, loadGamificationSettings } from "@/modules/participation";
 import { ChallengeEditor } from "@/modules/participation/components/ChallengeEditor";
 import { listCommitteesForSelection } from "@/modules/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { utcToBogotaInput } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { saveChallengeAction } from "../actions";
 
 // Nuevo reto (ADR-067 regla 2): nace como borrador; la ocasión vinculada se elige entre las del
@@ -18,21 +19,17 @@ import { saveChallengeAction } from "../actions";
 
 export const metadata: Metadata = { title: t("T-2503") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function NuevoRetoPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/retos/nuevo">) {
   await requireAdminActor("/admin/gamificacion/retos/nuevo");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const error = single(search.error);
-  const [settings, committees, current] = await Promise.all([
+  const [settings, committees, { terms, term }] = await Promise.all([
     loadGamificationSettings(),
     listCommitteesForSelection(),
-    getCurrentTerm(),
+    resolveTerm(search.termId),
   ]);
-  const terms = await listAllTerms();
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
   const occasions = term
     ? (await listOccasionsForTerm(term.id, ["DRAFT", "OPEN"])).filter((item) => item.points > 0)
     : [];
@@ -46,11 +43,7 @@ export default async function NuevoRetoPage({
     <div className="flex max-w-3xl flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2503")}</h1>
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
       <ActionForm action={saveChallengeAction} className="flex flex-col gap-6">
         <AdminFormBody>

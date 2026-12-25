@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
 import { requireAdminActor } from "@/modules/identity";
 import { createSpecialBadgeAs, grantBoosterAs, revokeBoosterAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Insignias (ADR-067 reglas 6, 9 y 15): alta de ediciones especiales y otorgamiento/retiro manual
 // de boosters — todo con motivo obligatorio y solo ADMIN.
@@ -62,10 +62,7 @@ export async function createSpecialBadgeAction(formData: FormData): Promise<void
   try {
     await createSpecialBadgeAs(await actorContext(actor), input);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
   redirect(withQuery(back, { guardado: "1" }));
@@ -86,10 +83,7 @@ export async function grantBoosterAction(formData: FormData): Promise<void> {
   try {
     await grantBoosterAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
   redirect(withQuery(back, { otorgado: "1" }));
@@ -112,10 +106,7 @@ export async function revokeBoosterAction(formData: FormData): Promise<void> {
       reason: parsed.data.reason,
     });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath(BACK);
   redirect(withQuery(back, { retirado: "1" }));

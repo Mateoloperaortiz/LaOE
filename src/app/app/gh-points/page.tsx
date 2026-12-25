@@ -31,6 +31,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Vacio } from "../_ui/Vacio";
 import { claimRewardAction } from "./actions";
 import { CommitteePodium, type CommitteePodiumEntry } from "./CommitteePodium";
@@ -44,13 +45,11 @@ import { BOARDS } from "./point-routes";
 
 export const metadata: Metadata = { title: t("T-080") };
 
-type Search = Record<string, string | string[] | undefined>;
-
 type BoardKey = (typeof BOARDS)[number];
 
 export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-points">) {
   const actor = await requireActor("/app/gh-points");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const tableroParam = single(search.tablero);
   const tablero: BoardKey = BOARDS.includes(tableroParam as BoardKey)
     ? (tableroParam as BoardKey)
@@ -216,14 +215,8 @@ export default async function GhPointsPage({ searchParams }: PageProps<"/app/gh-
           <h2 id="recompensas-titulo" className="text-display-md">
             {recompensasTitulo}
           </h2>
-          {single(search.recompensa) === "1" ? (
-            <output className="block font-semibold text-titulo">{t("T-259")}</output>
-          ) : null}
-          {single(search.recompensa_error) ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {single(search.recompensa_error)}
-            </p>
-          ) : null}
+          <DoneNotice>{single(search.recompensa) === "1" ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{single(search.recompensa_error)}</ErrorNotice>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {rewards.map((reward) => (
               <li key={reward.id} className="flex flex-col gap-2 rounded-tarjeta bg-superficie p-4">

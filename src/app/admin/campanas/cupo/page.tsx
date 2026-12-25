@@ -11,6 +11,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice } from "@/shared/ui/Notice";
 import { liftCutAction, resetReserveAction, saveReserveAction } from "./actions";
 
 // El cupo de correo de las campañas (ADR-115 regla 5, ADR-116 reglas 19 y 20), solo ADMIN: por dónde
@@ -69,7 +70,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
           {t("T-3224")}
         </BarraTitulo>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-3227")}</p>
-        {aviso ? <output className="block font-semibold text-titulo">{aviso}</output> : null}
+        <DoneNotice>{aviso}</DoneNotice>
         {error === "margen" ? (
           <p
             role="alert"

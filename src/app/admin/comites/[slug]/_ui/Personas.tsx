@@ -17,6 +17,8 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import {
   addMemberAction,
   requestRemovalAction,
@@ -27,9 +29,6 @@ import {
 // Área Personas de la vista del comité (ADR-058, decisión 4): roster con cargos, agregar miembros
 // activos con cupo, cambiar cargos (los de dirección solo con DIRECTION) y pedir a GH un retiro.
 // Nunca correos ni celulares.
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 /** Una casilla por cargo del catálogo (sin Miembro) y, en los de dirección, otra para la codirección. */
 function CargosCasillas({
@@ -130,11 +129,7 @@ export function Personas({
   const activos = members.filter((member) => member.status === "ACTIVE");
   const chosen = members.find((member) => member.personId === persona) ?? null;
   const hidden = <input type="hidden" name="slug" value={slug} />;
-  const alerta = error ? (
-    <p role="alert" className="font-semibold text-oe-orange">
-      {error}
-    </p>
-  ) : null;
+  const alerta = <ErrorNotice>{error}</ErrorNotice>;
 
   return (
     <section aria-label={t("T-2145")} className="flex flex-col gap-4">

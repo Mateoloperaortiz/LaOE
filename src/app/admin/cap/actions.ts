@@ -1,9 +1,10 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { requireAdminAreaRoles } from "@/app/_authz/admin-area";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
@@ -18,7 +19,6 @@ import {
   saveTemplateAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 
 // La bitácora del CAP (ADR-197 regla 4): asignar acompañantes, escribir el plan del mes o una nota de
 // reunión, y cambiar las preguntas de los formatos. El dominio comprueba quién puede; la acción lee el
@@ -31,8 +31,7 @@ async function run(back: string, work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
-    redirect(withQuery(back, { error: error instanceof DomainError ? error.message : t("T-260") }));
+    redirect(withQuery(back, { error: rejectionMessage(error, t("T-260")) }));
   }
   revalidatePath("/admin/cap", "layout");
   redirect(withQuery(back, { guardado: "1" }));

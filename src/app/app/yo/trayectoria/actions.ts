@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { z } from "zod";
 import { actorContext } from "@/app/_lib/actor";
 import { publishCredentialAs, revokeCredentialAs } from "@/modules/crm";
 import { getActor } from "@/modules/identity";
-import { DomainError } from "@/shared/lib/errors";
 
 // Publicar y dejar de publicar un elemento de la trayectoria (ADR-171 regla 2): solo lo propio; el
 // título lo arma la casa a partir del registro, nunca lo que mande el formulario.
@@ -29,9 +29,7 @@ export async function publishAction(formData: FormData): Promise<void> {
   try {
     await publishCredentialAs(await actorContext(actor), { kind, sourceId });
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(`${BACK}?error=${encodeURIComponent(error.message)}`);
-    throw error;
+    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(BACK);
   redirect(BACK);
@@ -43,9 +41,7 @@ export async function revokeAction(formData: FormData): Promise<void> {
   try {
     await revokeCredentialAs(await actorContext(actor), publicId);
   } catch (error) {
-    if (error instanceof DomainError)
-      redirect(`${BACK}?error=${encodeURIComponent(error.message)}`);
-    throw error;
+    redirect(`${BACK}?error=${encodeURIComponent(rejectionMessage(error))}`);
   }
   revalidatePath(BACK);
   redirect(BACK);

@@ -26,6 +26,7 @@ import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CircleCheckIcon } from "@/shared/ui/icons/CircleCheckIcon";
 import { CircleDotIcon } from "@/shared/ui/icons/CircleDotIcon";
 import { Markdown } from "@/shared/ui/Markdown";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { Vacio } from "../../../_ui/Vacio";
 import { setBoosterTargetAction } from "../../boosters/actions";
 import { discardEvidenceUploadAction, submitEvidenceAction, submitTriviaAction } from "./actions";
@@ -319,14 +320,8 @@ export default async function RetoDetallePage({
               </button>
             ) : null}
           </ActionForm>
-          {boosterSaved ? (
-            <output className="block font-semibold text-titulo">{t("T-259")}</output>
-          ) : null}
-          {boosterError ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {boosterError}
-            </p>
-          ) : null}
+          <DoneNotice>{boosterSaved ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{boosterError}</ErrorNotice>
         </section>
       ) : null}
 

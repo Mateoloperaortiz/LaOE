@@ -1,6 +1,8 @@
 "use client";
 
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 
 import { useGuardedActionState } from "@/shared/ui/use-guarded-action-state";
 
@@ -46,9 +48,6 @@ function fill(template: string, values: Record<string, number>): string {
   );
 }
 
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export function ImportadorGrupo({ groupId, action, labels }: Props) {
   const [state, formAction, pending] = useGuardedActionState(
     action,
@@ -58,16 +57,10 @@ export function ImportadorGrupo({ groupId, action, labels }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-tinta-suave">{labels.help}</p>
-      {state.error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {state.error}
-        </p>
-      ) : null}
-      {state.applied !== null ? (
-        <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-          {fill(labels.applied, { n: state.applied })}
-        </output>
-      ) : null}
+      <ErrorNotice>{state.error}</ErrorNotice>
+      <DoneNotice look="box">
+        {state.applied !== null ? fill(labels.applied, { n: state.applied }) : null}
+      </DoneNotice>
       <ActionForm action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="groupId" value={groupId} />
         <input type="hidden" name="step" value="preview" />

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -70,12 +71,9 @@ export async function moveCardAction(formData: FormData): Promise<void> {
   try {
     await moveCardAs(actor, cardId, stageId);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(
-        `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}`,
-      );
-    }
-    throw error;
+    redirect(
+      `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(rejectionMessage(error))}`,
+    );
   }
   revalidatePath(`/admin/pipelines/${card.pipelineId}`);
   redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}movida=${stageId}`);

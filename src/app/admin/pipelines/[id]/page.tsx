@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   getBoard,
   getCard,
@@ -36,6 +36,7 @@ import { formatDate, formatDateTime, utcToBogotaInput } from "@/shared/lib/dates
 import { formatMoney } from "@/shared/lib/money";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import {
   addCardNoteAction,
   admitFromCardAction,
@@ -53,8 +54,6 @@ import {
 // alta" en admisión), ?nueva=1 (tarjeta nueva con buscador) y ?etapas=1 (renombrar, ordenar, marcar).
 
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({
   params,
@@ -75,7 +74,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
   if (!pipeline) {
     notFound();
   }
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const tarjetaId = single(search.tarjeta);
   const nueva = single(search.nueva) === "1";
   const etapas = single(search.etapas) === "1";
@@ -180,37 +179,25 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
             {tList("T-962")[1]}
           </Link>
         </div>
-        {guardado || movedTo ? (
-          <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-            {movedTo
+        <DoneNotice look="box">
+          {guardado || movedTo
+            ? movedTo
               ? t("T-992", { etapa: movedTo.name })
               : alta === "ok" && card
                 ? t("T-990", { nombre: card.subjectName })
-                : t("T-259")}
-          </output>
-        ) : null}
-        {error && !tarjetaId && !nueva && !etapas ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-          >
-            {error}
-          </p>
-        ) : null}
+                : t("T-259")
+            : null}
+        </DoneNotice>
+        <ErrorNotice look="box">
+          {error && !tarjetaId && !nueva && !etapas ? error : null}
+        </ErrorNotice>
       </header>
 
       <Kanban columns={columns} returnTo={base} moveAction={moveCardAction} />
 
       {card ? (
         <ResourcePanel title={card.title} closeHref={base} closeLabel={t("T-291")}>
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-            >
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice look="box">{error}</ErrorNotice>
           <div className="flex flex-wrap items-center gap-2">
             <Insignia fondo={card.stageIsWon ? "amarillo" : card.stageIsLost ? "paper" : "sky"}>
               {card.stageName}
@@ -455,14 +442,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
 
       {nueva ? (
         <ResourcePanel title={t("T-972")} closeHref={base} closeLabel={t("T-291")}>
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-            >
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice look="box">{error}</ErrorNotice>
           <ActionForm key={q} action={base} method="get" className="flex flex-col gap-2">
             <input type="hidden" name="nueva" value="1" />
             <Campo id="n-q" label={nPersona} help={t("T-1054")}>
@@ -546,14 +526,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
 
       {etapas ? (
         <ResourcePanel title={t("T-977")} closeHref={base} closeLabel={t("T-291")}>
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-            >
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice look="box">{error}</ErrorNotice>
           <ol className="flex list-none flex-col gap-4 p-0">
             {board.map((stage, index) => (
               <li key={stage.id} className="flex flex-col gap-2 rounded-xl border border-borde p-3">

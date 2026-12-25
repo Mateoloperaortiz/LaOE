@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { requireActor } from "@/modules/identity";
@@ -35,8 +36,7 @@ async function submit(
     if (typeof result === "string") anchor = result;
     query.set("guardado", "1");
   } catch (error) {
-    if (!(error instanceof DomainError || error instanceof ZodError)) throw error;
-    query.set("error", error instanceof DomainError ? error.message : t("T-260"));
+    query.set("error", rejectionMessage(error, t("T-260")));
   }
   revalidatePath(path);
   revalidatePath("/admin/mesa");

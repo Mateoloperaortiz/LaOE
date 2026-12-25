@@ -8,6 +8,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { Markdown } from "@/shared/ui/Markdown";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { saveEditionHandoverAction, saveHandoverAction, verifyHandoverAction } from "./actions";
 
 // «Tu empalme» (ADR-172): el documento de cada cargo que la persona tiene o va a tener. Quien tiene el
@@ -33,15 +34,9 @@ export default async function EmpalmePage({ searchParams }: PageProps<"/app/yo/e
         <h1 className="titulo-pantalla">{titulo}</h1>
         <p className="text-secundario text-tinta-secundaria">{intro}</p>
       </header>
-      {saved ? <output className="block font-semibold text-titulo">{t("T-259")}</output> : null}
-      {single(search.entregado) === "1" ? (
-        <output className="block font-semibold text-titulo">{entregado}</output>
-      ) : null}
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice>{saved ? t("T-259") : null}</DoneNotice>
+      <DoneNotice>{single(search.entregado) === "1" ? entregado : null}</DoneNotice>
+      <ErrorNotice>{error}</ErrorNotice>
       {docs.length === 0 && macro.length === 0 ? (
         <p className="text-tinta-secundaria">{vacio}</p>
       ) : null}

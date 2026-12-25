@@ -10,6 +10,7 @@ import { BarraTitulo, Cartel, feedVariant } from "@/shared/brand";
 import { t, tLabels } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
 import { Vacio } from "../_ui/Vacio";
 
 // Normativa (ADR-034 regla 9): los documentos publicados y un buscador sobre sus artículos.
@@ -60,13 +61,7 @@ export default async function NormativaPage({ searchParams }: PageProps<"/app/no
           <label htmlFor="q" className="eyebrow text-xs">
             {t("T-390")}
           </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            className="w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none"
-          />
+          <input id="q" name="q" type="search" defaultValue={q} className={inputClass} />
         </div>
         <button type="submit" className="boton-secundario">
           {t("T-250")}

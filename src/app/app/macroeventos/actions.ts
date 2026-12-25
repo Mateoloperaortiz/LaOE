@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
@@ -70,11 +70,7 @@ export async function editionFinanceAction(form: FormData) {
         throw new DomainError(t("T-260"));
     }
   } catch (error) {
-    if (error instanceof DomainError || error instanceof ZodError)
-      redirect(
-        withQuery(path, { error: error instanceof DomainError ? error.message : t("T-6052") }),
-      );
-    throw error;
+    redirect(withQuery(path, { error: rejectionMessage(error, t("T-6052")) }));
   }
   revalidatePath(base, "layout");
   revalidatePath("/admin/mesa");

@@ -12,6 +12,8 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import {
   createCommitteeAnnouncementAction,
   publishCreativeAction,
@@ -21,9 +23,6 @@ import { CreativeForm } from "./CreativeForm";
 
 // Área Comunicación de la vista del comité (ADR-058, decisión 5): la cartelera interna del comité
 // (BOARD) y la presentación y el contacto de la ficha (PROFILE); publicar la ficha y el logo siguen con ADMIN.
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 
 export function Comunicacion({
   slug,
@@ -52,11 +51,7 @@ export function Comunicacion({
   const [piecesTitle, , , , , request] = tList("T-5178");
   const [publish, record] = tList("T-5182");
   const closeHref = `${base}?area=comunicacion`;
-  const alerta = error ? (
-    <p role="alert" className="font-semibold text-oe-orange">
-      {error}
-    </p>
-  ) : null;
+  const alerta = <ErrorNotice>{error}</ErrorNotice>;
 
   return (
     <div className="flex flex-col gap-8">

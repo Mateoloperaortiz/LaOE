@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { closingSummary, getTermStanding } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -12,6 +12,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { closeTermAction } from "./actions";
 
 // Cierre del término para GH (ADR-004, ADR-035 regla 13): resumen, bloqueo por ocasiones abiertas,
@@ -19,13 +20,10 @@ import { closeTermAction } from "./actions";
 
 export const metadata: Metadata = { title: tList("T-561")[4] };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function CierrePage({ searchParams }: PageProps<"/admin/cierre">) {
   const actor = await requireAdminActor("/admin/cierre");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const accion = single(search.accion);
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
@@ -33,14 +31,7 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
   const [topNuevos, topVeteranos, topComites] = tList("T-649");
   const [resumenRetos, resumenPremios] = tList("T-2563");
   const [statsRetos, statsBoosters] = tList("T-2594");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-644", { término: "" })}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={t("T-644", { término: "" })} />;
   const base = `/admin/cierre?termId=${term.id}`;
   if (accion === "cerrar" && !term.pointsClosedAt && !hasRecentStepUp(actor)) {
     redirect(`/ingresar/paso?next=${encodeURIComponent(`${base}&accion=cerrar`)}`);
@@ -70,40 +61,10 @@ export default async function CierrePage({ searchParams }: PageProps<"/admin/cie
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="text-display-lg">{t("T-644", { término: term.code })}</h1>
-          {guardado ? (
-            <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error}
-            </p>
-          ) : null}
+          <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error}</ErrorNotice>
         </div>
-        <ActionForm
-          key={term.id}
-          action="/admin/cierre"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+        <TermFilter action="/admin/cierre" label={tList("T-570")[0]} term={term} terms={terms} />
       </header>
 
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { rejectionMessage } from "@/app/_lib/action";
 import { requireAdminContext } from "@/app/_lib/actor";
 import { formText } from "@/app/_lib/form";
 import { listMacroevents } from "@/modules/events";
@@ -82,11 +83,7 @@ export async function governanceAction(form: FormData) {
         throw new DomainError(t("T-260"));
     }
   } catch (error) {
-    if (error instanceof DomainError || error instanceof z.ZodError)
-      redirect(
-        `${back}&error=${encodeURIComponent(error instanceof DomainError ? error.message : t("T-260"))}`,
-      );
-    throw error;
+    redirect(`${back}&error=${encodeURIComponent(rejectionMessage(error, t("T-260")))}`);
   }
   revalidatePath(base);
   revalidatePath(`/admin/macroeventos/${event.slug}`);

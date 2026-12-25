@@ -7,6 +7,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tList } from "@/shared/copy";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { publishAction, revokeAction } from "./actions";
 
 // La trayectoria verificable (ADR-171): lo que la persona hizo en la OE, del semestre más reciente al
@@ -29,11 +30,7 @@ export default async function TrayectoriaPage({ searchParams }: PageProps<"/app/
         <h1 className="titulo-pantalla">{titulo}</h1>
         <p className="text-secundario text-tinta-secundaria">{intro}</p>
       </header>
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <ErrorNotice>{error}</ErrorNotice>
       {items.length === 0 ? <p className="text-tinta-secundaria">{vacio}</p> : null}
       {terms.map((term) => (
         <section key={term} aria-labelledby={`semestre-${term}`} className="flex flex-col gap-2">

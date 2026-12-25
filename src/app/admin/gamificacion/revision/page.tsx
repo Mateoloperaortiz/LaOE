@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { downloadHref } from "@/app/_lib/download";
 import { single } from "@/app/_lib/search";
 import { DownloadNotice } from "@/app/admin/_kit/DownloadNotice";
+import { resolveTerm } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import { listPendingReviews } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -13,6 +13,8 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { annulAction, reviewAction } from "./actions";
 
 // Bandeja de revisión de evidencias (ADR-067 regla 5): pendientes del término con texto, imágenes
@@ -24,24 +26,18 @@ export const metadata: Metadata = { title: tList("T-2405")[2] };
 // muestra su código: es el respaldo de siempre (decisión abierta 75).
 const MEMBER_STATES = ["AVAILABLE", "SENT", "PENDING", "COMPLETED", "REJECTED", "EXPIRED"] as const;
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function RevisionPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/revision">) {
   const actor = await requireAdminActor("/admin/gamificacion/revision");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const termId = single(search.termId);
   const all = single(search.todas) === "1";
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const accion = single(search.accion);
   const participationId = single(search.participationId);
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === termId) ?? current ?? terms[0];
+  const { terms, term } = await resolveTerm(search.termId);
   const rows = term ? await listPendingReviews(term.id, { all }) : [];
   const actions = tList("T-2525");
   const filters = tList("T-2531");
@@ -61,14 +57,8 @@ export default async function RevisionPage({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-lg">{t("T-2523")}</h1>
-        {guardado ? (
-          <output className="block font-semibold text-oe-blue">{t("T-259")}</output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{guardado ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
 
       <DownloadNotice searchParams={search} />

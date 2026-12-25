@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,7 +19,6 @@ import {
   updateChallengeAs,
 } from "@/modules/participation";
 import { bogotaInputToUtc, LOCAL_INPUT } from "@/shared/lib/dates";
-import { DomainError } from "@/shared/lib/errors";
 
 // Acciones del editor de retos (ADR-067 reglas 2, 3 y 17): solo ADMIN. Cancelar un reto con
 // premios entregados exige step-up (T-2515).
@@ -81,10 +81,7 @@ export async function saveChallengeAction(formData: FormData): Promise<void> {
       redirect(`/admin/gamificacion/retos/${created.id}?guardado=1`);
     }
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion/retos");
   redirect(withQuery(back, { guardado: "1" }));
@@ -101,10 +98,7 @@ export async function publishChallengeAction(formData: FormData): Promise<void> 
   try {
     await publishChallengeAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion/retos");
   redirect(withQuery(back, { guardado: "1" }));
@@ -129,10 +123,7 @@ export async function cancelChallengeAction(formData: FormData): Promise<void> {
   try {
     await cancelChallengeAs(await actorContext(actor), id, reason);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { accion: "cancelar", error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { accion: "cancelar", error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion/retos");
   redirect(withQuery(back, { guardado: "1" }));
@@ -150,10 +141,7 @@ export async function duplicateChallengeAction(formData: FormData): Promise<void
   try {
     created = await duplicateChallengeAs(await actorContext(actor), id);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error) }));
   }
   revalidatePath("/admin/gamificacion/retos");
   redirect(`/admin/gamificacion/retos/${created.id}?guardado=1`);

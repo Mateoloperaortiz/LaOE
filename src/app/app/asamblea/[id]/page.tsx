@@ -5,6 +5,7 @@ import { requireActor } from "@/modules/identity";
 import { ASSEMBLY_POLL_STATUSES, getOccasion, listPollsForMember } from "@/modules/participation";
 import { ConsultasEnVivo } from "@/modules/participation/components/ConsultasEnVivo";
 import { t, tLabels, tList } from "@/shared/copy";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { voteAction } from "./actions";
 
 // Las votaciones de una asamblea desde el celular (ADR-180 regla 4): vota quien tiene su asistencia
@@ -31,14 +32,8 @@ export default async function AsambleaPage({
         <h1 className="titulo-pantalla">{titulo}</h1>
         <p className="text-secundario text-tinta-secundaria">{occasion.title}</p>
       </header>
-      {single(search.votado) === "1" ? (
-        <output className="block font-semibold text-titulo">{yaVotaste}</output>
-      ) : null}
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : null}
+      <DoneNotice>{single(search.votado) === "1" ? yaVotaste : null}</DoneNotice>
+      <ErrorNotice>{error}</ErrorNotice>
       {present ? null : <p className="text-tinta-secundaria">{sinAsistencia}</p>}
       <ConsultasEnVivo
         url={`/api/asambleas/${id}/vivo`}

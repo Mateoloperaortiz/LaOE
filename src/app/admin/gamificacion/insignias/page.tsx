@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import {
   BADGE_FAMILIES,
@@ -11,14 +12,15 @@ import {
   listRevokedWithUsedBooster,
 } from "@/modules/participation";
 import { getPeopleByIds, searchPeople } from "@/modules/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { controlClass } from "@/shared/ui/field-class";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { createSpecialBadgeAction, grantBoosterAction, revokeBoosterAction } from "./actions";
 
 // Insignias (ADR-067 reglas 9, 15 y 16): catálogo con desbloqueos, alta de ediciones especiales
@@ -27,32 +29,19 @@ import { createSpecialBadgeAction, grantBoosterAction, revokeBoosterAction } fro
 
 export const metadata: Metadata = { title: tList("T-2405")[4] };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
-
 export default async function InsigniasPage({
   searchParams,
 }: PageProps<"/admin/gamificacion/insignias">) {
   await requireAdminActor("/admin/gamificacion/insignias");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const q = single(search.q).trim();
   const persona = single(search.persona);
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const otorgado = single(search.otorgado) === "1";
   const retirado = single(search.retirado) === "1";
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={tList("T-2405")[4]} />;
   const [catalog, found, boosters, challengesResult, occasions, revokedUsed] = await Promise.all([
     listBadgeCatalogAdmin(),
     q ? searchPeople(q) : Promise.resolve([]),
@@ -81,33 +70,14 @@ export default async function InsigniasPage({
     <div className="flex flex-col gap-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-display-lg">{tList("T-2405")[4]}</h1>
-        <ActionForm
-          key={term.id}
+        <TermFilter
           action="/admin/gamificacion/insignias"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-2565")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+          label={tList("T-2565")[0]}
+          term={term}
+          terms={terms}
+        />
       </header>
-      {guardado ? <output className="block font-semibold text-oe-blue">{results[0]}</output> : null}
+      <DoneNotice look="blue">{guardado ? results[0] : null}</DoneNotice>
 
       <section className="flex flex-col gap-4" aria-labelledby="catalogo-titulo">
         <h2 id="catalogo-titulo" className="text-display-md">
@@ -155,11 +125,11 @@ export default async function InsigniasPage({
         <ActionForm action={createSpecialBadgeAction} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
             <span className="eyebrow text-xs">{specialFields[0]}</span>
-            <input name="name" required maxLength={80} className={inputClass} />
+            <input name="name" required maxLength={80} className={controlClass} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="eyebrow text-xs">{specialFields[1]}</span>
-            <input name="description" maxLength={300} className={inputClass} />
+            <input name="description" maxLength={300} className={controlClass} />
           </label>
           <fieldset className="flex flex-col gap-2">
             <legend className="eyebrow text-xs">{specialFields[2]}</legend>
@@ -168,7 +138,7 @@ export default async function InsigniasPage({
                 <input type="radio" name="vinculo" value="ocasion" defaultChecked />
                 {specialFields[3]}
               </label>
-              <select name="occasionId" aria-label={specialFields[3]} className={inputClass}>
+              <select name="occasionId" aria-label={specialFields[3]} className={controlClass}>
                 <option value="">—</option>
                 {occasionTargets.map((row) => (
                   <option key={row.id} value={row.id}>
@@ -182,7 +152,7 @@ export default async function InsigniasPage({
                 <input type="radio" name="vinculo" value="reto" />
                 {specialFields[4]}
               </label>
-              <select name="challengeId" aria-label={specialFields[4]} className={inputClass}>
+              <select name="challengeId" aria-label={specialFields[4]} className={controlClass}>
                 <option value="">—</option>
                 {challengeTargets.map((row) => (
                   <option key={row.id} value={row.id}>
@@ -202,17 +172,9 @@ export default async function InsigniasPage({
         <h2 id="otorgar-booster-titulo" className="text-display-md">
           {t("T-2545")}
         </h2>
-        {otorgado ? (
-          <output className="block font-semibold text-oe-blue">{results[1]}</output>
-        ) : null}
-        {retirado ? (
-          <output className="block font-semibold text-oe-blue">{results[2]}</output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="blue">{otorgado ? results[1] : null}</DoneNotice>
+        <DoneNotice look="blue">{retirado ? results[2] : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
 
         <ActionForm
           key={q}

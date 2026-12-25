@@ -1,27 +1,21 @@
 import type { Metadata } from "next";
-import { single } from "@/app/_lib/search";
+import { resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { requireAdminActor } from "@/modules/identity";
 import { peopleBoards, rankCommittees } from "@/modules/participation";
 import { listCommitteesByIds } from "@/modules/people";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
-import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { AdminTableRegion } from "@/shared/admin-kit/AdminTableRegion";
 import { Numeral } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 
 // Rankings del término para GH (ADR-008, ADR-024): tableros completos de nuevos, veteranos y comités.
 
 export const metadata: Metadata = { title: tList("T-664")[0] };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function RankingsPage({ searchParams }: PageProps<"/admin/rankings">) {
   await requireAdminActor("/admin/rankings");
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
   const [tabNuevos, tabVeteranos, tabComites] = tList("T-083");
   const columns = tList("T-636");
   if (!term) {
@@ -63,31 +57,7 @@ export default async function RankingsPage({ searchParams }: PageProps<"/admin/r
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-display-lg">{t("T-635", { término: term.code })}</h1>
-        <ActionForm
-          key={term.id}
-          action="/admin/rankings"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-570")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+        <TermFilter action="/admin/rankings" label={tList("T-570")[0]} term={term} terms={terms} />
       </header>
 
       {boards.map(([title, rows]) => (

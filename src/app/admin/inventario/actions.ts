@@ -1,9 +1,10 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { requireInventoryAccess } from "@/app/_authz/inventory";
 import { formText } from "@/app/_lib/form";
 import { withQuery } from "@/app/_lib/search";
@@ -38,11 +39,10 @@ async function run<T>(
   try {
     result = await work();
   } catch (error) {
-    if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;
     redirect(
       withQuery(path, {
         ...volver.keep,
-        error: error instanceof DomainError ? error.message : t("T-4357"),
+        error: rejectionMessage(error, t("T-4357")),
       }),
     );
   }
@@ -197,11 +197,7 @@ export async function decideLoanAction(data: FormData) {
       note: formText(data, "note"),
     });
   } catch (error) {
-    if (error instanceof DomainError || error instanceof ZodError)
-      redirect(
-        withQuery(path, { error: error instanceof DomainError ? error.message : t("T-260") }),
-      );
-    throw error;
+    redirect(withQuery(path, { error: rejectionMessage(error, t("T-260")) }));
   }
   revalidatePath(path);
   revalidatePath("/admin/mesa");

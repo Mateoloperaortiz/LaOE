@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,7 +9,6 @@ import { actorContext } from "@/app/_lib/actor";
 import { safeBack, withQuery } from "@/app/_lib/search";
 import { requireActor } from "@/modules/identity";
 import { type BoosterTarget, setBoosterTargetAs } from "@/modules/participation";
-import { DomainError } from "@/shared/lib/errors";
 
 // Apuntar o soltar un booster (ADR-067 regla 8): la acción traduce el objetivo del formulario
 // ("challenge:<id>" / "occasion:<id>" / vacío para soltar) y vuelve a la página de origen.
@@ -64,10 +64,7 @@ export async function setBoosterTargetAction(formData: FormData): Promise<void> 
   try {
     await setBoosterTargetAs(await actorContext(actor), { boosterId, target });
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(withQuery(back, { error: error.message, booster: boosterId }));
-    }
-    throw error;
+    redirect(withQuery(back, { error: rejectionMessage(error), booster: boosterId }));
   }
   revalidatePath("/app/gh-points");
   revalidatePath("/app/gh-points/boosters");

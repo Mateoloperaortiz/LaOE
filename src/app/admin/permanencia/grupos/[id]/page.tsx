@@ -13,16 +13,14 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { addMemberAction, importAction, removeMemberAction, setEvaluatorsAction } from "./actions";
 import { altaNotice } from "./alta";
 
 // Detalle de un grupo de trabajo (ADR-036 regla 6): miembros por nombre o por CSV, evaluadores
 // (solo ADMIN) y el estado de cada evaluación. El líder del grupo lo opera sin ver correos.
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 
 export async function generateMetadata({
@@ -44,7 +42,7 @@ export default async function GrupoPage({
   if (!detail) {
     notFound();
   }
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const q = single(search.q).trim();
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
@@ -71,16 +69,8 @@ export default async function GrupoPage({
         <p className="text-tinta-suave">
           {tList("T-744")[3]}: {detail.leaderName || t("T-757")}
         </p>
-        {guardado || alta ? (
-          <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-            {alta || t("T-259")}
-          </output>
-        ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="box">{guardado || alta ? alta || t("T-259") : null}</DoneNotice>
+        <ErrorNotice>{error}</ErrorNotice>
         <div className="flex flex-wrap gap-4">
           {isAdmin ? (
             <Link href="/admin/permanencia/grupos" className="underline">

@@ -11,12 +11,11 @@ import { t, tList } from "@/shared/copy";
 import { formatTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { decideAction, registerAction, scanAction } from "../actions";
 
 // Modo anfitrión (ADR-035 regla 8): móvil primero, buscar por nombre o escanear el carnet; el token
 // oe1 u oe2 lo valida el servidor con readCarnet. No hace falta abrir una sesión en el celular.
-
-type Search = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({
   params,
@@ -31,7 +30,7 @@ export default async function AnfitrionPage({
   searchParams,
 }: PageProps<"/admin/ocasiones/[id]/anfitrion">) {
   const { id } = await params;
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const q = single(search.q).trim();
   const error = single(search.error);
   const registrado = single(search.nombre);
@@ -73,11 +72,7 @@ export default async function AnfitrionPage({
             {t("T-602", { nombre: registrado })}
           </output>
         ) : null}
-        {error ? (
-          <p role="alert" className="font-semibold text-oe-orange">
-            {error}
-          </p>
-        ) : null}
+        <ErrorNotice>{error}</ErrorNotice>
       </header>
 
       {!canRegister ? (

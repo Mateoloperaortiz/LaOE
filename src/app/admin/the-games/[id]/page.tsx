@@ -32,6 +32,7 @@ import { isMacroeventDirector, listActiveMemberRefs } from "@/modules/people";
 import { AdminSectionSelect } from "@/shared/admin-kit/AdminSectionSelect";
 import { t, tLabels, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { Anuncios, Apuestas } from "./_ui/Community";
 import { Extras, Posiciones, Resultados, Rotaciones } from "./_ui/Play";
 import { Poderes } from "./_ui/Powers";
@@ -270,11 +271,7 @@ export default async function CompetitionPage({
           {single(search.aviso)}
         </output>
       ) : null}
-      {single(search.error) ? (
-        <p role="alert" className="text-sm font-semibold text-oe-orange">
-          {single(search.error)}
-        </p>
-      ) : null}
+      <ErrorNotice look="small">{single(search.error)}</ErrorNotice>
       <nav aria-label={t("T-2763")}>
         <AdminSectionSelect label={t("T-2763")} value={area} options={options} />
         <ul className="m-0 hidden list-none flex-wrap gap-1 border-b border-borde p-0 md:flex">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireGroupOperator } from "@/app/_authz/group";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   CALL_ENTRY_STATUSES,
   CALL_SELECTIONS,
@@ -20,6 +20,7 @@ import { formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { decideEntryAction, setStatusAction } from "./actions";
 
 // Detalle de una convocatoria interna (06-mapa-del-sitio.md, ADR-037 regla 10): inscritos por estado
@@ -27,8 +28,6 @@ import { decideEntryAction, setStatusAction } from "./actions";
 // grupo o ADMIN.
 
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({
   params,
@@ -49,7 +48,7 @@ export default async function Page({
   }
   const base = `/admin/convocatorias/${id}`;
   const { isAdmin } = await requireGroupOperator(call.groupId, base);
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const error = single(search.error);
   const guardado = single(search.guardado) === "1";
   const decidida = single(search.decidida);
@@ -128,23 +127,16 @@ export default async function Page({
             </Link>
           ) : null}
         </div>
-        {guardado || decidida ? (
-          <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-            {decidida
+        <DoneNotice look="box">
+          {guardado || decidida
+            ? decidida
               ? t("T-1025", {
                   estado: (entryLabels[decidida] ?? "").toLowerCase(),
                 })
-              : t("T-259")}
-          </output>
-        ) : null}
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-          >
-            {error}
-          </p>
-        ) : null}
+              : t("T-259")
+            : null}
+        </DoneNotice>
+        <ErrorNotice look="box">{error}</ErrorNotice>
       </header>
 
       <section aria-labelledby="inscritos" className="flex flex-col gap-6">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import { hasRecentStepUp, requireAdminActor } from "@/modules/identity";
 import {
   gamificationOverview,
@@ -9,7 +10,6 @@ import {
   loadGamificationSettings,
   reconciliationReport,
 } from "@/modules/participation";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { ResourcePanel } from "@/shared/admin-kit";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
@@ -19,6 +19,7 @@ import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { CheckIcon } from "@/shared/ui/icons/CheckIcon";
 import { XIcon } from "@/shared/ui/icons/XIcon";
+import { ErrorNotice } from "@/shared/ui/Notice";
 import { resumeReconciliationAction, startReconciliationAction } from "./actions";
 
 // Panel de la gamificación (ADR-067 reglas 13 y 16): indicadores del término y enlaces rápidos.
@@ -26,34 +27,23 @@ import { resumeReconciliationAction, startReconciliationAction } from "./actions
 
 export const metadata: Metadata = { title: tList("T-2405")[0] };
 
-type Search = Record<string, string | string[] | undefined>;
-
 export default async function GamificacionPage({ searchParams }: PageProps<"/admin/gamificacion">) {
   const actor = await requireAdminActor("/admin/gamificacion");
-  const search = (await searchParams) as Search;
+  const search = await searchParams;
   const accion = single(search.accion);
   const errorParam = single(search.error);
   if (accion === "aplicar" && !hasRecentStepUp(actor)) {
     redirect(`/ingresar/paso?next=${encodeURIComponent("/admin/gamificacion?accion=aplicar")}`);
   }
-  const [terms, current, settings, runs] = await Promise.all([
-    listAllTerms(),
-    getCurrentTerm(),
+  const [{ terms, term }, settings, runs] = await Promise.all([
+    resolveTerm(search.termId),
     loadGamificationSettings(),
     listReconciliationRuns(10),
   ]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
   const indicators = tList("T-2555");
   const links = tList("T-2583");
   const nav = tList("T-2404");
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{tList("T-2405")[0]}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  if (!term) return <NoTerms title={tList("T-2405")[0]} />;
   const overview = await gamificationOverview(term.id);
   const corridaId = single(search.corrida);
   const selectedRun = corridaId ? await getReconciliationRun(corridaId) : null;
@@ -93,31 +83,12 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
             {term.code}
           </p>
         </div>
-        <ActionForm
-          key={term.id}
+        <TermFilter
           action="/admin/gamificacion"
-          method="get"
-          className="flex items-center gap-2 text-sm"
-        >
-          <label htmlFor="termId" className="eyebrow text-xs">
-            {tList("T-2565")[0]}
-          </label>
-          <select
-            id="termId"
-            name="termId"
-            defaultValue={term.id}
-            className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-          >
-            {terms.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}
-              </option>
-            ))}
-          </select>
-          <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-            {t("T-250")}
-          </AdminSubmitButton>
-        </ActionForm>
+          label={tList("T-2565")[0]}
+          term={term}
+          terms={terms}
+        />
       </header>
 
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -165,11 +136,7 @@ export default async function GamificacionPage({ searchParams }: PageProps<"/adm
             {t("T-2556")}
           </h2>
           <p className="max-w-prose text-sm text-tinta-suave">{t("T-2557")}</p>
-          {errorText ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {errorText}
-            </p>
-          ) : null}
+          <ErrorNotice>{errorText}</ErrorNotice>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

@@ -4,6 +4,7 @@ import { requireActor } from "@/modules/identity";
 import { myPredictions, ticketStatusLabel } from "@/modules/predictions";
 import { tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { placeParlayAction, placeSingleAction } from "./actions";
 
 // Los pronósticos del Athletic en Mi OE (ADR-197 regla 7): quien registró su asistencia a un partido
@@ -44,13 +45,8 @@ export default async function Page({ searchParams }: PageProps<"/app/pronosticos
         <p className="text-secundario text-tinta-secundaria">{intro}</p>
         <p className="font-semibold">{saldo.replace("{n}", String(mine.balance))}</p>
       </header>
-      {error ? (
-        <p role="alert" className="font-semibold text-oe-orange">
-          {error}
-        </p>
-      ) : single(query.listo) === "1" ? (
-        <output className="block font-semibold text-titulo">{listo}</output>
-      ) : null}
+      <ErrorNotice>{error}</ErrorNotice>
+      <DoneNotice>{!error && single(query.listo) === "1" ? listo : null}</DoneNotice>
       {mine.matches.length === 0 ? <p className="text-tinta-secundaria">{sinPartidos}</p> : null}
       {mine.matches.map((match) => {
         const remaining = Math.max((mine.cap ?? 0) - match.spent, 0);

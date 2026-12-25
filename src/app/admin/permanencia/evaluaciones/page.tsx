@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { requireEvaluator } from "@/app/_authz/group";
 import { single } from "@/app/_lib/search";
+import { NoTerms, resolveTerm, TermFilter } from "@/app/admin/_kit/terms";
 import {
   evaluationWindow,
   listEvaluationTray,
   loadPermanenceConfig,
   WORK_GROUP_KINDS,
 } from "@/modules/permanence";
-import { getCurrentTerm, listAllTerms } from "@/modules/terms";
 import { AdminFormBody } from "@/shared/admin-kit/AdminFormBody";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
 import { t, tLabels, tList } from "@/shared/copy";
 import { formatDate, formatDateTime } from "@/shared/lib/dates";
 import { ActionForm } from "@/shared/ui/ActionForm";
+import { inputClass } from "@/shared/ui/field-class";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import { evaluateAction } from "./actions";
 
 // Bandeja de evaluaciones (12-permanencia, "Lo que ve el director de GH"): los grupos que evalúa el
@@ -21,26 +23,14 @@ import { evaluateAction } from "./actions";
 
 export const metadata: Metadata = { title: t("T-761") };
 
-type Search = Record<string, string | string[] | undefined>;
-
-const inputClass =
-  "w-full rounded-xl border-2 border-borde bg-fondo px-3 py-2 text-tinta focus:border-titulo focus:outline-none";
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
 
 export default async function EvaluacionesPage({
   searchParams,
 }: PageProps<"/admin/permanencia/evaluaciones">) {
-  const search = (await searchParams) as Search;
-  const [terms, current] = await Promise.all([listAllTerms(), getCurrentTerm()]);
-  const term = terms.find((item) => item.id === single(search.termId)) ?? current ?? terms[0];
-  if (!term) {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-display-lg">{t("T-761")}</h1>
-        <p className="text-tinta-suave">{t("T-650")}</p>
-      </div>
-    );
-  }
+  const search = await searchParams;
+  const { terms, term } = await resolveTerm(search.termId);
+  if (!term) return <NoTerms title={t("T-761")} />;
   const base = `/admin/permanencia/evaluaciones?termId=${term.id}`;
   const { isAdmin, groupIds } = await requireEvaluator(term.id, base);
   const [config, groups] = await Promise.all([
@@ -68,43 +58,16 @@ export default async function EvaluacionesPage({
               ? t("T-764", { n: pending })
               : t("T-763", { término: term.code, fecha: opensOn })}
           </p>
-          {guardado ? (
-            <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-              {t("T-259")}
-            </output>
-          ) : null}
-          {error ? (
-            <p role="alert" className="font-semibold text-oe-orange">
-              {error === "T-260" ? t("T-260") : error}
-            </p>
-          ) : null}
+          <DoneNotice look="box">{guardado ? t("T-259") : null}</DoneNotice>
+          <ErrorNotice>{error ? (error === "T-260" ? t("T-260") : error) : null}</ErrorNotice>
         </div>
         {isAdmin ? (
-          <ActionForm
-            key={term.id}
+          <TermFilter
             action="/admin/permanencia/evaluaciones"
-            method="get"
-            className="flex items-center gap-2 text-sm"
-          >
-            <label htmlFor="termId" className="eyebrow text-xs">
-              {tList("T-570")[0]}
-            </label>
-            <select
-              id="termId"
-              name="termId"
-              defaultValue={term.id}
-              className="rounded-xl border-2 border-borde bg-fondo px-3 py-1"
-            >
-              {terms.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-            <AdminSubmitButton type="submit" className="boton-secundario min-h-8 px-3 py-1 text-sm">
-              {t("T-250")}
-            </AdminSubmitButton>
-          </ActionForm>
+            label={tList("T-570")[0]}
+            term={term}
+            terms={terms}
+          />
         ) : null}
       </header>
 

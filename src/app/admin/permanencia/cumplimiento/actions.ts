@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,7 +15,6 @@ import {
   requestRecomputeAs,
 } from "@/modules/permanence";
 import { t } from "@/shared/copy";
-import { DomainError } from "@/shared/lib/errors";
 import { parseBonusTotal } from "./bonus-input";
 
 // Recalcular ahora (ADR-036 regla 5): encola el recompute del término con su clave; el poller lo corre.
@@ -43,8 +43,7 @@ export async function grantBonusAction(
   try {
     await grantPermanenceBonusAs(await actorContext(actor), parsed.data);
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message, refresh: true };
-    throw error;
+    return { error: rejectionMessage(error), refresh: true };
   }
   revalidatePath(path);
   revalidatePath(`/admin/personas/${personId}`);

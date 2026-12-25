@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { single } from "@/app/_lib/search";
+import { type SearchParams, single } from "@/app/_lib/search";
 import {
   getOrganization,
   listCardsByOrganization,
@@ -26,6 +26,7 @@ import { formatMoney } from "@/shared/lib/money";
 import { ActionForm } from "@/shared/ui/ActionForm";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
+import { DoneNotice, ErrorNotice } from "@/shared/ui/Notice";
 import {
   addNoteAction,
   createContactAction,
@@ -41,8 +42,6 @@ import {
 // tramo 4). Paneles por URL (?accion=contacto|vincular|nota|tarea|etiquetas).
 
 const ID = /^[a-z0-9-]{10,40}$/;
-
-type Search = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({
   params,
@@ -62,7 +61,7 @@ export default async function Page({
   if (!organization) {
     notFound();
   }
-  const search: Search = await searchParams;
+  const search: SearchParams = await searchParams;
   const accion = single(search.accion);
   const guardado = single(search.guardado) === "1";
   const error = single(search.error);
@@ -137,19 +136,8 @@ export default async function Page({
             {tList("T-947")[1]}
           </Link>
         </div>
-        {guardado ? (
-          <output className="block rounded-xl border border-borde bg-oe-yellow-soft px-4 py-2 text-sm font-semibold text-oe-navy">
-            {t("T-259")}
-          </output>
-        ) : null}
-        {error && !accion ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-          >
-            {error}
-          </p>
-        ) : null}
+        <DoneNotice look="box">{guardado ? t("T-259") : null}</DoneNotice>
+        <ErrorNotice look="box">{error && !accion ? error : null}</ErrorNotice>
         {organization.notes.trim() ? <Markdown source={organization.notes} /> : null}
       </header>
 
@@ -334,14 +322,7 @@ export default async function Page({
 
       {accion ? (
         <ResourcePanel title={panelTitle ?? ""} closeHref={closeHref} closeLabel={t("T-291")}>
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl bg-oe-orange px-4 py-2 text-sm font-semibold text-oe-navy"
-            >
-              {error}
-            </p>
-          ) : null}
+          <ErrorNotice look="box">{error}</ErrorNotice>
           {accion === "contacto" ? (
             <ActionForm action={createContactAction} className="flex flex-col gap-4">
               <AdminFormBody>

@@ -1,5 +1,6 @@
 "use server";
 
+import { rejectionMessage } from "@/app/_lib/action";
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -208,10 +209,7 @@ export async function decideExcuseAction(formData: FormData): Promise<void> {
       { decision, reason: formText(formData, "reason") || undefined },
     );
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { error: rejectionMessage(error) }));
   }
   revalidatePath(returnTo);
   revalidatePath("/admin/solicitudes");
@@ -251,10 +249,7 @@ export async function recordCommitteeSanctionAction(formData: FormData): Promise
   try {
     await recordSanctionAs(await actorContext(access.actor), personId, parsed.data, scope);
   } catch (error) {
-    if (error instanceof DomainError) {
-      redirect(back(slug, { error: error.message }));
-    }
-    throw error;
+    redirect(back(slug, { error: rejectionMessage(error) }));
   }
   revalidatePath(returnTo);
   redirect(back(slug, { guardado: "1", sancion: "1" }));
