@@ -95,6 +95,12 @@ interface NewTeam {
   name: string;
 }
 
+interface DayBase {
+  id: string;
+  orderIndex: number;
+  name: string;
+}
+
 interface NewBase {
   tempId: string;
   orderIndex: number;
@@ -104,49 +110,78 @@ interface NewBase {
 /** Qué equipo de la competencia es cada nombre de la hoja. Sin equipos, se crean todos, con un id
  *  provisional hasta guardarlos. */
 function matchTeams(named: ScheduleSheet["teams"], teams: readonly CaptainsTeam[]) {
-  const ids = new Map<string, string>();
-  const created: NewTeam[] = [];
-  const errors: string[] = [];
-  const byKey = new Map(teams.map((team) => [teamKey(team.name), team.id]));
-  for (const [index, { key, name }] of named.entries()) {
-    const id = teams.length > 0 ? byKey.get(key) : `nuevo-equipo-${index + 1}`;
-    if (!id) {
-      errors.push(t("T-2917", { nombre: name }));
-      continue;
-    }
-    ids.set(key, id);
-    if (teams.length === 0) created.push({ tempId: id, number: index + 1, name });
+  if (teams.length === 0) {
+    const created = named.map(({ key, name }, index) => ({
+      key,
+      tempId: `nuevo-equipo-${index + 1}`,
+      number: index + 1,
+      name,
+    }));
+    return { ids: new Map(created.map((team) => [team.key, team.tempId])), created, errors: [] };
   }
-  return { ids, created, errors };
+  const ids = new Map(teams.map((team) => [teamKey(team.name), team.id]));
+  const errors = named
+    .filter(({ key }) => !ids.has(key))
+    .map(({ name }) => t("T-2917", { nombre: name }));
+  return { ids, created: [], errors };
 }
 
 /** Qué base de la jornada es cada número de la hoja: la que se llama «Base N» y, si no, la del puesto
  *  N. Sin bases, se crean, como los equipos. */
-function matchBases(
-  numbers: readonly number[],
-  day: Day,
-  bases: ReadonlyArray<{ id: string; orderIndex: number; name: string }>,
-) {
-  const ids = new Map<number, string>();
-  const created: NewBase[] = [];
-  const errors: string[] = [];
-  const byName = namedBases(bases);
-  const byPosition = new Map(bases.map((base) => [base.orderIndex + 1, base]));
-  for (const number of numbers) {
-    const id =
-      bases.length > 0
-        ? (byName.get(number) ?? byPosition.get(number))?.id
-        : `nueva-base-${number}`;
-    if (!id) {
-      errors.push(t("T-2918", { dia: day, base: number }));
-      continue;
-    }
-    ids.set(number, id);
-    if (bases.length === 0) {
-      created.push({ tempId: id, orderIndex: number - 1, name: t("T-2920", { n: number }) });
-    }
+function matchBases(numbers: readonly number[], day: Day, bases: readonly DayBase[]) {
+  if (bases.length === 0) {
+    const created = numbers.map((number) => ({
+      number,
+      tempId: `nueva-base-${number}`,
+      orderIndex: number - 1,
+      name: t("T-2920", { n: number }),
+    }));
+    return { ids: new Map(created.map((base) => [base.number, base.tempId])), created, errors: [] };
   }
-  return { ids, created, errors };
+  const ids = new Map([
+    ...bases.map((base) => [base.orderIndex + 1, base.id] as const),
+    ...[...namedBases(bases)].map(([number, base]) => [number, base.id] as const),
+  ]);
+  const errors = numbers
+    .filter((number) => !ids.has(number))
+    .map((number) => t("T-2918", { dia: day, base: number }));
+  return { ids, created: [], errors };
+}
+
+/** La hoja con los ids de la competencia: las rotaciones que propone, lo que hay que crear y el nombre
+ *  de cada equipo y base. */
+function resolveSheet(
+  sheet: ScheduleSheet,
+  day: Day,
+  teams: readonly CaptainsTeam[],
+  dayBases: readonly DayBase[],
+) {
+  const teamMatch = matchTeams(sheet.teams, teams);
+  const baseMatch = matchBases(sheet.bases, day, dayBases);
+  const newTeams: NewTeam[] = teamMatch.created;
+  const newBases: NewBase[] = baseMatch.created;
+  return {
+    errors: [...teamMatch.errors, ...baseMatch.errors],
+    rotations: sheet.rotations.map(
+      (matchups, index): ScheduleRotation => ({
+        day,
+        number: sheet.firstRotation + index,
+        matchups: matchups.map((matchup) => ({
+          baseId: baseMatch.ids.get(matchup.base) ?? "",
+          teamAId: teamMatch.ids.get(matchup.a) ?? "",
+          teamBId: teamMatch.ids.get(matchup.b) ?? "",
+        })),
+      }),
+    ),
+    newTeams,
+    newBases,
+    names: new Map([
+      ...teams.map((team) => [team.id, `${team.number} ${team.name}`] as const),
+      ...newTeams.map((team) => [team.tempId, `${team.number} ${team.name}`] as const),
+      ...dayBases.map((base) => [base.id, base.name] as const),
+      ...newBases.map((base) => [base.tempId, base.name] as const),
+    ]),
+  };
 }
 
 /** Un problema del validador con los nombres de los equipos y las bases. */
@@ -279,53 +314,33 @@ export async function importDaySchedule(
   if (teams.length === 0 && sheet.teams.length > MAX_TEAM_NUMBER) {
     return blocked([t("T-2919", { equipos: sheet.teams.length })]);
   }
-  const teamMatch = matchTeams(sheet.teams, teams);
-  const baseMatch = matchBases(sheet.bases, day, dayBases);
-  const unknown = [...teamMatch.errors, ...baseMatch.errors];
-  if (unknown.length > 0) return blocked(unknown);
+  const resolved = resolveSheet(sheet, day, teams, dayBases);
+  if (resolved.errors.length > 0) return blocked(resolved.errors);
 
-  const proposed: ScheduleRotation[] = sheet.rotations.map((matchups, index) => ({
-    day,
-    number: sheet.firstRotation + index,
-    matchups: matchups.map((matchup) => ({
-      baseId: baseMatch.ids.get(matchup.base) ?? "",
-      teamAId: teamMatch.ids.get(matchup.a) ?? "",
-      teamBId: teamMatch.ids.get(matchup.b) ?? "",
-    })),
-  }));
+  const { rotations, newTeams, newBases, names } = resolved;
   const allTeams = [
     ...current.teams,
-    ...teamMatch.created.map(({ tempId, number }) => ({ id: tempId, number, active: true })),
+    ...newTeams.map(({ tempId, number }) => ({ id: tempId, number, active: true })),
   ];
-  const allBases = [
-    ...current.bases,
-    ...baseMatch.created.map(({ tempId }) => ({ id: tempId, day })),
-  ];
+  const allBases = [...current.bases, ...newBases.map(({ tempId }) => ({ id: tempId, day }))];
   const { errors, warnings } = newIssues(
     validateSchedule(current.schedule, current.teams, current.bases),
-    validateSchedule([...current.schedule, ...proposed], allTeams, allBases),
+    validateSchedule([...current.schedule, ...rotations], allTeams, allBases),
   );
-
-  const names = new Map([
-    ...teams.map((team) => [team.id, `${team.number} ${team.name}`] as const),
-    ...teamMatch.created.map((team) => [team.tempId, `${team.number} ${team.name}`] as const),
-    ...dayBases.map((base) => [base.id, base.name] as const),
-    ...baseMatch.created.map((base) => [base.tempId, base.name] as const),
-  ]);
   const describe = (issue: ScheduleIssue) => describeIssue(issue, names);
   if (errors.length > 0) return blocked(errors.map(describe));
   if (warnings.length > 0 && !input.confirmWarnings) return blocked([], warnings.map(describe));
 
   const realIds = new Map([
-    ...(await insertTeams(ctx, competitionId, teamMatch.created)),
-    ...(await insertBases(ctx, competitionId, day, baseMatch.created)),
+    ...(await insertTeams(ctx, competitionId, newTeams)),
+    ...(await insertBases(ctx, competitionId, day, newBases)),
   ]);
   const plannedSeconds = input.plannedMinutes * 60;
   const summary = {
-    rotations: proposed.length,
-    matchups: await insertRotations(ctx, competitionId, proposed, plannedSeconds, realIds),
-    teamsCreated: teamMatch.created.length,
-    basesCreated: baseMatch.created.length,
+    rotations: rotations.length,
+    matchups: await insertRotations(ctx, competitionId, rotations, plannedSeconds, realIds),
+    teamsCreated: newTeams.length,
+    basesCreated: newBases.length,
   };
   await ctx.audit({
     action: "competition.schedule.import",
