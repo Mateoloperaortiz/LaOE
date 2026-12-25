@@ -332,7 +332,11 @@ export async function hostCheckIn(
     if (!canTransitionCheckIn(existing.status, "APPROVED")) {
       throw new DomainError(t("T-601", { nombre: input.personName }));
     }
-    await decide(ctx, existing, row, "APPROVE", null, now, context.settings);
+    await decide(
+      ctx,
+      { current: existing, occasion: row, decision: "APPROVE", reason: null, now },
+      context,
+    );
     return { checkInId: existing.id, points: row.points };
   }
   const created = await transitionCheckIn(
@@ -354,22 +358,25 @@ export async function hostCheckIn(
 
 // Decisiones sobre un check-in (aprobar, rechazar, anular).
 
-/** Valida contra las filas retenidas: `current` de `lockCheckIns` y `row` de `lockOccasion`. */
+/** Valida contra las filas retenidas: `current` de `lockCheckIns` y `occasion` de `lockOccasion`. */
 async function decide(
   ctx: CommandContext,
-  current: CheckInRow,
-  row: OccasionRow,
-  decision: CheckInDecision,
-  reason: string | null,
-  now: Date,
-  settings: GamificationSettings,
+  change: {
+    current: CheckInRow;
+    occasion: OccasionRow;
+    decision: CheckInDecision;
+    reason: string | null;
+    now: Date;
+  },
+  context: { settings: GamificationSettings },
 ): Promise<void> {
+  const { current, occasion: row, decision, now } = change;
   const target = statusForDecision(decision);
   if (!canTransitionCheckIn(current.status, target)) {
     throw wrongStatusError(current.status);
   }
-  const cleanReason = reason?.trim() || null;
-  if (decision === "CANCEL" && !cleanReason) {
+  const reason = change.reason?.trim() || null;
+  if (decision === "CANCEL" && !reason) {
     throw new DomainError(t("T-609"), "reason");
   }
   // En una ocasión cancelada ninguna asistencia vuelve a quedar aprobada; rechazar y anular solo cierran.
@@ -378,15 +385,8 @@ async function decide(
   }
   await transitionCheckIn(
     ctx,
-    {
-      occasion: row,
-      personId: current.personId,
-      current,
-      to: target,
-      reason: cleanReason,
-      now,
-    },
-    { settings },
+    { occasion: row, personId: current.personId, current, to: target, reason, now },
+    context,
   );
 }
 
@@ -433,12 +433,14 @@ export async function decideCheckIn(
   }
   await decide(
     ctx,
-    current,
-    row,
-    input.decision,
-    input.reason ?? null,
-    input.now ?? new Date(),
-    context.settings,
+    {
+      current,
+      occasion: row,
+      decision: input.decision,
+      reason: input.reason ?? null,
+      now: input.now ?? new Date(),
+    },
+    context,
   );
 }
 
@@ -487,7 +489,7 @@ export async function decideMany(
   }
   const pending = rows.filter((item) => item.status === "PENDING");
   for (const current of pending) {
-    await decide(ctx, current, row, decision, reason ?? null, now, context.settings);
+    await decide(ctx, { current, occasion: row, decision, reason: reason ?? null, now }, context);
   }
   return pending.length;
 }

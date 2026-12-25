@@ -29,8 +29,8 @@ interface CheckInBoostInput {
   outcome: CheckInBoostOutcome;
   /** Selección propia validada por el check-in; conserva lo pedido aunque haya perdido la carrera. */
   selectedBooster?: Pick<typeof boosterItem.$inferSelect, "id" | "kind"> | undefined;
-  reason?: string | null | undefined;
-  now?: Date | undefined;
+  reason: string | null;
+  now: Date;
 }
 
 export async function applyCheckInBoost(
@@ -38,8 +38,7 @@ export async function applyCheckInBoost(
   input: CheckInBoostInput,
   context: { settings: GamificationSettings },
 ): Promise<void> {
-  const { occasion: row, outcome } = input;
-  const now = input.now ?? new Date();
+  const { occasion: row, outcome, now } = input;
   const [existing] = await ctx.tx
     .select()
     .from(reward)
@@ -47,7 +46,7 @@ export async function applyCheckInBoost(
     .limit(1);
 
   if (outcome === "REJECTED" || outcome === "CANCELLED") {
-    if (existing) await undoBoost(ctx, input, existing, now);
+    if (existing) await undoBoost(ctx, input, existing);
     return;
   }
   // Una reserva previa ya guardó su booster y su campaña: confirmarla no vuelve a buscarlos
@@ -62,7 +61,7 @@ export async function applyCheckInBoost(
   if (existing && existing.status !== "RELEASED") {
     return;
   }
-  const reserveInput = await findBoost(ctx, input, context.settings, now);
+  const reserveInput = await findBoost(ctx, input, context.settings);
   if (!reserveInput) {
     return;
   }
@@ -83,9 +82,8 @@ export async function applyCheckInBoost(
 /** Rechazar suelta la reserva; anular, además, revierte el extra ya acreditado. */
 async function undoBoost(
   ctx: CommandContext,
-  { outcome, occasion, reason }: CheckInBoostInput,
+  { outcome, occasion, reason, now }: CheckInBoostInput,
   existing: typeof reward.$inferSelect,
-  now: Date,
 ): Promise<void> {
   if (existing.status === "RESERVED") {
     // Rechazar no exige motivo: sin él, el premio dice lo mismo que la entrega del reto presencial.
@@ -106,9 +104,8 @@ function boostReasons(occasion: OccasionRow, percent: number): { base: string; e
 /** El extra que le toca a la asistencia por su booster o por la campaña, o `null` si no hay. */
 async function findBoost(
   ctx: CommandContext,
-  { checkIn: current, occasion: row, selectedBooster }: CheckInBoostInput,
+  { checkIn: current, occasion: row, selectedBooster, now }: CheckInBoostInput,
   settings: GamificationSettings,
-  now: Date,
 ): Promise<ReserveRewardInput | null> {
   // La bandera frena reservas nuevas; confirmar, liberar y revertir una anterior sigue válido.
   if (!settings.enabled || !isVoluntaryOccasion(row) || row.points <= 0) {
