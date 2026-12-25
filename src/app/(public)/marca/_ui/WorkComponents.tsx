@@ -22,65 +22,28 @@ import { WorkTable, type WorkTableDensity } from "@/shared/ui/WorkTable";
 
 // Componentes de trabajo en el muestrario, con datos ficticios y cadenas fijas como el resto de /marca. La URL lleva el estado: densidad, orden, registro abierto y hoja.
 
-type Persona = {
-  id: string;
-  nombre: string;
-  comites: string;
-  membresia: string;
-  activacion: { texto: string; tono: "exito" | "aviso" };
-  permanencia: number | null;
-};
+/** id, nombre, comités, membresía, si activó su cuenta y su permanencia. */
+const PERSONAS = (
+  [
+    ["valeria", "Valeria Ochoa Restrepo", "GEMIS", "Activa", true, 62],
+    ["santiago", "Santiago Restrepo Zapata", "A3 · GEMIS", "Activo", true, 81],
+    ["juliana", "Juliana Zapata Arango", "Agro", "En licencia", true, null],
+    ["andres", "Andrés Gil", "Conexión", "Activo", false, 0],
+    ["mariana", "Mariana López", "Visión", "Activa", true, 74],
+    ["samuel", "Samuel Arango", "Pixel", "Activo", false, 20],
+  ] as const
+).map(([id, nombre, comites, membresia, activada, permanencia]) => ({
+  id,
+  nombre,
+  comites,
+  membresia,
+  activacion: activada
+    ? ({ texto: "Activada", tono: "exito" } as const)
+    : ({ texto: "Sin activar", tono: "aviso" } as const),
+  permanencia,
+}));
 
-const PERSONAS: Persona[] = [
-  {
-    id: "valeria",
-    nombre: "Valeria Ochoa Restrepo",
-    comites: "GEMIS",
-    membresia: "Activa",
-    activacion: { texto: "Activada", tono: "exito" },
-    permanencia: 62,
-  },
-  {
-    id: "santiago",
-    nombre: "Santiago Restrepo Zapata",
-    comites: "A3 · GEMIS",
-    membresia: "Activo",
-    activacion: { texto: "Activada", tono: "exito" },
-    permanencia: 81,
-  },
-  {
-    id: "juliana",
-    nombre: "Juliana Zapata Arango",
-    comites: "Agro",
-    membresia: "En licencia",
-    activacion: { texto: "Activada", tono: "exito" },
-    permanencia: null,
-  },
-  {
-    id: "andres",
-    nombre: "Andrés Gil",
-    comites: "Conexión",
-    membresia: "Activo",
-    activacion: { texto: "Sin activar", tono: "aviso" },
-    permanencia: 0,
-  },
-  {
-    id: "mariana",
-    nombre: "Mariana López",
-    comites: "Visión",
-    membresia: "Activa",
-    activacion: { texto: "Activada", tono: "exito" },
-    permanencia: 74,
-  },
-  {
-    id: "samuel",
-    nombre: "Samuel Arango",
-    comites: "Pixel",
-    membresia: "Activo",
-    activacion: { texto: "Sin activar", tono: "aviso" },
-    permanencia: 20,
-  },
-];
+type Persona = (typeof PERSONAS)[number];
 
 export type WorkParams = {
   densidad?: string;

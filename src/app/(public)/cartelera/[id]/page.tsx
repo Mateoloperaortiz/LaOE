@@ -7,13 +7,12 @@ import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../_ui/Afiche";
+import { isId } from "../../_ui/slug";
 
 // Un anuncio de la cartelera: la URL que se comparte (y que usará el push de la fase 6).
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 async function cargar(id: string) {
-  return ID.test(id) ? getPublicAnnouncement(id) : null;
+  return isId(id) ? getPublicAnnouncement(id) : null;
 }
 
 export async function generateMetadata({

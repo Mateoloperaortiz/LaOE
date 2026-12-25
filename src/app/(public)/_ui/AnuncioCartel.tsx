@@ -1,5 +1,5 @@
 import { excerpt, type PublicAnnouncement } from "@/modules/content";
-import { Cartel, type CartelVariante, Elemento } from "@/shared/brand";
+import { Cartel, type CartelVariante, Elemento, feedVariant } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
 import { EnlaceTarjeta } from "./EnlaceTarjeta";
@@ -7,11 +7,11 @@ import { EnlaceTarjeta } from "./EnlaceTarjeta";
 type Props = {
   anuncio: PublicAnnouncement;
   variante: CartelVariante;
-  nivel?: "h2" | "h3";
+  nivel: "h2" | "h3";
 };
 
 // Tarjeta de la cartelera: cartel tipográfico con fecha, marca de fijado, título enlazado y resumen.
-export function AnuncioCartel({ anuncio, variante, nivel = "h3" }: Props) {
+function AnuncioCartel({ anuncio, variante, nivel }: Props) {
   const resumen = excerpt(anuncio.body, 180);
   return (
     <Cartel
@@ -31,11 +31,31 @@ export function AnuncioCartel({ anuncio, variante, nivel = "h3" }: Props) {
   );
 }
 
-export function SinAnuncios() {
+/** Los anuncios como carteles; `desde` corre el turno de colores cuando otra franja ya usó el primero. */
+export function Anuncios({
+  anuncios,
+  desde = 0,
+  nivel = "h3",
+}: {
+  anuncios: PublicAnnouncement[];
+  desde?: number;
+  nivel?: "h2" | "h3";
+}) {
+  if (anuncios.length === 0) {
+    return (
+      <div className="portal-sin-anuncios">
+        <Elemento tipo="asterisco" className="size-12 shrink-0 text-titulo" />
+        <p>{t("T-302")}</p>
+      </div>
+    );
+  }
   return (
-    <div className="portal-sin-anuncios">
-      <Elemento tipo="asterisco" className="size-12 shrink-0 text-titulo" />
-      <p>{t("T-302")}</p>
-    </div>
+    <ul className="grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      {anuncios.map((anuncio, index) => (
+        <li key={anuncio.id}>
+          <AnuncioCartel anuncio={anuncio} variante={feedVariant(index + desde)} nivel={nivel} />
+        </li>
+      ))}
+    </ul>
   );
 }

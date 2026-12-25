@@ -7,14 +7,15 @@ import { getPublishedEdition, type PublicEdition } from "@/modules/events";
 import { findOpenRegistrationForm, isRegistered } from "@/modules/forms";
 import { getActor } from "@/modules/identity";
 import { type CommitteeRef, listCommitteesByIds } from "@/modules/people";
-import { Insignia, LogoComite } from "@/shared/brand";
+import { LogoComite } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { formatDateRange } from "@/shared/lib/dates";
 import { mediaUrl } from "@/shared/lib/media";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 import { Afiche } from "../../../_ui/Afiche";
+import { CuandoDonde } from "../../../_ui/CuandoDonde";
+import { EstadoEdicion } from "../../../_ui/EdicionTarjeta";
 import { edicionPasada, portadaDe, rutaEdicion } from "../../../_ui/eventos";
 import { PanelPortada } from "../../../_ui/PanelPortada";
 import { isSlug } from "../../../_ui/slug";
@@ -73,6 +74,72 @@ function Organizador({ comite }: { comite: CommitteeRef }) {
   );
 }
 
+function Ficha({
+  edicion,
+  organizadores,
+}: {
+  edicion: PublicEdition;
+  organizadores: CommitteeRef[];
+}) {
+  const [, , organizan] = tList("T-307");
+  return (
+    <dl className="grid gap-x-8 gap-y-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito sm:grid-cols-[auto_1fr]">
+      <CuandoDonde
+        edicion={edicion}
+        rotulo="eyebrow text-xs text-tinta-suave"
+        fecha="text-lg font-semibold"
+        lugar="text-lg"
+      />
+      {organizadores.length > 0 ? (
+        <>
+          <dt className="eyebrow text-xs text-tinta-suave">{organizan}</dt>
+          <dd>
+            <ul className="flex list-none flex-wrap gap-4 p-0">
+              {organizadores.map((comite) => (
+                <li key={comite.id}>
+                  <Organizador comite={comite} />
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  );
+}
+
+/** Inscripción propia (ADR-037), con el formulario abierto de esta edición, y la externa. */
+async function Inscripcion({ edicion, now }: { edicion: PublicEdition; now: Date }) {
+  const formularioInscripcion = await findOpenRegistrationForm(edicion.id, now);
+  const actor = formularioInscripcion ? await getActor() : null;
+  const yaInscrito = actor ? await isRegistered(edicion.id, actor.personId) : false;
+  return (
+    <>
+      {formularioInscripcion ? (
+        yaInscrito ? (
+          <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
+            {t("T-869")}
+          </p>
+        ) : (
+          <Link href={`/f/${formularioInscripcion.slug}`} className="boton-calido">
+            {t("T-019")}
+          </Link>
+        )
+      ) : null}
+      {edicion.registrationUrl ? (
+        <a
+          href={edicion.registrationUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="boton-calido"
+        >
+          {t("T-020")}
+        </a>
+      ) : null}
+    </>
+  );
+}
+
 export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]/[edicion]">) {
   const { slug, edicion: edicionSlug } = await params;
   const edicion = await cargar(slug, edicionSlug);
@@ -86,11 +153,6 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
   ]);
   const now = new Date();
   const pasada = edicionPasada(edicion, now);
-  // Inscripción propia (ADR-037): el formulario abierto con la acción de esta edición.
-  const formularioInscripcion = pasada ? null : await findOpenRegistrationForm(edicion.id, now);
-  const actor = formularioInscripcion ? await getActor() : null;
-  const yaInscrito = actor ? await isRegistered(edicion.id, actor.personId) : false;
-  const [cuando, donde, organizan] = tList("T-307");
 
   return (
     <article>
@@ -109,9 +171,7 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
             <Link href={`/eventos/${edicion.event.slug}`}>
               {t("T-318", { evento: edicion.event.name })}
             </Link>
-            <Insignia fondo={pasada ? "paper" : "amarillo"}>
-              {pasada ? t("T-312") : t("T-311")}
-            </Insignia>
+            <EstadoEdicion pasada={pasada} />
           </>
         }
         titulo={edicion.name}
@@ -120,56 +180,11 @@ export default async function EdicionPage({ params }: PageProps<"/eventos/[slug]
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6 sm:py-12">
         <div className="grid gap-10 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-8">
-            <dl className="grid gap-x-8 gap-y-3 rounded-[var(--radius-cartel)] border border-borde bg-fondo-suave p-6 textura-granito sm:grid-cols-[auto_1fr]">
-              <dt className="eyebrow text-xs text-tinta-suave">{cuando}</dt>
-              <dd className="text-lg font-semibold">
-                {formatDateRange(edicion.startsAt, edicion.endsAt)}
-              </dd>
-              {edicion.location ? (
-                <>
-                  <dt className="eyebrow text-xs text-tinta-suave">{donde}</dt>
-                  <dd className="text-lg">{edicion.location}</dd>
-                </>
-              ) : null}
-              {organizadores.length > 0 ? (
-                <>
-                  <dt className="eyebrow text-xs text-tinta-suave">{organizan}</dt>
-                  <dd>
-                    <ul className="flex list-none flex-wrap gap-4 p-0">
-                      {organizadores.map((comite) => (
-                        <li key={comite.id}>
-                          <Organizador comite={comite} />
-                        </li>
-                      ))}
-                    </ul>
-                  </dd>
-                </>
-              ) : null}
-            </dl>
+            <Ficha edicion={edicion} organizadores={organizadores} />
             {edicion.description.trim() ? <Markdown source={edicion.description} /> : null}
           </div>
           <aside className="flex flex-col items-start gap-4">
-            {formularioInscripcion ? (
-              yaInscrito ? (
-                <p className="rounded-xl bg-oe-yellow-soft px-4 py-3 font-semibold text-oe-navy">
-                  {t("T-869")}
-                </p>
-              ) : (
-                <Link href={`/f/${formularioInscripcion.slug}`} className="boton-calido">
-                  {t("T-019")}
-                </Link>
-              )
-            ) : null}
-            {edicion.registrationUrl && !pasada ? (
-              <a
-                href={edicion.registrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="boton-calido"
-              >
-                {t("T-020")}
-              </a>
-            ) : null}
+            {pasada ? null : <Inscripcion edicion={edicion} now={now} />}
             <a href="/api/ics/publico.ics" className="boton-secundario">
               {t("T-308")}
             </a>

@@ -16,6 +16,37 @@ export const metadata: Metadata = paginaMetadata({
   path: "/comites",
 });
 
+function Buscador({ q }: { q: string }) {
+  return (
+    <search aria-label={t("T-1544")}>
+      <ActionForm key={q} action="/comites" method="get" className="portal-committee-search">
+        <label>
+          {t("T-1544")}
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            maxLength={120}
+            aria-describedby="comites-search-help"
+          />
+        </label>
+        <button type="submit" className="boton-primario">
+          {t("T-1545")}
+        </button>
+        {q ? (
+          <Link href="/comites" className="boton-secundario">
+            {t("T-1474")}
+          </Link>
+        ) : null}
+      </ActionForm>
+
+      <p id="comites-search-help" className="mt-3 text-sm">
+        {t(q ? "T-1546" : "T-5558")}
+      </p>
+    </search>
+  );
+}
+
 // Los comités publicados, cada uno como cartel con su logo tintado; el roster nunca se muestra.
 export default async function ComitesPage({ searchParams }: PageProps<"/comites">) {
   const [comites, params, admision] = await Promise.all([
@@ -35,34 +66,7 @@ export default async function ComitesPage({ searchParams }: PageProps<"/comites"
         titulo={t("T-309")}
         bajada={t("T-022")}
         className="portal-directory"
-        visual={
-          <search aria-label={t("T-1544")}>
-            <ActionForm key={q} action="/comites" method="get" className="portal-committee-search">
-              <label>
-                {t("T-1544")}
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={q}
-                  maxLength={120}
-                  aria-describedby="comites-search-help"
-                />
-              </label>
-              <button type="submit" className="boton-primario">
-                {t("T-1545")}
-              </button>
-              {q ? (
-                <Link href="/comites" className="boton-secundario">
-                  {t("T-1474")}
-                </Link>
-              ) : null}
-            </ActionForm>
-
-            <p id="comites-search-help" className="mt-3 text-sm">
-              {t(q ? "T-1546" : "T-5558")}
-            </p>
-          </search>
-        }
+        visual={<Buscador q={q} />}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <output className="text-sm font-semibold">

@@ -10,21 +10,10 @@ import { Menu2Icon } from "@/shared/ui/icons/Menu2Icon";
 
 type Destination = { name: string; href: string };
 
-export function PublicHeader({ destinations }: { destinations: Destination[] }) {
-  const pathname = usePathname();
+/** El diálogo del menú: se cierra al cambiar de pantalla o al llegar al ancho de escritorio. */
+function useMenuDialog(pathname: string) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const dialogId = useId();
-  const titleId = useId();
-  const themes = tList("T-034");
-  const active = destinations
-    .filter(({ href }) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-
-  function closeMenu() {
-    dialog.current?.close();
-  }
 
   useEffect(() => {
     // También cierra al volver/avanzar en el historial mientras el menú está abierto.
@@ -48,6 +37,24 @@ export function PublicHeader({ destinations }: { destinations: Destination[] }) 
       document.body.style.overflow = previous;
     };
   }, [open]);
+
+  return { dialog, open, setOpen };
+}
+
+export function PublicHeader({ destinations }: { destinations: Destination[] }) {
+  const pathname = usePathname();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const { dialog, open, setOpen } = useMenuDialog(pathname);
+  const dialogId = useId();
+  const titleId = useId();
+  const themes = tList("T-034");
+  const active = destinations
+    .filter(({ href }) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+  function closeMenu() {
+    dialog.current?.close();
+  }
 
   function navigation(mobile: boolean) {
     return (

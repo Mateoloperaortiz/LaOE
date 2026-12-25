@@ -1,6 +1,7 @@
 import { LogoOE } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { Contacto, contactos } from "./_ui/Contacto";
 import { PublicHeader } from "./_ui/PublicHeader";
 import "./portal.css";
 
@@ -15,7 +16,6 @@ const RUTAS: Record<string, string> = {
 };
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
-  const contacto = tList("T-013").filter((item) => item !== "redes"); // redes: por confirmar (T-013)
   const enlaces = tList("T-038").filter((nombre) => nombre in RUTAS);
   return (
     // El portal es capa de marca (ADR-158): conserva la línea gráfica del manual y lo declara.
@@ -38,10 +38,10 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
           <div className="flex flex-col gap-2 text-sm text-tinta-suave">
             <p className="eyebrow text-titulo">{t("T-031")}</p>
             <p>
-              {contacto.map((item, index) => (
+              {contactos().map((item, index) => (
                 <span key={item}>
                   {index > 0 ? " · " : null}
-                  {item.includes("@") ? <a href={`mailto:${item}`}>{item}</a> : item}
+                  <Contacto valor={item} />
                 </span>
               ))}
             </p>

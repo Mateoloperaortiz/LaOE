@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BarSection } from "@/app/_ui/BarSection";
 import { getPublishedEvent, listPublishedEditionsOf } from "@/modules/events";
-import { BarraTitulo } from "@/shared/brand";
 import { t } from "@/shared/copy";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
@@ -62,10 +62,7 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
       <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12">
         {evento.description.trim() ? <Markdown source={evento.description} /> : null}
 
-        <section aria-labelledby="ediciones" className="flex flex-col gap-6">
-          <BarraTitulo color="amarillo" className="self-start">
-            <span id="ediciones">{t("T-305")}</span>
-          </BarraTitulo>
+        <BarSection id="ediciones" color="amarillo" title={t("T-305")}>
           {ediciones.length === 0 ? (
             <Aviso>{t("T-306")}</Aviso>
           ) : (
@@ -82,7 +79,7 @@ export default async function EventoPage({ params }: PageProps<"/eventos/[slug]"
               {t("T-308")}
             </a>
           </p>
-        </section>
+        </BarSection>
       </div>
     </>
   );
