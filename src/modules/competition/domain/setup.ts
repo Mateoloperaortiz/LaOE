@@ -22,7 +22,7 @@ import {
   competitionSupport,
   competitionTeam,
 } from "../schema";
-import { assertOperator, type CompetitionActor } from "./access";
+import { assertOperator, type CompetitionActor, OPERATING_STATUSES } from "./access";
 import { generateTeamCode, hashTeamCode } from "./codes-pure";
 import {
   assertDirector,
@@ -477,7 +477,7 @@ export async function assignStaff(
     if (!base) throw new DomainError(t("T-2764"), "baseId");
   }
   const membership = await getMembershipRef(input.personId, ctx.tx);
-  if (!membership || !["ACTIVE", "HONORARY"].includes(membership.status)) {
+  if (!membership || !OPERATING_STATUSES.has(membership.status)) {
     throw new DomainError(t("T-2796"), "personId");
   }
   try {

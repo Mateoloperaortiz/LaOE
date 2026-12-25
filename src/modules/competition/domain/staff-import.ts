@@ -18,6 +18,7 @@ import { dayName } from "./labels";
 import type { Day } from "./schedule-pure";
 import {
   type CurrentStaffRow,
+  canHoldStaffRole,
   type DesiredStaffRow,
   leaderWarnings,
   MAX_STAFF_TEXT,
@@ -29,7 +30,6 @@ import {
   type StaffPlan,
   type StaffSheetProblem,
   type StaffSheetRole,
-  SUPPORT_STATUSES,
   staffPlanFingerprint,
 } from "./staff-import-pure";
 
@@ -181,14 +181,11 @@ function summarize(rows: readonly ParsedStaffRow[], plan: StaffPlan): ImportStaf
   };
 }
 
-/** Vuelve a mirar la membresía dentro de la transacción, con la regla de cada función: el líder activo
- *  u honorario, y el apoyo además en licencia (ADR-102). */
+/** Vuelve a mirar la membresía dentro de la transacción, con la regla de cada función. */
 async function assertStillMembers(ctx: CommandContext, added: StaffPlan["add"]): Promise<void> {
   for (const item of added) {
     const membership = await getMembershipRef(item.personId, ctx.tx);
-    const allowed: readonly string[] =
-      item.role === "LEADER" ? ["ACTIVE", "HONORARY"] : SUPPORT_STATUSES;
-    if (!membership || !allowed.includes(membership.status)) {
+    if (!membership || !canHoldStaffRole(item.role, membership.status)) {
       throw new DomainError(t("T-2796"));
     }
   }
@@ -399,10 +396,7 @@ async function buildPreview(
       .map((item) =>
         t("T-3135", { base: baseName.get(item.baseId) ?? "", nombre: removedName(item) }),
       ),
-    ...leaderWarnings(
-      dayBases.map((base) => ({ ...base, day })),
-      rows,
-    ).map((warning) =>
+    ...leaderWarnings(dayBases, rows).map((warning) =>
       warning.kind === "NO_LEADER"
         ? t("T-3136", { base: baseName.get(warning.baseId) ?? "" })
         : t("T-3137", { base: baseName.get(warning.baseId) ?? "", n: warning.n }),
