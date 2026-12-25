@@ -3,10 +3,9 @@ import type { Tx } from "@/db/tx";
 import { lockPersonAnonymization } from "@/modules/people";
 
 /**
- * Corre `deliver` solo si la persona no fue anonimizada (ADR-116, ADR-119); si no, responde `null`. La
- * retiene con candado compartido: una anonimización que llegue mientras tanto espera, y su limpieza
- * encuentra el registro ya escrito y se lo lleva. Quien escriba el `message` va por la `tx` que recibe,
- * para no pedir una segunda conexión del pool (ADR-120).
+ * Corre `deliver` solo si la persona no fue anonimizada (ADR-119); si no, responde `null`. La retiene con
+ * candado compartido: una anonimización que llegue mientras tanto espera y se lleva lo escrito. Se escribe
+ * por la `tx` recibida, para no pedir una segunda conexión del pool (ADR-120).
  */
 export async function unlessAnonymized<Delivered>(
   personId: string,

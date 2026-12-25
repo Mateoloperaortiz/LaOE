@@ -24,10 +24,8 @@ function matchesHost(hostname: string, pattern: string): boolean {
 }
 
 /**
- * Si el endpoint es `https`, sin credenciales ni puerto, de un servicio de la lista y está escrito en su
- * forma canónica. Lo último evita que el envío lea otro host que el que se comprobó: `web-push` arma la
- * conexión con `url.parse`, un analizador distinto del de `URL`, y los dos solo coinciden seguro sobre
- * una dirección que no hubo que normalizar. Lo que no se reconoce no es conocido.
+ * Exige también la forma canónica: `web-push` lee la dirección con `url.parse` y no con `URL`, y los dos
+ * solo coinciden seguro en el host sobre una dirección que no hubo que normalizar.
  */
 export function isKnownPushEndpoint(endpoint: string): boolean {
   if (typeof endpoint !== "string") {

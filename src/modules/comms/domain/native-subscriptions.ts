@@ -14,23 +14,26 @@ import {
   SubscriptionTakenError,
 } from "./subscriptions";
 
+export const appleToken = z
+  .string()
+  .min(32)
+  .max(512)
+  .regex(/^(?:[a-f\d]{2})+$/i)
+  .transform((v) => v.toLowerCase());
+export const androidToken = z
+  .string()
+  .min(16)
+  .max(2048)
+  .regex(/^[A-Za-z0-9_.:-]+$/);
+
 export const nativeDeviceSchema = z.discriminatedUnion("platform", [
   z.object({
     platform: z.literal("ios"),
-    token: z
-      .string()
-      .min(32)
-      .max(512)
-      .regex(/^(?:[a-f\d]{2})+$/i)
-      .transform((v) => v.toLowerCase()),
+    token: appleToken,
   }),
   z.object({
     platform: z.literal("android"),
-    token: z
-      .string()
-      .min(16)
-      .max(2048)
-      .regex(/^[A-Za-z0-9_.:-]+$/),
+    token: androidToken,
   }),
 ]);
 type Device = z.infer<typeof nativeDeviceSchema>;

@@ -13,14 +13,9 @@ import { errorCode } from "@/shared/lib/error-sanitizer";
 import { DomainError } from "@/shared/lib/errors";
 import { sportSurfaceState } from "@/shared/sport-surface";
 import { sportSurfaceDevice as device, sportSurfaceValidity as validity } from "../schema";
+import { androidToken, appleToken } from "./native-subscriptions";
 
 const matchId = z.string().regex(/^[a-z0-9]{1,64}$/);
-const appleToken = z
-  .string()
-  .min(32)
-  .max(512)
-  .regex(/^(?:[a-f\d]{2})+$/i)
-  .transform((v) => v.toLowerCase());
 export const sportDeviceInput = z.discriminatedUnion("kind", [
   z.object({ matchId, kind: z.literal("ios-start"), token: appleToken }).strict(),
   z
@@ -38,11 +33,7 @@ export const sportDeviceInput = z.discriminatedUnion("kind", [
     .object({
       matchId,
       kind: z.literal("android"),
-      token: z
-        .string()
-        .min(16)
-        .max(2048)
-        .regex(/^[A-Za-z0-9_.:-]+$/),
+      token: androidToken,
     })
     .strict(),
 ]);

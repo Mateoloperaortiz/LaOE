@@ -122,10 +122,8 @@ function providerKey(personId: string, dedupeKey: string): string {
 }
 
 /**
- * Deja el intento en `message` y avisa en el registro si falló. Se escribe con la persona retenida y
- * recién ahora, con el proveedor ya de vuelta: mientras el correo viaja no se ocupa una conexión, y de
- * quien se anonimizó entretanto no queda nada (ADR-120). Responde el id del mensaje, o `null` si no lo
- * escribió.
+ * Deja el intento en `message` con el proveedor ya de vuelta: mientras el correo viaja no se ocupa una
+ * conexión, y de quien se anonimizó entretanto no queda nada (ADR-120). `null` si no lo escribió.
  */
 async function recordAttempt(
   email: { personId: string; subject: string; campaignId?: string },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { labelsFromProps } from "@/shared/copy/client";
 import { uploadToBucket } from "@/shared/ui/bucket-upload";
 import { FilePicker } from "@/shared/ui/FilePicker";
@@ -24,6 +24,19 @@ type Props = {
   maxBytes: number;
   labels: Labels;
 };
+
+type FieldProps = { id: string; label: string | undefined; children: ReactNode };
+
+function Field({ id, label, children }: FieldProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="eyebrow text-xs">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
 
 // Subida de un PDF de normativa (ADR-034).
 export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Props) {
@@ -74,10 +87,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
       helpId={`${base}-help`}
       fieldsClass="grid min-w-0 gap-4 sm:grid-cols-2"
     >
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${base}-title`} className="eyebrow text-xs">
-          {tituloL}
-        </label>
+      <Field id={`${base}-title`} label={tituloL}>
         <input
           id={`${base}-title`}
           value={title}
@@ -87,11 +97,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setTitle(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${base}-kind`} className="eyebrow text-xs">
-          {tipoL}
-        </label>
+      </Field>
+      <Field id={`${base}-kind`} label={tipoL}>
         <select
           id={`${base}-kind`}
           value={kind}
@@ -104,11 +111,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
             </option>
           ))}
         </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${base}-version`} className="eyebrow text-xs">
-          {versionL}
-        </label>
+      </Field>
+      <Field id={`${base}-version`} label={versionL}>
         <input
           id={`${base}-version`}
           value={version}
@@ -117,11 +121,8 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           onChange={(event) => setVersion(event.target.value)}
           className={`${controlClass} w-full min-w-0`}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${base}-audience`} className="eyebrow text-xs">
-          {audienciaL}
-        </label>
+      </Field>
+      <Field id={`${base}-audience`} label={audienciaL}>
         <select
           id={`${base}-audience`}
           value={audience}
@@ -131,7 +132,7 @@ export function DocumentUploader({ kindCodes, minBytes, maxBytes, labels }: Prop
           <option value="PUBLIC">{labels.audiences[0]}</option>
           <option value="MEMBERS">{labels.audiences[1]}</option>
         </select>
-      </div>
+      </Field>
       <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
         <FilePicker
           id={`${base}-file`}
