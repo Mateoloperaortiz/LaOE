@@ -3,7 +3,7 @@ import type { CommandContext } from "@/db/tx";
 import { t } from "@/shared/copy";
 import { type boosterItem, reward } from "../schema";
 import { activeCampaignFor, findTargetedBooster } from "./challenge-boosts";
-import type { CheckInStatus } from "./check-in-pure";
+import type { CheckInHookOutcome } from "./check-in-pure";
 import type { CheckInRow } from "./check-in-reads";
 import { isVoluntaryOccasion } from "./gamification-pure";
 import type { GamificationSettings } from "./member-context";
@@ -23,12 +23,10 @@ import {
 // Asistencia impulsada (ADR-067): el booster apuntado a la ocasión o la campaña vigente suma un
 // extra. La base la acredita `creditCheckIn` fuera del cupo; aquí solo se mueve el extra.
 
-export type CheckInBoostOutcome = Exclude<CheckInStatus, "EXCUSED">;
-
 interface CheckInBoostInput {
   checkIn: CheckInRow;
   occasion: OccasionRow;
-  outcome: CheckInBoostOutcome;
+  outcome: CheckInHookOutcome;
   /** Selección propia validada por el check-in; conserva lo pedido aunque haya perdido la carrera. */
   selectedBooster?: Pick<typeof boosterItem.$inferSelect, "id" | "kind"> | undefined;
   reason: string | null;

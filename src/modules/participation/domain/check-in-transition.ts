@@ -19,6 +19,7 @@ import {
   type AttendanceExtent,
   type AttendanceList,
   CHECK_IN_STATUSES,
+  type CheckInHookOutcome,
   type CheckInSource,
   type CheckInStatus,
   canCancelWithOccasion,
@@ -26,7 +27,7 @@ import {
   isCompleteAttendance,
 } from "./check-in-pure";
 import type { CheckInRow } from "./check-in-reads";
-import { applyCheckInBoost, type CheckInBoostOutcome } from "./checkin-boost";
+import { applyCheckInBoost } from "./checkin-boost";
 import { creditCheckIn, reverseCheckInCredit } from "./ledger";
 import { lockPersonRewards } from "./locks";
 import type { GamificationSettings, MemberContext } from "./member-context";
@@ -87,7 +88,7 @@ interface Effects {
   /** Si pide el recálculo del puntaje de la ocasión. Solo sale cuando la ocasión da puntos. */
   recompute: boolean;
   /** El desenlace que reciben los dos ganchos del premio (ADR-067). */
-  hook: CheckInBoostOutcome;
+  hook: CheckInHookOutcome;
   /**
    * Motivos propios con que los ganchos cierran el premio y la entrega del reto. Los trae la excusa
    * (ADR-111): su motivo es texto de la persona y no se copia a otra tabla.

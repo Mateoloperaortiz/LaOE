@@ -16,8 +16,8 @@ import {
   updateParticipation,
 } from "./challenge-participation";
 import type { ChallengeRow, ParticipationRow } from "./challenges";
+import type { CheckInHookOutcome } from "./check-in-pure";
 import type { CheckInRow } from "./check-in-reads";
-import type { CheckInBoostOutcome } from "./checkin-boost";
 import { audienceIncludes, challengeState } from "./gamification-pure";
 import { type GamificationSettings, resolveMemberContext } from "./member-context";
 import type { OccasionRow } from "./occasion-reads";
@@ -34,7 +34,7 @@ import {
 interface PresentialInput {
   checkIn: CheckInRow;
   occasion: OccasionRow;
-  outcome: CheckInBoostOutcome;
+  outcome: CheckInHookOutcome;
   reason?: string | null;
   /**
    * Motivo con el que se cierra la entrega pendiente en un rechazo. Sin él vale el automático de

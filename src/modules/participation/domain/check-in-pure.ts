@@ -22,6 +22,9 @@ export type CheckInDecision = (typeof CHECK_IN_DECISIONS)[number];
 export type AttendanceExtent = (typeof ATTENDANCE_EXTENTS)[number];
 export type AttendanceList = (typeof ATTENDANCE_LISTS)[number];
 
+/** Lo que reciben los ganchos del premio y del reto presencial: ahí una excusa es un rechazo. */
+export type CheckInHookOutcome = Exclude<CheckInStatus, "EXCUSED">;
+
 type AttendanceFact = {
   status: CheckInStatus;
   attendanceExtent?: AttendanceExtent | null;
