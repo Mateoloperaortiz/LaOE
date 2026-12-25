@@ -48,10 +48,10 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
   expired.current = onSessionExpired;
   const path = `/api/mobile/games/${game}`;
 
-  function failure(error: unknown) {
+  const failure = useCallback((error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 401) expired.current();
-    else setMessage(error instanceof ApiError ? error.message : t("T-2662"));
-  }
+    else setMessage(error instanceof ApiError ? error.message : t(fallback));
+  }, []);
 
   const refresh = useCallback(async () => {
     if (locked.current) return;
@@ -67,14 +67,11 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
         setMessage("");
       }
     } catch (error) {
-      if (alive.current && !controller.signal.aborted) {
-        if (error instanceof ApiError && error.status === 401) expired.current();
-        else setMessage(error instanceof ApiError ? error.message : t("T-033"));
-      }
+      if (alive.current && !controller.signal.aborted) failure(error, "T-033");
     } finally {
       if (alive.current && !controller.signal.aborted) setLoading(false);
     }
-  }, [path]);
+  }, [path, failure]);
 
   useEffect(() => {
     alive.current = true;
@@ -119,7 +116,7 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
       })
       .catch((error: unknown) => {
         if (!alive.current) return;
-        failure(error);
+        failure(error, "T-2662");
         // Ante respuesta incierta se conserva el comando entero, incluido el UUID original.
         if (!(error instanceof ApiError) || error.status >= 500)
           setRetry(() => () => send(command, input, apply));
@@ -129,13 +126,76 @@ export function useGame<G extends GameSlug>(game: G, onSessionExpired: () => voi
         if (alive.current) setBusy(false);
       });
   }
-  return { day, setDay, busy, loading, message, setMessage, retry, refresh, send };
+  return {
+    day,
+    setDay,
+    busy,
+    locked: busy || !!retry,
+    loading,
+    message,
+    setMessage,
+    retry,
+    refresh,
+    send,
+  };
 }
 
 type StageState = Pick<
   ReturnType<typeof useGame<GameSlug>>,
   "day" | "busy" | "loading" | "message" | "refresh" | "retry"
 >;
+
+function StageHeader({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action: ReactNode;
+}) {
+  const heading = (
+    <>
+      <Label variant="title">{title}</Label>
+      <Label muted>{description}</Label>
+    </>
+  );
+  if (!isTabletDevice) return heading;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 14 }}>
+      <View style={{ flexGrow: 1, flexBasis: 240, gap: 6 }}>{heading}</View>
+      {action}
+    </View>
+  );
+}
+
+function StageMessage({ controller: { message, retry, busy } }: { controller: StageState }) {
+  const colors = useColors();
+  if (!message && !retry) return null;
+  return (
+    <View
+      style={{
+        paddingVertical: 10,
+        paddingHorizontal: 18,
+        borderTopWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.surface,
+        gap: 8,
+      }}
+    >
+      {!!message && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ color: colors.ink, fontFamily: "Jakarta", fontSize: 16 }}
+        >
+          {message}
+        </Text>
+      )}
+      {retry && <Button label={t("T-2663")} onPress={retry} disabled={busy} />}
+    </View>
+  );
+}
 
 export function Stage({
   title,
@@ -151,13 +211,9 @@ export function Stage({
   const colors = useColors();
   const { width } = useWindowDimensions();
   const tablet = isTabletDevice;
-  const refreshButton = !!controller.day && (
-    <Button
-      small
-      label={t("T-1256")}
-      onPress={controller.refresh}
-      disabled={controller.busy || controller.loading}
-    />
+  const { day, loading, refresh } = controller;
+  const refreshButton = !!day && (
+    <Button small label={t("T-1256")} onPress={refresh} disabled={controller.busy || loading} />
   );
   return (
     <Background enabled={tablet} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -165,67 +221,21 @@ export function Stage({
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={tablet}
         style={tablet ? undefined : { backgroundColor: colors.background }}
-        refreshControl={
-          <RefreshControl
-            refreshing={controller.loading && !!controller.day}
-            onRefresh={controller.refresh}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={loading && !!day} onRefresh={refresh} />}
         contentContainerStyle={[
           styles.scroll,
           tablet && { paddingHorizontal: width >= 720 ? 28 : 16, paddingTop: 24 },
         ]}
       >
         <View style={[styles.stage, tablet && { maxWidth: desktopPageWidth, gap: 18 }]}>
-          {tablet ? (
-            <View
-              style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 14 }}
-            >
-              <View style={{ flexGrow: 1, flexBasis: 240, gap: 6 }}>
-                <Label variant="title">{title}</Label>
-                <Label muted>{description}</Label>
-              </View>
-              {refreshButton}
-            </View>
-          ) : (
-            <>
-              <Label variant="title">{title}</Label>
-              <Label muted>{description}</Label>
-            </>
-          )}
-          {controller.loading && !controller.day && <ActivityIndicator color={colors.action} />}
+          <StageHeader title={title} description={description} action={refreshButton} />
+          {loading && !day && <ActivityIndicator color={colors.action} />}
           {children}
-          {!controller.loading && !controller.day && (
-            <Button label={t("T-230")} onPress={controller.refresh} />
-          )}
+          {!loading && !day && <Button label={t("T-230")} onPress={refresh} />}
           {!tablet && refreshButton}
         </View>
       </ScrollView>
-      {(controller.message || controller.retry) && (
-        <View
-          style={{
-            paddingVertical: 10,
-            paddingHorizontal: 18,
-            borderTopWidth: 1,
-            borderColor: colors.line,
-            backgroundColor: colors.surface,
-            gap: 8,
-          }}
-        >
-          {!!controller.message && (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={{ color: colors.ink, fontFamily: "Jakarta", fontSize: 16 }}
-            >
-              {controller.message}
-            </Text>
-          )}
-          {controller.retry && (
-            <Button label={t("T-2663")} onPress={controller.retry} disabled={controller.busy} />
-          )}
-        </View>
-      )}
+      <StageMessage controller={controller} />
     </Background>
   );
 }
