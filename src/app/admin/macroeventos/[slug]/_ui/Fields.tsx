@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SelectField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
 import { RecordForm } from "@/app/admin/_kit/RecordForm";
 import { t } from "@/shared/copy";
 import { macroeventAction } from "../actions";
@@ -34,11 +35,6 @@ export function MacroForm({
       {children}
     </RecordForm>
   );
-}
-
-/** Los integrantes como opciones de un selector. */
-export function memberOptions(members: ReadonlyArray<{ personId: string; fullName: string }>) {
-  return members.map((member) => ({ value: member.personId, label: member.fullName }));
 }
 
 export function MemberSelect({

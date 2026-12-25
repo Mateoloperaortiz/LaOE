@@ -1,4 +1,5 @@
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
 import {
   type getMacroeventGovernance,
   type listActiveMemberRefs,
@@ -6,7 +7,6 @@ import {
 } from "@/modules/people";
 import { t, tLabels } from "@/shared/copy";
 import { AppLink as Link } from "@/shared/ui/AppLink";
-import { memberOptions } from "../../_ui/Fields";
 import { GovernanceForm, type GovernanceTarget, LongText } from "./GovernanceForm";
 import { type Roles, roleLabel } from "./role-label";
 

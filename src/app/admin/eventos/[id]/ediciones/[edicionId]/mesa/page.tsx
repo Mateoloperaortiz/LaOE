@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { type SearchParams, single } from "@/app/_lib/search";
 import { SelectField, TextField } from "@/app/admin/_kit/fields";
+import { memberOptions, selectableMembers } from "@/app/admin/_kit/members";
 import { RecordButton, RecordForm } from "@/app/admin/_kit/RecordForm";
 import { TableHead } from "@/app/admin/_kit/table";
-import { getEdition } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
 import { listActiveMemberRefs, listMacroeventBoard, listMacroeventRoles } from "@/modules/people";
 import { Casilla } from "@/shared/admin-kit/AdminFields";
@@ -14,18 +13,17 @@ import { Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
+import { findEdition, requireEdition } from "../edition";
 import { addDirectorAction, removeDirectorAction } from "./actions";
 
 // Mesa directiva de una edición de macroevento (ADR-060): la elige la Asamblea; ADMIN registra aquí
 // el resultado con un titular y una codirección por cargo del catálogo.
 
-const ID = /^[a-z0-9-]{10,40}$/;
-
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/mesa">): Promise<Metadata> {
   const { edicionId } = await params;
-  const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
+  const edicion = await findEdition(edicionId);
   return { title: edicion ? `${t("T-2266")} · ${edicion.name}` : t("T-2266") };
 }
 
@@ -113,7 +111,7 @@ function AddDirectorForm({
         name="personId"
         required
         blank="—"
-        options={members.map((member) => ({ value: member.personId, label: member.fullName }))}
+        options={memberOptions(members)}
         defaultValue=""
       />
       <Casilla id="mesa-coDirector" name="coDirector" label={t("T-2153")} />
@@ -135,10 +133,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/mesa">) {
   const { id, edicionId } = await params;
-  const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
-  if (!edicion || edicion.eventId !== id) {
-    notFound();
-  }
+  const edicion = await requireEdition(id, edicionId);
   const base = `/admin/eventos/${id}/ediciones/${edicion.id}/mesa`;
   await requireAdminActor(base);
   const search: SearchParams = await searchParams;
@@ -148,9 +143,6 @@ export default async function Page({
     listMacroeventRoles(edicion.eventSlug),
     listActiveMemberRefs(),
   ]);
-  const activos = members
-    .filter((member) => !member.anonymized)
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
 
   return (
     <div className="flex flex-col gap-8">
@@ -179,7 +171,12 @@ export default async function Page({
       ) : (
         <BoardTable eventId={id} editionId={edicion.id} board={board} />
       )}
-      <AddDirectorForm eventId={id} editionId={edicion.id} roles={roles} members={activos} />
+      <AddDirectorForm
+        eventId={id}
+        editionId={edicion.id}
+        roles={roles}
+        members={selectableMembers(members)}
+      />
     </div>
   );
 }

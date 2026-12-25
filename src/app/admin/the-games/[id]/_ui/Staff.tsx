@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SelectField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
 import type { BaseRow, StaffRow, SupportRow } from "@/modules/competition";
 import { ImportarPersonal } from "@/modules/competition/components/ImportarPersonal";
 import { t, tList } from "@/shared/copy";
@@ -256,7 +257,7 @@ export function Personal({
           name="personId"
           required
           blank="—"
-          options={members.map((member) => ({ value: member.personId, label: member.fullName }))}
+          options={memberOptions(members)}
         />
         <SelectField
           id="staff-role"

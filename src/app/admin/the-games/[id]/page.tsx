@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { requireCompetitionOperator } from "@/app/_authz/competition";
 import { single } from "@/app/_lib/search";
+import { selectableMembers } from "@/app/admin/_kit/members";
 import {
   COMPETITION_STATUSES,
   type CompetitionRow,
@@ -134,9 +135,7 @@ const PANELS: Record<Area, (input: PanelInput) => Promise<ReactNode>> = {
       <Personal
         context={context}
         tables={{ staff, support, bases, withPassword }}
-        members={members
-          .filter((member) => !member.anonymized)
-          .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"))}
+        members={selectableMembers(members)}
         canImport={actor.isAdmin || director}
         isAdmin={actor.isAdmin}
       />

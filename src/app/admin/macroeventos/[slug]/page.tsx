@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { single } from "@/app/_lib/search";
+import { selectableMembers } from "@/app/admin/_kit/members";
 import { resolveTerm } from "@/app/admin/_kit/terms";
 import { listEditions, listMacroevents } from "@/modules/events";
 import { requireAdminActor } from "@/modules/identity";
@@ -154,9 +155,7 @@ export default async function MacroeventPage({
     findMacroeventGroup(event.id, term.id, area === "gap" ? "GAP" : "GT_MACROEVENT"),
   ]);
   const detail = group ? await getGroupDetail(group.id) : null;
-  const members = active
-    .filter((row) => !row.anonymized)
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
+  const members = selectableMembers(active);
   const editionsHref = `/admin/eventos/${event.id}/ediciones`;
   return (
     <div className="flex min-w-0 flex-col gap-6">

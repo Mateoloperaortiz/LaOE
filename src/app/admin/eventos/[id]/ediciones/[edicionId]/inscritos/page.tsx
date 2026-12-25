@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getEdition } from "@/modules/events";
 import { registrationsResource } from "@/modules/forms/admin";
 import { ResourcePage } from "../../../../../_kit/ResourcePage";
+import { findEdition, requireEdition } from "../edition";
 
 // Inscritos de una edición (ADR-037): recurso de solo lectura con export de datos personales.
-
-const ID = /^[a-z0-9-]{10,40}$/;
 
 export async function generateMetadata({
   params,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/inscritos">): Promise<Metadata> {
   const { edicionId } = await params;
-  const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
+  const edicion = await findEdition(edicionId);
   return {
     title: edicion
       ? `${registrationsResource.names.plural} · ${edicion.name}`
@@ -25,10 +22,7 @@ export default async function Page({
   searchParams,
 }: PageProps<"/admin/eventos/[id]/ediciones/[edicionId]/inscritos">) {
   const { id, edicionId } = await params;
-  const edicion = ID.test(edicionId) ? await getEdition(edicionId) : null;
-  if (!edicion || edicion.eventId !== id) {
-    notFound();
-  }
+  const edicion = await requireEdition(id, edicionId);
   return (
     <ResourcePage
       resource={registrationsResource}

@@ -8,7 +8,7 @@ import { t, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { DoneNotice } from "@/shared/ui/Notice";
-import { CampaignCard, CampaignFact } from "../_ui/CampaignCard";
+import { CampaignAlert, CampaignCard, CampaignFact } from "../_ui/CampaignCard";
 import { CutSection, ReserveSection } from "./_ui/QuotaSections";
 
 // El cupo de correo de las campañas (ADR-116), solo ADMIN. «Hoy» es el día del proveedor, que no es
@@ -64,14 +64,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/campanas/
         </BarraTitulo>
         <p className="max-w-prose text-sm text-tinta-suave">{t("T-3227")}</p>
         <DoneNotice>{savedNotice(single(search.guardado), status.reserveSetting)}</DoneNotice>
-        {single(search.error) === "margen" ? (
-          <p
-            role="alert"
-            className="inline-block self-start rounded-lg bg-oe-orange px-2 py-1 text-sm text-oe-navy"
-          >
-            {t("T-3235")}
-          </p>
-        ) : null}
+        {single(search.error) === "margen" ? <CampaignAlert>{t("T-3235")}</CampaignAlert> : null}
       </header>
 
       <CampaignCard id="cupo-hoy" title={tList("T-3228")[0]} color="amarillo">

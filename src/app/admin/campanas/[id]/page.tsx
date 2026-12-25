@@ -10,6 +10,7 @@ import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { t } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { DoneNotice } from "@/shared/ui/Notice";
+import { CampaignAlert } from "../_ui/CampaignCard";
 import { AudienceSection } from "./_ui/AudienceSection";
 import { BacklogNote, CampaignSummary } from "./_ui/CampaignSummary";
 import { RecipientsSection } from "./_ui/RecipientsSection";
@@ -74,14 +75,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/c
             {t("T-3250", { correo: testRejectedBy })}
           </p>
         ) : null}
-        {error ? (
-          <p
-            role="alert"
-            className="inline-block self-start rounded-lg bg-oe-orange px-2 py-1 text-sm text-oe-navy"
-          >
-            {error === "fecha" ? t("T-857") : error}
-          </p>
-        ) : null}
+        {error ? <CampaignAlert>{error === "fecha" ? t("T-857") : error}</CampaignAlert> : null}
       </header>
 
       {estimate ? (

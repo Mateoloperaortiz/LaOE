@@ -34,3 +34,14 @@ export function CampaignFact({ label, children }: { label: string; children: Rea
     </div>
   );
 }
+
+export function CampaignAlert({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="alert"
+      className="inline-block self-start rounded-lg bg-oe-orange px-2 py-1 text-sm text-oe-navy"
+    >
+      {children}
+    </p>
+  );
+}

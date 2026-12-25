@@ -1,4 +1,5 @@
 import { namedOptions, SelectField, TextAreaField } from "@/app/admin/_kit/fields";
+import { memberOptions } from "@/app/admin/_kit/members";
 import { type getGroupDetail, teamAreaLabel } from "@/modules/permanence";
 import { AdminSubmitButton } from "@/shared/admin-kit/AdminSubmitButton";
 import { Insignia } from "@/shared/brand";
@@ -6,7 +7,7 @@ import { t, tLabels, tList } from "@/shared/copy";
 import { formatDateTime } from "@/shared/lib/dates";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Areas } from "./Areas";
-import { type MacroContext, MacroForm, MemberSelect, memberOptions } from "./Fields";
+import { type MacroContext, MacroForm, MemberSelect } from "./Fields";
 
 // Las tres evaluaciones de un integrante, en el orden de T-750.
 const EVALUATIONS = ["PENDING", "GOOD", "INSUFFICIENT"] as const;
