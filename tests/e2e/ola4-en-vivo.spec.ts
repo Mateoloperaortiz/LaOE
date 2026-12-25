@@ -8,7 +8,7 @@ import { getDb } from "@/db/client";
 import { checkIn } from "@/modules/participation/schema";
 import { t, tList } from "@/shared/copy";
 import { seedCheckIn, seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, memberIds } from "./identities";
 import { openAs } from "./sessions";
@@ -19,20 +19,20 @@ import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const [, pregunta, opciones, , crear, abrir] = tList("T-4992");
-const [, yaVotaste, , votar] = tList("T-5002");
+const [, question, options, , create, open] = tList("T-4992");
+const [, alreadyVoted, , vote] = tList("T-5002");
 
 /** Crea la consulta y la abre desde la consola de la ocasión. */
-async function abrirConsulta(page: Page, occasionId: string, texto: string): Promise<void> {
+async function openPoll(page: Page, occasionId: string, text: string): Promise<void> {
   await page.goto(`/admin/ocasiones/${occasionId}`);
-  await page.getByLabel(pregunta, { exact: true }).fill(texto);
-  await page.getByLabel(opciones, { exact: true }).fill("Sí\nNo");
-  await page.getByRole("button", { name: crear, exact: true }).click();
+  await page.getByLabel(question, { exact: true }).fill(text);
+  await page.getByLabel(options, { exact: true }).fill("Sí\nNo");
+  await page.getByRole("button", { name: create, exact: true }).click();
   await expect(page).toHaveURL(/consultas=1/);
-  await page.getByRole("button", { name: abrir, exact: true }).click();
+  await page.getByRole("button", { name: open, exact: true }).click();
   await expect(page).toHaveURL(/consultas=1/);
   // La URL ya traía `consultas=1` tras crear la consulta: esperamos a que termine de abrirla.
-  await expect(page.getByRole("button", { name: abrir, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: open, exact: true })).toHaveCount(0);
 }
 
 test("una consulta se vota desde el celular y el proyector la cuenta sin recargar", async ({
@@ -48,7 +48,7 @@ test("una consulta se vota desde el celular y el proyector la cuenta sin recarga
   });
   await seedCheckIn(assembly.id, memberId, "APPROVED");
 
-  await abrirConsulta(page, assembly.id, "¿Hacemos la integración el viernes?");
+  await openPoll(page, assembly.id, "¿Hacemos la integración el viernes?");
 
   const projector = await page.context().newPage();
   await projector.goto(`/presentar/asamblea/${assembly.id}`);
@@ -57,8 +57,8 @@ test("una consulta se vota desde el celular y el proyector la cuenta sin recarga
   const phone = await openAs(browser, "member");
   await phone.goto(`/app/asamblea/${assembly.id}`);
   await phone.getByRole("radio", { name: "Sí", exact: true }).check();
-  await phone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(phone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
+  await phone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(phone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
 
   // El proyector se entera por el flujo en vivo, sin que nadie lo recargue.
   await expect(projector.getByText(t("T-5000", { n: 1 })).first()).toBeVisible({ timeout: 15_000 });
@@ -80,11 +80,11 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await seedCheckIn(assembly.id, memberId, "APPROVED");
 
   // Quien opera crea una consulta abierta y deja otra en borrador.
-  await abrirConsulta(page, assembly.id, "¿Seguimos con el segundo punto?");
+  await openPoll(page, assembly.id, "¿Seguimos con el segundo punto?");
 
-  await page.getByLabel(pregunta, { exact: true }).fill("Borrador interno que no se proyecta");
-  await page.getByLabel(opciones, { exact: true }).fill("Opción 1\nOpción 2");
-  await page.getByRole("button", { name: crear, exact: true }).click();
+  await page.getByLabel(question, { exact: true }).fill("Borrador interno que no se proyecta");
+  await page.getByLabel(options, { exact: true }).fill("Opción 1\nOpción 2");
+  await page.getByRole("button", { name: create, exact: true }).click();
   await expect(page.getByText("Borrador interno que no se proyecta")).toBeVisible();
 
   const projector = await page.context().newPage();
@@ -97,13 +97,13 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await operatorPhone.goto(`/app/asamblea/${assembly.id}`);
   await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
   await operatorPhone.getByRole("radio", { name: "Sí", exact: true }).check();
-  await operatorPhone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(operatorPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
+  await operatorPhone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(operatorPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
   const memberPhone = await openAs(browser, "member");
   await memberPhone.goto(`/app/asamblea/${assembly.id}`);
   await memberPhone.getByRole("radio", { name: "No", exact: true }).check();
-  await memberPhone.getByRole("button", { name: votar, exact: true }).click();
-  await expect(memberPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
+  await memberPhone.getByRole("button", { name: vote, exact: true }).click();
+  await expect(memberPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
 
   await expect(projector.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({ timeout: 15_000 });
   await expect(projector.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
@@ -111,8 +111,8 @@ test("el proyector oculta borradores y quien opera conserva «Ya votaste» tras 
   await expect(operatorPhone.getByText(t("T-5000", { n: 2 })).first()).toBeVisible({
     timeout: 15_000,
   });
-  await expect(operatorPhone.getByText(yaVotaste, { exact: true }).first()).toBeVisible();
-  await expect(operatorPhone.getByRole("button", { name: votar, exact: true })).toHaveCount(0);
+  await expect(operatorPhone.getByText(alreadyVoted, { exact: true }).first()).toBeVisible();
+  await expect(operatorPhone.getByRole("button", { name: vote, exact: true })).toHaveCount(0);
   await expect(operatorPhone.getByText("Borrador interno que no se proyecta")).toHaveCount(0);
 });
 
@@ -163,9 +163,9 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
   expect(token).toMatch(/^oe1\./);
 
   const dir = mkdtempSync(join(tmpdir(), "carnet-mala-senal-"));
-  const foto = join(dir, "carnet.png");
+  const photo = join(dir, "carnet.png");
   try {
-    await QRCode.toFile(foto, token, { width: 480, margin: 2 });
+    await QRCode.toFile(photo, token, { width: 480, margin: 2 });
     await page.goto(`/admin/ocasiones/${seeded.id}/anfitrion`);
 
     // Simula mala señal mientras el navegador sigue marcando conexión (`navigator.onLine === true`).
@@ -179,7 +179,7 @@ test("un carnet leído con mala señal queda pendiente y se reintenta solo al vo
       await route.continue();
     });
 
-    await page.locator("input[type=file]").setInputFiles(foto);
+    await page.locator("input[type=file]").setInputFiles(photo);
 
     const [queuedCopy, pendingCopy] = tList("T-5007");
     await expect(page.locator('[data-estado="pendiente"]')).toHaveText(queuedCopy);
@@ -255,7 +255,7 @@ test("al subir la cola sin señal, el anfitrión ve cada rechazo del servidor co
   await expect(alert).toContainText(rejectedTitle);
   await expect(alert).toContainText(t("T-618"));
   await expect(alert).toContainText(t("T-601", { nombre: "Miembro E2E" }));
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await alert.getByRole("button", { name: dismissRejected, exact: true }).click();
   await expect(page.locator("[data-cola-rechazos]")).toHaveCount(0);

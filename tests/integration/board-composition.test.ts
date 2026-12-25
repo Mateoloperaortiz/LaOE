@@ -24,7 +24,7 @@ const seatOf = (composition: Awaited<ReturnType<typeof boardComposition>>, kind:
 describe("la junta del semestre", () => {
   it("cada cargo de la junta lidera su comité de trabajo, y el CCM es de Comunicaciones", async () => {
     const termId = await seedTerm();
-    const cargos = [
+    const positions = [
       ["PRESIDENT", "presidencia.junta@eafit.edu.co"],
       ["VP_ADMIN", "administrativa.junta@eafit.edu.co"],
       ["VP_FINANCE", "financiera.junta@eafit.edu.co"],
@@ -33,7 +33,7 @@ describe("la junta del semestre", () => {
       ["VP_GH", "gestion.junta@eafit.edu.co"],
     ] as const;
     const people = new Map<string, string>();
-    for (const [kind, email] of cargos) {
+    for (const [kind, email] of positions) {
       const personId = await seedMember(email);
       await seedAppointment(personId, termId, kind);
       people.set(kind, personId);

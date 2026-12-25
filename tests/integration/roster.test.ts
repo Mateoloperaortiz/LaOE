@@ -342,13 +342,13 @@ describe("importación del roster", () => {
     expect(ana?.committees).toEqual(["A3 · Tesorería", "PIXEL · Miembro"]);
     expect(ana?.firstName).toBe("Ana");
 
-    const retiro = await preview(
+    const retirement = await preview(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
     );
-    expect(retiro.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
-    await applyRosterImportAs({ personId: adminId, ip: null }, retiro.jobId);
+    expect(retirement.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
+    await applyRosterImportAs({ personId: adminId, ip: null }, retirement.jobId);
     const juan = (await listPeople({ q: "prueba.juan", page: 1, pageSize: 5 })).rows[0];
     const data = await getPerson360(juan?.id ?? "");
     expect(data?.person.stage).toBe("ALUMNI");
@@ -371,14 +371,17 @@ describe("importación del roster", () => {
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     return {
       adminId,
-      ana: await personaDe("prueba.ana@eafit.edu.co"),
-      juan: await personaDe("prueba.juan@eafit.edu.co"),
+      ana: await personOf("prueba.ana@eafit.edu.co"),
+      juan: await personOf("prueba.juan@eafit.edu.co"),
     };
   }
 
   // ADR-118 por el roster: los comités se cambian solo a quien queda con membresía vigente. La fila
   // de alguien de baja conserva su estado y el resto del archivo se aplica.
-  async function rosterConBaja(endReason: "EXPULSION" | "RESIGNATION", code = currentTermCode()) {
+  async function rosterWithDeparture(
+    endReason: "EXPULSION" | "RESIGNATION",
+    code = currentTermCode(),
+  ) {
     const termId = await seedTerm();
     await seedTerm(code);
     const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
@@ -391,7 +394,7 @@ describe("importación del roster", () => {
   }
 
   /** Lo que una importación le dejó a una persona: su auditoría y su evento `person.imported`. */
-  async function importacionesDe(personId: string, jobId: string) {
+  async function importsOf(personId: string, jobId: string) {
     const audits = await db()
       .select({ after: auditLog.after })
       .from(auditLog)
@@ -415,23 +418,23 @@ describe("importación del roster", () => {
     return { audits: audits.map((row) => row.after), events: events.map((row) => row.payload) };
   }
 
-  async function estadoYComites(personId: string) {
-    const [fila] = await db()
+  async function statusAndCommittees(personId: string) {
+    const [row] = await db()
       .select({ status: membership.status, endReason: membership.endReason })
       .from(membership)
       .where(eq(membership.personId, personId));
-    const vivas = await db()
+    const live = await db()
       .select({ slug: committee.slug })
       .from(committeeMembership)
       .innerJoin(committee, eq(committee.id, committeeMembership.committeeId))
       .where(and(eq(committeeMembership.personId, personId), isNull(committeeMembership.leftAt)));
-    return { ...fila, comites: vivas.map((row) => row.slug).sort() };
+    return { ...row, committees: live.map((row) => row.slug).sort() };
   }
 
   it("a quien fue expulsado y figura como activo no le cambia los comités ni lo cuenta como actualizado, y el resto del archivo se aplica", async () => {
-    const { termId, code, adminId, ana, juan } = await rosterConBaja("EXPULSION");
+    const { termId, code, adminId, ana, juan } = await rosterWithDeparture("EXPULSION");
 
-    const otra = await preview(
+    const other = await preview(
       adminId,
       termId,
       rosterCsv([
@@ -439,26 +442,26 @@ describe("importación del roster", () => {
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`,
       ]),
     );
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
     // Solo cambió una persona: la fila de quien sigue de baja no cuenta como actualizada.
     expect(applied).toMatchObject({ updated: 1, unchanged: 1, skipped: 0 });
-    expect(await estadoYComites(juan)).toEqual({
+    expect(await statusAndCommittees(juan)).toEqual({
       status: "INACTIVE",
       endReason: "EXPULSION",
-      comites: [],
+      committees: [],
     });
-    expect((await estadoYComites(ana)).comites).toEqual(["a3", "pixel"]);
+    expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
     // La vista previa ya lo había dicho con su aviso, y no anuncia cambios: ni el estado ni los
     // comités se van a cambiar.
-    const fila = otra.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
-    expect(fila?.warnings).toEqual([
+    const row = other.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
+    expect(row?.warnings).toEqual([
       expect.stringMatching(copyPattern("T-2208", { nombre: "Juan Gómez" })),
     ]);
-    expect(fila).toMatchObject({ group: "UNCHANGED", changes: [] });
+    expect(row).toMatchObject({ group: "UNCHANGED", changes: [] });
     // Y como no le cambió nada, esa importación no le deja auditoría ni evento (ADR-120).
-    expect(await importacionesDe(juan, otra.jobId)).toEqual({ audits: [], events: [] });
-    expect((await importacionesDe(ana, otra.jobId)).audits).toEqual([
+    expect(await importsOf(juan, other.jobId)).toEqual({ audits: [], events: [] });
+    expect((await importsOf(ana, other.jobId)).audits).toEqual([
       expect.objectContaining({ outcome: "updated", changes: ["committees"] }),
     ]);
   });
@@ -471,7 +474,7 @@ describe("importación del roster", () => {
     ["fue expulsado", "Honorario", "EXPULSION", []],
     ["renunció", "Activo", "RESIGNATION", ["pixel"]],
   ] as const)("a quien %s y figura como %s y General de un comité se le propone el permiso de líder solo si el roster lo deja en ese comité", async (_left, listedAs, endReason, stays) => {
-    const { termId, code, adminId, juan } = await rosterConBaja(endReason, "2024-2");
+    const { termId, code, adminId, juan } = await rosterWithDeparture(endReason, "2024-2");
 
     const next = await preview(
       adminId,
@@ -486,7 +489,7 @@ describe("importación del roster", () => {
     const proposed = ["prueba.ana@eafit.edu.co", ...stays.map(() => "prueba.juan@eafit.edu.co")];
     expect(next.proposals.map((proposal) => proposal.email)).toEqual(proposed);
     expect(applied.proposals.map((proposal) => proposal.email)).toEqual(proposed);
-    expect((await estadoYComites(juan)).comites).toEqual(stays);
+    expect((await statusAndCommittees(juan)).committees).toEqual(stays);
   });
 
   // A quién le deja escritos los comités una fila, por cómo está hoy la persona y cómo figura en el
@@ -658,12 +661,12 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await seedCommittee("a3");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const filas = (programaDeAna: string) =>
+    const rows = (anaProgram: string) =>
       rosterCsv([
-        `Ana;Pérez;prueba.ana@eafit.edu.co;;${programaDeAna};A3;${code};Activo;`,
+        `Ana;Pérez;prueba.ana@eafit.edu.co;;${anaProgram};A3;${code};Activo;`,
         `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Activo;`,
       ]);
-    const base = await preview(adminId, termId, filas("Derecho"));
+    const base = await preview(adminId, termId, rows("Derecho"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const idOf = async (email: string) =>
       (await db().select({ id: person.id }).from(person).where(eq(person.email, email)))[0]?.id ??
@@ -671,18 +674,18 @@ describe("importación del roster", () => {
     const ana = await idOf("prueba.ana@eafit.edu.co");
     const juan = await idOf("prueba.juan@eafit.edu.co");
     // Quien nace con la importación sí la lleva en su historial.
-    expect(await importacionesDe(juan, base.jobId)).toEqual({
+    expect(await importsOf(juan, base.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "created" })],
       events: [expect.objectContaining({ outcome: "created" })],
     });
 
-    const otra = await preview(adminId, termId, filas("Ingeniería"));
-    expect(otra.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const other = await preview(adminId, termId, rows("Ingeniería"));
+    expect(other.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
     expect(applied).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
-    expect(await importacionesDe(juan, otra.jobId)).toEqual({ audits: [], events: [] });
-    expect(await importacionesDe(ana, otra.jobId)).toEqual({
+    expect(await importsOf(juan, other.jobId)).toEqual({ audits: [], events: [] });
+    expect(await importsOf(ana, other.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "updated", changes: ["program"] })],
       events: [expect.objectContaining({ outcome: "updated", changes: ["program"] })],
     });
@@ -694,11 +697,11 @@ describe("importación del roster", () => {
   it("a quien existe sin membresía una fila sin ESTADO le crea la membresía, y eso cuenta como cambio, audita y emite", async () => {
     const termId = await seedTerm();
     const adminId = await seedMember("admin@eafit.edu.co", { program: "Derecho" });
-    const entra = await seedPerson("prueba.entra@eafit.edu.co", {
+    const entering = await seedPerson("prueba.entra@eafit.edu.co", {
       stage: "APPLICANT",
       program: "Economía",
     });
-    const sinEstado = await preview(
+    const withoutStatus = await preview(
       adminId,
       termId,
       rosterCsv(
@@ -706,9 +709,9 @@ describe("importación del roster", () => {
         "CORREO;PREGRADO",
       ),
     );
-    expect(sinEstado.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
+    expect(withoutStatus.counts).toEqual({ NEW: 0, CHANGED: 1, UNCHANGED: 1, ERROR: 0 });
 
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, sinEstado.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, withoutStatus.jobId);
 
     expect(applied).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
     expect(
@@ -716,23 +719,23 @@ describe("importación del roster", () => {
         .select({ status: membership.status, stage: person.stage })
         .from(membership)
         .innerJoin(person, eq(person.id, membership.personId))
-        .where(eq(membership.personId, entra)),
+        .where(eq(membership.personId, entering)),
     ).toEqual([{ status: "ACTIVE", stage: "MEMBER" }]);
-    expect(await importacionesDe(entra, sinEstado.jobId)).toEqual({
+    expect(await importsOf(entering, withoutStatus.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "updated", changes: ["status"] })],
       events: [expect.objectContaining({ outcome: "updated", changes: ["status"] })],
     });
     // Quien importa también figura en el archivo, y su fila no cambia nada: no deja rastro.
-    expect(await importacionesDe(adminId, sinEstado.jobId)).toEqual({ audits: [], events: [] });
+    expect(await importsOf(adminId, withoutStatus.jobId)).toEqual({ audits: [], events: [] });
   });
 
-  async function personaDe(email: string): Promise<string> {
+  async function personOf(email: string): Promise<string> {
     const [row] = await db().select({ id: person.id }).from(person).where(eq(person.email, email));
     return row?.id ?? "";
   }
 
   /** Cuánto hay escrito a nombre de una persona: su auditoría, con cualquier acción, y sus eventos. */
-  async function rastroDe(personId: string) {
+  async function trailOf(personId: string) {
     const [audits] = await db()
       .select({ n: count() })
       .from(auditLog)
@@ -753,25 +756,25 @@ describe("importación del roster", () => {
     await seedCommittee("a3");
     await seedCommittee("pixel");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const filas = rosterCsv([
+    const rows = rosterCsv([
       `Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3, PIXEL;${code};Activo;`,
       `Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;A3;${code};Periodo de prueba;`,
     ]);
-    const base = await preview(adminId, termId, filas);
+    const base = await preview(adminId, termId, rows);
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-    const ana = await personaDe("prueba.ana@eafit.edu.co");
-    const juan = await personaDe("prueba.juan@eafit.edu.co");
-    const antes = { ana: await rastroDe(ana), juan: await rastroDe(juan) };
-    expect(antes.ana.audits).toBeGreaterThan(0);
-    expect(antes.ana.events).toBeGreaterThan(0);
+    const ana = await personOf("prueba.ana@eafit.edu.co");
+    const juan = await personOf("prueba.juan@eafit.edu.co");
+    const before = { ana: await trailOf(ana), juan: await trailOf(juan) };
+    expect(before.ana.audits).toBeGreaterThan(0);
+    expect(before.ana.events).toBeGreaterThan(0);
 
-    const otra = await preview(adminId, termId, filas);
-    expect(otra.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 2, ERROR: 0 });
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const other = await preview(adminId, termId, rows);
+    expect(other.counts).toEqual({ NEW: 0, CHANGED: 0, UNCHANGED: 2, ERROR: 0 });
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
     expect(applied).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
-    expect({ ana: await rastroDe(ana), juan: await rastroDe(juan) }).toEqual(antes);
-    expect((await estadoYComites(ana)).comites).toEqual(["a3", "pixel"]);
+    expect({ ana: await trailOf(ana), juan: await trailOf(juan) }).toEqual(before);
+    expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
   });
 
   // DT-297 sigue abierta: a quien tiene membresía el roster le reescribe el motivo de la fila del
@@ -782,37 +785,35 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await seedCommittee("a3");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const fila = (estado: string) =>
-      rosterCsv([`Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};${estado};`]);
-    const base = await preview(adminId, termId, fila("Activo"));
+    const row = (status: string) =>
+      rosterCsv([`Ana;Pérez;prueba.ana@eafit.edu.co;;Derecho;A3;${code};${status};`]);
+    const base = await preview(adminId, termId, row("Activo"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
-    const ana = await personaDe("prueba.ana@eafit.edu.co");
+    const ana = await personOf("prueba.ana@eafit.edu.co");
     await setProbationAs({ personId: adminId, ip: null }, ana, termId, {
       probation: true,
       reason: "La decidió GH con su motivo",
     });
-    expect(await filaDelTermino(ana, termId)).toEqual([
+    expect(await termRow(ana, termId)).toEqual([
       { probation: true, reason: "La decidió GH con su motivo" },
     ]);
 
-    const otra = await preview(adminId, termId, fila("Periodo de prueba"));
-    expect(otra.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const other = await preview(adminId, termId, row("Periodo de prueba"));
+    expect(other.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
-    expect(await filaDelTermino(ana, termId)).toEqual([
-      { probation: true, reason: `roster ${code}` },
-    ]);
+    expect(await termRow(ana, termId)).toEqual([{ probation: true, reason: `roster ${code}` }]);
     expect(applied).toMatchObject({ created: 0, updated: 1, unchanged: 0 });
-    expect(await importacionesDe(ana, otra.jobId)).toEqual({
+    expect(await importsOf(ana, other.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "updated", changes: [] })],
       events: [expect.objectContaining({ outcome: "updated", changes: [] })],
     });
 
     // Repetido, ya no hay nada que escribir: ni la prueba ni el motivo cambian.
-    const tercera = await preview(adminId, termId, fila("Periodo de prueba"));
-    const again = await applyRosterImportAs({ personId: adminId, ip: null }, tercera.jobId);
+    const third = await preview(adminId, termId, row("Periodo de prueba"));
+    const again = await applyRosterImportAs({ personId: adminId, ip: null }, third.jobId);
     expect(again).toMatchObject({ created: 0, updated: 0, unchanged: 1 });
-    expect(await importacionesDe(ana, tercera.jobId)).toEqual({ audits: [], events: [] });
+    expect(await importsOf(ana, third.jobId)).toEqual({ audits: [], events: [] });
   });
 
   // ADR-120, por lo escrito: el diff se calcula antes de tomar a cada persona. Si alguien la edita
@@ -843,18 +844,18 @@ describe("importación del roster", () => {
       status: "fulfilled",
       value: { created: 0, updated: 1, unchanged: 0 },
     });
-    const [quedo] = await db()
+    const [stored] = await db()
       .select({ program: person.program })
       .from(person)
       .where(eq(person.id, ana));
-    expect(quedo?.program).toBe("Derecho");
-    expect(await importacionesDe(ana, draft.jobId)).toEqual({
+    expect(stored?.program).toBe("Derecho");
+    expect(await importsOf(ana, draft.jobId)).toEqual({
       audits: [expect.objectContaining({ outcome: "updated" })],
       events: [expect.objectContaining({ outcome: "updated" })],
     });
   });
 
-  async function filaDelTermino(personId: string, termId: string) {
+  async function termRow(personId: string, termId: string) {
     return db()
       .select({ probation: membershipTerm.probation, reason: membershipTerm.reason })
       .from(membershipTerm)
@@ -870,49 +871,49 @@ describe("importación del roster", () => {
   // ADR-120: a quien sigue de baja el roster no le toca la fila del término, igual que no le toca
   // el estado ni los comités. Antes le escribía la prueba que decía el archivo.
   it("a quien fue expulsado y figura en periodo de prueba no le escribe la prueba del término ni lo cuenta como actualizado", async () => {
-    const { termId, code, adminId, juan } = await rosterConBaja("EXPULSION");
-    const antes = await filaDelTermino(juan, termId);
-    expect(antes).toEqual([{ probation: false, reason: `roster ${code}` }]);
+    const { termId, code, adminId, juan } = await rosterWithDeparture("EXPULSION");
+    const before = await termRow(juan, termId);
+    expect(before).toEqual([{ probation: false, reason: `roster ${code}` }]);
 
-    const otra = await preview(
+    const other = await preview(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Periodo de prueba;`]),
     );
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
-    expect(await filaDelTermino(juan, termId)).toEqual(antes);
-    expect(await estadoYComites(juan)).toEqual({
+    expect(await termRow(juan, termId)).toEqual(before);
+    expect(await statusAndCommittees(juan)).toEqual({
       status: "INACTIVE",
       endReason: "EXPULSION",
-      comites: [],
+      committees: [],
     });
     // La vista previa tampoco anuncia un cambio que no se va a escribir, y la fila conserva su aviso.
-    expect(otra.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
-    expect(otra.rows[0]?.warnings).toEqual([
+    expect(other.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
+    expect(other.rows[0]?.warnings).toEqual([
       expect.stringMatching(copyPattern("T-2208", { nombre: "Juan Gómez" })),
     ]);
     expect(applied).toMatchObject({ updated: 0, unchanged: 1, skipped: 0 });
   });
 
   it("a quien renunció y sigue figurando como retirado no le reescribe la prueba ni el motivo que tenía en el término", async () => {
-    const { termId, code, adminId, juan } = await rosterConBaja("RESIGNATION");
+    const { termId, code, adminId, juan } = await rosterWithDeparture("RESIGNATION");
     await setProbationAs({ personId: adminId, ip: null }, juan, termId, {
       probation: true,
       reason: "Quedó en prueba antes de irse",
     });
-    const antes = await filaDelTermino(juan, termId);
-    expect(antes).toEqual([{ probation: true, reason: "Quedó en prueba antes de irse" }]);
+    const before = await termRow(juan, termId);
+    expect(before).toEqual([{ probation: true, reason: "Quedó en prueba antes de irse" }]);
 
-    const otra = await preview(
+    const other = await preview(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Retirado;`]),
     );
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
-    expect(await filaDelTermino(juan, termId)).toEqual(antes);
-    expect(otra.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
+    expect(await termRow(juan, termId)).toEqual(before);
+    expect(other.rows[0]).toMatchObject({ group: "UNCHANGED", changes: [] });
     expect(applied).toMatchObject({ updated: 0, unchanged: 1, skipped: 0 });
   });
 
@@ -923,42 +924,42 @@ describe("importación del roster", () => {
     const code = currentTermCode();
     await seedCommittee("pixel");
     const adminId = await seedMember("admin@eafit.edu.co");
-    const fila = (estado: string) =>
-      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${estado};`]);
-    const base = await preview(adminId, termId, fila("Periodo de prueba"));
+    const row = (status: string) =>
+      rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};${status};`]);
+    const base = await preview(adminId, termId, row("Periodo de prueba"));
     await applyRosterImportAs({ personId: adminId, ip: null }, base.jobId);
     const [juan] = await db()
       .select({ id: person.id })
       .from(person)
       .where(eq(person.email, "prueba.juan@eafit.edu.co"));
-    expect(await filaDelTermino(juan?.id ?? "", termId)).toEqual([
+    expect(await termRow(juan?.id ?? "", termId)).toEqual([
       { probation: true, reason: `roster ${code}` },
     ]);
 
-    const retiro = await preview(adminId, termId, fila("Retirado"));
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, retiro.jobId);
+    const retirement = await preview(adminId, termId, row("Retirado"));
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, retirement.jobId);
 
-    expect(retiro.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
+    expect(retirement.rows[0]).toMatchObject({ group: "CHANGED", changes: ["status"] });
     expect(applied).toMatchObject({ updated: 1, unchanged: 0 });
-    expect((await estadoYComites(juan?.id ?? "")).status).toBe("INACTIVE");
-    expect(await filaDelTermino(juan?.id ?? "", termId)).toEqual([
+    expect((await statusAndCommittees(juan?.id ?? "")).status).toBe("INACTIVE");
+    expect(await termRow(juan?.id ?? "", termId)).toEqual([
       { probation: false, reason: `roster ${code}` },
     ]);
   });
 
   it("quien renunció y figura como activo sí vuelve, y su fila cuenta el estado como cambio", async () => {
-    const { termId, code, adminId, juan } = await rosterConBaja("RESIGNATION");
+    const { termId, code, adminId, juan } = await rosterWithDeparture("RESIGNATION");
 
-    const otra = await preview(
+    const other = await preview(
       adminId,
       termId,
       rosterCsv([`Juan;Gómez;prueba.juan@eafit.edu.co;;Economía;PIXEL;${code};Activo;`]),
     );
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, otra.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, other.jobId);
 
-    expect(otra.rows[0]?.changes).toContain("status");
+    expect(other.rows[0]?.changes).toContain("status");
     expect(applied).toMatchObject({ updated: 1, unchanged: 0 });
-    expect((await estadoYComites(juan)).status).toBe("ACTIVE");
+    expect((await statusAndCommittees(juan)).status).toBe("ACTIVE");
   });
 
   // ADR-123: el paso a honorario de quien está en prueba o con los derechos suspendidos lo rechaza
@@ -971,7 +972,7 @@ describe("importación del roster", () => {
       const code = currentTermCode();
       const { adminId, ana, juan } = await importAnaAndJuan(termId, code);
       await block(juan, adminId);
-      const before = await estadoYComites(juan);
+      const before = await statusAndCommittees(juan);
       const second = await preview(
         adminId,
         termId,
@@ -995,9 +996,9 @@ describe("importación del roster", () => {
       expect(second.counts).toMatchObject({ ERROR: 1, CHANGED: 1 });
       // Al aplicar, esa fila se salta y la otra entra: a Juan no se le escribe nada.
       expect(applied).toMatchObject({ updated: 1, skipped: 1 });
-      expect(await estadoYComites(juan)).toEqual(before);
-      expect((await estadoYComites(ana)).comites).toEqual(["a3", "pixel"]);
-      expect(await importacionesDe(juan, second.jobId)).toEqual({ audits: [], events: [] });
+      expect(await statusAndCommittees(juan)).toEqual(before);
+      expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
+      expect(await importsOf(juan, second.jobId)).toEqual({ audits: [], events: [] });
     };
 
     it("en periodo de prueba en el semestre vigente: es un error de esa fila y el resto del archivo se aplica", async () => {
@@ -1071,7 +1072,7 @@ describe("importación del roster", () => {
         expect.stringMatching(copyPattern("T-2208", { nombre: "Juan Gómez" })),
       ]);
       expect(result.applied).toMatchObject({ updated: 1, unchanged: 1, skipped: 0 });
-      expect(await estadoYComites(result.juan)).toEqual(result.before);
+      expect(await statusAndCommittees(result.juan)).toEqual(result.before);
     });
 
     it("quien no está en prueba ni suspendido pasa a honorario por el roster, como siempre", async () => {
@@ -1079,14 +1080,14 @@ describe("importación del roster", () => {
 
       expect(result.target).toMatchObject({ group: "CHANGED", errors: [] });
       expect(result.applied).toMatchObject({ updated: 2, skipped: 0 });
-      expect((await estadoYComites(result.juan)).status).toBe("HONORARY");
+      expect((await statusAndCommittees(result.juan)).status).toBe("HONORARY");
     });
   });
 
   it("un archivo sin ESTADO avisa de quien está de baja y no le cambia los comités ni lo reactiva", async () => {
-    const { termId, adminId, ana, juan } = await rosterConBaja("RESIGNATION");
+    const { termId, adminId, ana, juan } = await rosterWithDeparture("RESIGNATION");
 
-    const comites = await preview(
+    const committees = await preview(
       adminId,
       termId,
       rosterCsv(
@@ -1095,21 +1096,21 @@ describe("importación del roster", () => {
       ),
       "comites.csv",
     );
-    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, comites.jobId);
+    const applied = await applyRosterImportAs({ personId: adminId, ip: null }, committees.jobId);
 
     expect(applied).toMatchObject({ updated: 1, skipped: 0 });
-    expect(await estadoYComites(juan)).toEqual({
+    expect(await statusAndCommittees(juan)).toEqual({
       status: "INACTIVE",
       endReason: "RESIGNATION",
-      comites: [],
+      committees: [],
     });
-    expect((await estadoYComites(ana)).comites).toEqual(["a3", "pixel"]);
+    expect((await statusAndCommittees(ana)).committees).toEqual(["a3", "pixel"]);
     // Y la vista previa lo avisa: la fila no trae ningún cambio que se vaya a aplicar.
-    const fila = comites.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
-    expect(fila?.warnings).toEqual([
+    const row = committees.rows.find((row) => row.email === "prueba.juan@eafit.edu.co");
+    expect(row?.warnings).toEqual([
       expect.stringMatching(copyPattern("T-3247", { nombre: "Juan Gómez" })),
     ]);
-    expect(fila).toMatchObject({ group: "UNCHANGED", changes: [] });
+    expect(row).toMatchObject({ group: "UNCHANGED", changes: [] });
   });
 
   it("bloquea siglas inexistentes y dos Generales, permite corregir el mapeo y descartar", async () => {

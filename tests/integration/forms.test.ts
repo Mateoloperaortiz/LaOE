@@ -51,9 +51,9 @@ describe("envío de un formulario público", () => {
   afterAll(() => closeDb());
 
   it("crea la persona como prospecto, registra el consentimiento y etiqueta en una transacción", async () => {
-    const etiqueta = await seedTag("Convocatoria");
+    const tag = await seedTag("Convocatoria");
     const { view } = await publicForm("admision", {
-      actions: { createPerson: true, tagIds: [etiqueta] },
+      actions: { createPerson: true, tagIds: [tag] },
     });
     const result = await submitFormAs(null, view, {
       identity,

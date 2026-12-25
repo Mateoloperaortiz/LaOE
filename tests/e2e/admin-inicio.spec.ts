@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern, itemPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 // Tablero del inicio del admin (ADR-037): las secciones de T-160 enlazan a sus rutas y cada bloque
@@ -24,38 +24,37 @@ test("el inicio del admin muestra el tablero con sus bloques y enlaces", async (
   await expect(
     navigation.getByRole("link", { name: tList("T-908")[2], exact: true }),
   ).toHaveAttribute("href", "/admin/organizaciones");
-  const [pendientes, vencidas, solicitudes, respuestas, pipelines, convocatorias, sistemaTitulo] =
-    tList("T-1033");
-  const bloques: Array<[string, string]> = [
-    [pendientes, "/admin/tareas?status=OPEN&assignee=mine"],
-    [vencidas, "/admin/tareas?status=OPEN"],
-    [solicitudes, "/admin/solicitudes"],
-    [respuestas, "/admin/formularios"],
+  const [pending, overdue, requests, responses, pipelines, calls, systemTitle] = tList("T-1033");
+  const blocks: Array<[string, string]> = [
+    [pending, "/admin/tareas?status=OPEN&assignee=mine"],
+    [overdue, "/admin/tareas?status=OPEN"],
+    [requests, "/admin/solicitudes"],
+    [responses, "/admin/formularios"],
     [pipelines, "/admin/pipelines"],
-    [convocatorias, "/admin/convocatorias"],
+    [calls, "/admin/convocatorias"],
     [t("T-672"), "/admin/ocasiones?status=OPEN"],
-    [sistemaTitulo, "/admin/sistema/jobs"],
+    [systemTitle, "/admin/sistema/jobs"],
   ];
-  for (const [titulo, ruta] of bloques) {
-    const bloque = page.getByRole("region", { name: titulo, exact: true });
-    await expect(bloque.getByRole("heading", { level: 2 })).toHaveText(titulo);
-    await expect(bloque.getByRole("link", { name: t("T-1041") })).toHaveAttribute("href", ruta);
+  for (const [title, route] of blocks) {
+    const block = page.getByRole("region", { name: title, exact: true });
+    await expect(block.getByRole("heading", { level: 2 })).toHaveText(title);
+    await expect(block.getByRole("link", { name: t("T-1041") })).toHaveAttribute("href", route);
   }
   await expect(
     page
-      .getByRole("region", { name: solicitudes, exact: true })
+      .getByRole("region", { name: requests, exact: true })
       .getByText(new RegExp(`^${itemPattern(t("T-1043"), "", "\\d+").source}$`)),
   ).toBeVisible();
-  const sistema = page.getByRole("region", { name: sistemaTitulo, exact: true });
+  const system = page.getByRole("region", { name: systemTitle, exact: true });
   await expect(
-    sistema.getByText(
+    system.getByText(
       new RegExp(`${copyPattern("T-1039").source}|${copyPattern("T-1045").source}`, "i"),
     ),
   ).toBeVisible();
   await expect(
-    sistema.getByText(new RegExp(copyPattern("T-1040").source.split(" · ").join("|"), "i")),
+    system.getByText(new RegExp(copyPattern("T-1040").source.split(" · ").join("|"), "i")),
   ).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // Cada enlace del tablero abre su sección.
   await page

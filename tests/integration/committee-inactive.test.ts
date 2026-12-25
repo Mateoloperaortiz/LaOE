@@ -62,13 +62,13 @@ describe("comité desactivado", () => {
     const a3 = await seedCommittee("a3");
     const sos = await seedCommittee("sos", "SOS", { status: "INACTIVE" });
     // La pertenencia vieja quedó abierta cuando el comité todavía existía.
-    const quedaba = await seedVeteran("queda@eafit.edu.co");
-    await seedCommitteeMembership(quedaba, sos, termId);
-    await seedCommitteeMembership(quedaba, a3, termId);
+    const staying = await seedVeteran("queda@eafit.edu.co");
+    await seedCommitteeMembership(staying, sos, termId);
+    await seedCommitteeMembership(staying, a3, termId);
 
     // Conservarla no es entrar: la lista repite lo que ya estaba abierto.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, quedaba, termId, [
+      setCommitteeMemberships(ctx, staying, termId, [
         { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
         { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
       ]),
@@ -76,7 +76,7 @@ describe("comité desactivado", () => {
 
     // Salir nunca se bloquea.
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      setCommitteeMemberships(ctx, quedaba, termId, [
+      setCommitteeMemberships(ctx, staying, termId, [
         { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
       ]),
     );
@@ -84,7 +84,7 @@ describe("comité desactivado", () => {
     // Reabrir la misma pertenencia ya no se puede.
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        setCommitteeMemberships(ctx, quedaba, termId, [
+        setCommitteeMemberships(ctx, staying, termId, [
           { committeeId: a3, roleCode: "MIEMBRO", transferredIn: false },
           { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
         ]),
@@ -92,10 +92,10 @@ describe("comité desactivado", () => {
     ).rejects.toMatchObject({ message: expect.stringContaining(t("T-2618", { comité: "SOS" })) });
 
     // Y nadie nuevo entra.
-    const otra = await seedVeteran("otra@eafit.edu.co");
+    const other = await seedVeteran("otra@eafit.edu.co");
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        setCommitteeMemberships(ctx, otra, termId, [
+        setCommitteeMemberships(ctx, other, termId, [
           { committeeId: sos, roleCode: "MIEMBRO", transferredIn: false },
         ]),
       ),
@@ -107,23 +107,23 @@ describe("comité desactivado", () => {
     const a3 = await seedCommittee("a3");
     const pixel = await seedCommittee("pixel");
     const sos = await seedCommittee("sos", "SOS", { status: "INACTIVE" });
-    const uno = await seedMember("uno@eafit.edu.co");
-    const dos = await seedMember("dos@eafit.edu.co");
-    const tres = await seedMember("tres@eafit.edu.co");
-    await seedCommitteeMembership(uno, a3, termId);
-    await seedCommitteeMembership(dos, pixel, termId);
+    const one = await seedMember("uno@eafit.edu.co");
+    const two = await seedMember("dos@eafit.edu.co");
+    const three = await seedMember("tres@eafit.edu.co");
+    await seedCommitteeMembership(one, a3, termId);
+    await seedCommitteeMembership(two, pixel, termId);
     // Quedó activo en el comité desactivado, como pasó en producción antes del arreglo.
-    await seedCommitteeMembership(tres, sos, termId);
-    const ocasion = await seedOccasion(termId, { points: 10 });
-    await checkInSelfAs({ personId: uno, ip: null }, { publicId: ocasion.publicId });
-    await closeOccasionAs({ personId: uno, ip: null }, ocasion.id);
+    await seedCommitteeMembership(three, sos, termId);
+    const occasion = await seedOccasion(termId, { points: 10 });
+    await checkInSelfAs({ personId: one, ip: null }, { publicId: occasion.publicId });
+    await closeOccasionAs({ personId: one, ip: null }, occasion.id);
     await drainOutbox();
 
-    const filas = await db()
+    const rows = await db()
       .select()
       .from(committeeParticipation)
       .where(eq(committeeParticipation.committeeId, sos));
-    expect(filas).toHaveLength(0);
+    expect(rows).toHaveLength(0);
     const ranking = await rankCommittees(termId);
     expect(ranking.map((item) => [item.rank, item.row.committeeId])).toEqual([
       [1, a3],
@@ -135,12 +135,12 @@ describe("comité desactivado", () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3");
     const sos = await seedCommittee("sos", "SOS", { status: "INACTIVE" });
-    const uno = await seedMember("uno@eafit.edu.co");
-    const tres = await seedMember("tres@eafit.edu.co");
-    await seedCommitteeMembership(uno, a3, termId);
-    await seedCommitteeMembership(tres, sos, termId);
+    const one = await seedMember("uno@eafit.edu.co");
+    const three = await seedMember("tres@eafit.edu.co");
+    await seedCommitteeMembership(one, a3, termId);
+    await seedCommitteeMembership(three, sos, termId);
     const startsAt = new Date(Date.now() - 86_400_000);
-    const asamblea = await seedOccasion(termId, {
+    const meeting = await seedOccasion(termId, {
       title: "Asamblea ordinaria",
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
@@ -150,16 +150,16 @@ describe("comité desactivado", () => {
       checkInOpensAt: new Date(startsAt.getTime() - 3_600_000),
       checkInClosesAt: new Date(startsAt.getTime() + 3_600_000),
     });
-    await closeOccasionAs({ personId: uno, ip: null }, asamblea.id);
-    await recomputeCommitteeAssembly(asamblea.id);
+    await closeOccasionAs({ personId: one, ip: null }, meeting.id);
+    await recomputeCommitteeAssembly(meeting.id);
 
-    const filas = await db()
+    const rows = await db()
       .select()
       .from(committeeAssemblyAttendance)
-      .where(eq(committeeAssemblyAttendance.occasionId, asamblea.id));
-    expect(filas.map((row) => row.committeeId)).toEqual([a3]);
-    const escalera = await listCommitteeRepresentation(termId);
-    expect(escalera.map((row) => row.committeeSlug)).toEqual(["a3"]);
+      .where(eq(committeeAssemblyAttendance.occasionId, meeting.id));
+    expect(rows.map((row) => row.committeeId)).toEqual([a3]);
+    const ladder = await listCommitteeRepresentation(termId);
+    expect(ladder.map((row) => row.committeeSlug)).toEqual(["a3"]);
   });
 
   it("la solicitud de transferencia no lo acepta como destino", async () => {

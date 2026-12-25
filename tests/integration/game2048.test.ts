@@ -91,8 +91,13 @@ describe("2048 con replay verificado", () => {
 
   it("leer no crea partidas y la semilla no sale del historial", async () => {
     const personId = await seedMember("g2048.lectura@eafit.edu.co");
-    const antes = await getTodayGame2048(personId);
-    expect(antes).toMatchObject({ availability: "AVAILABLE", open: null, credited: null, best: 0 });
+    const before = await getTodayGame2048(personId);
+    expect(before).toMatchObject({
+      availability: "AVAILABLE",
+      open: null,
+      credited: null,
+      best: 0,
+    });
     expect(await db().select().from(game2048Run)).toHaveLength(0);
 
     const run = await openRun(personId);
@@ -100,10 +105,10 @@ describe("2048 con replay verificado", () => {
     // La partida abierta sí lleva la semilla a su dueño: sin ella no puede retomar el tablero.
     expect((await getTodayGame2048(personId)).open?.seed).toBe(run.seed);
     // El historial, en cambio, nunca la incluye: es lo que exporta `Mis datos`.
-    const historial = await listGame2048RunsFor(personId);
-    expect(historial).toHaveLength(1);
-    expect(JSON.stringify(historial)).not.toContain(run.seed);
-    expect(Object.keys(historial[0] ?? {})).not.toContain("moves");
+    const history = await listGame2048RunsFor(personId);
+    expect(history).toHaveLength(1);
+    expect(JSON.stringify(history)).not.toContain(run.seed);
+    expect(Object.keys(history[0] ?? {})).not.toContain("moves");
   });
 
   it("empezar de cero cierra sin movimientos ni puntos y repetir el envío devuelve el mismo cierre", async () => {
@@ -128,22 +133,22 @@ describe("2048 con replay verificado", () => {
     const personId = await seedMember("g2048.auditoria@eafit.edu.co");
     const { run, moves, result } = await playAndFinish(personId);
     expect(result.ok).toBe(true);
-    const auditoria = JSON.stringify(await db().select().from(auditLog));
-    expect(auditoria).not.toContain(await seedOf(run.id));
-    expect(auditoria).not.toContain(moves);
+    const audit = JSON.stringify(await db().select().from(auditLog));
+    expect(audit).not.toContain(await seedOf(run.id));
+    expect(audit).not.toContain(moves);
   });
 
   it("repetir el inicio devuelve la misma partida y la misma semilla", async () => {
     const personId = await seedMember("g2048.inicio@eafit.edu.co");
     const requestId = randomUUID();
-    const uno = await startGame2048As({ personId, ip: null }, { requestId });
-    const dos = await startGame2048As({ personId, ip: null }, { requestId });
-    const tres = await startGame2048As({ personId, ip: null }, { requestId: randomUUID() });
-    if (!uno.ok || !dos.ok || !tres.ok) throw new Error("inicio denegado");
-    expect(dos.run.id).toBe(uno.run.id);
-    expect(dos.run.seed).toBe(uno.run.seed);
+    const one = await startGame2048As({ personId, ip: null }, { requestId });
+    const two = await startGame2048As({ personId, ip: null }, { requestId });
+    const three = await startGame2048As({ personId, ip: null }, { requestId: randomUUID() });
+    if (!one.ok || !two.ok || !three.ok) throw new Error("inicio denegado");
+    expect(two.run.id).toBe(one.run.id);
+    expect(two.run.seed).toBe(one.run.seed);
     // Con una partida abierta de hoy, pedir otra devuelve la abierta: nunca hay dos a la vez.
-    expect(tres.run.id).toBe(uno.run.id);
+    expect(three.run.id).toBe(one.run.id);
     expect(await db().select().from(game2048Run)).toHaveLength(1);
   });
 
@@ -163,31 +168,31 @@ describe("2048 con replay verificado", () => {
     const personId = await seedMember("g2048.credito@eafit.edu.co");
     const { run, state, result } = await playAndFinish(personId, { overThreshold: true });
     if (!result.ok) throw new Error(result.reason);
-    const esperado = game2048Reward(state.score);
-    expect(esperado).toBeGreaterThan(0);
+    const expected = game2048Reward(state.score);
+    expect(expected).toBeGreaterThan(0);
     expect(result.run.score).toBe(state.score);
     expect(result.run.maxTile).toBe(state.maxTile);
-    expect(result.run.points).toBe(esperado);
+    expect(result.run.points).toBe(expected);
     expect(result.run.status).toBe("FINISHED");
 
     const entries = await db().select().from(pointEntry);
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ kind: "GAME2048", game2048RunId: run.id, points: esperado });
+    expect(entries[0]).toMatchObject({ kind: "GAME2048", game2048RunId: run.id, points: expected });
     expect(await balanceFor(personId, entries[0]?.termId ?? "")).toBe(0);
     expect(await getGamerProfile(personId, entries[0]?.termId ?? "")).toMatchObject({
-      points: esperado,
+      points: expected,
       participations: 1,
       activeDays: 1,
       rankingMetric: "POINTS",
     });
 
-    const [fila] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
-    expect(fila?.creditedAt).not.toBeNull();
-    expect(fila?.creditedPoints).toBe(esperado);
-    expect(fila?.moveCount).toBe(state.moves);
+    const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
+    expect(row?.creditedAt).not.toBeNull();
+    expect(row?.creditedPoints).toBe(expected);
+    expect(row?.moveCount).toBe(state.moves);
 
-    const eventos = await db().select().from(outbox);
-    expect(eventos.filter((row) => row.eventType === "game2048.completed")).toHaveLength(1);
+    const events = await db().select().from(outbox);
+    expect(events.filter((row) => row.eventType === "game2048.completed")).toHaveLength(1);
   });
 
   it("una lista de movimientos forjada no acredita nada", async () => {
@@ -195,15 +200,15 @@ describe("2048 con replay verificado", () => {
     const run = await openRun(personId);
     const { moves } = playOut(run.seed);
     // Un movimiento de más al final de una partida terminada es inerte: la lista deja de ser reproducible.
-    const forjada = await finishGame2048As(
+    const forged = await finishGame2048As(
       { personId, ip: null },
       { runId: run.id, moves: `${moves}L`, requestId: randomUUID() },
     );
-    expect(forjada).toEqual({ ok: false, reason: "INVALID_MOVES" });
+    expect(forged).toEqual({ ok: false, reason: "INVALID_MOVES" });
     expect(await db().select().from(pointEntry)).toHaveLength(0);
-    const [fila] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
-    expect(fila?.status).toBe("IN_PROGRESS");
-    expect(fila?.moves).toBeNull();
+    const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
+    expect(row?.status).toBe("IN_PROGRESS");
+    expect(row?.moves).toBeNull();
   });
 
   it("rechaza caracteres ajenos y listas más largas que el tope", async () => {
@@ -225,20 +230,20 @@ describe("2048 con replay verificado", () => {
       overThreshold: true,
     });
     if (!result.ok) throw new Error(result.reason);
-    const otra = await finishGame2048As(
+    const other = await finishGame2048As(
       { personId, ip: null },
       { runId: run.id, moves, requestId },
     );
-    expect(otra).toEqual(result);
+    expect(other).toEqual(result);
     expect(await db().select().from(pointEntry)).toHaveLength(1);
 
     // El mismo requestId con otro contenido se rechaza.
-    const conflicto = await finishGame2048As(
+    const conflict = await finishGame2048As(
       { personId, ip: null },
       { runId: run.id, moves: moves.slice(0, 4), requestId },
     );
-    expect(conflicto.ok).toBe(false);
-    expect(conflicto.ok === false && conflicto.reason).toBe("REQUEST_CONFLICT");
+    expect(conflict.ok).toBe(false);
+    expect(conflict.ok === false && conflict.reason).toBe("REQUEST_CONFLICT");
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -246,57 +251,57 @@ describe("2048 con replay verificado", () => {
     const personId = await seedMember("g2048.doble-cierre@eafit.edu.co");
     const run = await openRun(personId, { overThreshold: true });
     const { moves } = playOut(run.seed);
-    const [uno, dos] = await Promise.all([
+    const [one, two] = await Promise.all([
       finishGame2048As({ personId, ip: null }, { runId: run.id, moves, requestId: randomUUID() }),
       finishGame2048As({ personId, ip: null }, { runId: run.id, moves, requestId: randomUUID() }),
     ]);
-    expect([uno.ok, dos.ok].filter(Boolean)).toHaveLength(1);
-    const rechazado = uno.ok ? dos : uno;
-    expect(rechazado.ok === false && rechazado.reason).toBe("FINISHED");
+    expect([one.ok, two.ok].filter(Boolean)).toHaveLength(1);
+    const rejected = one.ok ? two : one;
+    expect(rejected.ok === false && rejected.reason).toBe("FINISHED");
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
   it("la segunda partida del día se guarda pero no acredita", async () => {
     const personId = await seedMember("g2048.una-por-dia@eafit.edu.co");
-    const primera = await playAndFinish(personId, { overThreshold: true });
-    if (!primera.result.ok) throw new Error(primera.result.reason);
-    expect(primera.result.run.points).toBeGreaterThan(0);
+    const first = await playAndFinish(personId, { overThreshold: true });
+    if (!first.result.ok) throw new Error(first.result.reason);
+    expect(first.result.run.points).toBeGreaterThan(0);
 
     // La segunda también pasa el umbral: si no acredita, es por el crédito del día.
-    const segunda = await playAndFinish(personId, { overThreshold: true });
-    if (!segunda.result.ok) throw new Error(segunda.result.reason);
-    expect(segunda.result.run.status).toBe("FINISHED");
-    expect(game2048Reward(segunda.result.run.score)).toBeGreaterThan(0);
-    expect(segunda.result.run.points).toBe(0);
+    const second = await playAndFinish(personId, { overThreshold: true });
+    if (!second.result.ok) throw new Error(second.result.reason);
+    expect(second.result.run.status).toBe("FINISHED");
+    expect(game2048Reward(second.result.run.score)).toBeGreaterThan(0);
+    expect(second.result.run.points).toBe(0);
     expect(await getGamerProfile(personId, await seedTerm())).toMatchObject({
-      points: primera.result.run.points,
+      points: first.result.run.points,
       participations: 1,
       activeDays: 1,
     });
 
     expect(await db().select().from(pointEntry)).toHaveLength(1);
-    const acreditadas = (await db().select().from(game2048Run)).filter(
+    const credited = (await db().select().from(game2048Run)).filter(
       (row) => row.creditedAt !== null,
     );
-    expect(acreditadas).toHaveLength(1);
-    expect((await getTodayGame2048(personId)).credited?.id).toBe(primera.run.id);
+    expect(credited).toHaveLength(1);
+    expect((await getTodayGame2048(personId)).credited?.id).toBe(first.run.id);
   });
 
   it("la base rechaza un segundo crédito del mismo día aunque se fuerce", async () => {
     const personId = await seedMember("g2048.unico@eafit.edu.co");
     const { run, result } = await playAndFinish(personId, { overThreshold: true });
     if (!result.ok) throw new Error(result.reason);
-    const [fila] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
-    if (!fila) throw new Error("partida ausente");
+    const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
+    if (!row) throw new Error("partida ausente");
     // Sin una fila acreditada ese día el índice no tiene contra qué chocar y el INSERT pasaría.
-    expect(fila.creditedAt).not.toBeNull();
+    expect(row.creditedAt).not.toBeNull();
     await expect(
       db().insert(game2048Run).values({
         personId,
-        termId: fila.termId,
-        day: fila.day,
+        termId: row.termId,
+        day: row.day,
         seed: "0123456789abcdef",
-        rulesVersion: fila.rulesVersion,
+        rulesVersion: row.rulesVersion,
         status: "FINISHED",
         startRequestId: randomUUID(),
         finishedAt: new Date(),
@@ -311,20 +316,20 @@ describe("2048 con replay verificado", () => {
   it("una partida bajo el primer umbral no consume el crédito del día", async () => {
     const personId = await seedMember("g2048.sin-umbral@eafit.edu.co");
     const run = await openRun(personId);
-    const corta = prefixUnder(run.seed, 1_000);
-    expect(corta.score).toBeLessThan(1_000);
-    const flojo = await finishGame2048As(
+    const short = prefixUnder(run.seed, 1_000);
+    expect(short.score).toBeLessThan(1_000);
+    const weak = await finishGame2048As(
       { personId, ip: null },
-      { runId: run.id, moves: corta.moves, requestId: randomUUID() },
+      { runId: run.id, moves: short.moves, requestId: randomUUID() },
     );
-    if (!flojo.ok) throw new Error(flojo.reason);
-    expect(flojo.run.points).toBe(0);
+    if (!weak.ok) throw new Error(weak.reason);
+    expect(weak.run.points).toBe(0);
     expect(await db().select().from(pointEntry)).toHaveLength(0);
 
     // El crédito del día sigue libre: la siguiente partida sí acredita.
-    const buena = await playAndFinish(personId, { overThreshold: true });
-    if (!buena.result.ok) throw new Error(buena.result.reason);
-    expect(buena.result.run.points).toBeGreaterThan(0);
+    const good = await playAndFinish(personId, { overThreshold: true });
+    if (!good.result.ok) throw new Error(good.result.reason);
+    expect(good.result.run.points).toBeGreaterThan(0);
     expect(await db().select().from(pointEntry)).toHaveLength(1);
   });
 
@@ -343,20 +348,20 @@ describe("2048 con replay verificado", () => {
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.reason).toBe("EXPIRED");
     expect(await db().select().from(pointEntry)).toHaveLength(0);
-    const [fila] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
-    expect(fila?.status).toBe("EXPIRED");
-    expect(fila?.creditedAt).toBeNull();
+    const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
+    expect(row?.status).toBe("EXPIRED");
+    expect(row?.creditedAt).toBeNull();
   });
 
   it("con los puntos del semestre cerrados la partida vence sin acreditar", async () => {
     const personId = await seedMember("g2048.cerrado@eafit.edu.co");
     const run = await openRun(personId);
     const { moves } = playOut(run.seed);
-    const [fila] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
+    const [row] = await db().select().from(game2048Run).where(eq(game2048Run.id, run.id));
     await db()
       .update(term)
       .set({ pointsClosedAt: new Date() })
-      .where(eq(term.id, fila?.termId ?? ""));
+      .where(eq(term.id, row?.termId ?? ""));
     const result = await finishGame2048As(
       { personId, ip: null },
       { runId: run.id, moves, requestId: randomUUID() },
@@ -378,12 +383,12 @@ describe("2048 con replay verificado", () => {
   });
 
   it("una partida ajena responde como inexistente", async () => {
-    const mia = await seedMember("g2048.duena@eafit.edu.co");
-    const ajena = await seedMember("g2048.ajena@eafit.edu.co");
-    const run = await openRun(mia);
+    const mine = await seedMember("g2048.duena@eafit.edu.co");
+    const foreign = await seedMember("g2048.ajena@eafit.edu.co");
+    const run = await openRun(mine);
     const { moves } = playOut(run.seed);
     const result = await finishGame2048As(
-      { personId: ajena, ip: null },
+      { personId: foreign, ip: null },
       { runId: run.id, moves, requestId: randomUUID() },
     );
     expect(result).toEqual({ ok: false, reason: "NOT_FOUND" });
@@ -412,9 +417,9 @@ describe("2048 con replay verificado", () => {
   it("el mejor puntaje del semestre acompaña la lectura del día", async () => {
     const personId = await seedMember("g2048.mejor@eafit.edu.co");
     const { state } = await playAndFinish(personId);
-    const hoy = await getTodayGame2048(personId);
-    expect(hoy.best).toBe(state.score);
-    expect(hoy.day).toBe(dayKeyFor(new Date()));
+    const today = await getTodayGame2048(personId);
+    expect(today.best).toBe(state.score);
+    expect(today.day).toBe(dayKeyFor(new Date()));
     expect(
       await db()
         .select()

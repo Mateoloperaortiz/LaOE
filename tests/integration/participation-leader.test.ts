@@ -118,15 +118,15 @@ describe("vista de líder, exportes y alias", () => {
   it("los recursos de exporte producen filas con nombre y nunca dependen de la pantalla", async () => {
     const termId = await seedTerm(currentTermCode());
     const admin = await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" });
-    const socia = await seedMember("socia@eafit.edu.co", {
+    const partner = await seedMember("socia@eafit.edu.co", {
       firstName: "Socia",
       lastName: "Activa",
     });
     const { id, publicId } = await seedOccasion(termId, { points: 10, title: "Charla" });
-    await checkInSelfAs({ personId: socia, ip: null }, { publicId });
+    await checkInSelfAs({ personId: partner, ip: null }, { publicId });
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: socia, termId, points: 5, reason: "bono" },
+      { personId: partner, termId, points: 5, reason: "bono" },
     );
     const params = { q: "", page: 1, pageSize: 100, filters: { termId } };
     const checkIns = await checkInsResource.list({ ...params, filters: { occasionId: id } });

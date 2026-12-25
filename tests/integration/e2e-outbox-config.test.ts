@@ -5,7 +5,7 @@ import { enqueueEvent } from "@/db/tx";
 import { registerHandler } from "@/jobs/registry";
 import { requireConfig } from "@/modules/system";
 import { appConfig } from "@/modules/system/schema";
-import { drenarOutbox } from "../e2e/outbox";
+import { drainEvents } from "../e2e/outbox";
 import { truncateAll } from "./db";
 
 beforeEach(() => truncateAll());
@@ -26,7 +26,7 @@ it("el drenado E2E ve la configuración que cambió el servidor aunque el runner
   });
   await enqueueEvent(getDb(), { type: eventType, payload: {} });
 
-  await drenarOutbox();
+  await drainEvents();
 
   expect(observed).toEqual([true]);
 });

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedConsent, seedMember, seedMembership, seedPerson } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { activateAs } from "./sessions";
@@ -12,26 +12,26 @@ import { activateAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const marca = randomBytes(4).toString("hex");
-const [, , ahijado, padrino] = tList("T-5017");
-const [titulo, , , tusAhijados, egresado] = tList("T-5016");
-let egresadoId: string;
+const stamp = randomBytes(4).toString("hex");
+const [, , mentee, mentor] = tList("T-5017");
+const [title, , , yourMentees, alumnus] = tList("T-5016");
+let alumnusId: string;
 
 test.beforeEach(async () => {
   const current = await currentTerm();
-  await seedMember(`e2e-ahijada-${marca}@eafit.edu.co`, {
+  await seedMember(`e2e-ahijada-${stamp}@eafit.edu.co`, {
     firstName: "Ahijada",
-    lastName: `Sintética ${marca}`,
+    lastName: `Sintética ${stamp}`,
     source: "E2E",
   });
-  egresadoId = await seedPerson(`e2e-padrino-${marca}@eafit.edu.co`, {
+  alumnusId = await seedPerson(`e2e-padrino-${stamp}@eafit.edu.co`, {
     firstName: "Padrino",
-    lastName: `Egresado ${marca}`,
+    lastName: `Egresado ${stamp}`,
     stage: "ALUMNI",
     source: "E2E",
   });
-  await seedMembership(egresadoId, current.id, "INACTIVE", { endReason: "GRADUATION" });
-  await seedConsent(egresadoId);
+  await seedMembership(alumnusId, current.id, "INACTIVE", { endReason: "GRADUATION" });
+  await seedConsent(alumnusId);
 });
 
 test("ADMIN asigna un egresado como padrino y el egresado ve a su ahijada", async ({
@@ -41,21 +41,21 @@ test("ADMIN asigna un egresado como padrino y el egresado ve a su ahijada", asyn
   await page.goto("/admin/personas/padrinos?nuevo=1");
   const panel = page.getByRole("dialog");
   await panel
-    .getByLabel(ahijado, { exact: true })
-    .selectOption({ label: `Ahijada Sintética ${marca}` });
+    .getByLabel(mentee, { exact: true })
+    .selectOption({ label: `Ahijada Sintética ${stamp}` });
   await panel
-    .getByLabel(padrino, { exact: true })
-    .selectOption({ label: `Padrino Egresado ${marca} · ${egresado}` });
+    .getByLabel(mentor, { exact: true })
+    .selectOption({ label: `Padrino Egresado ${stamp} · ${alumnus}` });
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
-  await expect(page.getByRole("cell", { name: `Ahijada Sintética ${marca}` })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `Ahijada Sintética ${stamp}` })).toBeVisible();
 
-  const suya = await activateAs(browser, egresadoId);
-  await expect(suya).toHaveURL(/\/app\/egresados$/);
+  const own = await activateAs(browser, alumnusId);
+  await expect(own).toHaveURL(/\/app\/egresados$/);
 
-  await suya.goto("/app/padrinos");
-  await expect(suya.getByRole("heading", { level: 1 })).toHaveText(titulo);
-  const lista = suya.getByRole("region", { name: tusAhijados });
-  await expect(lista.getByText(`Ahijada Sintética ${marca}`)).toBeVisible();
-  await sinViolaciones(suya);
+  await own.goto("/app/padrinos");
+  await expect(own.getByRole("heading", { level: 1 })).toHaveText(title);
+  const list = own.getByRole("region", { name: yourMentees });
+  await expect(list.getByText(`Ahijada Sintética ${stamp}`)).toBeVisible();
+  await expectNoViolations(own);
 });

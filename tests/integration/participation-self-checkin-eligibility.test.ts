@@ -44,33 +44,33 @@ const HOUR = 3_600_000;
 
 interface Case {
   /** Quién abre el QR: su membresía (o ninguna) y si entró a la OE en el término de la ocasión. */
-  persona: { estado: Status | null; nueva: boolean };
-  ocasion: {
-    estado?: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
-    terminoCerrado?: boolean;
-    ventana?: "sin abrir" | "cerrada";
-    soloNuevos?: boolean;
-    pideCodigo?: boolean;
+  who: { status: Status | null; isNew: boolean };
+  occasion: {
+    status?: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED";
+    termClosed?: boolean;
+    window?: "sin abrir" | "cerrada";
+    newMembersOnly?: boolean;
+    codeRequired?: boolean;
   };
   /** Lo que responde `checkInSelfAs`: `ok` o el motivo. */
-  comando: string;
+  command: string;
   /** Lo que muestra la pantalla antes de enviar nada. */
-  pantalla: (opensAt: Date) => string;
+  screen: (opensAt: Date) => string;
 }
 
-const activa = { estado: "ACTIVE", nueva: true } as const;
-const veterana = { estado: "ACTIVE", nueva: false } as const;
-const honoraria = { estado: "HONORARY", nueva: false } as const;
-const enLicencia = { estado: "ON_LEAVE", nueva: true } as const;
-const deBaja = { estado: "INACTIVE", nueva: true } as const;
-const deBajaVeterana = { estado: "INACTIVE", nueva: false } as const;
-const sinMembresia = { estado: null, nueva: false } as const;
+const active = { status: "ACTIVE", isNew: true } as const;
+const veteran = { status: "ACTIVE", isNew: false } as const;
+const honorary = { status: "HONORARY", isNew: false } as const;
+const onLeave = { status: "ON_LEAVE", isNew: true } as const;
+const departed = { status: "INACTIVE", isNew: true } as const;
+const departedVeteran = { status: "INACTIVE", isNew: false } as const;
+const withoutMembership = { status: null, isNew: false } as const;
 
-const texto = (text: string) => () => text;
-const noAbre = (opensAt: Date) =>
+const says = (text: string) => () => text;
+const notOpenUntil = (opensAt: Date) =>
   t("T-097", { fecha: formatDate(opensAt), hora: formatTime(opensAt) });
-const formulario = () => FORM;
-const noEstaActiva = () => t("T-3269");
+const form = () => FORM;
+const notActive = () => t("T-3269");
 
 async function seedCase(item: Case) {
   const termId = await seedTerm(currentTermCode());
@@ -79,195 +79,195 @@ async function seedCase(item: Case) {
   // semestre, también cuando entró en uno anterior.
   const personId = await seedPerson(
     "quien.registra@eafit.edu.co",
-    item.persona.estado === "INACTIVE" ? { stage: "ALUMNI" } : {},
+    item.who.status === "INACTIVE" ? { stage: "ALUMNI" } : {},
   );
-  if (item.persona.estado) {
+  if (item.who.status) {
     await seedMembership(
       personId,
-      item.persona.nueva ? termId : previousTermId,
-      item.persona.estado,
-      item.persona.estado === "INACTIVE" ? { lastTermId: termId } : {},
+      item.who.isNew ? termId : previousTermId,
+      item.who.status,
+      item.who.status === "INACTIVE" ? { lastTermId: termId } : {},
     );
   }
   const now = Date.now();
   const window =
-    item.ocasion.ventana === "sin abrir"
+    item.occasion.window === "sin abrir"
       ? { checkInOpensAt: new Date(now + HOUR), checkInClosesAt: new Date(now + 2 * HOUR) }
-      : item.ocasion.ventana === "cerrada"
+      : item.occasion.window === "cerrada"
         ? { checkInOpensAt: new Date(now - 2 * HOUR), checkInClosesAt: new Date(now - HOUR) }
         : {};
   const seeded = await seedOccasion(termId, {
-    status: item.ocasion.estado ?? "OPEN",
-    newMembersOnly: item.ocasion.soloNuevos ?? false,
-    requireRotatingCode: item.ocasion.pideCodigo ?? false,
-    rotatingSecret: item.ocasion.pideCodigo ? "secreto-de-prueba" : null,
+    status: item.occasion.status ?? "OPEN",
+    newMembersOnly: item.occasion.newMembersOnly ?? false,
+    requireRotatingCode: item.occasion.codeRequired ?? false,
+    rotatingSecret: item.occasion.codeRequired ? "secreto-de-prueba" : null,
     ...window,
   });
-  if (item.ocasion.terminoCerrado) {
+  if (item.occasion.termClosed) {
     await db().update(term).set({ pointsClosedAt: new Date() }).where(eq(term.id, termId));
   }
   const [row] = await db().select().from(occasion).where(eq(occasion.id, seeded.id));
   if (!row) throw new Error("seed case");
-  session.actor = memberActor(personId, { membershipStatus: item.persona.estado ?? "INACTIVE" });
+  session.actor = memberActor(personId, { membershipStatus: item.who.status ?? "INACTIVE" });
   return { personId, row };
 }
 
 const CASES: Record<string, Case> = {
   // Un motivo por fila, con una persona activa que entró este semestre.
   "una ocasión en borrador no recibe registros": {
-    persona: activa,
-    ocasion: { estado: "DRAFT" },
-    comando: "DRAFT",
-    pantalla: texto(t("T-526")),
+    who: active,
+    occasion: { status: "DRAFT" },
+    command: "DRAFT",
+    screen: says(t("T-526")),
   },
   "una ocasión cancelada no recibe registros": {
-    persona: activa,
-    ocasion: { estado: "CANCELLED" },
-    comando: "CANCELLED",
-    pantalla: texto(t("T-524")),
+    who: active,
+    occasion: { status: "CANCELLED" },
+    command: "CANCELLED",
+    screen: says(t("T-524")),
   },
   "una ocasión cerrada no recibe registros": {
-    persona: activa,
-    ocasion: { estado: "CLOSED" },
-    comando: "CLOSED",
-    pantalla: texto(t("T-096")),
+    who: active,
+    occasion: { status: "CLOSED" },
+    command: "CLOSED",
+    screen: says(t("T-096")),
   },
   "con los puntos del término cerrados no hay registro": {
-    persona: activa,
-    ocasion: { terminoCerrado: true },
-    comando: "TERM_CLOSED",
-    pantalla: texto(t("T-525")),
+    who: active,
+    occasion: { termClosed: true },
+    command: "TERM_CLOSED",
+    screen: says(t("T-525")),
   },
   "antes de la ventana responde cuándo abre": {
-    persona: activa,
-    ocasion: { ventana: "sin abrir" },
-    comando: "NOT_OPEN_YET",
-    pantalla: noAbre,
+    who: active,
+    occasion: { window: "sin abrir" },
+    command: "NOT_OPEN_YET",
+    screen: notOpenUntil,
   },
   "después de la ventana el registro ya cerró": {
-    persona: activa,
-    ocasion: { ventana: "cerrada" },
-    comando: "WINDOW_CLOSED",
-    pantalla: texto(t("T-096")),
+    who: active,
+    occasion: { window: "cerrada" },
+    command: "WINDOW_CLOSED",
+    screen: says(t("T-096")),
   },
   "una veterana no entra a una ocasión solo para nuevos": {
-    persona: veterana,
-    ocasion: { soloNuevos: true },
-    comando: "NEW_MEMBERS_ONLY",
-    pantalla: texto(t("T-523")),
+    who: veteran,
+    occasion: { newMembersOnly: true },
+    command: "NEW_MEMBERS_ONLY",
+    screen: says(t("T-523")),
   },
 
   // Los casos que pasan.
   "quien entró este semestre se registra en una ocasión solo para nuevos": {
-    persona: activa,
-    ocasion: { soloNuevos: true },
-    comando: "ok",
-    pantalla: formulario,
+    who: active,
+    occasion: { newMembersOnly: true },
+    command: "ok",
+    screen: form,
   },
   "una persona activa se registra": {
-    persona: veterana,
-    ocasion: {},
-    comando: "ok",
-    pantalla: formulario,
+    who: veteran,
+    occasion: {},
+    command: "ok",
+    screen: form,
   },
   "una persona honoraria se registra": {
-    persona: honoraria,
-    ocasion: {},
-    comando: "ok",
-    pantalla: formulario,
+    who: honorary,
+    occasion: {},
+    command: "ok",
+    screen: form,
   },
 
   // El código rotativo va después de la elegibilidad y es solo del comando: la pantalla lo pide.
   "la ocasión con código rotativo muestra el formulario y el comando pide el código": {
-    persona: activa,
-    ocasion: { pideCodigo: true },
-    comando: "CODE_REQUIRED",
-    pantalla: formulario,
+    who: active,
+    occasion: { codeRequired: true },
+    command: "CODE_REQUIRED",
+    screen: form,
   },
   "solo nuevos se responde antes de pedir el código": {
-    persona: veterana,
-    ocasion: { soloNuevos: true, pideCodigo: true },
-    comando: "NEW_MEMBERS_ONLY",
-    pantalla: texto(t("T-523")),
+    who: veteran,
+    occasion: { newMembersOnly: true, codeRequired: true },
+    command: "NEW_MEMBERS_ONLY",
+    screen: says(t("T-523")),
   },
 
   // El orden cuando aplican varios motivos: estado, término, ventana, membresía, solo nuevos.
   "el estado de la ocasión se responde antes que el término y la ventana": {
-    persona: veterana,
-    ocasion: { estado: "DRAFT", terminoCerrado: true, ventana: "cerrada", soloNuevos: true },
-    comando: "DRAFT",
-    pantalla: texto(t("T-526")),
+    who: veteran,
+    occasion: { status: "DRAFT", termClosed: true, window: "cerrada", newMembersOnly: true },
+    command: "DRAFT",
+    screen: says(t("T-526")),
   },
   "el término cerrado se responde antes que la ventana": {
-    persona: veterana,
-    ocasion: { terminoCerrado: true, ventana: "cerrada", soloNuevos: true },
-    comando: "TERM_CLOSED",
-    pantalla: texto(t("T-525")),
+    who: veteran,
+    occasion: { termClosed: true, window: "cerrada", newMembersOnly: true },
+    command: "TERM_CLOSED",
+    screen: says(t("T-525")),
   },
   "la ventana cerrada se responde antes que solo nuevos": {
-    persona: veterana,
-    ocasion: { ventana: "cerrada", soloNuevos: true },
-    comando: "WINDOW_CLOSED",
-    pantalla: texto(t("T-096")),
+    who: veteran,
+    occasion: { window: "cerrada", newMembersOnly: true },
+    command: "WINDOW_CLOSED",
+    screen: says(t("T-096")),
   },
   "la ventana sin abrir se responde antes que la membresía": {
-    persona: deBaja,
-    ocasion: { ventana: "sin abrir" },
-    comando: "NOT_OPEN_YET",
-    pantalla: noAbre,
+    who: departed,
+    occasion: { window: "sin abrir" },
+    command: "NOT_OPEN_YET",
+    screen: notOpenUntil,
   },
 
   // En licencia la pantalla dice T-2041 antes de mirar la ocasión; el comando sigue su orden.
   "en licencia el comando no la admite y la pantalla dice que la acción no está disponible": {
-    persona: enLicencia,
-    ocasion: {},
-    comando: "NOT_ELIGIBLE",
-    pantalla: texto(t("T-2041")),
+    who: onLeave,
+    occasion: {},
+    command: "NOT_ELIGIBLE",
+    screen: says(t("T-2041")),
   },
   "en licencia y con la ocasión cerrada la pantalla sigue hablando de la licencia": {
-    persona: enLicencia,
-    ocasion: { estado: "CLOSED" },
-    comando: "CLOSED",
-    pantalla: texto(t("T-2041")),
+    who: onLeave,
+    occasion: { status: "CLOSED" },
+    command: "CLOSED",
+    screen: says(t("T-2041")),
   },
 
   // Una membresía que no admite el registro. Ninguna sesión llega acá: de baja o sin membresía no
   // se entra (`SIGN_IN_STATUSES`). El comando es la autoridad; la pantalla responde lo mismo.
   "de baja el comando no la admite": {
-    persona: deBaja,
-    ocasion: {},
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: departed,
+    occasion: {},
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
   "de baja la membresía se responde antes que solo nuevos": {
-    persona: deBajaVeterana,
-    ocasion: { soloNuevos: true },
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: departedVeteran,
+    occasion: { newMembersOnly: true },
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
   "de baja y nueva en una ocasión solo para nuevos tampoco se registra": {
-    persona: deBaja,
-    ocasion: { soloNuevos: true },
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: departed,
+    occasion: { newMembersOnly: true },
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
   "de baja la membresía se responde antes de pedir el código": {
-    persona: deBaja,
-    ocasion: { pideCodigo: true },
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: departed,
+    occasion: { codeRequired: true },
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
   "sin membresía el comando no la admite": {
-    persona: sinMembresia,
-    ocasion: {},
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: withoutMembership,
+    occasion: {},
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
   "sin membresía la falta de membresía se responde antes que solo nuevos": {
-    persona: sinMembresia,
-    ocasion: { soloNuevos: true },
-    comando: "NOT_ELIGIBLE",
-    pantalla: noEstaActiva,
+    who: withoutMembership,
+    occasion: { newMembersOnly: true },
+    command: "NOT_ELIGIBLE",
+    screen: notActive,
   },
 };
 
@@ -279,10 +279,10 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
     const { personId, row } = await seedCase(item);
 
     // La pantalla primero: todavía no hay asistencia y no escribe nada.
-    expect(await shown(row.publicId), "pantalla").toBe(item.pantalla(row.checkInOpensAt));
+    expect(await shown(row.publicId), "pantalla").toBe(item.screen(row.checkInOpensAt));
 
     const result = await checkInSelfAs({ personId, ip: null }, { publicId: row.publicId });
-    expect(result.ok ? "ok" : result.reason, "comando").toBe(item.comando);
+    expect(result.ok ? "ok" : result.reason, "comando").toBe(item.command);
     if (!result.ok && result.reason === "NOT_OPEN_YET") {
       expect(result.opensAt).toEqual(row.checkInOpensAt);
     }
@@ -303,10 +303,10 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
 
   it("quien ya se registró lo sabe aunque la ocasión haya cerrado después", async () => {
     const { personId, row } = await seedCase({
-      persona: activa,
-      ocasion: {},
-      comando: "ok",
-      pantalla: formulario,
+      who: active,
+      occasion: {},
+      command: "ok",
+      screen: form,
     });
     expect((await checkInSelfAs({ personId, ip: null }, { publicId: row.publicId })).ok).toBe(true);
     await db().update(occasion).set({ status: "CLOSED" }).where(eq(occasion.id, row.id));
@@ -318,12 +318,12 @@ describe("registro propio: lo que responde el comando y lo que muestra la pantal
 
   it("el `r=inactivo` de la dirección sigue eligiendo su texto (ADR-120 regla 6)", async () => {
     const { row } = await seedCase({
-      persona: activa,
-      ocasion: {},
-      comando: "ok",
-      pantalla: formulario,
+      who: active,
+      occasion: {},
+      command: "ok",
+      screen: form,
     });
 
-    expect(await shown(row.publicId, { r: "inactivo" })).toBe(noEstaActiva());
+    expect(await shown(row.publicId, { r: "inactivo" })).toBe(notActive());
   });
 });

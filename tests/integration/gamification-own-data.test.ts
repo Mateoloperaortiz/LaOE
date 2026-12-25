@@ -70,9 +70,9 @@ describe("mis datos: gamificación", () => {
     const serialized = JSON.stringify(body);
 
     expect(Array.isArray(body.challengeParticipations)).toBe(true);
-    const entregas = body.challengeParticipations as Array<Record<string, unknown>>;
-    expect(entregas).toHaveLength(1);
-    expect(entregas[0]).toMatchObject({
+    const deliveries = body.challengeParticipations as Array<Record<string, unknown>>;
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({
       challengeId,
       status: "COMPLETED",
       answers: [1, 0, 2],
@@ -81,9 +81,9 @@ describe("mis datos: gamificación", () => {
     });
 
     expect(Array.isArray(body.evidenceFiles)).toBe(true);
-    const archivos = body.evidenceFiles as Array<Record<string, unknown>>;
-    expect(archivos).toHaveLength(1);
-    expect(archivos[0]).toMatchObject({ participationId, ordinal: 1, status: "READY" });
+    const files = body.evidenceFiles as Array<Record<string, unknown>>;
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ participationId, ordinal: 1, status: "READY" });
 
     expect(Array.isArray(body.boosters)).toBe(true);
     expect((body.boosters as unknown[]).length).toBe(1);
@@ -111,23 +111,23 @@ describe("mis datos: gamificación", () => {
     const personId = await seedMember("misdatos.sudoku@test.dev");
     session.actor = memberActor(personId);
     // Una resuelta con ayudas y otra abierta: ni la abierta lleva su tablero a la exportación.
-    const resuelta = await startSudokuAs(
+    const solved = await startSudokuAs(
       { personId, ip: null },
       { requestId: randomUUID(), difficulty: "EASY", assisted: true },
     );
-    if (!resuelta.ok) throw new Error(resuelta.reason);
-    const [fila] = await db().select().from(sudokuRun).where(eq(sudokuRun.id, resuelta.run.id));
-    if (!fila) throw new Error("Partida de prueba ausente");
-    const cierre = await finishSudokuAs(
+    if (!solved.ok) throw new Error(solved.reason);
+    const [row] = await db().select().from(sudokuRun).where(eq(sudokuRun.id, solved.run.id));
+    if (!row) throw new Error("Partida de prueba ausente");
+    const closing = await finishSudokuAs(
       { personId, ip: null },
-      { runId: fila.id, grid: fila.solution, requestId: randomUUID() },
+      { runId: row.id, grid: row.solution, requestId: randomUUID() },
     );
-    expect(cierre.ok).toBe(true);
-    const abierta = await startSudokuAs(
+    expect(closing.ok).toBe(true);
+    const open = await startSudokuAs(
       { personId, ip: null },
       { requestId: randomUUID(), difficulty: "HARD", assisted: true },
     );
-    if (!abierta.ok) throw new Error(abierta.reason);
+    if (!open.ok) throw new Error(open.reason);
 
     const response = await GET();
     expect(response.status).toBe(200);
@@ -147,12 +147,12 @@ describe("mis datos: gamificación", () => {
     expect(Object.keys(body.sudokuRuns[0] ?? {}).sort()).toEqual(
       ["assisted", "day", "difficulty", "id", "points", "status"].sort(),
     );
-    const partidas = await db().select().from(sudokuRun);
+    const runs = await db().select().from(sudokuRun);
     const serialized = JSON.stringify(body);
-    for (const partida of partidas) {
-      expect(serialized).not.toContain(partida.seed);
-      expect(serialized).not.toContain(partida.givens);
-      expect(serialized).not.toContain(partida.solution);
+    for (const run of runs) {
+      expect(serialized).not.toContain(run.seed);
+      expect(serialized).not.toContain(run.givens);
+      expect(serialized).not.toContain(run.solution);
     }
   });
 });

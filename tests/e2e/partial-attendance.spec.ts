@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { openAs } from "./sessions";
@@ -52,7 +52,7 @@ for (const scenario of [
     await expect(
       registered.getByRole("cell", { name: "Sin presentar", exact: true }),
     ).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
     const memberPage = await openAs(browser, "member");
     await memberPage.setViewportSize({ width: 390, height: 844 });
@@ -84,7 +84,7 @@ for (const scenario of [
     await expect(memberPage.getByRole("listitem").filter({ hasText: reason })).toContainText(
       tList("T-876")[0],
     );
-    await sinViolaciones(memberPage);
+    await expectNoViolations(memberPage);
 
     await page.goto(`/admin/ocasiones/${assembly.id}?estado=APPROVED`);
     const pending = page.getByRole("row").filter({ hasText: "Miembro E2E" });
@@ -143,7 +143,7 @@ for (const scenario of [
       path: test.info().outputPath(`parcial-${scenario.list}-consola.png`),
       fullPage: true,
     });
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (scenario.list === "FIRST") {
       await page.setViewportSize({ width: 390, height: 844 });
       expect(
@@ -153,7 +153,7 @@ for (const scenario of [
         path: test.info().outputPath("parcial-FIRST-consola-movil.png"),
         fullPage: true,
       });
-      await sinViolaciones(page);
+      await expectNoViolations(page);
     }
     await memberPage.goto(`/a/${assembly.publicId}?r=registrado`);
     await expect(memberPage.getByText(t("T-3585", { lista: scenario.listLabel }))).toBeVisible();
@@ -162,6 +162,6 @@ for (const scenario of [
     await expect(
       memberPage.locator(`select[name="occasionId"] option[value="${assembly.id}"]`),
     ).toHaveCount(0);
-    await sinViolaciones(memberPage);
+    await expectNoViolations(memberPage);
   });
 }

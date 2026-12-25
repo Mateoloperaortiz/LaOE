@@ -41,7 +41,7 @@ const admin = { personId: null, ip: null };
 const DEVICE = fcmEndpoint("reintento");
 // Regreso previsto dentro de la ventana de una licencia (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
-const tipoLicencia = tList("T-894")[0];
+const leaveKind = tList("T-894")[0];
 
 const mails: MailMessage[] = [];
 const pushes: string[] = [];
@@ -139,7 +139,7 @@ describe("correos de un evento que el poller reintenta", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0]).toMatchObject({
       status: "SENT",
-      subject: subjectOf(t("T-205", { tipo: tipoLicencia })),
+      subject: subjectOf(t("T-205", { tipo: leaveKind })),
     });
     const sentPushes = await sentTo(personId, "PUSH");
     expect(sentPushes).toHaveLength(1);
@@ -168,8 +168,8 @@ describe("correos de un evento que el poller reintenta", () => {
   it("el aviso del enlace de acceso llega una sola vez aunque el evento se reintente, y un enlace nuevo avisa otra vez", async () => {
     const { personId } = await activeMember("enlace@eafit.edu.co");
     await subscribeDevice(personId, DEVICE);
-    const junta = await seedMember("junta@eafit.edu.co");
-    await issueAccessGrantAs({ personId: junta, ip: null }, { personId, kind: "ACTIVATION" });
+    const board = await seedMember("junta@eafit.edu.co");
+    await issueAccessGrantAs({ personId: board, ip: null }, { personId, kind: "ACTIVATION" });
 
     neighbour.failures = 1;
     await drainOutbox({ expectFailures: [accessGrantIssued] });
@@ -188,7 +188,7 @@ describe("correos de un evento que el poller reintenta", () => {
     });
 
     // Otro enlace para la misma persona es otro evento: avisa otra vez.
-    await issueAccessGrantAs({ personId: junta, ip: null }, { personId, kind: "RECOVERY" });
+    await issueAccessGrantAs({ personId: board, ip: null }, { personId, kind: "RECOVERY" });
     const second = await drainOutbox({ now: afterBackoff() });
     expect(second.failed).toBe(0);
     expect(pushes).toEqual([DEVICE, DEVICE]);
@@ -230,8 +230,8 @@ describe("correos de un evento que el poller reintenta", () => {
       pushes.push(subscription.endpoint);
       return { ok: true, statusCode: 201 };
     });
-    const junta = await seedMember("junta@eafit.edu.co");
-    await issueAccessGrantAs({ personId: junta, ip: null }, { personId, kind: "ACTIVATION" });
+    const board = await seedMember("junta@eafit.edu.co");
+    await issueAccessGrantAs({ personId: board, ip: null }, { personId, kind: "ACTIVATION" });
 
     const { lines } = await captureLogs(() => drainOutbox({ expectFailures: [accessGrantIssued] }));
     expect(rejected).toBe(1);

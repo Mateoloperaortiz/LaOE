@@ -126,8 +126,8 @@ describe("mesa directiva de macroevento", () => {
       ["Bea Codirección", "GENERAL", true],
     ]);
 
-    const [cargo] = await listAppointments(co);
-    expect(cargo).toMatchObject({
+    const [position] = await listAppointments(co);
+    expect(position).toMatchObject({
       kind: "MACROEVENT_DIRECTOR",
       editionId,
       editionLabel: "Inventiva · 2026",
@@ -135,12 +135,12 @@ describe("mesa directiva de macroevento", () => {
       roleLabel: "Dirección General",
       coDirector: true,
     });
-    expect(appointmentLabel(cargo as NonNullable<typeof cargo>)).toBe(
+    expect(appointmentLabel(position as NonNullable<typeof position>)).toBe(
       t("T-2269", { cargo: "Dirección General", edición: "Inventiva · 2026" }),
     );
 
-    const vivos = await listMacroeventDirectorsForTerm(termId, [general, co, "nadie"]);
-    expect(vivos).toHaveLength(2);
+    const live = await listMacroeventDirectorsForTerm(termId, [general, co, "nadie"]);
+    expect(live).toHaveLength(2);
 
     const roles = await listMacroeventRoles();
     expect(roles.map((role) => role.code)).toEqual([
@@ -160,29 +160,34 @@ describe("mesa directiva de macroevento", () => {
   it("rechaza un segundo titular, una persona repetida en la edición y a quien no es activo", async () => {
     const termId = await seedTerm();
     const editionId = await editionOf();
-    const [titularTomado, , soloActivos, yaEnLaMesa] = tList("T-2271");
+    const [holderTaken, , onlyActive, alreadyOnBoard] = tList("T-2271");
     const general = await seedMember("general@example.com");
-    const otra = await seedMember("otra@example.com");
-    const externa = await seedPerson("externa@example.com");
+    const other = await seedMember("otra@example.com");
+    const external = await seedPerson("externa@example.com");
 
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "GENERAL" }),
     );
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, { editionId, termId, personId: otra, roleCode: "GENERAL" }),
+        addMacroeventDirector(ctx, { editionId, termId, personId: other, roleCode: "GENERAL" }),
       ),
-    ).rejects.toThrow(new DomainError(titularTomado ?? ""));
+    ).rejects.toThrow(new DomainError(holderTaken ?? ""));
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
         addMacroeventDirector(ctx, { editionId, termId, personId: general, roleCode: "LOGISTICA" }),
       ),
-    ).rejects.toThrow(new DomainError(yaEnLaMesa ?? ""));
+    ).rejects.toThrow(new DomainError(alreadyOnBoard ?? ""));
     await expect(
       runCommand(SYSTEM_ACTOR, (ctx) =>
-        addMacroeventDirector(ctx, { editionId, termId, personId: externa, roleCode: "LOGISTICA" }),
+        addMacroeventDirector(ctx, {
+          editionId,
+          termId,
+          personId: external,
+          roleCode: "LOGISTICA",
+        }),
       ),
-    ).rejects.toThrow(new DomainError(soloActivos ?? ""));
+    ).rejects.toThrow(new DomainError(onlyActive ?? ""));
     expect(await listMacroeventBoard(editionId)).toHaveLength(1);
   });
 

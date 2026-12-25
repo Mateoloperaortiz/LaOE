@@ -10,10 +10,10 @@ import {
   seedWorkGroupMembership,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, homeCommittee, memberPerson } from "./identities";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 
 // Evaluaciones, puntajes del líder, destacado del mes y créditos (10-verificacion, e2e): el director
 // evalúa un GAP y el porcentaje del miembro cambia; el líder pone un puntaje con observación y nombra
@@ -49,7 +49,7 @@ test.describe("director de GH", () => {
     await expect(page.getByRole("region", { name: "e2e-GAP evaluado" })).toContainText(
       tList("T-750")[1],
     );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 
   test("reconoce un crédito manual desde la Persona 360", async ({ page }) => {
@@ -73,7 +73,7 @@ test.describe("director de GH", () => {
     await panel.getByRole("button", { name: tList("T-785")[1] }).click();
     await expect(page.getByText(t("T-259"))).toBeVisible();
     await expect(page.getByText("4 / 6 · e2e-Organizó la integración")).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -107,7 +107,7 @@ test.describe("miembro", () => {
 
   test("ve el GAP evaluado con buen desempeño y el crédito en su permanencia", async ({ page }) => {
     // El historial lo materializa evaluation.recorded; CI no arranca jobs de fondo.
-    await drenarOutbox();
+    await drainEvents();
     await page.goto("/app/permanencia");
     const gap = page.getByRole("listitem").filter({
       hasText: t("T-689", { grupo: "e2e-GAP evaluado", evaluacion: tList("T-750")[1] }),
@@ -165,12 +165,12 @@ test.describe("líder", () => {
     await expect(row).toContainText("3 /");
 
     await page.getByRole("link", { name: tList("T-778")[1] }).click();
-    const destacado = page.getByRole("dialog");
-    await destacado.getByLabel(tList("T-779")[1]).selectOption({ label: "Miembro E2E" });
-    await destacado.getByRole("button", { name: tList("T-778")[1] }).click();
+    const highlight = page.getByRole("dialog");
+    await highlight.getByLabel(tList("T-779")[1]).selectOption({ label: "Miembro E2E" });
+    await highlight.getByRole("button", { name: tList("T-778")[1] }).click();
     await expect(
       page.getByText(new RegExp(`${copyPattern("T-781").source}|${copyPattern("T-782").source}`)),
     ).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

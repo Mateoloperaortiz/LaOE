@@ -6,7 +6,7 @@ import { adjustPointsAs } from "@/modules/participation";
 import { workGroup } from "@/modules/permanence/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment, seedCheckIn, seedOccasion } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
@@ -14,8 +14,8 @@ import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 // crea y abre el pronóstico de un partido, y quien registró su asistencia pronostica desde Mi OE
 // con sus GH Points. El miembro de pruebas tiene los tres papeles solo durante la prueba.
 
-const marca = randomBytes(3).toString("hex");
-const partido = `e2e-Partido ${marca}`;
+const stamp = randomBytes(3).toString("hex");
+const matchTitle = `e2e-Partido ${stamp}`;
 
 test.describe("el Athletic, Gestión Humana y quien asiste", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -29,7 +29,7 @@ test.describe("el Athletic, Gestión Humana y quien asiste", () => {
       .set({ leaderPersonId: member.id })
       .where(eq(workGroup.id, await workCommitteeId("ATHLETIC")));
     const match = await seedOccasion(current.id, {
-      title: partido,
+      title: matchTitle,
       category: "ATHLETIC_MATCH",
       startsAt: new Date(Date.now() + 2 * 3_600_000),
     });
@@ -39,39 +39,39 @@ test.describe("el Athletic, Gestión Humana y quien asiste", () => {
       { personId: member.id, termId: current.id, points: 5, reason: "e2e-Saldo para pronosticar" },
     );
 
-    const [titulo, , , topeCampo, guardarTope] = tList("T-5146");
-    const [, queCampo, opcionesCampo, crear, abrir] = tList("T-5147");
-    const listo = tList("T-4302")[0];
+    const [title, , , capField, saveCap] = tList("T-5146");
+    const [, questionField, optionsField, create, open] = tList("T-5147");
+    const done = tList("T-4302")[0];
 
     await page.goto("/admin/pronosticos");
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    await page.getByLabel(topeCampo, { exact: true }).fill("20");
-    await page.getByRole("button", { name: guardarTope, exact: true }).click();
-    await expect(page.getByText(listo, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.getByLabel(capField, { exact: true }).fill("20");
+    await page.getByRole("button", { name: saveCap, exact: true }).click();
+    await expect(page.getByText(done, { exact: true })).toBeVisible();
 
-    const seccion = page.getByRole("region", { name: partido });
-    await seccion.getByLabel(queCampo, { exact: true }).fill("Resultado");
-    await seccion
-      .getByLabel(opcionesCampo, { exact: true })
+    const section = page.getByRole("region", { name: matchTitle });
+    await section.getByLabel(questionField, { exact: true }).fill("Resultado");
+    await section
+      .getByLabel(optionsField, { exact: true })
       .fill("Gana la OE\nEmpate\nPierde la OE");
-    await seccion.getByRole("button", { name: crear, exact: true }).click();
-    const pronostico = page
-      .getByRole("region", { name: partido })
+    await section.getByRole("button", { name: create, exact: true }).click();
+    const prediction = page
+      .getByRole("region", { name: matchTitle })
       .getByRole("article", { name: "Resultado" });
-    await pronostico.getByRole("button", { name: abrir, exact: true }).click();
+    await prediction.getByRole("button", { name: open, exact: true }).click();
     await expect(
-      page.getByRole("region", { name: partido }).getByRole("article", { name: "Resultado" }),
+      page.getByRole("region", { name: matchTitle }).getByRole("article", { name: "Resultado" }),
     ).toContainText(tList("T-5148")[1]);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
-    const [, , , , sencillo, , cuanto, pronosticar, , , , , hecho] = tList("T-5150");
+    const [, , , , simple, , amount, predict, , , , , predicted] = tList("T-5150");
     await page.goto("/app/pronosticos");
-    const enMiOe = page.getByRole("region", { name: partido });
-    await enMiOe.getByLabel(sencillo, { exact: true }).selectOption({ label: "Empate" });
-    await enMiOe.getByLabel(cuanto, { exact: true }).first().fill("5");
-    await enMiOe.getByRole("button", { name: pronosticar, exact: true }).first().click();
-    await expect(page.getByText(hecho, { exact: true })).toBeVisible();
+    const inMiOe = page.getByRole("region", { name: matchTitle });
+    await inMiOe.getByLabel(simple, { exact: true }).selectOption({ label: "Empate" });
+    await inMiOe.getByLabel(amount, { exact: true }).first().fill("5");
+    await inMiOe.getByRole("button", { name: predict, exact: true }).first().click();
+    await expect(page.getByText(predicted, { exact: true })).toBeVisible();
     await expect(page.getByText(`${tList("T-5151")[0]} · 5`)).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

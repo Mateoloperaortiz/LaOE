@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { test as base, type TestInfo } from "@playwright/test";
 import { closeDb } from "@/db/client";
 import { restoreBaseline } from "./database";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 
 /**
  * Una línea por restauración en `test-results/restore-baseline.jsonl`: con ella se ve si la
@@ -55,7 +55,7 @@ export const test = base.extend<{ isolatedData: undefined; newBarWelcomeSeen: bo
       } finally {
         for (const context of browser.contexts()) await context.close();
         try {
-          await drenarOutbox();
+          await drainEvents();
           testInfo.annotations.push({ type: "outbox", description: "sin fallos" });
         } finally {
           await closeDb();

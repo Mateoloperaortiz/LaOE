@@ -52,7 +52,11 @@ import { db, truncateAll } from "./db";
 // recibir. El poller es el real: corre en serie los handlers de un evento y, si uno falla, lo
 // reintenta completo.
 
-const SALIDA = { endReason: "RESIGNATION" as const, memorialConsent: false, contactConsent: false };
+const DEPARTURE = {
+  endReason: "RESIGNATION" as const,
+  memorialConsent: false,
+  contactConsent: false,
+};
 const EMAIL = "vuelve@eafit.edu.co";
 
 const neighbour = flakyNeighbour();
@@ -168,7 +172,7 @@ const NOTHING = {
 
 /** La baja borra en los cinco módulos y después falla el vecino: el evento queda en reintento. */
 async function leaveAndFail(who: Scene): Promise<void> {
-  await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
+  await endMembershipAs({ personId: who.board, ip: null }, who.personId, DEPARTURE);
   neighbour.failures = 1;
   await drainOutbox({ expectFailures: [membershipChanged] });
 }
@@ -229,14 +233,14 @@ describe("los borrados de la baja toleran el reintento", () => {
   it.each([
     ["sale a licencia", { to: "ON_LEAVE" as const, leaveUntil: leaveUntilSoon() }],
     ["pasa a honoraria", { to: "HONORARY" as const }],
-  ])("quien volvió y después %s sigue adentro: el reintento de su baja tampoco le borra nada", async (_caso, cambio) => {
+  ])("quien volvió y después %s sigue adentro: el reintento de su baja tampoco le borra nada", async (_case, _change) => {
     const who = await sceneWithLeaveToRetry();
 
     // Vuelve, recibe todo otra vez y cambia de estado antes de que el poller reintente la baja. La
     // regla protege a quien no está de baja, no solo a quien está activa.
     await comeBack(who);
     await changeMembershipStatusAs({ personId: who.board, ip: null }, who.personId, {
-      ...cambio,
+      ..._change,
       reason: "Cambio posterior al alta",
     });
     await drainOutbox({ expectFailures: [membershipChanged] });
@@ -275,7 +279,7 @@ describe("los borrados de la baja toleran el reintento", () => {
     // Sale otra vez antes de que el poller reintente la primera baja. Esta salida emite su evento: por
     // eso el evento viejo puede no borrar nada cuando encuentra a la persona adentro sin que se pierda
     // ningún borrado. Acá corren los dos, con la persona afuera.
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
+    await endMembershipAs({ personId: who.board, ip: null }, who.personId, DEPARTURE);
     await drainOutbox({ now: afterBackoff() });
 
     expect(await holdings(who.personId)).toEqual(NOTHING);
@@ -320,7 +324,7 @@ describe("los borrados de la baja toleran el reintento", () => {
   it("el evento de la baja espera a un alta que se está confirmando y después no borra: quien vuelve antes de que su baja se procese conserva lo que tenía (decisión abierta 44)", async () => {
     const who = await scene();
     await equip(who);
-    await endMembershipAs({ personId: who.board, ip: null }, who.personId, SALIDA);
+    await endMembershipAs({ personId: who.board, ip: null }, who.personId, DEPARTURE);
     await warmPool();
 
     // El alta ya escribió y todavía no confirma: tiene el candado del ciclo de membresía.

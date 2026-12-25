@@ -136,29 +136,29 @@ describe("requestOtp", () => {
   it("nunca pone el código en el asunto, ni en el mensaje ni en la fila de `message`", async () => {
     const personId = await seedAccount("secreto@eafit.edu.co");
     await requestOtp({ email: "secreto@eafit.edu.co", ip: "1.1.1.1" });
-    const asunto = sent[0]?.subject ?? "";
-    expect(asunto).not.toContain(CODE);
-    expect(asunto).not.toMatch(/\d{6}/);
-    const [fila] = await db()
+    const subject = sent[0]?.subject ?? "";
+    expect(subject).not.toContain(CODE);
+    expect(subject).not.toMatch(/\d{6}/);
+    const [row] = await db()
       .select({ subject: message.subject })
       .from(message)
       .where(eq(message.personId, personId));
-    expect(fila?.subject).toBe(asunto);
-    expect(fila?.subject ?? "").not.toMatch(/\d{6}/);
+    expect(row?.subject).toBe(subject);
+    expect(row?.subject ?? "").not.toMatch(/\d{6}/);
   });
 
   it("manda un documento HTML completo, con pie transaccional y cabeceras de correo automático", async () => {
     await seedAccount("forma@eafit.edu.co");
     await requestOtp({ email: "forma@eafit.edu.co", ip: "1.1.1.1" });
-    const correo = sent[0];
-    expect(correo?.html ?? "").toContain("<!doctype html>");
-    expect(correo?.html ?? "").toContain(CODE);
+    const mail = sent[0];
+    expect(mail?.html ?? "").toContain("<!doctype html>");
+    expect(mail?.html ?? "").toContain(CODE);
     // El pie de campañas invita a darse de baja: en un transaccional lo clasifica como masivo.
-    expect(correo?.text ?? "").not.toContain(
+    expect(mail?.text ?? "").not.toContain(
       tList("T-208")[3].replace("{enlace de baja si aplica}", "").trim(),
     );
-    expect(correo?.text ?? "").toContain(tList("T-2092")[3]);
-    expect(correo?.headers).toMatchObject({
+    expect(mail?.text ?? "").toContain(tList("T-2092")[3]);
+    expect(mail?.headers).toMatchObject({
       "Auto-Submitted": "auto-generated",
       "X-Auto-Response-Suppress": "All",
     });
@@ -326,20 +326,20 @@ describe("reto señuelo del ingreso por código (ADR-113)", () => {
 
   it("probar un código equivocado responde igual para un correo del roster y para uno de afuera, y afuera no llega nada", async () => {
     await seedAccount("adentro@eafit.edu.co");
-    const recorridos: VerifyOtpResult[][] = [];
+    const walks: VerifyOtpResult[][] = [];
     for (const email of ["adentro@eafit.edu.co", "afuera@eafit.edu.co"]) {
       await requestOtp({ email, ip: "3.3.3.3" });
-      const respuestas: VerifyOtpResult[] = [];
+      const responses: VerifyOtpResult[] = [];
       for (let i = 0; i < 6; i += 1) {
-        respuestas.push(await attempt(email, WRONG));
+        responses.push(await attempt(email, WRONG));
       }
-      recorridos.push(respuestas);
+      walks.push(responses);
     }
-    const [adentro, afuera] = recorridos;
+    const [inside, outside] = walks;
 
-    expect(adentro?.[0]).toEqual({ ok: false, reason: "INVALID", attemptsLeft: 4 });
-    expect(adentro?.[5]).toEqual({ ok: false, reason: "LOCKED", attemptsLeft: 0 });
-    expect(afuera).toEqual(adentro);
+    expect(inside?.[0]).toEqual({ ok: false, reason: "INVALID", attemptsLeft: 4 });
+    expect(inside?.[5]).toEqual({ ok: false, reason: "LOCKED", attemptsLeft: 0 });
+    expect(outside).toEqual(inside);
     expect(sent.map((mail) => mail.to)).toEqual(["adentro@eafit.edu.co"]);
   });
 
@@ -354,8 +354,8 @@ describe("reto señuelo del ingreso por código (ADR-113)", () => {
       });
     }
     expect(sent).toHaveLength(0);
-    const [sesiones] = await db().select({ n: count() }).from(session);
-    expect(sesiones?.n).toBe(0);
+    const [sessions] = await db().select({ n: count() }).from(session);
+    expect(sessions?.n).toBe(0);
   });
 
   it("un correo de afuera gasta el mismo límite de solicitudes por correo", async () => {
@@ -393,14 +393,14 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
   });
 
   async function failRounds(email: string, rounds: number, perRound: number) {
-    const respuestas: VerifyOtpResult[] = [];
+    const responses: VerifyOtpResult[] = [];
     for (let round = 0; round < rounds; round += 1) {
       await expect(requestOtp({ email, ip: null })).resolves.toBeUndefined();
       for (let i = 0; i < perRound; i += 1) {
-        respuestas.push(await attempt(email, WRONG));
+        responses.push(await attempt(email, WRONG));
       }
     }
-    return respuestas;
+    return responses;
   }
 
   it("tras quince códigos equivocados en un día deja de emitir códigos para ese correo", async () => {
@@ -446,25 +446,25 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
 
   it("el tope corre con la ventana y responde igual para un correo del roster y para uno de afuera", async () => {
     await seedAccount("adentro@eafit.edu.co");
-    const recorridos: VerifyOtpResult[][] = [];
+    const walks: VerifyOtpResult[][] = [];
     for (const email of ["adentro@eafit.edu.co", "afuera@eafit.edu.co"]) {
       const start = Date.now();
-      const respuestas = await failRounds(email, 3, 5);
+      const responses = await failRounds(email, 3, 5);
       // Casi un día después el tope sigue: no hay reto nuevo y el último ya venció.
-      const casi = new Date(start + 24 * HOUR - 5 * MINUTE);
-      await requestOtp({ email, ip: null, now: casi });
-      respuestas.push(await attempt(email, WRONG, casi));
+      const almost = new Date(start + 24 * HOUR - 5 * MINUTE);
+      await requestOtp({ email, ip: null, now: almost });
+      responses.push(await attempt(email, WRONG, almost));
       // Corrida la ventana, el correo vuelve a recibir códigos con sus cinco intentos.
-      const despues = new Date(start + 24 * HOUR + 5 * MINUTE);
-      await requestOtp({ email, ip: null, now: despues });
-      respuestas.push(await attempt(email, WRONG, despues));
-      recorridos.push(respuestas);
+      const after = new Date(start + 24 * HOUR + 5 * MINUTE);
+      await requestOtp({ email, ip: null, now: after });
+      responses.push(await attempt(email, WRONG, after));
+      walks.push(responses);
     }
-    const [adentro, afuera] = recorridos;
+    const [inside, outside] = walks;
 
-    expect(adentro?.at(-2)).toEqual({ ok: false, reason: "EXPIRED", attemptsLeft: 0 });
-    expect(adentro?.at(-1)).toEqual({ ok: false, reason: "INVALID", attemptsLeft: 4 });
-    expect(afuera).toEqual(adentro);
+    expect(inside?.at(-2)).toEqual({ ok: false, reason: "EXPIRED", attemptsLeft: 0 });
+    expect(inside?.at(-1)).toEqual({ ok: false, reason: "INVALID", attemptsLeft: 4 });
+    expect(outside).toEqual(inside);
     expect(sent.map((mail) => mail.to)).toEqual(Array(4).fill("adentro@eafit.edu.co"));
   });
 
@@ -472,10 +472,10 @@ describe("tope acumulado del ingreso por código (ADR-113)", () => {
     await seedAccount("depurada@eafit.edu.co");
     const start = Date.now();
     await failRounds("depurada@eafit.edu.co", 3, 5);
-    const casi = new Date(start + 24 * HOUR - 5 * MINUTE);
+    const almost = new Date(start + 24 * HOUR - 5 * MINUTE);
 
-    await pruneIdentity(casi);
-    await requestOtp({ email: "depurada@eafit.edu.co", ip: null, now: casi });
+    await pruneIdentity(almost);
+    await requestOtp({ email: "depurada@eafit.edu.co", ip: null, now: almost });
 
     expect(sent).toHaveLength(3);
   });
@@ -579,7 +579,7 @@ describe("registros del ingreso por código", () => {
     captureMail();
   });
 
-  const resumen = (email: string) => emailLogDigest(getEnv().SESSION_SECRET, email);
+  const digest = (email: string) => emailLogDigest(getEnv().SESSION_SECRET, email);
 
   it("pedir un código con un correo de afuera deja su resumen y nunca el correo", async () => {
     const { lines } = await captureLogs(() =>
@@ -588,7 +588,7 @@ describe("registros del ingreso por código", () => {
 
     expectNoEmail(lines, "afuera.z9w4@correo.example");
     expect(recordsOf(lines, "otp: correo fuera del roster")).toEqual([
-      expect.objectContaining({ emailDigest: resumen("afuera.z9w4@correo.example") }),
+      expect.objectContaining({ emailDigest: digest("afuera.z9w4@correo.example") }),
     ]);
   });
 
@@ -603,7 +603,7 @@ describe("registros del ingreso por código", () => {
 
     expectNoEmail(lines, email);
     expect(recordsOf(lines, "otp: límite por correo")).toEqual([
-      expect.objectContaining({ emailDigest: resumen(email) }),
+      expect.objectContaining({ emailDigest: digest(email) }),
     ]);
     expect(await challengesFor(email)).toBe(OTP_MAX_PER_EMAIL);
   });
@@ -622,7 +622,7 @@ describe("registros del ingreso por código", () => {
 
     expectNoEmail(lines, email);
     expect(recordsOf(lines, "otp: tope acumulado de códigos equivocados")).toEqual([
-      expect.objectContaining({ emailDigest: resumen(email) }),
+      expect.objectContaining({ emailDigest: digest(email) }),
     ]);
   });
 
@@ -642,7 +642,7 @@ describe("registros del ingreso por código", () => {
       },
       "ses",
     ],
-  ])("si el correo del código no sale porque %s, el registro nombra a la persona y nunca el correo", async (_caso, transports, provider) => {
+  ])("si el correo del código no sale porque %s, el registro nombra a la persona y nunca el correo", async (_case, transports, provider) => {
     const email = "sinsalida.h5t1@eafit.edu.co";
     const personId = await seedAccount(email);
     setMailTransportsForTests(transports);
@@ -652,9 +652,9 @@ describe("registros del ingreso por código", () => {
     );
 
     expectNoEmail(lines, email);
-    const avisos = recordsOf(lines, "correo no enviado");
-    expect(avisos).toEqual([expect.objectContaining({ personId, provider })]);
-    expect(avisos[0]).not.toHaveProperty("to");
+    const notices = recordsOf(lines, "correo no enviado");
+    expect(notices).toEqual([expect.objectContaining({ personId, provider })]);
+    expect(notices[0]).not.toHaveProperty("to");
     expect(recordsOf(lines, "otp: correo del código")).toEqual([
       expect.objectContaining({ personId, status: "FAILED", provider }),
     ]);
@@ -679,7 +679,7 @@ describe("registros del ingreso por código", () => {
       }),
       "ses",
     ],
-  ])("si %s y su error nombra la dirección, ni el registro ni el mensaje guardado la traen", async (_caso, transports, provider) => {
+  ])("si %s y su error nombra la dirección, ni el registro ni el mensaje guardado la traen", async (_case, transports, provider) => {
     const email = "nombrada.k2v8@eafit.edu.co";
     const personId = await seedAccount(email);
     setMailTransportsForTests(transports(`Nombrada.K2V8@Eafit.Edu.Co <${email}>`));
@@ -707,8 +707,8 @@ describe("registros del ingreso por código", () => {
   it("el ingreso por código y el de contraseña resumen igual un mismo correo", async () => {
     const email = "afuera.z9w4@correo.example";
 
-    const codigo = await captureLogs(() => requestOtp({ email, ip: null }));
-    const clave = await captureLogs(() =>
+    const code = await captureLogs(() => requestOtp({ email, ip: null }));
+    const key = await captureLogs(() =>
       signInWithPassword({
         email: email.toUpperCase(),
         password: "una clave larga mala",
@@ -718,10 +718,10 @@ describe("registros del ingreso por código", () => {
       }),
     );
 
-    const delCodigo = recordsOf(codigo.lines, "otp: correo fuera del roster")[0]?.emailDigest;
-    expect(delCodigo).toBe(resumen(email));
-    expect(recordsOf(clave.lines, "ingreso: credenciales incorrectas")[0]?.emailDigest).toBe(
-      delCodigo,
+    const codeDigest = recordsOf(code.lines, "otp: correo fuera del roster")[0]?.emailDigest;
+    expect(codeDigest).toBe(digest(email));
+    expect(recordsOf(key.lines, "ingreso: credenciales incorrectas")[0]?.emailDigest).toBe(
+      codeDigest,
     );
   });
 });

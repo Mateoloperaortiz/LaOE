@@ -54,89 +54,91 @@ async function setup() {
 describe("padrinos", () => {
   it("un veterano o un egresado apadrinan a un nuevo, y cada uno ve al otro", async () => {
     const { previous, current, member, alumnus } = await setup();
-    const nueva = await member("nueva@eafit.edu.co", current);
-    const veterano = await member("veterano@eafit.edu.co", previous);
-    const egresada = await alumnus("egresada@eafit.edu.co", "GRADUATION");
+    const newcomer = await member("nueva@eafit.edu.co", current);
+    const veteran = await member("veterano@eafit.edu.co", previous);
+    const alumna = await alumnus("egresada@eafit.edu.co", "GRADUATION");
 
-    await assignMentorAs(admin, { menteeId: nueva, mentorId: veterano });
-    expect((await mentorshipsFor(nueva)).mentor).toMatchObject({
-      personId: veterano,
+    await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
+    expect((await mentorshipsFor(newcomer)).mentor).toMatchObject({
+      personId: veteran,
       alumni: false,
     });
-    expect((await mentorshipsFor(veterano)).mentees.map((item) => item.personId)).toEqual([nueva]);
+    expect((await mentorshipsFor(veteran)).mentees.map((item) => item.personId)).toEqual([
+      newcomer,
+    ]);
 
     // Cambiar el padrino deja una sola relación para el nuevo.
-    await assignMentorAs(admin, { menteeId: nueva, mentorId: egresada });
-    expect((await mentorshipsFor(nueva)).mentor).toMatchObject({
-      personId: egresada,
+    await assignMentorAs(admin, { menteeId: newcomer, mentorId: alumna });
+    expect((await mentorshipsFor(newcomer)).mentor).toMatchObject({
+      personId: alumna,
       alumni: true,
     });
-    expect((await mentorshipsFor(veterano)).mentees).toEqual([]);
+    expect((await mentorshipsFor(veteran)).mentees).toEqual([]);
     expect(await getDb().select().from(mentorship)).toHaveLength(1);
 
     // Los dos reciben el aviso, que lleva a la página de padrinos.
-    const avisos = await outboxRows("notification.requested");
-    const destinatarios = avisos.flatMap(
+    const notices = await outboxRows("notification.requested");
+    const recipients = notices.flatMap(
       (row) => (row.payload as { recipients: { personId: string }[] }).recipients,
     );
-    expect(destinatarios.map((item) => item.personId)).toEqual(
-      expect.arrayContaining([nueva, veterano, egresada]),
+    expect(recipients.map((item) => item.personId)).toEqual(
+      expect.arrayContaining([newcomer, veteran, alumna]),
     );
   });
 
   it("solo un nuevo tiene padrino, y no apadrina un nuevo ni quien renunció", async () => {
     const { previous, current, member, alumnus } = await setup();
-    const nueva = await member("nueva2@eafit.edu.co", current);
-    const otraNueva = await member("otra.nueva@eafit.edu.co", current);
-    const veterano = await member("veterano2@eafit.edu.co", previous);
-    const renuncio = await alumnus("renuncio@eafit.edu.co", "RESIGNATION");
+    const newcomer = await member("nueva2@eafit.edu.co", current);
+    const otherNewcomer = await member("otra.nueva@eafit.edu.co", current);
+    const veteran = await member("veterano2@eafit.edu.co", previous);
+    const resigned = await alumnus("renuncio@eafit.edu.co", "RESIGNATION");
 
-    await expect(assignMentorAs(admin, { menteeId: veterano, mentorId: nueva })).rejects.toThrow(
+    await expect(assignMentorAs(admin, { menteeId: veteran, mentorId: newcomer })).rejects.toThrow(
       t("T-5010"),
     );
-    await expect(assignMentorAs(admin, { menteeId: nueva, mentorId: otraNueva })).rejects.toThrow(
+    await expect(
+      assignMentorAs(admin, { menteeId: newcomer, mentorId: otherNewcomer }),
+    ).rejects.toThrow(t("T-5011"));
+    await expect(assignMentorAs(admin, { menteeId: newcomer, mentorId: resigned })).rejects.toThrow(
       t("T-5011"),
     );
-    await expect(assignMentorAs(admin, { menteeId: nueva, mentorId: renuncio })).rejects.toThrow(
-      t("T-5011"),
-    );
-    await expect(assignMentorAs(admin, { menteeId: nueva, mentorId: nueva })).rejects.toThrow(
+    await expect(assignMentorAs(admin, { menteeId: newcomer, mentorId: newcomer })).rejects.toThrow(
       t("T-5011"),
     );
   });
 
   it("un padrino acompaña a lo sumo a tres nuevos por semestre", async () => {
     const { previous, current, member } = await setup();
-    const veterano = await member("padrino@eafit.edu.co", previous, "HONORARY");
-    const nuevos = [];
+    const veteran = await member("padrino@eafit.edu.co", previous, "HONORARY");
+    const newcomers = [];
     for (let index = 0; index <= MENTEES_PER_MENTOR; index += 1) {
-      nuevos.push(await member(`nuevo${index}@eafit.edu.co`, current));
+      newcomers.push(await member(`nuevo${index}@eafit.edu.co`, current));
     }
-    for (const nuevo of nuevos.slice(0, MENTEES_PER_MENTOR)) {
-      await assignMentorAs(admin, { menteeId: nuevo, mentorId: veterano });
+    for (const newcomer of newcomers.slice(0, MENTEES_PER_MENTOR)) {
+      await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
     }
-    const ultimo = nuevos[MENTEES_PER_MENTOR] ?? "";
-    await expect(assignMentorAs(admin, { menteeId: ultimo, mentorId: veterano })).rejects.toThrow(
+    const last = newcomers[MENTEES_PER_MENTOR] ?? "";
+    await expect(assignMentorAs(admin, { menteeId: last, mentorId: veteran })).rejects.toThrow(
       t("T-5012", { n: MENTEES_PER_MENTOR }),
     );
   });
 
   it("quitar la relación o anonimizar a uno de los dos la borra", async () => {
     const { previous, current, member } = await setup();
-    const nueva = await member("nueva3@eafit.edu.co", current);
-    const otra = await member("otra3@eafit.edu.co", current);
-    const veterano = await member("veterano3@eafit.edu.co", previous);
-    const { id } = await assignMentorAs(admin, { menteeId: nueva, mentorId: veterano });
-    await assignMentorAs(admin, { menteeId: otra, mentorId: veterano });
+    const newcomer = await member("nueva3@eafit.edu.co", current);
+    const other = await member("otra3@eafit.edu.co", current);
+    const veteran = await member("veterano3@eafit.edu.co", previous);
+    const { id } = await assignMentorAs(admin, { menteeId: newcomer, mentorId: veteran });
+    await assignMentorAs(admin, { menteeId: other, mentorId: veteran });
 
     await runCommand(admin, (ctx) => removeMentorship(ctx, id));
-    expect((await mentorshipsFor(nueva)).mentor).toBeNull();
+    expect((await mentorshipsFor(newcomer)).mentor).toBeNull();
 
     await getDb()
       .update(person)
       .set({ deletionRequestedAt: new Date() })
-      .where(eq(person.id, veterano));
-    await runCommand(admin, (ctx) => anonymizePerson(ctx, veterano));
+      .where(eq(person.id, veteran));
+    await runCommand(admin, (ctx) => anonymizePerson(ctx, veteran));
     expect(await getDb().select().from(mentorship)).toEqual([]);
   });
 });

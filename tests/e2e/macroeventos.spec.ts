@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { event } from "@/modules/events/schema";
 import { t, tList } from "@/shared/copy";
 import { seedEdition } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { withinTermInput } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
@@ -78,13 +78,13 @@ test("mesa, GT y evaluación del macroevento desde una ficha", async ({ page }) 
   ).toBeVisible();
   await page.goto("/app");
   await page.goto(teamUrl);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("combobox", { name: t("T-2344"), exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("catálogos por macroevento y acceso reservado a ADMIN", async ({ page, browser }) => {

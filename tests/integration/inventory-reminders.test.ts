@@ -21,10 +21,10 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 afterAll(closeDb);
 
-async function prestamo() {
+async function loan() {
   const { vp, director, delegate, cml, ref } = await inventoryWorld();
   const item = await seedCables(vp, 5);
-  const reserva = await reserveFromApprovedList(actor(director), {
+  const reservation = await reserveFromApprovedList(actor(director), {
     ...ref,
     ...interval,
     collectorId: delegate,
@@ -34,40 +34,40 @@ async function prestamo() {
   if (!catalog) throw new Error("Falta el implemento");
   vi.setSystemTime(new Date(interval.startsAt));
   await checkoutAs(actor(cml), {
-    reservationId: reserva.id,
+    reservationId: reservation.id,
     requestId: "retiro-avisos-1",
     collectorId: delegate,
     barcodes: [catalog.barcode],
   });
-  return { reserva, director, delegate };
+  return { reservation, director, delegate };
 }
 
-const correr = (at: string) =>
+const run = (at: string) =>
   runCommand(SYSTEM_ACTOR, (ctx) => sendReturnReminders(ctx, new Date(at)));
 
 describe("los avisos de devolución del inventario", () => {
   it("avisa un día antes y al vencerse, a quien reservó y a quien recoge", async () => {
-    const { reserva, director, delegate } = await prestamo();
-    expect(await correr("2026-10-29T15:00:00Z")).toEqual({ soon: 0, overdue: 0 });
-    expect(await correr("2026-10-29T16:00:00Z")).toEqual({ soon: 1, overdue: 0 });
-    expect(await correr("2026-10-30T17:00:00Z")).toEqual({ soon: 0, overdue: 1 });
-    expect(await correr("2026-10-30T19:00:00Z")).toEqual({ soon: 0, overdue: 0 });
-    const enviados = await requestedNotices();
-    expect(enviados.map((row) => row.dedupeKey).sort()).toEqual([
-      `inventario-devolver:${reserva.id}`,
-      `inventario-vencido:${reserva.id}`,
+    const { reservation, director, delegate } = await loan();
+    expect(await run("2026-10-29T15:00:00Z")).toEqual({ soon: 0, overdue: 0 });
+    expect(await run("2026-10-29T16:00:00Z")).toEqual({ soon: 1, overdue: 0 });
+    expect(await run("2026-10-30T17:00:00Z")).toEqual({ soon: 0, overdue: 1 });
+    expect(await run("2026-10-30T19:00:00Z")).toEqual({ soon: 0, overdue: 0 });
+    const sent = await requestedNotices();
+    expect(sent.map((row) => row.dedupeKey).sort()).toEqual([
+      `inventario-devolver:${reservation.id}`,
+      `inventario-vencido:${reservation.id}`,
     ]);
-    for (const aviso of enviados)
-      expect(aviso.recipients.map((row) => row.personId).sort()).toEqual(
+    for (const notice of sent)
+      expect(notice.recipients.map((row) => row.personId).sort()).toEqual(
         [director, delegate].sort(),
       );
   });
 
   it("dos pasadas dentro de la misma ventana piden el aviso con la misma clave", async () => {
-    const { reserva } = await prestamo();
-    await correr("2026-10-30T16:30:00Z");
-    await correr("2026-10-30T17:30:00Z");
-    const claves = (await requestedNotices()).map((row) => row.dedupeKey);
-    expect(new Set(claves)).toEqual(new Set([`inventario-vencido:${reserva.id}`]));
+    const { reservation } = await loan();
+    await run("2026-10-30T16:30:00Z");
+    await run("2026-10-30T17:30:00Z");
+    const keys = (await requestedNotices()).map((row) => row.dedupeKey);
+    expect(new Set(keys)).toEqual(new Set([`inventario-vencido:${reservation.id}`]));
   });
 });

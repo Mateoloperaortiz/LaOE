@@ -49,18 +49,18 @@ export async function prepareTheGamesRehearsal(input: {
     return { competitionId: existing.id, editionCreated: false, created: false, codes: [] };
   }
 
-  const [dias] = await db.select().from(event).where(eq(event.slug, "dias-eafit")).limit(1);
-  if (!dias) throw new RehearsalError("Falta el evento dias-eafit");
+  const [diasEafit] = await db.select().from(event).where(eq(event.slug, "dias-eafit")).limit(1);
+  if (!diasEafit) throw new RehearsalError("Falta el evento dias-eafit");
   let editionCreated = false;
   let [edition] = await db
     .select({ id: eventEdition.id })
     .from(eventEdition)
-    .where(and(eq(eventEdition.eventId, dias.id), eq(eventEdition.slug, "2026")))
+    .where(and(eq(eventEdition.eventId, diasEafit.id), eq(eventEdition.slug, "2026")))
     .limit(1);
   if (!edition) {
     edition = await runCommand(actor, (ctx) =>
       createEdition(ctx, {
-        eventId: dias.id,
+        eventId: diasEafit.id,
         slug: "2026",
         name: "2026",
         description: "",

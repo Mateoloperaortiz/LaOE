@@ -13,18 +13,18 @@ const items = [
   { id: "cables", name: "Cables" },
 ];
 
-function reserva(
+function reservation(
   id: string,
-  desde: string,
-  hasta: string,
+  from: string,
+  until: string,
   extra: Partial<TimelineReservation> = {},
 ): TimelineReservation {
   return {
     id,
     status: "CONFIRMED",
     overdue: false,
-    startsAt: new Date(desde),
-    endsAt: new Date(hasta),
+    startsAt: new Date(from),
+    endsAt: new Date(until),
     scopeLabel: `Frente ${id}`,
     requesterName: "Persona sintética",
     lines: [{ itemId: "parlante", itemName: "Parlante", quantity: 1 }],
@@ -34,39 +34,39 @@ function reserva(
 
 describe("buildTimeline", () => {
   it("pone cada reserva en sus días, en la hora de Bogotá", () => {
-    const [parlante, cables] = buildTimeline(
+    const [speaker, cables] = buildTimeline(
       items,
-      [reserva("a", "2026-03-10T13:00:00Z", "2026-03-11T23:00:00Z")],
+      [reservation("a", "2026-03-10T13:00:00Z", "2026-03-11T23:00:00Z")],
       days,
       timeZone,
     );
-    expect(parlante?.bars).toMatchObject([{ reservationId: "a", start: 1, span: 2, lane: 0 }]);
+    expect(speaker?.bars).toMatchObject([{ reservationId: "a", start: 1, span: 2, lane: 0 }]);
     expect(cables?.bars).toEqual([]);
   });
 
   it("una reserva que termina a medianoche no ocupa el día siguiente", () => {
-    const [parlante] = buildTimeline(
+    const [speaker] = buildTimeline(
       items,
-      [reserva("a", "2026-03-10T13:00:00Z", "2026-03-11T05:00:00Z")],
+      [reservation("a", "2026-03-10T13:00:00Z", "2026-03-11T05:00:00Z")],
       days,
       timeZone,
     );
-    expect(parlante?.bars[0]).toMatchObject({ start: 1, span: 1 });
+    expect(speaker?.bars[0]).toMatchObject({ start: 1, span: 1 });
   });
 
   it("las que se cruzan bajan a otro carril y las que no, comparten", () => {
-    const [parlante] = buildTimeline(
+    const [speaker] = buildTimeline(
       items,
       [
-        reserva("a", "2026-03-10T13:00:00Z", "2026-03-12T23:00:00Z"),
-        reserva("b", "2026-03-11T13:00:00Z", "2026-03-11T23:00:00Z"),
-        reserva("c", "2026-03-13T13:00:00Z", "2026-03-13T23:00:00Z"),
+        reservation("a", "2026-03-10T13:00:00Z", "2026-03-12T23:00:00Z"),
+        reservation("b", "2026-03-11T13:00:00Z", "2026-03-11T23:00:00Z"),
+        reservation("c", "2026-03-13T13:00:00Z", "2026-03-13T23:00:00Z"),
       ],
       days,
       timeZone,
     );
-    expect(parlante?.lanes).toBe(2);
-    expect(parlante?.bars.map((bar) => [bar.reservationId, bar.lane])).toEqual([
+    expect(speaker?.lanes).toBe(2);
+    expect(speaker?.bars.map((bar) => [bar.reservationId, bar.lane])).toEqual([
       ["a", 0],
       ["b", 1],
       ["c", 0],
@@ -74,32 +74,32 @@ describe("buildTimeline", () => {
   });
 
   it("recorta lo que se sale de la ventana y omite lo cancelado o devuelto", () => {
-    const [parlante] = buildTimeline(
+    const [speaker] = buildTimeline(
       items,
       [
-        reserva("antes", "2026-03-01T13:00:00Z", "2026-03-10T23:00:00Z"),
-        reserva("despues", "2026-03-14T13:00:00Z", "2026-03-20T23:00:00Z"),
-        reserva("cancelada", "2026-03-10T13:00:00Z", "2026-03-10T23:00:00Z", {
+        reservation("antes", "2026-03-01T13:00:00Z", "2026-03-10T23:00:00Z"),
+        reservation("despues", "2026-03-14T13:00:00Z", "2026-03-20T23:00:00Z"),
+        reservation("cancelada", "2026-03-10T13:00:00Z", "2026-03-10T23:00:00Z", {
           status: "CANCELLED",
         }),
-        reserva("devuelta", "2026-03-10T13:00:00Z", "2026-03-10T23:00:00Z", {
+        reservation("devuelta", "2026-03-10T13:00:00Z", "2026-03-10T23:00:00Z", {
           status: "RETURNED",
         }),
       ],
       days,
       timeZone,
     );
-    expect(parlante?.bars.map((bar) => [bar.reservationId, bar.start, bar.span])).toEqual([
+    expect(speaker?.bars.map((bar) => [bar.reservationId, bar.start, bar.span])).toEqual([
       ["antes", 0, 2],
       ["despues", 5, 2],
     ]);
   });
 
   it("un préstamo vencido sigue ocupando el material hasta hoy y se marca", () => {
-    const [parlante] = buildTimeline(
+    const [speaker] = buildTimeline(
       items,
       [
-        reserva("vencido", "2026-03-09T13:00:00Z", "2026-03-10T23:00:00Z", {
+        reservation("vencido", "2026-03-09T13:00:00Z", "2026-03-10T23:00:00Z", {
           status: "OUT",
           overdue: true,
         }),
@@ -108,6 +108,6 @@ describe("buildTimeline", () => {
       timeZone,
       new Date("2026-03-12T15:00:00Z"),
     );
-    expect(parlante?.bars[0]).toMatchObject({ start: 0, span: 4, tone: "error" });
+    expect(speaker?.bars[0]).toMatchObject({ start: 0, span: 4, tone: "error" });
   });
 });

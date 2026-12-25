@@ -75,16 +75,18 @@ const hubHeaders = (methods: string) => ({
 const errorLines = (lines: LoggedLine[]) => lines.filter(({ record }) => record.level === 50);
 
 describe("la API pública de The Games cuando el dominio lanza", async () => {
-  const vitrina = await import("@/app/api/v1/the-games/[slug]/route");
-  const recorrido = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
-  const estado = await import("@/app/api/v1/the-games/hub/route");
-  const sesion = await import("@/app/api/v1/the-games/hub/sesion/route");
-  const apuestas = await import("@/app/api/v1/the-games/hub/apuestas/route");
+  const showcase = await import("@/app/api/v1/the-games/[slug]/route");
+  const teamRoute = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
+  const status = await import("@/app/api/v1/the-games/hub/route");
+  const sessionRoute = await import("@/app/api/v1/the-games/hub/sesion/route");
+  const bets = await import("@/app/api/v1/the-games/hub/apuestas/route");
 
   const enter = () =>
-    sesion.POST(teamRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }));
+    sessionRoute.POST(
+      teamRequest("/sesion", { method: "POST", json: { code: TEAM_CODE, accept: 1 } }),
+    );
   const bet = () =>
-    apuestas.POST(
+    bets.POST(
       teamRequest("/apuestas", {
         method: "POST",
         json: { marketId: "mercado1", pick: 7, stake: 100 },
@@ -104,7 +106,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       headers: PUBLIC_HEADERS,
       arrange: (error) => competitionModule.getShowcase.mockRejectedValue(error),
       call: () =>
-        vitrina.GET(publicRequest("the-games-2026"), {
+        showcase.GET(publicRequest("the-games-2026"), {
           params: Promise.resolve({ slug: "the-games-2026" }),
         }),
     },
@@ -114,7 +116,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       headers: PUBLIC_HEADERS,
       arrange: (error) => competitionModule.getTeamRoute.mockRejectedValue(error),
       call: () =>
-        recorrido.GET(publicRequest("the-games-2026/equipos/7"), {
+        teamRoute.GET(publicRequest("the-games-2026/equipos/7"), {
           params: Promise.resolve({ slug: "the-games-2026", numero: "7" }),
         }),
     },
@@ -123,7 +125,7 @@ describe("la API pública de The Games cuando el dominio lanza", async () => {
       route: "GET /api/v1/the-games/hub",
       headers: hubHeaders("GET, OPTIONS"),
       arrange: (error) => competitionModule.getHubState.mockRejectedValue(error),
-      call: () => estado.GET(teamRequest("")),
+      call: () => status.GET(teamRequest("")),
     },
     {
       name: "entrar al hub con el código del equipo",

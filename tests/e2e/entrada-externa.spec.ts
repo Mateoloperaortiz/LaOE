@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 import QRCode from "qrcode";
 import { t, tList } from "@/shared/copy";
 import { seedEdition, seedEvent, seedForm } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 
@@ -14,16 +14,16 @@ import { openAs } from "./sessions";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const marca = Math.random().toString(36).slice(2, 8);
-const slug = `e2e-entrada-${marca}`;
-const correo = `e2e-visitante-${marca}@example.com`;
-const [verEntrada] = tList("T-5032");
-const [tituloEntrada] = tList("T-5024");
+const stamp = Math.random().toString(36).slice(2, 8);
+const slug = `e2e-entrada-${stamp}`;
+const mail = `e2e-visitante-${stamp}@example.com`;
+const [viewEntry] = tList("T-5032");
+const [entryTitle] = tList("T-5024");
 let eventId: string;
 let editionId: string;
 
 test.beforeEach(async () => {
-  eventId = await seedEvent(`e2e-evento-${marca}`, `e2e-Evento ${marca}`, {
+  eventId = await seedEvent(`e2e-evento-${stamp}`, `e2e-Evento ${stamp}`, {
     publicationStatus: "PUBLISHED",
   });
   editionId = await seedEdition(eventId, "2026-2", "2026-2", {
@@ -41,30 +41,30 @@ test("alguien de afuera se inscribe, recibe su entrada y la puerta la lee una ve
   page,
   browser,
 }) => {
-  const visitante = await openAs(browser, "visitor");
-  const [nombre, apellido, email] = tList("T-851");
-  await visitante.goto(`/f/${slug}`);
-  await visitante.getByLabel(nombre).fill("Visitante");
-  await visitante.getByLabel(apellido).fill(`Externa ${marca}`);
-  await visitante.getByLabel(email).fill(correo);
-  await visitante.getByRole("button", { name: t("T-852") }).click();
-  await expect(visitante.getByText(t("T-859"))).toBeVisible();
-  await visitante.getByRole("link", { name: verEntrada }).click();
-  await expect(visitante).toHaveURL(/\/entrada\/[A-Za-z0-9_-]{24}$/);
-  await expect(visitante.getByRole("heading", { level: 1 })).toHaveText(tituloEntrada);
-  await expect(visitante.getByRole("img", { name: t("T-5031") })).toBeVisible();
-  await sinViolaciones(visitante);
-  const enlace = visitante.url();
+  const visitor = await openAs(browser, "visitor");
+  const [name, lastName, email] = tList("T-851");
+  await visitor.goto(`/f/${slug}`);
+  await visitor.getByLabel(name).fill("Visitante");
+  await visitor.getByLabel(lastName).fill(`Externa ${stamp}`);
+  await visitor.getByLabel(email).fill(mail);
+  await visitor.getByRole("button", { name: t("T-852") }).click();
+  await expect(visitor.getByText(t("T-859"))).toBeVisible();
+  await visitor.getByRole("link", { name: viewEntry }).click();
+  await expect(visitor).toHaveURL(/\/entrada\/[A-Za-z0-9_-]{24}$/);
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(entryTitle);
+  await expect(visitor.getByRole("img", { name: t("T-5031") })).toBeVisible();
+  await expectNoViolations(visitor);
+  const link = visitor.url();
 
   // La puerta lee el QR desde una foto, como cuando la cámara no abre.
-  const foto = join(mkdtempSync(join(tmpdir(), "entrada-")), "entrada.png");
-  await QRCode.toFile(foto, enlace, { width: 480, margin: 2 });
+  const photo = join(mkdtempSync(join(tmpdir(), "entrada-")), "entrada.png");
+  await QRCode.toFile(photo, link, { width: 480, margin: 2 });
   await page.goto(`/admin/eventos/${eventId}/ediciones/${editionId}/entrada`);
   await expect(page.getByText(t("T-5029", { adentro: 0, total: 1 }))).toBeVisible();
-  await page.locator("input[type=file]").setInputFiles(foto);
-  await expect(page.getByText(t("T-5028", { nombre: `Visitante Externa ${marca}` }))).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(photo);
+  await expect(page.getByText(t("T-5028", { nombre: `Visitante Externa ${stamp}` }))).toBeVisible();
   await page.reload();
   await expect(page.getByText(t("T-5029", { adentro: 1, total: 1 }))).toBeVisible();
-  await page.locator("input[type=file]").setInputFiles(foto);
-  await expect(page.getByText(new RegExp(`Visitante Externa ${marca} ya entró`))).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(photo);
+  await expect(page.getByText(new RegExp(`Visitante Externa ${stamp} ya entró`))).toBeVisible();
 });

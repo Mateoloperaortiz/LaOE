@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import sharp from "sharp";
 import { t, tList } from "@/shared/copy";
 import { deferred } from "../helpers/locks";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { failConfirmations, rejectBucketUploads } from "./bucket-helper";
 import { test } from "./fixtures";
 
@@ -242,7 +242,7 @@ for (const width of [360, 390, 768, 1440]) {
       expect(
         await sessions.locator("table").evaluate((table) => table.scrollWidth <= table.clientWidth),
       ).toBe(true);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page.screenshot({
         path: testInfo.outputPath(`ajustes-sesiones-${width}-${theme}.png`),
         fullPage: true,
@@ -253,12 +253,12 @@ for (const width of [360, 390, 768, 1440]) {
       await expect(page.locator("#notificaciones")).toBeVisible();
       await expect(sessions).toBeHidden();
       await expect(page).toHaveURL(/#notificaciones$/);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page.reload();
       await expect(page.locator("#notificaciones")).toBeVisible();
       await sections.getByRole("link", { name: tList("T-133")[0], exact: true }).click();
       await expect(page.locator("#mis-datos")).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       await page.screenshot({
         path: testInfo.outputPath(`ajustes-foto-${width}-${theme}.png`),
         fullPage: true,
@@ -269,7 +269,7 @@ for (const width of [360, 390, 768, 1440]) {
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         ).toBe(true);
-        await sinViolaciones(page);
+        await expectNoViolations(page);
       }
     });
   }

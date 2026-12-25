@@ -77,12 +77,12 @@ describe("decidir y retirar la misma solicitud a la vez", () => {
   it("dos aprobaciones a la vez del mismo retiro: vale una y la otra recibe que ya fue decidida", async () => {
     const { personId, requestId } = await resignation("retiro.doble@eafit.edu.co");
     const gh = await reviewer("gh.uno@eafit.edu.co");
-    const otra = await reviewer("gh.dos@eafit.edu.co");
+    const other = await reviewer("gh.dos@eafit.edu.co");
 
     await warmPool();
     const outcomes = await Promise.allSettled([
       decideRequestAs(gh, requestId, { decision: "APPROVED" }),
-      decideRequestAs(otra, requestId, { decision: "APPROVED" }),
+      decideRequestAs(other, requestId, { decision: "APPROVED" }),
     ]);
 
     expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
@@ -219,7 +219,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
   afterAll(closeDb);
 
   const direction = { isAdmin: true, allCapabilities: true };
-  const logistica = [{ roleCode: "LOGISTICA", coDirector: false }];
+  const logistics = [{ roleCode: "LOGISTICA", coDirector: false }];
 
   async function transfer(email: string) {
     const termId = await seedTerm();
@@ -261,7 +261,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const gh = await reviewer("gh.cargo@eafit.edu.co");
     // La dirección le da Logística en A3: queda escrito y sin confirmar.
     const held = await holdCommand(gh, (ctx) =>
-      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistica }),
+      setMemberRoles(ctx, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     const how = await whileHeld(held, () =>
@@ -291,7 +291,7 @@ describe("aprobar un cambio de comité mientras la dirección cambia los cargos 
     const [approved, changed] = await firstThenSecond(
       held,
       () => decideRequestAs(gh, f.requestId, { decision: "APPROVED" }),
-      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistica }),
+      () => setMemberRolesAs(gh, f.scope, direction, { personId: f.personId, roles: logistics }),
     );
 
     expect([outcome(approved), outcome(changed)]).toEqual(["ok", "ok"]);

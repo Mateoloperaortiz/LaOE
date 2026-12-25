@@ -248,20 +248,20 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   ).toBeVisible();
 
   // ADMIN ve la compra en Avales y no la anula: lo decide la VP Financiera.
-  const [, , revoke, motivo] = tList("T-5212");
+  const [, , revoke, reason] = tList("T-5212");
   const vpLabel = tLabels("T-444", APPOINTMENT_KINDS).VP_FINANCE;
   await page.goto(`/admin/avales?finanzas=${purchase.id}`);
   await expect(page.getByText(tList("T-5086")[3].replace("{cargo}", vpLabel))).toBeVisible();
   await expect(page.getByRole("button", { name: revoke, exact: true })).toHaveCount(0);
   const desk = await openAs(browser, "member");
   await desk.goto(new URL(`/admin/avales?finanzas=${purchase.id}`, page.url()).href);
-  await desk.getByLabel(motivo, { exact: true }).fill("El proveedor no está en la lista");
+  await desk.getByLabel(reason, { exact: true }).fill("El proveedor no está en la lista");
   await desk.getByRole("button", { name: revoke, exact: true }).click();
   await expect(desk).toHaveURL(/guardado=1/);
   await page.goto("/admin/comites/teatro-compras?area=finanzas");
   const history = page.getByRole("region", { name: tList("T-5159")[0], exact: true });
-  const [, , anulada] = tList("T-5211");
-  await expect(history).toContainText(`${anulada} · ${vp.fullName} · ${vpLabel}`);
+  const [, , cancelledLabel] = tList("T-5211");
+  await expect(history).toContainText(`${cancelledLabel} · ${vp.fullName} · ${vpLabel}`);
   await expect(history).toContainText("El proveedor no está en la lista");
   await expect(row).toContainText(formatExactMoney(1000));
   expect((await getBudgetSummary(id))?.totals).toMatchObject({ committed: 0, available: 1000 });
@@ -272,7 +272,7 @@ test("la compra aprobada aparta su saldo y la VP la anula desde Avales; ADMIN so
   await form.getByRole("button", { name: t("T-2192"), exact: true }).click();
   await expect(page.getByRole("status")).toContainText(t("T-2198"));
   const pending = history.getByRole("listitem").filter({ hasText: "Cinta de la obra" });
-  await pending.getByLabel(motivo, { exact: true }).fill("Ya la donaron");
+  await pending.getByLabel(reason, { exact: true }).fill("Ya la donaron");
   await pending.getByRole("button", { name: tList("T-5212")[0], exact: true }).click();
   await expect(page.getByRole("status")).toContainText(tList("T-5215")[0]);
   await expect(pending).toContainText(tList("T-5211")[0]);

@@ -141,8 +141,8 @@ describe("navegación y capacidades de un recurso administrativo", () => {
   });
 
   it("no entrega al listado un número de página infinito o inseguro", async () => {
-    for (const pagina of ["1e100", "Infinity", "4.5", "no-es-un-numero"]) {
-      await ResourcePage({ resource: resource(), searchParams: { pagina } });
+    for (const page of ["1e100", "Infinity", "4.5", "no-es-un-numero"]) {
+      await ResourcePage({ resource: resource(), searchParams: { pagina: page } });
       expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
     }
   });

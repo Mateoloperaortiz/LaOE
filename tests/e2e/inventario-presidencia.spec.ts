@@ -6,7 +6,7 @@ import { changeMembershipStatusAs } from "@/modules/people";
 import { appointment, membership } from "@/modules/people/schema";
 import { t, tList } from "@/shared/copy";
 import { leaveUntilSoon, seedAppointment, seedMember } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
 
@@ -17,7 +17,7 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 
 test("la Presidencia administra el inventario mientras no hay VP activa", async ({ page }) => {
   const member = await memberPerson();
@@ -46,19 +46,19 @@ test("la Presidencia administra el inventario mientras no hay VP activa", async 
 
   await page.goto("/admin/inventario");
   await expect(page.getByRole("heading", { level: 1, name: t("T-4303") })).toBeVisible();
-  const [suple] = tList("T-5077");
-  await expect(page.getByRole("main").getByText(suple, { exact: true })).toBeVisible();
-  await sinViolaciones(page);
+  const [standsIn] = tList("T-5077");
+  await expect(page.getByRole("main").getByText(standsIn, { exact: true })).toBeVisible();
+  await expectNoViolations(page);
 
   // Llega una VP activa: el inventario vuelve a ella y la Presidencia ya no lo administra. Sigue en
   // la Operación por sus avales (ADR-195), así que el inventario la manda a su vista de Mi OE.
-  const vp = await seedMember(`e2e-vp-presidencia-${marca}@eafit.edu.co`, {
+  const vp = await seedMember(`e2e-vp-presidencia-${stamp}@eafit.edu.co`, {
     firstName: "Vicepresidencia",
-    lastName: `Sintética ${marca}`,
+    lastName: `Sintética ${stamp}`,
     source: "E2E",
   });
   await seedAppointment(vp, current.id, "VP_ADMIN");
   await page.goto("/admin/inventario");
   await expect(page).toHaveURL(/\/app\/inventario$/);
-  await expect(page.getByText(suple, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(standsIn, { exact: true })).toHaveCount(0);
 });

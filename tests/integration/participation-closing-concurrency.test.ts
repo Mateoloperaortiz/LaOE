@@ -249,10 +249,10 @@ describe("cierre transaccional de participación", () => {
     expect(standing?.stats.pointsAwarded).toBe(10);
     expect(standing?.stats.challengesCompleted).toBe(1);
     expect(await balanceFor(member, termId)).toBe(10);
-    const [entrega] = await getDb()
+    const [delivery] = await getDb()
       .select()
       .from(challengeParticipation)
       .where(eq(challengeParticipation.id, participationId));
-    expect(entrega?.status).toBe("COMPLETED");
+    expect(delivery?.status).toBe("COMPLETED");
   });
 });

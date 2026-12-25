@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
 import { checkAdminResponsive } from "./admin-responsive-check";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -30,7 +30,7 @@ test("navegación agrupada, destino único y panel accesible", async ({ page }) 
   await opener.click();
   const panel = page.getByRole("dialog", { name: copyPattern("T-251") });
   await expect(panel).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(opener).toBeFocused();
@@ -62,7 +62,7 @@ test("todos los destinos administrativos funcionan en móvil", async ({ page }) 
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       href,
     ).toBe(true);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   }
 });
 
@@ -80,6 +80,6 @@ test("el texto al 200 % conserva controles y contenido", async ({ page }, testIn
   await panel.getByLabel(t("T-273"), { exact: true }).fill("Lectura ampliada");
   await panel.getByRole("button", { name: t("T-253"), exact: true }).scrollIntoViewIfNeeded();
   await expect(panel.getByRole("button", { name: t("T-253"), exact: true })).toBeInViewport();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page.screenshot({ path: testInfo.outputPath("texto-200.png") });
 });

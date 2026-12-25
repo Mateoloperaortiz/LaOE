@@ -29,16 +29,16 @@ describe("grupos de trabajo", () => {
 
   it("nadie entra a más de dos comités de trabajo en el término (Est. art. 4 par. 3)", async () => {
     const termId = await seedTerm();
-    const persona = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
+    const person = await seedMember("tres@eafit.edu.co", { firstName: "Tere", lastName: "Tres" });
     const [cap, cgh, cml] = await seedWorkCommittees(termId);
     if (!cap || !cgh || !cml) throw new Error("faltan comités de trabajo");
-    expect((await addMembersAs(admin, cap, [persona])).added).toBe(1);
-    expect((await addMembersAs(admin, cgh, [persona])).added).toBe(1);
-    await expect(addMembersAs(admin, cml, [persona])).rejects.toThrow(
+    expect((await addMembersAs(admin, cap, [person])).added).toBe(1);
+    expect((await addMembersAs(admin, cgh, [person])).added).toBe(1);
+    await expect(addMembersAs(admin, cml, [person])).rejects.toThrow(
       t("T-2284", { nombre: "Tere Tres" }),
     );
     // Repetir donde ya está no cuenta.
-    expect((await addMembersAs(admin, cap, [persona])).added).toBe(0);
+    expect((await addMembersAs(admin, cap, [person])).added).toBe(0);
   });
 
   it("siembra los siete comités de trabajo con el líder de su cargo y no los repite", async () => {

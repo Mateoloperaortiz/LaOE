@@ -60,30 +60,30 @@ describe("recordatorios de participación", () => {
   it("a las 07:00 avisa la actividad de hoy a su comité (o a los nuevos) una sola vez", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("e2e-pixel", "Pixel");
-    const dentro = await seedMember("dentro@eafit.edu.co");
-    const fuera = await seedMember("fuera@eafit.edu.co");
-    const veterano = await seedMember("veterano@eafit.edu.co");
-    await seedCommitteeMembership(dentro, committeeId, termId);
+    const inside = await seedMember("dentro@eafit.edu.co");
+    const outside = await seedMember("fuera@eafit.edu.co");
+    const veteran = await seedMember("veterano@eafit.edu.co");
+    await seedCommitteeMembership(inside, committeeId, termId);
     await db()
       .update(membership)
       .set({ firstTermId: (await seedTerm("2024-1")) as string })
-      .where(eq(membership.personId, veterano));
+      .where(eq(membership.personId, veteran));
     for (const [person, endpoint] of [
-      [dentro, "dentro"],
-      [fuera, "fuera"],
-      [veterano, "veterano"],
+      [inside, "dentro"],
+      [outside, "fuera"],
+      [veteran, "veterano"],
     ] as const) {
       await subscribeDevice(person, fcmEndpoint(endpoint));
     }
     const tick = todayBogota(7);
-    const deComite = await seedOccasion(termId, {
+    const committeeOnly = await seedOccasion(termId, {
       title: "Reunión general de Pixel",
       committeeId,
       startsAt: todayBogota(18),
       checkInOpensAt: todayBogota(17, 30),
       checkInClosesAt: todayBogota(21),
     });
-    const soloNuevos = await seedOccasion(termId, {
+    const newcomersOnly = await seedOccasion(termId, {
       title: "Integración de nuevos",
       newMembersOnly: true,
       startsAt: todayBogota(19),
@@ -96,15 +96,15 @@ describe("recordatorios de participación", () => {
     const rows = await db().select().from(message);
     const byKey = (key: string) =>
       rows.filter((row) => row.dedupeKey === key).map((row) => row.personId);
-    expect(byKey(`reminder:TODAY:${deComite.id}`)).toEqual([dentro]);
-    expect(byKey(`reminder:TODAY:${soloNuevos.id}`).sort()).toEqual([dentro, fuera].sort());
+    expect(byKey(`reminder:TODAY:${committeeOnly.id}`)).toEqual([inside]);
+    expect(byKey(`reminder:TODAY:${newcomersOnly.id}`).sort()).toEqual([inside, outside].sort());
     expect(
       rows.every(
         (row) => row.kind === "REMINDER" && itemPattern(tList("T-182")[0]).test(row.subject),
       ),
     ).toBe(true);
     expect(
-      rows.find((row) => row.dedupeKey === `reminder:TODAY:${deComite.id}`)?.subject,
+      rows.find((row) => row.dedupeKey === `reminder:TODAY:${committeeOnly.id}`)?.subject,
     ).toContain("Reunión general de Pixel");
 
     // El mismo tick otra vez: el outbox no duplica y comms no vuelve a mandar.
@@ -120,8 +120,8 @@ describe("recordatorios de participación", () => {
 
   it("los avisos de permanencia corren sin reglas sin encolar nada", async () => {
     const termId = await seedTerm();
-    const activa = await seedMember("activa@eafit.edu.co");
-    await seedCommitteeMembership(activa, await seedCommittee("e2e-a3", "A3"), termId);
+    const active = await seedMember("activa@eafit.edu.co");
+    await seedCommitteeMembership(active, await seedCommittee("e2e-a3", "A3"), termId);
     // Un mes después del inicio del término: antes de la mitad, cuando empieza el aviso MID_TERM.
     const now = new Date(`${conventionalTermDates(currentTermCode()).startsOn}T17:00:00Z`);
     now.setUTCDate(now.getUTCDate() + 30);

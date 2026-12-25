@@ -1538,7 +1538,7 @@ export const ZIP_PAIRS: readonly { key: string; order: string; code: ListCode; o
   { key: "fields", order: "FIELD_KEYS", code: "T-427", own: false },
 ];
 
-const DESGLOSE = "src/modules/permanence/components/Desglose.tsx";
+const BREAKDOWN_FILE = "src/modules/permanence/components/Desglose.tsx";
 const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
 
 /** Los cinco sitios que escribían el orden en el subíndice de la lectura (`lista[["A", "B"].indexOf(`)
@@ -1554,8 +1554,8 @@ const CHALLENGE_CARD = "src/modules/participation/components/ChallengeCard.tsx";
  * función y nueve archivos que leen su lista con un orden propio, que antes recorrían por índice. */
 export const NAMED_READS: readonly { file: string; order: string; code: ListCode; own: boolean }[] =
   [
-    { file: DESGLOSE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
-    { file: DESGLOSE, order: "MEMBER_STATUSES", code: "T-381", own: true },
+    { file: BREAKDOWN_FILE, order: "ASSEMBLY_KINDS", code: "T-546", own: false },
+    { file: BREAKDOWN_FILE, order: "MEMBER_STATUSES", code: "T-381", own: true },
     {
       file: "src/modules/permanence/components/TablaReglas.tsx",
       order: "APPLIES_TO",

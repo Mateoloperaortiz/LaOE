@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { deleteObject } from "@/shared/adapters/storage";
 import { t } from "@/shared/copy";
 import { seedSyntheticGallery } from "../factories/gallery";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -97,7 +97,7 @@ test("Fotos conserva proporciones y accesibilidad en escritorio y celular", asyn
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/app/fotos");
       await expect(page.getByRole("heading", { name: t("T-3270"), level: 1 })).toBeVisible();
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
@@ -115,7 +115,7 @@ test("Fotos conserva proporciones y accesibilidad en escritorio y celular", asyn
     expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(1.5, 2);
     await first.click();
     const viewer = page.getByRole("dialog", { name: t("T-3297"), exact: true });
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     const close = viewer.getByRole("button", { name: t("T-3286"), exact: true });
     await close.focus();
     await page.keyboard.press("Shift+Tab");

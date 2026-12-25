@@ -7,7 +7,7 @@ import { test } from "./fixtures";
 
 const ORIGIN = process.env.APP_URL ?? "http://localhost:3000";
 
-const RUTAS = [
+const ROUTES = [
   "/",
   "/la-oe",
   "/cartelera",
@@ -25,27 +25,27 @@ test("cada página lleva canonical, og:image que responde PNG y noindex mientras
   // Con el build recién hecho cada imagen se genera por primera vez (unos 2,6 s cada una): la prueba
   // tarda cerca de 29 s, contra 4 s con las imágenes ya generadas, y con el límite de 30 s fallaba a veces.
   test.setTimeout(120_000);
-  for (const ruta of RUTAS) {
-    await page.goto(ruta);
+  for (const route of ROUTES) {
+    await page.goto(route);
     // metadataBase compone "/" sin barra final (documentación de Next, "URL composition").
-    await expect(page.locator('link[rel="canonical"]'), ruta).toHaveAttribute(
+    await expect(page.locator('link[rel="canonical"]'), route).toHaveAttribute(
       "href",
-      ruta === "/" ? ORIGIN : `${ORIGIN}${ruta}`,
+      route === "/" ? ORIGIN : `${ORIGIN}${route}`,
     );
-    await expect(page.locator('meta[property="og:site_name"]'), ruta).toHaveAttribute(
+    await expect(page.locator('meta[property="og:site_name"]'), route).toHaveAttribute(
       "content",
       t("T-001"),
     );
-    await expect(page.locator('meta[name="robots"]').first(), ruta).toHaveAttribute(
+    await expect(page.locator('meta[name="robots"]').first(), route).toHaveAttribute(
       "content",
       /noindex/,
     );
     const ogImage = await page.locator('meta[property="og:image"]').first().getAttribute("content");
-    expect(ogImage, ruta).toMatch(/\/opengraph-image/);
-    const imagen = await request.get(ogImage ?? "");
-    expect(imagen.status(), ruta).toBe(200);
-    expect(imagen.headers()["content-type"], ruta).toBe("image/png");
-    expect((await imagen.body()).byteLength, ruta).toBeGreaterThan(10_000);
+    expect(ogImage, route).toMatch(/\/opengraph-image/);
+    const image = await request.get(ogImage ?? "");
+    expect(image.status(), route).toBe(200);
+    expect(image.headers()["content-type"], route).toBe("image/png");
+    expect((await image.body()).byteLength, route).toBeGreaterThan(10_000);
   }
 
   await page.goto("/eventos/dias-eafit/prueba");
@@ -61,29 +61,29 @@ test("la portada, Mi OE y el admin declaran el favicon SVG y el ícono de iOS", 
   request,
 }) => {
   /** Los href de los dos íconos de una ruta, ya comprobada su forma. */
-  async function iconosDe(pagina: Page, ruta: string): Promise<[string, string]> {
-    await pagina.goto(ruta);
+  async function iconsOf(page: Page, route: string): Promise<[string, string]> {
+    await page.goto(route);
     // Sin sesión, Mi OE y el admin mandan a /ingresar, que también llevaría los íconos.
-    expect(new URL(pagina.url()).pathname, ruta).toBe(ruta);
-    const icono = pagina.locator('link[rel="icon"]');
+    expect(new URL(page.url()).pathname, route).toBe(route);
+    const icon = page.locator('link[rel="icon"]');
     // La convención por archivo agregaría "?hash" al href: las dos formas sirven.
-    await expect(icono, ruta).toHaveAttribute("href", /^\/icon\.svg(\?|$)/);
-    await expect(icono, ruta).toHaveAttribute("type", "image/svg+xml");
-    const apple = pagina.locator('link[rel="apple-touch-icon"]');
-    await expect(apple, ruta).toHaveAttribute("href", /\.png(\?|$)/);
-    return [(await icono.getAttribute("href")) ?? "", (await apple.getAttribute("href")) ?? ""];
+    await expect(icon, route).toHaveAttribute("href", /^\/icon\.svg(\?|$)/);
+    await expect(icon, route).toHaveAttribute("type", "image/svg+xml");
+    const apple = page.locator('link[rel="apple-touch-icon"]');
+    await expect(apple, route).toHaveAttribute("href", /\.png(\?|$)/);
+    return [(await icon.getAttribute("href")) ?? "", (await apple.getAttribute("href")) ?? ""];
   }
 
-  const [icono, apple] = await iconosDe(page, "/");
-  for (const [ruta, storageState] of [
+  const [icon, apple] = await iconsOf(page, "/");
+  for (const [route, storageState] of [
     ["/app", "tests/e2e/.auth/member.json"],
     ["/admin", "tests/e2e/.auth/admin.json"],
   ] as const) {
     const context = await browser.newContext({ baseURL: ORIGIN, storageState });
-    await iconosDe(await context.newPage(), ruta);
+    await iconsOf(await context.newPage(), route);
   }
 
-  const svg = await request.get(icono);
+  const svg = await request.get(icon);
   expect(svg.status()).toBe(200);
   expect(svg.headers()["content-type"]).toContain("image/svg+xml");
   const png = await request.get(apple);

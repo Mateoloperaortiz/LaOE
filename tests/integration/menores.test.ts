@@ -96,8 +96,8 @@ describe("menores de la normativa 2026", () => {
       award: "BEST_NEW_MEMBER",
       title: "",
     });
-    const [premio] = await listRecognitionsFor(personId);
-    expect(premio).toMatchObject({
+    const [reward] = await listRecognitionsFor(personId);
+    expect(reward).toMatchObject({
       kind: "OE_AWARD",
       award: "BEST_NEW_MEMBER",
       title: "Mejor Miembro Nuevo",
@@ -108,8 +108,11 @@ describe("menores de la normativa 2026", () => {
   it("el horario preferencial lista junta, mesa (máximo seis por comité) y macroevento", async () => {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
-    const presi = await seedVeteran("presi@eafit.edu.co", { firstName: "Pía", lastName: "Presi" });
-    await seedAppointment(presi, termId, "PRESIDENT");
+    const presidency = await seedVeteran("presi@eafit.edu.co", {
+      firstName: "Pía",
+      lastName: "Presi",
+    });
+    await seedAppointment(presidency, termId, "PRESIDENT");
     const roles = [
       "GENERAL",
       "FINANCIERO",
@@ -126,17 +129,17 @@ describe("menores de la normativa 2026", () => {
       await seedCommitteeMembership(personId, a3, termId, roleCode);
     }
     // Una séptima persona en codirección queda fuera del tope de seis (Regl. art. 72).
-    const septima = await seedVeteran("septima@eafit.edu.co", {
+    const seventh = await seedVeteran("septima@eafit.edu.co", {
       firstName: "Sara",
       lastName: "Séptima",
     });
-    await seedCommitteeMembership(septima, a3, termId);
+    await seedCommitteeMembership(seventh, a3, termId);
     await runCommand(SYSTEM_ACTOR, (ctx) =>
       setMemberRoles(
         ctx,
         { committeeId: a3, termId },
         { isAdmin: true, allCapabilities: true },
-        { personId: septima, roles: [{ roleCode: "GENERAL", coDirector: true }] },
+        { personId: seventh, roles: [{ roleCode: "GENERAL", coDirector: true }] },
       ),
     );
     const rows = await listPreferentialSchedule(termId);

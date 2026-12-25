@@ -24,8 +24,8 @@ import { db, truncateAll } from "./db";
 
 // Step-up con la contraseña propia y contraseña desde Ajustes (ADR-051).
 
-const CLAVE = "trapecio verde 41";
-const NUEVA = "bulevar de tinta 88";
+const PASSWORD = "trapecio verde 41";
+const NEW_PASSWORD = "bulevar de tinta 88";
 const EMAIL = "propia@eafit.edu.co";
 
 async function seedMember(email: string): Promise<string> {
@@ -35,9 +35,9 @@ async function seedMember(email: string): Promise<string> {
   return personId;
 }
 
-async function conClave(email = EMAIL): Promise<string> {
+async function withPassword(email = EMAIL): Promise<string> {
   const personId = await seedMember(email);
-  await seedCredential(personId, CLAVE);
+  await seedCredential(personId, PASSWORD);
   return personId;
 }
 
@@ -46,43 +46,43 @@ describe("verifyStepUpPassword", () => {
   afterAll(closeDb);
 
   it("estampa la marca de step-up con la contraseña correcta", async () => {
-    const personId = await conClave();
+    const personId = await withPassword();
     // Una sesión vieja, con la marca fuera de la ventana de 15 minutos.
-    const hace1h = new Date(Date.now() - 60 * 60_000);
-    const abierta = await createSession(db(), {
+    const oneHourAgo = new Date(Date.now() - 60 * 60_000);
+    const open = await createSession(db(), {
       personId,
       remember: true,
       userAgent: null,
       ip: null,
-      now: hace1h,
+      now: oneHourAgo,
     });
-    expect(hasRecentStepUp((await resolveActor(abierta.token)) ?? ({} as never))).toBe(false);
+    expect(hasRecentStepUp((await resolveActor(open.token)) ?? ({} as never))).toBe(false);
 
     const result = await verifyStepUpPassword({
       personId,
-      password: CLAVE,
-      sessionId: abierta.sessionId,
+      password: PASSWORD,
+      sessionId: open.sessionId,
       ip: "10.0.0.4",
     });
 
     expect(result).toEqual({ ok: true });
-    const actor = await resolveActor(abierta.token);
+    const actor = await resolveActor(open.token);
     expect(actor && hasRecentStepUp(actor)).toBe(true);
   });
 
   it("no estampa nada con la contraseña equivocada ni sin credencial", async () => {
-    const conCredencial = await conClave();
-    const sinCredencial = await seedMember("sin-clave@eafit.edu.co");
+    const withCredential = await withPassword();
+    const withoutCredential = await seedMember("sin-clave@eafit.edu.co");
     const stale = new Date(Date.now() - 60 * 60_000);
-    const uno = await createSession(db(), {
-      personId: conCredencial,
+    const one = await createSession(db(), {
+      personId: withCredential,
       remember: true,
       userAgent: null,
       ip: null,
       now: stale,
     });
-    const otro = await createSession(db(), {
-      personId: sinCredencial,
+    const other = await createSession(db(), {
+      personId: withoutCredential,
       remember: true,
       userAgent: null,
       ip: null,
@@ -92,23 +92,23 @@ describe("verifyStepUpPassword", () => {
 
     expect(
       await verifyStepUpPassword({
-        personId: conCredencial,
+        personId: withCredential,
         password: "otra clave larga",
-        sessionId: uno.sessionId,
+        sessionId: one.sessionId,
         ip: null,
       }),
     ).toEqual({ ok: false, reason: "INVALID" });
     expect(
       await verifyStepUpPassword({
-        personId: sinCredencial,
-        password: CLAVE,
-        sessionId: otro.sessionId,
+        personId: withoutCredential,
+        password: PASSWORD,
+        sessionId: other.sessionId,
         ip: null,
       }),
     ).toEqual({ ok: false, reason: "INVALID" });
     expect(await db().select().from(loginAttempt)).toHaveLength(2);
     expect(await db().select().from(session).orderBy(session.id)).toEqual(before);
-    for (const token of [uno.token, otro.token]) {
+    for (const token of [one.token, other.token]) {
       const actor = await resolveActor(token);
       expect(actor).not.toBeNull();
       expect(actor && hasRecentStepUp(actor)).toBe(false);
@@ -121,14 +121,14 @@ describe("setOwnPassword", () => {
   afterAll(closeDb);
 
   it("cambia la contraseña, conserva esta sesión y cierra las demás", async () => {
-    const personId = await conClave();
-    const esta = await createSession(db(), {
+    const personId = await withPassword();
+    const current = await createSession(db(), {
       personId,
       remember: true,
       userAgent: "esta",
       ip: null,
     });
-    const otra = await createSession(db(), {
+    const other = await createSession(db(), {
       personId,
       remember: true,
       userAgent: "otra",
@@ -139,24 +139,24 @@ describe("setOwnPassword", () => {
       personId,
       email: EMAIL,
       names: ["Rosa", "Sintética"],
-      current: CLAVE,
-      password: NUEVA,
-      keepSessionId: esta.sessionId,
+      current: PASSWORD,
+      password: NEW_PASSWORD,
+      keepSessionId: current.sessionId,
       ip: null,
     });
 
     expect(result).toEqual({ ok: true, closed: 1 });
-    expect((await resolveActor(esta.token))?.personId).toBe(personId);
-    expect(await resolveActor(otra.token)).toBeNull();
+    expect((await resolveActor(current.token))?.personId).toBe(personId);
+    expect(await resolveActor(other.token)).toBeNull();
     expect(await db().select().from(session)).toHaveLength(1);
-    const guardado = (await findPasswordHash(personId)) ?? "";
-    expect(await verifyPassword(guardado, NUEVA)).toBe(true);
-    expect(await verifyPassword(guardado, CLAVE)).toBe(false);
+    const saved = (await findPasswordHash(personId)) ?? "";
+    expect(await verifyPassword(saved, NEW_PASSWORD)).toBe(true);
+    expect(await verifyPassword(saved, PASSWORD)).toBe(false);
   });
 
   it("exige la contraseña actual cuando ya hay una", async () => {
-    const personId = await conClave();
-    const esta = await createSession(db(), {
+    const personId = await withPassword();
+    const current = await createSession(db(), {
       personId,
       remember: true,
       userAgent: null,
@@ -169,17 +169,17 @@ describe("setOwnPassword", () => {
         email: EMAIL,
         names: ["Rosa"],
         current: "la equivocada larga",
-        password: NUEVA,
-        keepSessionId: esta.sessionId,
+        password: NEW_PASSWORD,
+        keepSessionId: current.sessionId,
         ip: null,
       }),
     ).toEqual({ ok: false, reason: "CURRENT" });
-    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", CLAVE)).toBe(true);
+    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", PASSWORD)).toBe(true);
   });
 
   it("crea la primera sin pedir la actual: quien no tiene ninguna llega con step-up", async () => {
     const personId = await seedMember(EMAIL);
-    const esta = await createSession(db(), {
+    const current = await createSession(db(), {
       personId,
       remember: true,
       userAgent: null,
@@ -191,48 +191,48 @@ describe("setOwnPassword", () => {
       email: EMAIL,
       names: ["Rosa"],
       current: "",
-      password: NUEVA,
-      keepSessionId: esta.sessionId,
+      password: NEW_PASSWORD,
+      keepSessionId: current.sessionId,
       ip: null,
     });
 
     expect(result).toEqual({ ok: true, closed: 0 });
-    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", NUEVA)).toBe(true);
+    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", NEW_PASSWORD)).toBe(true);
     // Sin contraseña actual no hay nada que adivinar: no se anota ningún intento.
     expect(await db().select().from(loginAttempt)).toHaveLength(0);
   });
 
   it("aplica las mismas reglas de contraseña que la activación", async () => {
-    const personId = await conClave();
-    const esta = await createSession(db(), {
+    const personId = await withPassword();
+    const current = await createSession(db(), {
       personId,
       remember: true,
       userAgent: null,
       ip: null,
     });
-    const cambiar = (password: string) =>
+    const change = (password: string) =>
       setOwnPassword({
         personId,
         email: EMAIL,
         names: ["Rosa", "Sintética"],
-        current: CLAVE,
+        current: PASSWORD,
         password,
-        keepSessionId: esta.sessionId,
+        keepSessionId: current.sessionId,
         ip: null,
       });
 
-    expect(await cambiar("corta")).toEqual({ ok: false, reason: "PASSWORD", problem: "SHORT" });
-    expect(await cambiar("qwertyuiop")).toEqual({
+    expect(await change("corta")).toEqual({ ok: false, reason: "PASSWORD", problem: "SHORT" });
+    expect(await change("qwertyuiop")).toEqual({
       ok: false,
       reason: "PASSWORD",
       problem: "COMMON",
     });
-    expect(await cambiar("rosa y su clave")).toEqual({
+    expect(await change("rosa y su clave")).toEqual({
       ok: false,
       reason: "PASSWORD",
       problem: "PERSONAL",
     });
-    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", CLAVE)).toBe(true);
+    expect(await verifyPassword((await findPasswordHash(personId)) ?? "", PASSWORD)).toBe(true);
   });
 });
 
@@ -242,185 +242,185 @@ describe("fallos de contraseña de quien tiene sesión", () => {
   afterAll(closeDb);
 
   const RED = "203.0.113.20";
-  const mala = (i: number) => `mala ${i} bien larga`;
+  const bad = (i: number) => `mala ${i} bien larga`;
 
-  async function conSesion(): Promise<{ personId: string; sessionId: string }> {
-    const personId = await conClave();
-    const abierta = await createSession(db(), {
+  async function withSession(): Promise<{ personId: string; sessionId: string }> {
+    const personId = await withPassword();
+    const open = await createSession(db(), {
       personId,
       remember: true,
       userAgent: null,
       ip: null,
     });
-    return { personId, sessionId: abierta.sessionId };
+    return { personId, sessionId: open.sessionId };
   }
 
-  const paso = (quien: { personId: string; sessionId: string }, password: string, now?: Date) =>
-    verifyStepUpPassword({ ...quien, password, ip: RED, ...(now ? { now } : {}) });
+  const step = (who: { personId: string; sessionId: string }, password: string, now?: Date) =>
+    verifyStepUpPassword({ ...who, password, ip: RED, ...(now ? { now } : {}) });
 
-  const cambiar = (
-    quien: { personId: string; sessionId: string },
+  const change = (
+    who: { personId: string; sessionId: string },
     current: string,
-    password = NUEVA,
+    password = NEW_PASSWORD,
   ) =>
     setOwnPassword({
-      personId: quien.personId,
+      personId: who.personId,
       email: EMAIL,
       names: ["Rosa", "Sintética"],
       current,
       password,
-      keepSessionId: quien.sessionId,
+      keepSessionId: who.sessionId,
       ip: RED,
     });
 
-  const ingresar = (email: string, password: string) =>
+  const signIn = (email: string, password: string) =>
     signInWithPassword({ email, password, ip: RED, userAgent: "vitest", remember: false });
 
-  const fallos = () => db().select().from(loginAttempt).where(eq(loginAttempt.succeeded, false));
+  const failures = () => db().select().from(loginAttempt).where(eq(loginAttempt.succeeded, false));
 
   it("diez ingresos fallidos sin sesión con su correo no le impiden pasar el paso de seguridad", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < LOGIN_MAX_PER_EMAIL; i += 1) {
-      await ingresar(EMAIL, mala(i));
+      await signIn(EMAIL, bad(i));
     }
     // El ingreso sin sesión conserva su regla: ese correo queda bloqueado desde afuera.
-    expect(await ingresar(EMAIL, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await signIn(EMAIL, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
 
-    expect(await paso(quien, CLAVE)).toEqual({ ok: true });
-    expect(await cambiar(quien, CLAVE)).toEqual({ ok: true, closed: 0 });
+    expect(await step(who, PASSWORD)).toEqual({ ok: true });
+    expect(await change(who, PASSWORD)).toEqual({ ok: true, closed: 0 });
   });
 
   it("treinta ingresos fallidos sin sesión desde su misma red tampoco", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < LOGIN_MAX_PER_IP; i += 1) {
-      await ingresar(`quemando-${i}@eafit.edu.co`, "una clave larga mala");
+      await signIn(`quemando-${i}@eafit.edu.co`, "una clave larga mala");
     }
-    expect(await ingresar(EMAIL, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await signIn(EMAIL, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
 
-    expect(await paso(quien, CLAVE)).toEqual({ ok: true });
+    expect(await step(who, PASSWORD)).toEqual({ ok: true });
   });
 
   it("escribir la clave del contador donde va el correo del ingreso no lo mueve", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < LOGIN_MAX_PER_EMAIL; i += 1) {
-      await ingresar(personAttemptKey(quien.personId), mala(i));
+      await signIn(personAttemptKey(who.personId), bad(i));
     }
 
-    expect(await paso(quien, CLAVE)).toEqual({ ok: true });
+    expect(await step(who, PASSWORD)).toEqual({ ok: true });
   });
 
   it("diez contraseñas equivocadas bloquean el paso de seguridad, e insistir no alarga el bloqueo", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      expect(await paso(quien, mala(i))).toEqual({ ok: false, reason: "INVALID" });
+      expect(await step(who, bad(i))).toEqual({ ok: false, reason: "INVALID" });
     }
 
-    expect(await paso(quien, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
-    expect(await paso(quien, mala(99))).toEqual({ ok: false, reason: "LOCKED" });
-    expect(await fallos()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
+    expect(await step(who, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await step(who, bad(99))).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await failures()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
   });
 
   it("los fallos de quien tiene sesión no le cierran el ingreso sin sesión", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      await paso(quien, mala(i));
+      await step(who, bad(i));
     }
-    expect(await paso(quien, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await step(who, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
 
-    expect((await ingresar(EMAIL, CLAVE)).ok).toBe(true);
+    expect((await signIn(EMAIL, PASSWORD)).ok).toBe(true);
   });
 
   it("a los quince minutos vuelve a dejar probar", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     // Un reloj que no es el de la base: la ventana se mide con la hora que entra al comando.
-    const inicio = new Date(Date.now() - 2 * 60 * 60_000);
+    const start = new Date(Date.now() - 2 * 60 * 60_000);
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      await paso(quien, mala(i), inicio);
+      await step(who, bad(i), start);
     }
-    const antes = new Date(inicio.getTime() + PERSON_PASSWORD_WINDOW_MS - 60_000);
-    const despues = new Date(inicio.getTime() + PERSON_PASSWORD_WINDOW_MS + 60_000);
+    const before = new Date(start.getTime() + PERSON_PASSWORD_WINDOW_MS - 60_000);
+    const after = new Date(start.getTime() + PERSON_PASSWORD_WINDOW_MS + 60_000);
 
-    expect(await paso(quien, CLAVE, antes)).toEqual({ ok: false, reason: "LOCKED" });
-    expect(await paso(quien, CLAVE, despues)).toEqual({ ok: true });
+    expect(await step(who, PASSWORD, before)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await step(who, PASSWORD, after)).toEqual({ ok: true });
   });
 
   it("pasar el paso de seguridad no gasta intentos", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED + 2; i += 1) {
-      expect(await paso(quien, CLAVE)).toEqual({ ok: true });
+      expect(await step(who, PASSWORD)).toEqual({ ok: true });
     }
-    expect(await fallos()).toHaveLength(0);
+    expect(await failures()).toHaveLength(0);
   });
 
   it("con nueve fallos, veinte intentos a la vez prueban una sola contraseña más", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED - 1; i += 1) {
-      await paso(quien, mala(i));
+      await step(who, bad(i));
     }
 
     await warmPool(10);
-    const juntos = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => paso(quien, mala(100 + i))),
+    const together = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => step(who, bad(100 + i))),
     );
 
-    expect(juntos.filter((r) => !r.ok && r.reason === "INVALID")).toHaveLength(1);
-    expect(juntos.filter((r) => !r.ok && r.reason === "LOCKED")).toHaveLength(19);
-    expect(await fallos()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
+    expect(together.filter((r) => !r.ok && r.reason === "INVALID")).toHaveLength(1);
+    expect(together.filter((r) => !r.ok && r.reason === "LOCKED")).toHaveLength(19);
+    expect(await failures()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
   });
 
   it("la contraseña actual se puede probar diez veces al cambiarla, y no más", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      expect(await cambiar(quien, mala(i))).toEqual({ ok: false, reason: "CURRENT" });
+      expect(await change(who, bad(i))).toEqual({ ok: false, reason: "CURRENT" });
     }
 
-    expect(await cambiar(quien, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
-    expect(await verifyPassword((await findPasswordHash(quien.personId)) ?? "", CLAVE)).toBe(true);
-    expect(await fallos()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
+    expect(await change(who, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await verifyPassword((await findPasswordHash(who.personId)) ?? "", PASSWORD)).toBe(true);
+    expect(await failures()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
   });
 
   it("el cambio de contraseña y el paso de seguridad gastan el mismo contador", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < 6; i += 1) {
-      await paso(quien, mala(i));
+      await step(who, bad(i));
     }
     for (let i = 6; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      await cambiar(quien, mala(i));
+      await change(who, bad(i));
     }
 
-    expect(await paso(quien, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
-    expect(await cambiar(quien, CLAVE)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await step(who, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
+    expect(await change(who, PASSWORD)).toEqual({ ok: false, reason: "LOCKED" });
   });
 
   it("equivocarse dos veces no estorba, y una contraseña nueva rechazada no cuenta como fallo", async () => {
-    const quien = await conSesion();
-    expect(await cambiar(quien, mala(1))).toEqual({ ok: false, reason: "CURRENT" });
-    expect(await cambiar(quien, mala(2))).toEqual({ ok: false, reason: "CURRENT" });
+    const who = await withSession();
+    expect(await change(who, bad(1))).toEqual({ ok: false, reason: "CURRENT" });
+    expect(await change(who, bad(2))).toEqual({ ok: false, reason: "CURRENT" });
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED; i += 1) {
-      expect(await cambiar(quien, CLAVE, "corta")).toEqual({
+      expect(await change(who, PASSWORD, "corta")).toEqual({
         ok: false,
         reason: "PASSWORD",
         problem: "SHORT",
       });
     }
 
-    expect(await cambiar(quien, CLAVE)).toEqual({ ok: true, closed: 0 });
-    expect(await fallos()).toHaveLength(2);
+    expect(await change(who, PASSWORD)).toEqual({ ok: true, closed: 0 });
+    expect(await failures()).toHaveLength(2);
   });
 
   it("con nueve fallos, veinte cambios a la vez prueban la contraseña actual una sola vez", async () => {
-    const quien = await conSesion();
+    const who = await withSession();
     for (let i = 0; i < PERSON_PASSWORD_MAX_FAILED - 1; i += 1) {
-      await cambiar(quien, mala(i));
+      await change(who, bad(i));
     }
 
     await warmPool(10);
-    const juntos = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => cambiar(quien, mala(100 + i))),
+    const together = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => change(who, bad(100 + i))),
     );
 
-    expect(juntos.filter((r) => !r.ok && r.reason === "CURRENT")).toHaveLength(1);
-    expect(juntos.filter((r) => !r.ok && r.reason === "LOCKED")).toHaveLength(19);
-    expect(await fallos()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
+    expect(together.filter((r) => !r.ok && r.reason === "CURRENT")).toHaveLength(1);
+    expect(together.filter((r) => !r.ok && r.reason === "LOCKED")).toHaveLength(19);
+    expect(await failures()).toHaveLength(PERSON_PASSWORD_MAX_FAILED);
   });
 });

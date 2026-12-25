@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { E2E_LEAVE_EMAIL } from "./identities";
@@ -28,36 +28,36 @@ test("pedir licencia, aprobarla y conservar el acceso de consulta", async ({ bro
     await page.waitForURL(/\/app\/solicitudes$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-138"));
     await expect(page.getByText(t("T-875"))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await page.getByRole("link", { name: tList("T-139")[0], exact: true }).click();
-    const licencia = page.getByRole("region", { name: tList("T-139")[0] });
-    await licencia.getByLabel(t("T-880")).fill("Intercambio en Chile el próximo semestre.");
-    await licencia.getByLabel(t("T-881")).fill(E2E_TERM.endsOn);
-    await licencia.getByRole("button", { name: t("T-893") }).click();
+    const leave = page.getByRole("region", { name: tList("T-139")[0] });
+    await leave.getByLabel(t("T-880")).fill("Intercambio en Chile el próximo semestre.");
+    await leave.getByLabel(t("T-881")).fill(E2E_TERM.endsOn);
+    await leave.getByRole("button", { name: t("T-893") }).click();
     await expect(page.getByText(t("T-140"))).toBeVisible();
     await expect(page.getByText(tList("T-876")[0]).first()).toBeVisible();
     await expect(
       page.getByText(new RegExp(tList("T-1010")[0].replace(/\{fecha\}.*$/, ""))),
     ).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
   await test.step("desde la bandeja: la tarea existe, la 360 muestra la licencia y la persona conserva consulta", async () => {
     const page = await openAs(browser, "admin");
 
     await page.goto("/admin/tareas");
     // Con el seed local hay otras tareas de solicitud: el enlace se toma de la fila de la persona.
-    const fila = page.getByRole("row", {
+    const row = page.getByRole("row", {
       name: copyPattern("T-1009", { nombre: "Licencia E2E", tipo: tList("T-894")[0] }),
     });
-    await expect(fila).toBeVisible();
-    await fila.getByRole("link", { name: t("T-1013") }).click();
+    await expect(row).toBeVisible();
+    await row.getByRole("link", { name: t("T-1013") }).click();
     await expect(page).toHaveURL(/\/admin\/solicitudes\?tarea=/);
     const panel = page.getByRole("dialog");
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText(
       `${tList("T-894")[0]} · Licencia E2E`,
     );
     await expect(panel.getByText(copyPattern("T-1004", { nombre: "Licencia E2E" }))).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     await panel.getByRole("button", { name: tList("T-1001")[0] }).click();
     await expect(
       page.getByText(t("T-1008", { estado: tList("T-876")[1].toLowerCase() })),
@@ -73,7 +73,7 @@ test("pedir licencia, aprobarla y conservar el acceso de consulta", async ({ bro
       .last()
       .click();
     await expect(page.getByText(tList("T-876")[1]).first()).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
   await test.step("entra por OTP, ve sus datos y no puede emitir carnet ni operar", async () => {
     const page = await openAs(browser, "visitor");
@@ -93,6 +93,6 @@ test("pedir licencia, aprobarla y conservar el acceso de consulta", async ({ bro
     await expect(page).toHaveURL(/\/app$/);
     await page.goto("/app/ajustes");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-418"));
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });

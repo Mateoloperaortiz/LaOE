@@ -22,7 +22,7 @@ import { truncateAll } from "./db";
 
 // El ensayo sintético de The Games que siembra `npm run db:seed` (desarrollo y staging).
 
-async function seedPrueba(): Promise<void> {
+async function seedTestEvent(): Promise<void> {
   const eventId = await seedEvent("dias-eafit", "Días EAFIT", { publicationStatus: "PUBLISHED" });
   await seedEdition(eventId, "prueba", "Edición de prueba", {
     startsAt: new Date("2026-10-01T18:00:00Z"),
@@ -36,7 +36,7 @@ describe("ensayo sintético de The Games", () => {
   afterAll(() => closeDb());
 
   it("deja una competencia de ensayo en vivo, completa e idempotente", async () => {
-    await seedPrueba();
+    await seedTestEvent();
     const id = await seedTheGames(getDb(), { rotationsPerDay: 2 });
     if (!id) throw new Error("no se sembró");
     const competition = await getCompetition(id);

@@ -2,10 +2,10 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { fillCopy } from "@/shared/copy/format";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_CALENDAR, E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
-import { drenarOutbox } from "./outbox";
+import { drainEvents } from "./outbox";
 
 // Personas: alta manual desde el kit, Persona 360 con edición, cambio de estado, nota y tarea;
 // desde ADR-056, "dar de alta" desde la cabecera y la condición del semestre desde Membresía.
@@ -30,34 +30,34 @@ test("un ADMIN crea un prospecto, edita sus datos y lo da de alta desde la cabec
   await page.getByRole("link", { name: `Prospecto E2E ${stamp}` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Prospecto E2E ${stamp}`);
   await expect(page.getByText(tList("T-429")[0], { exact: true }).first()).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.getByRole("link", { name: tList("T-433")[0] }).click();
-  const editar = page.getByRole("dialog");
-  await editar.getByLabel(tList("T-427")[4]).fill("300 123 4567");
-  await editar.getByRole("button", { name: t("T-253") }).click();
+  const edit = page.getByRole("dialog");
+  await edit.getByLabel(tList("T-427")[4]).fill("300 123 4567");
+  await edit.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText("+573001234567").first()).toBeVisible();
 
   // Sin membresía, la cabecera ofrece "Dar de alta" y el bloque de comités dice que falta la membresía.
-  const cabecera = page.locator("header").filter({
+  const header = page.locator("header").filter({
     has: page.getByRole("heading", { name: `Prospecto E2E ${stamp}`, level: 1 }),
   });
-  await expect(cabecera.getByText(t("T-1053"))).toBeVisible();
-  await cabecera.getByRole("link", { name: t("T-983") }).click();
-  const alta = page.getByRole("dialog");
+  await expect(header.getByText(t("T-1053"))).toBeVisible();
+  await header.getByRole("link", { name: t("T-983") }).click();
+  const admission = page.getByRole("dialog");
   await expect(
-    alta.getByText(copyPattern("T-984", { nombre: `Prospecto E2E ${stamp}` })),
+    admission.getByText(copyPattern("T-984", { nombre: `Prospecto E2E ${stamp}` })),
   ).toBeVisible();
-  await alta.getByRole("checkbox", { name: "A3", exact: true }).check();
-  await alta.getByRole("button", { name: t("T-983") }).click();
+  await admission.getByRole("checkbox", { name: "A3", exact: true }).check();
+  await admission.getByRole("button", { name: t("T-983") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
-  await expect(cabecera.getByText(tList("T-429")[2], { exact: true })).toBeVisible();
-  await expect(cabecera.getByText(tList("T-381")[0], { exact: true })).toBeVisible();
-  await expect(cabecera.getByText("A3 · Miembro")).toBeVisible();
-  await expect(cabecera.getByRole("link", { name: t("T-983") })).toHaveCount(0);
-  await expect(cabecera.getByRole("link", { name: tList("T-433")[0] })).toBeVisible();
-  await sinViolaciones(page);
+  await expect(header.getByText(tList("T-429")[2], { exact: true })).toBeVisible();
+  await expect(header.getByText(tList("T-381")[0], { exact: true })).toBeVisible();
+  await expect(header.getByText("A3 · Miembro")).toBeVisible();
+  await expect(header.getByRole("link", { name: t("T-983") })).toHaveCount(0);
+  await expect(header.getByRole("link", { name: tList("T-433")[0] })).toBeVisible();
+  await expectNoViolations(page);
 });
 
 test("la Persona 360 marca y retira el periodo de prueba del semestre con motivo", async ({
@@ -85,10 +85,10 @@ test("la Persona 360 marca y retira el periodo de prueba del semestre con motivo
   await expect(
     page.getByText(`${E2E_TERM.code} · Prueba e2e: condición marcada a mano`),
   ).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // El evento alimenta la línea de tiempo (crm) y el recálculo de permanencia.
-  await drenarOutbox();
+  await drainEvents();
   await page.goto(`${personUrl}?pestana=linea`);
   await expect(
     page.getByText(
@@ -100,11 +100,11 @@ test("la Persona 360 marca y retira el periodo de prueba del semestre con motivo
   ).toBeVisible();
 
   await page.goto(`${personUrl}?pestana=membresia&accion=condicion`);
-  const retirar = page.getByRole("dialog");
-  await expect(retirar.getByLabel(tList("T-449")[0])).toBeChecked();
-  await retirar.getByLabel(tList("T-449")[0]).uncheck();
-  await retirar.getByLabel(t("T-434")).fill("Prueba e2e: condición retirada");
-  await retirar.getByRole("button", { name: t("T-253") }).click();
+  const retire = page.getByRole("dialog");
+  await expect(retire.getByLabel(tList("T-449")[0])).toBeChecked();
+  await retire.getByLabel(tList("T-449")[0]).uncheck();
+  await retire.getByLabel(t("T-434")).fill("Prueba e2e: condición retirada");
+  await retire.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText("Prueba e2e: condición marcada a mano")).toHaveCount(0);
   await expect(page.getByRole("link", { name: t("T-2142") })).toBeVisible();
@@ -126,7 +126,7 @@ test("la Persona 360 cambia el estado, deja una nota y crea una tarea", async ({
   await panel.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText(`${tList("T-381")[0]} → ${tList("T-381")[2]}`).last()).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page
     .locator("main summary")
@@ -141,18 +141,18 @@ test("la Persona 360 cambia el estado, deja una nota y crea una tarea", async ({
 
   const stamp = Date.now().toString(36);
   await page.getByRole("link", { name: tList("T-433")[5] }).click();
-  const nota = page.getByRole("dialog");
-  await nota.getByLabel(tList("T-433")[5]).fill(`Nota e2e ${stamp} con **énfasis**`);
-  await nota.getByRole("button", { name: tList("T-456")[0] }).click();
+  const note = page.getByRole("dialog");
+  await note.getByLabel(tList("T-433")[5]).fill(`Nota e2e ${stamp} con **énfasis**`);
+  await note.getByRole("button", { name: tList("T-456")[0] }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText(`Nota e2e ${stamp} con`)).toBeVisible();
   await expect(page.getByRole("link", { name: tList("T-454")[1] })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.getByRole("link", { name: tList("T-433")[6] }).click();
-  const tarea = page.getByRole("dialog");
-  await tarea.getByLabel(tList("T-459")[0]).fill(`Tarea e2e ${stamp}`);
-  await tarea.getByRole("button", { name: t("T-253") }).click();
+  const task = page.getByRole("dialog");
+  await task.getByLabel(tList("T-459")[0]).fill(`Tarea e2e ${stamp}`);
+  await task.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByRole("cell", { name: `Tarea e2e ${stamp}` })).toBeVisible();
   await page
@@ -193,7 +193,7 @@ test("la ficha separa cargos vigentes e históricos y agrupa GH dentro de Junta 
   await expect(history.getByText("Evento Histórico", { exact: true })).toBeVisible();
   await expect(history.getByText("Dirección de Publicidad", { exact: true })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Junta y GH");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   for (const [name, width] of [
     ["desktop", 1280],
     ["mobile", 390],

@@ -49,11 +49,11 @@ const mandatoryHeader = tList("T-836").at(-1) ?? "";
  * no la trae, que es lo que pasa con quien no se evalúa.
  */
 function mandatoryLine(screen: ReactNode, where: string): string | null {
-  const desglose = elements(screen).find((item) => item.type === Desglose);
-  if (!desglose) {
+  const breakdown = elements(screen).find((item) => item.type === Desglose);
+  if (!breakdown) {
     throw new Error(`${where} no montó el Desglose`);
   }
-  return renderToStaticMarkup(desglose).match(copyPattern("T-124"))?.[0] ?? null;
+  return renderToStaticMarkup(breakdown).match(copyPattern("T-124"))?.[0] ?? null;
 }
 
 describe("las asambleas obligatorias que muestra permanencia: cuántas lleva firmadas y de cuántas, en el Desglose, en la mesa de cumplimiento y en su CSV", () => {

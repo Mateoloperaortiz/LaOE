@@ -11,7 +11,7 @@ import {
 } from "@/modules/participation/panal-engine";
 import { panalGame, pointEntry } from "@/modules/participation/schema";
 import { t } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -134,15 +134,15 @@ test("celular, botones, mezclar sin cambiar la central y temas accesibles", asyn
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await mkdir(".impeccable/review/panal-checkpoints", { recursive: true });
   await capture(page, "mobile");
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await capture(page, "mobile-dark");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await capture(page, "desktop");
 });
 

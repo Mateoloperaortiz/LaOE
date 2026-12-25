@@ -39,13 +39,13 @@ describe("bootstrapAccess", () => {
     expect(result.personId).toBe(personId);
     expect(result.url).toContain("/activar/");
     const token = result.url.split("/activar/")[1] ?? "";
-    const usado = await consumeAccessGrant({
+    const used = await consumeAccessGrant({
       token,
       password: "caracol de tinta 91",
       ip: null,
       userAgent: null,
     });
-    expect(usado.ok).toBe(true);
+    expect(used.ok).toBe(true);
     expect(await findPasswordHash(personId)).not.toBeNull();
   });
 
@@ -56,8 +56,8 @@ describe("bootstrapAccess", () => {
     const result = await bootstrapAccess({ email: "arranque@eafit.edu.co", kind: "RECOVERY" });
 
     expect(result.personId).toBe(personId);
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila).toMatchObject({ personId, issuedById: null, kind: "RECOVERY" });
+    const [row] = await db().select().from(accessGrant);
+    expect(row).toMatchObject({ personId, issuedById: null, kind: "RECOVERY" });
   });
 
   it("queda auditado como emisión del sistema, sin emisor", async () => {
@@ -65,11 +65,11 @@ describe("bootstrapAccess", () => {
 
     await bootstrapAccess({ email: "arranque@eafit.edu.co" });
 
-    const [auditoria] = await auditRows("access-grant.issued");
-    expect(auditoria?.actorId).toBeNull();
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila?.issuedById).toBeNull();
-    expect(fila?.kind).toBe("ACTIVATION");
+    const [audit] = await auditRows("access-grant.issued");
+    expect(audit?.actorId).toBeNull();
+    const [row] = await db().select().from(accessGrant);
+    expect(row?.issuedById).toBeNull();
+    expect(row?.kind).toBe("ACTIVATION");
   });
 
   it("acepta RECOVERY para quien ya tiene contraseña", async () => {
@@ -80,8 +80,8 @@ describe("bootstrapAccess", () => {
     const result = await bootstrapAccess({ email: "arranque@eafit.edu.co", kind: "RECOVERY" });
 
     expect(result.url).toContain("/activar/");
-    const [fila] = await db().select().from(accessGrant);
-    expect(fila?.kind).toBe("RECOVERY");
+    const [row] = await db().select().from(accessGrant);
+    expect(row?.kind).toBe("RECOVERY");
     expect(
       await consumeAccessGrant({
         token: result.url.split("/activar/")[1] ?? "",

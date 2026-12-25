@@ -104,16 +104,16 @@ function request(path: string, origin: string | null, method = "GET"): Request {
 }
 
 describe("las cabeceras de las lecturas públicas de The Games para DÍAS", async () => {
-  const vitrina = await import("@/app/api/v1/the-games/[slug]/route");
-  const recorrido = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
+  const showcaseRoute = await import("@/app/api/v1/the-games/[slug]/route");
+  const route = await import("@/app/api/v1/the-games/[slug]/equipos/[numero]/route");
 
   beforeEach(() => vi.resetAllMocks());
 
   const showcase = (slug: string, origin: string | null) =>
-    vitrina.GET(request(slug, origin), { params: Promise.resolve({ slug }) });
-  const teamRoute = (slug: string, numero: string, origin: string | null) =>
-    recorrido.GET(request(`${slug}/equipos/${numero}`, origin), {
-      params: Promise.resolve({ slug, numero }),
+    showcaseRoute.GET(request(slug, origin), { params: Promise.resolve({ slug }) });
+  const teamRoute = (slug: string, teamNumber: string, origin: string | null) =>
+    route.GET(request(`${slug}/equipos/${teamNumber}`, origin), {
+      params: Promise.resolve({ slug, numero: teamNumber }),
     });
 
   describe("la vitrina", () => {
@@ -126,7 +126,9 @@ describe("las cabeceras de las lecturas públicas de The Games para DÍAS", asyn
       const missing = await seen(showcase("the-games-2026", origin));
       competitionModule.getShowcase.mockRejectedValueOnce(new Error("la base no respondió"));
       const unavailable = await seen(showcase("the-games-2026", origin));
-      const preflight = await seen(vitrina.OPTIONS(request("the-games-2026", origin, "OPTIONS")));
+      const preflight = await seen(
+        showcaseRoute.OPTIONS(request("the-games-2026", origin, "OPTIONS")),
+      );
 
       expect({ found, invalidSlug, missing, unavailable, preflight }).toEqual({
         found: expected.found(cors),
@@ -152,7 +154,7 @@ describe("las cabeceras de las lecturas públicas de The Games para DÍAS", asyn
       competitionModule.getTeamRoute.mockRejectedValueOnce(new Error("la base no respondió"));
       const unavailable = await seen(teamRoute("the-games-2026", "7", origin));
       const preflight = await seen(
-        recorrido.OPTIONS(request("the-games-2026/equipos/7", origin, "OPTIONS")),
+        route.OPTIONS(request("the-games-2026/equipos/7", origin, "OPTIONS")),
       );
 
       expect({ found, invalidSlug, invalidNumber, missing, unavailable, preflight }).toEqual({

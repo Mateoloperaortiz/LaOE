@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { capCompanion, followUpEntry } from "@/modules/permanence/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedWorkGroupMembership } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 
@@ -13,7 +13,7 @@ import { currentTerm, memberPerson, workCommitteeId } from "./identities";
 // del mes y cambia las preguntas de la nota de reunión. El miembro de pruebas es Presidencia y está
 // en el CAP solo durante la prueba.
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 
 test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -25,51 +25,51 @@ test.describe("la Presidencia", () => {
     const member = await memberPerson();
     await seedAppointment(member.id, current.id, "PRESIDENT");
     await seedWorkGroupMembership(await workCommitteeId("CAP"), member.id);
-    const nombre = `Comité Bitácora ${marca}`;
-    const comite = await seedCommittee(`e2e-bitacora-${marca}`, nombre);
+    const name = `Comité Bitácora ${stamp}`;
+    const committee = await seedCommittee(`e2e-bitacora-${stamp}`, name);
 
-    const [titulo, , , asignar, plantillas, , volver] = tList("T-5130");
-    const [, acompanante] = tList("T-5131");
+    const [title, , , assign, templates, , back] = tList("T-5130");
+    const [, companion] = tList("T-5131");
     await page.goto("/admin/cap");
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    await page.getByLabel(`${acompanante}: ${nombre}`, { exact: true }).selectOption(member.id);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.getByLabel(`${companion}: ${name}`, { exact: true }).selectOption(member.id);
     await page
-      .getByRole("row", { name: new RegExp(nombre) })
-      .getByRole("button", { name: asignar, exact: true })
+      .getByRole("row", { name: new RegExp(name) })
+      .getByRole("button", { name: assign, exact: true })
       .click();
     await expect(page.getByText(tList("T-4302")[0], { exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
-    await page.getByRole("link", { name: nombre, exact: true }).click();
-    const [primera] = tList("T-5124");
-    const [, guardarPlan] = tList("T-5132");
-    await page.getByLabel(primera, { exact: true }).fill("Cerrar la convocatoria del semestre");
-    await page.getByRole("button", { name: guardarPlan, exact: true }).click();
+    await page.getByRole("link", { name: name, exact: true }).click();
+    const [first] = tList("T-5124");
+    const [, savePlan] = tList("T-5132");
+    await page.getByLabel(first, { exact: true }).fill("Cerrar la convocatoria del semestre");
+    await page.getByRole("button", { name: savePlan, exact: true }).click();
     await expect(page.getByText("Cerrar la convocatoria del semestre").last()).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     const [plan] = await getDb()
       .select()
       .from(followUpEntry)
-      .where(eq(followUpEntry.committeeId, comite));
-    const [asignado] = await getDb()
+      .where(eq(followUpEntry.committeeId, committee));
+    const [assigned] = await getDb()
       .select()
       .from(capCompanion)
-      .where(eq(capCompanion.committeeId, comite));
+      .where(eq(capCompanion.committeeId, committee));
     expect(plan).toMatchObject({ kind: "CAP_PLAN", authorId: member.id });
-    expect(asignado?.personId).toBe(member.id);
+    expect(assigned?.personId).toBe(member.id);
 
-    await page.getByRole("link", { name: volver, exact: true }).click();
-    await page.getByRole("link", { name: plantillas, exact: true }).click();
-    const formatos = tList("T-5123");
-    const [, , unaPorLinea, guardarPreguntas] = tList("T-5134");
+    await page.getByRole("link", { name: back, exact: true }).click();
+    await page.getByRole("link", { name: templates, exact: true }).click();
+    const formats = tList("T-5123");
+    const [, , onePerLine, saveQuestions] = tList("T-5134");
     await page
-      .getByLabel(`${formatos[1]}: ${unaPorLinea}`, { exact: true })
+      .getByLabel(`${formats[1]}: ${onePerLine}`, { exact: true })
       .fill("¿Qué avanzó la mesa?\n¿Qué hay que reconocer?");
-    await page.getByRole("button", { name: guardarPreguntas, exact: true }).nth(1).click();
+    await page.getByRole("button", { name: saveQuestions, exact: true }).nth(1).click();
     await expect(page.getByText(tList("T-4302")[0], { exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
 
-    await page.goto(`/admin/cap/e2e-bitacora-${marca}`);
+    await page.goto(`/admin/cap/e2e-bitacora-${stamp}`);
     await expect(page.getByLabel("¿Qué avanzó la mesa?", { exact: true })).toBeVisible();
   });
 });

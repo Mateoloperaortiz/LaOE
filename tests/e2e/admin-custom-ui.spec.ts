@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { holdPost } from "./hold-post";
 
@@ -27,7 +27,7 @@ test("la Persona 360 permite cambiar de sección en móvil y cerrar acciones con
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("las matrices de junta se recorren con teclado sin desbordar la página móvil", async ({
@@ -44,7 +44,7 @@ test("las matrices de junta se recorren con teclado sin desbordar la página mó
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("guardar datos mantiene los campos bloqueados hasta recibir la respuesta", async ({

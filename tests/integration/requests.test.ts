@@ -57,7 +57,7 @@ const _admin = { personId: null, ip: null };
 
 // Regreso previsto dentro de la ventana (ADR-060): en dos meses.
 const until = new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString().slice(0, 10);
-const tipoLicencia = tList("T-894")[0];
+const leaveKind = tList("T-894")[0];
 
 async function activeMember(email: string, slug = "a3") {
   const termId = await seedTerm();
@@ -77,7 +77,7 @@ describe("solicitudes", () => {
   it("una decisión con un estado que comms no conoce no se comunica como «no aprobada»", async () => {
     setMailTransportsForTests({ primary: mailInto([]), overflow: null });
     const { personId } = await activeMember("estado.futuro@eafit.edu.co");
-    const evento = (status: string, requestId: string) =>
+    const noticeOf = (status: string, requestId: string) =>
       eventOf(requestDecided, {
         actorId: null,
         personId,
@@ -90,14 +90,14 @@ describe("solicitudes", () => {
         firstName: "Ana",
       });
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("ESTADO_FUTURO", "solicitud-1")));
+    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(noticeOf("ESTADO_FUTURO", "solicitud-1")));
     await drainOutbox();
     expect(await messagesOf(personId)).toHaveLength(0);
 
-    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(evento("REJECTED", "solicitud-2")));
+    await runCommand(SYSTEM_ACTOR, (ctx) => ctx.emit(noticeOf("REJECTED", "solicitud-2")));
     await drainOutbox();
-    const enviados = await messagesOf(personId);
-    expect(enviados.length).toBeGreaterThan(0);
+    const sent = await messagesOf(personId);
+    expect(sent.length).toBeGreaterThan(0);
   });
 
   it("solo un miembro activo, una pendiente por tipo, con tarea para GH y retirable", async () => {
@@ -123,11 +123,11 @@ describe("solicitudes", () => {
     expect(opened).toMatchObject({
       kind: "REQUEST",
       status: "OPEN",
-      title: t("T-1009", { nombre: "Persona Sintética", tipo: tipoLicencia }),
+      title: t("T-1009", { nombre: "Persona Sintética", tipo: leaveKind }),
     });
     expect(view?.taskId).toBe(opened?.id);
     await expect(createRequestAs(actor, "LEAVE", { reason: "Otra vez", until })).rejects.toThrow(
-      t("T-891", { tipo: tipoLicencia }),
+      t("T-891", { tipo: leaveKind }),
     );
     expect(await countPendingRequests()).toBe(1);
     await withdrawRequestAs(actor, created.id);
@@ -158,11 +158,11 @@ describe("solicitudes", () => {
     ).rejects.toThrow(t("T-1003"));
     await decideRequestAs({ personId: gh, ip: null }, created.id, { decision: "APPROVED" });
     expect(await getMembershipRef(personId)).toMatchObject({ status: "ON_LEAVE" });
-    const [licencia] = await getDb()
+    const [leave] = await getDb()
       .select({ leaveUntil: membership.leaveUntil })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(licencia?.leaveUntil).toBe(until);
+    expect(leave?.leaveUntil).toBe(until);
     const [who] = await getDb().select().from(person).where(eq(person.id, personId));
     expect(who?.sessionsRevokedAt).toBeNull();
     const view = await getRequest(created.id);
@@ -176,18 +176,18 @@ describe("solicitudes", () => {
     await drainOutbox();
     const mails = await messagesOf(personId);
     expect(mails).toHaveLength(1);
-    expect(mails[0]?.subject).toBe(t("T-205", { tipo: tipoLicencia }).split(" · ")[0]);
+    expect(mails[0]?.subject).toBe(t("T-205", { tipo: leaveKind }).split(" · ")[0]);
     const timeline = await getDb()
       .select()
       .from(interaction)
       .where(eq(interaction.personId, personId));
     const summaries = timeline.map((item) => item.summary);
-    expect(summaries).toContain(fillCopy(tList("T-1046")[6], { tipo: tipoLicencia }));
+    expect(summaries).toContain(fillCopy(tList("T-1046")[6], { tipo: leaveKind }));
     expect(
       summaries.some((text) =>
         text.startsWith(
           fillCopy(tList("T-1046")[7], {
-            tipo: tipoLicencia,
+            tipo: leaveKind,
             estado: tList("T-876")[1].toLowerCase(),
             motivo: "",
           }).replace(/:\s*$/, ""),
@@ -369,11 +369,11 @@ describe("solicitudes", () => {
     );
 
     expect((await getRequest(created.id))?.status).toBe("PENDING");
-    const [fila] = await getDb()
+    const [row] = await getDb()
       .select({ leaveUntil: membership.leaveUntil })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(fila?.leaveUntil).toBe(leaveUntilSoon(30));
+    expect(row?.leaveUntil).toBe(leaveUntilSoon(30));
   });
 
   // ADR-118 roza DT-196: la solicitud pendiente sigue sobreviviendo a la baja (qué pasa con ella es
@@ -398,11 +398,11 @@ describe("solicitudes", () => {
     );
 
     expect((await getRequest(created.id))?.status).toBe("PENDING");
-    const vivas = await getDb()
+    const live = await getDb()
       .select({ id: committeeMembership.id })
       .from(committeeMembership)
       .where(and(eq(committeeMembership.personId, personId), isNull(committeeMembership.leftAt)));
-    expect(vivas).toEqual([]);
+    expect(live).toEqual([]);
   });
 
   /** Cargos vivos del término siguiente: [persona, comité, cargo, codirección]. */
@@ -435,20 +435,20 @@ describe("solicitudes", () => {
     const a3 = await seedCommittee("a3", "A3");
     const pixel = await seedCommittee("pixel", "PIXEL");
     const gh = await seedMember("gh@eafit.edu.co");
-    const titular = await seedVeteran("general@eafit.edu.co");
-    const codirectora = await seedVeteran("codireccion@eafit.edu.co");
-    await seedCommitteeMembership(titular, a3, termId, "GENERAL");
-    await seedCommitteeMembership(titular, pixel, termId);
-    await seedCommitteeMembership(codirectora, a3, termId, "GENERAL", { coDirector: true });
-    await seedCommitteeMembership(codirectora, pixel, termId);
+    const holder = await seedVeteran("general@eafit.edu.co");
+    const coDirector = await seedVeteran("codireccion@eafit.edu.co");
+    await seedCommitteeMembership(holder, a3, termId, "GENERAL");
+    await seedCommitteeMembership(holder, pixel, termId);
+    await seedCommitteeMembership(coDirector, a3, termId, "GENERAL", { coDirector: true });
+    await seedCommitteeMembership(coDirector, pixel, termId);
 
-    await approveLeaving(gh, titular, pixel);
-    await approveLeaving(gh, codirectora, pixel);
+    await approveLeaving(gh, holder, pixel);
+    await approveLeaving(gh, coDirector, pixel);
 
     expect(await nextTermRoles()).toEqual(
       [
-        [titular, a3, "GENERAL", false],
-        [codirectora, a3, "GENERAL", true],
+        [holder, a3, "GENERAL", false],
+        [coDirector, a3, "GENERAL", true],
       ].sort(),
     );
   });
@@ -487,22 +487,22 @@ describe("solicitudes", () => {
     const cigma = await seedCommittee("cigma", "CIGMA");
     await seedCommitteeMembership(personId, pixel, termId);
     const gh = await seedMember("gh@eafit.edu.co");
-    const primero = await createRequestAs({ personId, ip: null }, "TRANSFER", {
+    const first = await createRequestAs({ personId, ip: null }, "TRANSFER", {
       reason: "Entro a CIGMA",
       leaveCommitteeIds: [a3],
       joinCommitteeIds: [cigma],
     });
-    await decideRequestAs({ personId: gh, ip: null }, primero.id, { decision: "APPROVED" });
+    await decideRequestAs({ personId: gh, ip: null }, first.id, { decision: "APPROVED" });
 
     await approveLeaving(gh, personId, pixel);
 
     const next = await findTermByCode(nextTermCode(currentTermCode()));
-    const vivos = await getDb()
+    const live = await getDb()
       .select({ committeeId: committeeMembership.committeeId })
       .from(committeeMembership)
       .where(
         and(eq(committeeMembership.termId, next?.id ?? ""), isNull(committeeMembership.leftAt)),
       );
-    expect(vivos.map((row) => row.committeeId)).toEqual([a3]);
+    expect(live.map((row) => row.committeeId)).toEqual([a3]);
   });
 });

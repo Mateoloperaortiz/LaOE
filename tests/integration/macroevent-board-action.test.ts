@@ -45,9 +45,9 @@ describe("mesa directiva desde la edición", () => {
     const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
-    const destino = await settle(addDirectorAction(boardForm(ids, personId)));
+    const recipient = await settle(addDirectorAction(boardForm(ids, personId)));
 
-    expect(destino).toBe(
+    expect(recipient).toBe(
       `redirect:/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa?error=${encodeURIComponent(t("T-3244"))}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);
@@ -55,17 +55,17 @@ describe("mesa directiva desde la edición", () => {
 
   it("con el semestre de la edición creado, el cargo queda en ese semestre y no en el vigente", async () => {
     await seedTerm();
-    const deLaEdicion = await seedTerm("2031-1");
+    const editionTerm = await seedTerm("2031-1");
     const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
 
-    const destino = await settle(addDirectorAction(boardForm(ids, personId)));
+    const recipient = await settle(addDirectorAction(boardForm(ids, personId)));
 
-    expect(destino).toBe(
+    expect(recipient).toBe(
       `redirect:/admin/eventos/${ids.eventId}/ediciones/${ids.editionId}/mesa?guardado=1`,
     );
     expect(await getDb().select().from(appointment)).toEqual([
-      expect.objectContaining({ personId, editionId: ids.editionId, termId: deLaEdicion }),
+      expect.objectContaining({ personId, editionId: ids.editionId, termId: editionTerm }),
     ]);
   });
 });
@@ -75,19 +75,19 @@ describe("mesa directiva desde el macroevento", () => {
   afterAll(closeDb);
 
   it("responde que el semestre de la edición no existe, no el texto del cierre, y no nombra a nadie", async () => {
-    const vigente = await seedTerm();
+    const current = await seedTerm();
     const ids = await edition2031();
     const personId = await seedVeteran("general.mesa@example.com");
     const form = boardForm(ids, personId);
     form.set("slug", "inventiva");
-    form.set("termId", vigente);
+    form.set("termId", current);
     form.set("area", "mesa");
     form.set("operation", "add-director");
 
-    const destino = await settle(macroeventAction(form));
+    const recipient = await settle(macroeventAction(form));
 
-    expect(destino).toBe(
-      `redirect:/admin/macroeventos/inventiva?termId=${vigente}&area=mesa&editionId=${ids.editionId}&error=${encodeURIComponent(t("T-3244"))}`,
+    expect(recipient).toBe(
+      `redirect:/admin/macroeventos/inventiva?termId=${current}&area=mesa&editionId=${ids.editionId}&error=${encodeURIComponent(t("T-3244"))}`,
     );
     expect(await getDb().select().from(appointment)).toEqual([]);
   });

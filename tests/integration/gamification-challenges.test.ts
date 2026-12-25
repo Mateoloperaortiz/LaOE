@@ -285,10 +285,10 @@ describe("retos: lecturas del miembro", () => {
   it("lista solo retos del público de cada miembro", async () => {
     const termId = await seedTerm();
     const committeeId = await seedCommittee("gh");
-    const nuevo = await seedMember("retos.nuevo@eafit.edu.co");
-    const veterano = await seedVeteran("retos.veterano@eafit.edu.co");
-    const deComite = await seedVeteran("retos.comite@eafit.edu.co");
-    await seedCommitteeMembership(deComite, committeeId, termId);
+    const newcomer = await seedMember("retos.nuevo@eafit.edu.co");
+    const veteran = await seedVeteran("retos.veterano@eafit.edu.co");
+    const committeeOnly = await seedVeteran("retos.comite@eafit.edu.co");
+    await seedCommitteeMembership(committeeOnly, committeeId, termId);
 
     await seedChallenge(termId, { title: "Para todos", audience: "ALL" });
     await seedChallenge(termId, { title: "Para nuevos", audience: "NEW" });
@@ -303,9 +303,9 @@ describe("retos: lecturas del miembro", () => {
     const titles = async (personId: string) =>
       (await listChallengesForMember(personId, termId)).map((row) => row.title).sort();
 
-    expect(await titles(nuevo)).toEqual(["Para nuevos", "Para todos"]);
-    expect(await titles(veterano)).toEqual(["Para todos", "Para veteranos"]);
-    expect(await titles(deComite)).toEqual(["Para comité", "Para todos", "Para veteranos"]);
+    expect(await titles(newcomer)).toEqual(["Para nuevos", "Para todos"]);
+    expect(await titles(veteran)).toEqual(["Para todos", "Para veteranos"]);
+    expect(await titles(committeeOnly)).toEqual(["Para comité", "Para todos", "Para veteranos"]);
   });
 
   it("oculta correctIndex hasta que el reto cierra", async () => {
@@ -447,14 +447,16 @@ describe("retos: trivia", () => {
     const requestId = "5f0c1f0e-6f0a-4d53-9d5f-2f3c8f0f7a11";
     const answers = { challengeId: trivia, requestId, answers: [0] };
 
-    const deAna = await submitTriviaAs({ personId: ana, ip: null }, answers);
-    const deBruno = await submitTriviaAs({ personId: bruno, ip: null }, answers);
-    expect(deAna.ok && deAna.participation.status).toBe("COMPLETED");
-    expect(deBruno.ok && deBruno.participation.status).toBe("COMPLETED");
+    const fromAna = await submitTriviaAs({ personId: ana, ip: null }, answers);
+    const fromBruno = await submitTriviaAs({ personId: bruno, ip: null }, answers);
+    expect(fromAna.ok && fromAna.participation.status).toBe("COMPLETED");
+    expect(fromBruno.ok && fromBruno.participation.status).toBe("COMPLETED");
     expect(await balanceFor(bruno, termId)).toBe(5);
 
-    const repetida = await submitTriviaAs({ personId: bruno, ip: null }, answers);
-    expect(repetida.ok && repetida.participation.id).toBe(deBruno.ok && deBruno.participation.id);
+    const repeated = await submitTriviaAs({ personId: bruno, ip: null }, answers);
+    expect(repeated.ok && repeated.participation.id).toBe(
+      fromBruno.ok && fromBruno.participation.id,
+    );
     expect(await balanceFor(bruno, termId)).toBe(5);
     expect(
       await submitTriviaAs({ personId: bruno, ip: null }, { ...answers, requestId: "otra" }),
@@ -469,13 +471,13 @@ describe("retos: trivia", () => {
       text: "Fuimos a la actividad del comité y dejamos el registro completo.",
       keys: [],
     };
-    const pruebaDeAna = await submitEvidenceAs({ personId: ana, ip: null }, proof);
-    const pruebaDeBruno = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
-    expect(pruebaDeAna.ok && pruebaDeAna.participation.status).toBe("PENDING");
-    expect(pruebaDeBruno.ok && pruebaDeBruno.participation.status).toBe("PENDING");
-    const pruebaRepetida = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
-    expect(pruebaRepetida.ok && pruebaRepetida.participation.id).toBe(
-      pruebaDeBruno.ok && pruebaDeBruno.participation.id,
+    const anaEvidence = await submitEvidenceAs({ personId: ana, ip: null }, proof);
+    const brunoEvidence = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
+    expect(anaEvidence.ok && anaEvidence.participation.status).toBe("PENDING");
+    expect(brunoEvidence.ok && brunoEvidence.participation.status).toBe("PENDING");
+    const repeatedEvidence = await submitEvidenceAs({ personId: bruno, ip: null }, proof);
+    expect(repeatedEvidence.ok && repeatedEvidence.participation.id).toBe(
+      brunoEvidence.ok && brunoEvidence.participation.id,
     );
   });
 
@@ -544,12 +546,12 @@ describe("retos: trivia", () => {
 
     await enableGamification(personId);
     // No elegible: veterano excluido de un reto para nuevos.
-    const veterano = await seedVeteran("retos.excluido@eafit.edu.co");
-    const soloNuevos = await seedTrivia(termId, { audience: "NEW" });
+    const veteran = await seedVeteran("retos.excluido@eafit.edu.co");
+    const newcomersOnly = await seedTrivia(termId, { audience: "NEW" });
     expect(
       await submitTriviaAs(
-        { personId: veterano, ip: null },
-        { challengeId: soloNuevos, requestId: "r-2", answers: [0] },
+        { personId: veteran, ip: null },
+        { challengeId: newcomersOnly, requestId: "r-2", answers: [0] },
       ),
     ).toEqual({ ok: false, reason: "NOT_ELIGIBLE" });
 

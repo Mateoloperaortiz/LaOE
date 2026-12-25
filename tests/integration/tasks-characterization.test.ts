@@ -535,8 +535,12 @@ describe("las tareas abiertas antes de que existiera la clave", () => {
 
   it("la de un pedido de retiro se reconoce por su título, como antes, y la de otro comité no la tapa", async () => {
     const f = await committeeFixture();
-    const title = (comité: string) =>
-      t("T-2170", { nombre: "Mila Miembro", comité, motivo: "No volvió a las reuniones" });
+    const title = (committee: string) =>
+      t("T-2170", {
+        nombre: "Mila Miembro",
+        comité: committee,
+        motivo: "No volvió a las reuniones",
+      });
     await oldTask({ title: title("PIXEL"), kind: "COMMITTEE_REMOVAL", personId: f.member });
     await f.ask(f.pixel, "No volvió a las reuniones");
     await drainOutbox();

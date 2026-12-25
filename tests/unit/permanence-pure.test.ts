@@ -102,7 +102,7 @@ function committeeRules(committeeId: string): Rule[] {
 }
 
 /** «Eventos», el criterio de 60 puntos que se acredita a mano, en un comité. */
-function eventosRule(committeeId: string): Rule {
+function eventsRule(committeeId: string): Rule {
   return rule(
     { key: "eventos", label: "Eventos", weight: 60, computation: "MANUAL", params: {} },
     "COMMITTEE",
@@ -256,26 +256,30 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
   };
   const now = new Date("2026-09-13T12:00:00Z");
   // Sin asambleas exigidas, para aislar la inducción en `met`.
-  const sinAsambleas = { requiredOrdinary: 0, requiresBoardElection: false, requiresRunoff: false };
+  const withoutMeetings = {
+    requiredOrdinary: 0,
+    requiresBoardElection: false,
+    requiresRunoff: false,
+  };
 
   it("es obligatoria solo para nuevos y no expulsa", () => {
     const unscheduled = computePerson(
       facts({ occasions: [] }),
-      person({ isNew: true, assemblyRequirement: sinAsambleas }),
+      person({ isNew: true, assemblyRequirement: withoutMeetings }),
       now,
     );
     expect(unscheduled.mandatory.induction).toMatchObject({ required: true, pending: true });
     expect(unscheduled.mandatory.met).toBe(false);
     const veteran = computePerson(
       facts({ occasions: [induction] }),
-      person({ assemblyRequirement: sinAsambleas }),
+      person({ assemblyRequirement: withoutMeetings }),
       now,
     );
     expect(veteran.mandatory.induction).toMatchObject({ required: false, attended: false });
     expect(veteran.mandatory.met).toBe(true);
     const missed = computePerson(
       facts({ occasions: [induction] }),
-      person({ isNew: true, assemblyRequirement: sinAsambleas }),
+      person({ isNew: true, assemblyRequirement: withoutMeetings }),
       now,
     );
     expect(missed.mandatory.induction).toMatchObject({
@@ -287,7 +291,7 @@ describe("inducción de nuevos (ADR-060 regla 13)", () => {
     expect(missed.mandatory.lost).toEqual([]);
     const attended = computePerson(
       facts({ occasions: [induction] }),
-      person({ isNew: true, attended: new Set(["ind"]), assemblyRequirement: sinAsambleas }),
+      person({ isNew: true, attended: new Set(["ind"]), assemblyRequirement: withoutMeetings }),
       now,
     );
     expect(attended.mandatory.induction.attended).toBe(true);
@@ -585,9 +589,9 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("un activo con 45 o 38 sale; un nuevo con 72 sale (Est. art. 7.5 y 11.4)", () => {
-    const eventos = eventosRule("a3");
+    const events = eventsRule("a3");
     const termFacts = facts({
-      rules: [eventos],
+      rules: [events],
       term: CLOSED_TERM,
     });
     const at = (value: number, overrides: Partial<PersonFacts> = {}) =>
@@ -595,7 +599,7 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
         termFacts,
         person({
           committees: [committee("a3")],
-          credits: [{ ruleId: eventos.id, value, reason: "" }],
+          credits: [{ ruleId: events.id, value, reason: "" }],
           ...overrides,
         }),
         NOW,
@@ -611,10 +615,10 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("la prueba fijada en un solo comité rige solo ahí (ADR-060 regla 2)", () => {
-    const eventos = eventosRule("a3");
-    const otros = eventosRule("pixel");
+    const events = eventsRule("a3");
+    const others = eventsRule("pixel");
     const termFacts = facts({
-      rules: [eventos, otros],
+      rules: [events, others],
       term: CLOSED_TERM,
     });
     const result = computePerson(
@@ -622,8 +626,8 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
       person({
         committees: [committee("a3", { probation: true }), committee("pixel")],
         credits: [
-          { ruleId: eventos.id, value: 60, reason: "" },
-          { ruleId: otros.id, value: 60, reason: "" },
+          { ruleId: events.id, value: 60, reason: "" },
+          { ruleId: others.id, value: 60, reason: "" },
         ],
       }),
       NOW,
@@ -636,16 +640,16 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
   });
 
   it("en prueba exige 80 y una transferencia 70 solo en ese comité", () => {
-    const eventos = eventosRule("a3");
-    const otros = eventosRule("pixel");
+    const events = eventsRule("a3");
+    const others = eventsRule("pixel");
     const termFacts = facts({
-      rules: [eventos, otros],
+      rules: [events, others],
       term: CLOSED_TERM,
     });
     const onProbation = person({
       probation: true,
       committees: [committee("a3")],
-      credits: [{ ruleId: eventos.id, value: 55, reason: "" }],
+      credits: [{ ruleId: events.id, value: 55, reason: "" }],
     });
     const probationResult = computePerson(termFacts, onProbation, NOW).results[0];
     expect(probationResult).toMatchObject({
@@ -657,8 +661,8 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
     const transferred = person({
       committees: [committee("a3", { transferredIn: true }), committee("pixel")],
       credits: [
-        { ruleId: eventos.id, value: 65, reason: "" },
-        { ruleId: otros.id, value: 65, reason: "" },
+        { ruleId: events.id, value: 65, reason: "" },
+        { ruleId: others.id, value: 65, reason: "" },
       ],
     });
     const [a3, pixel] = computePerson(termFacts, transferred, NOW).results;
@@ -680,7 +684,7 @@ describe("estados y margen de prueba (ADR-027, ADR-028)", () => {
 });
 
 describe("lo que aún es posible", () => {
-  const integraciones = rule({
+  const integrations = rule({
     key: "integraciones",
     label: "Integraciones",
     weight: 10,
@@ -689,14 +693,14 @@ describe("lo que aún es posible", () => {
   });
 
   it("sin calendario y sin esperadas nadie arranca en no alcanza", () => {
-    const sinEsperadas = rule({
+    const withoutExpected = rule({
       key: "integraciones",
       label: "Integraciones",
       weight: 10,
       computation: "CHECKIN_COUNT",
       params: { category: "INTEGRATION", perUnit: 2 },
     });
-    const result = computePerson(facts({ rules: [sinEsperadas] }), person(), NOW);
+    const result = computePerson(facts({ rules: [withoutExpected] }), person(), NOW);
     const criterion = result.general[0];
     expect(criterion?.achieved).toBe(0);
     expect(criterion?.remaining).toBe(10);
@@ -708,7 +712,7 @@ describe("lo que aún es posible", () => {
       occ({ category: "INTEGRATION", startsAt: past(i * 5) }),
     );
     const result = computePerson(
-      facts({ rules: [integraciones], occasions: occurred }),
+      facts({ rules: [integrations], occasions: occurred }),
       person({ attended: new Set([occurred[0]?.id ?? ""]) }),
       NOW,
     );
@@ -723,7 +727,7 @@ describe("lo que aún es posible", () => {
     const occurred = Array.from({ length: 10 }, (_, i) =>
       occ({ category: "INTEGRATION", startsAt: past(i + 1) }),
     );
-    const reuniones = rule(
+    const meetingsRule = rule(
       { key: "reuniones", label: "Reuniones", weight: 50, computation: "CHECKIN_RATE", params: {} },
       "COMMITTEE",
       "a3",
@@ -732,7 +736,7 @@ describe("lo que aún es posible", () => {
       occ({ category: "COMMITTEE_MEETING", committeeId: "a3", startsAt: past(i * 7) }),
     );
     const result = computePerson(
-      facts({ rules: [integraciones, reuniones], occasions: [...occurred, ...meetings] }),
+      facts({ rules: [integrations, meetingsRule], occasions: [...occurred, ...meetings] }),
       person({ committees: [committee("a3")] }),
       NOW,
     );
@@ -745,7 +749,7 @@ describe("lo que aún es posible", () => {
   });
 
   it("una reunión con excusa aceptada sale del denominador de la tasa (ADR-060 regla 5)", () => {
-    const reuniones = rule(
+    const meetingsRule = rule(
       {
         key: "reuniones",
         label: "Reuniones",
@@ -764,13 +768,13 @@ describe("lo que aún es posible", () => {
         startsAt: past(n * 7),
       }),
     );
-    const termFacts = facts({ rules: [reuniones], occasions: meetings });
-    const sinExcusa = computePerson(
+    const termFacts = facts({ rules: [meetingsRule], occasions: meetings });
+    const withoutExcuse = computePerson(
       termFacts,
       person({ committees: [committee("a3")], attended: new Set(["m1", "m2"]) }),
       NOW,
     );
-    const conExcusa = computePerson(
+    const withExcuse = computePerson(
       termFacts,
       person({
         committees: [committee("a3")],
@@ -781,13 +785,13 @@ describe("lo que aún es posible", () => {
     );
     const rateOf = (result: ReturnType<typeof computePerson>) =>
       result.results[0]?.criteria[0]?.detail;
-    expect(rateOf(sinExcusa)).toMatchObject({
+    expect(rateOf(withoutExcuse)).toMatchObject({
       type: "CHECKIN_RATE",
       attended: 2,
       held: 4,
       rate: 0.5,
     });
-    expect(rateOf(conExcusa)).toMatchObject({
+    expect(rateOf(withExcuse)).toMatchObject({
       type: "CHECKIN_RATE",
       attended: 2,
       held: 2,
@@ -796,7 +800,7 @@ describe("lo que aún es posible", () => {
   });
 
   it("la tasa de reuniones solo cuenta las reuniones en que la persona estaba en el comité", () => {
-    const reuniones = rule(
+    const meetingsRule = rule(
       { key: "reuniones", label: "Reuniones", weight: 15, computation: "CHECKIN_RATE", params: {} },
       "COMMITTEE",
       "a3",
@@ -814,7 +818,7 @@ describe("lo que aún es posible", () => {
       }),
     ];
     const result = computePerson(
-      facts({ rules: [reuniones], occasions: meetings }),
+      facts({ rules: [meetingsRule], occasions: meetings }),
       person({
         committees: [committee("a3", { joinedAt: past(30) })],
         attended: new Set(["m-1", "m-other"]),
@@ -911,8 +915,8 @@ describe("lo que aún es posible", () => {
       rules: [gapRule({ groupKind: "GAP", mode: "FIXED", alsoCounts: ["GT_MACROEVENT"] })],
       groups: [group("GAP", "gap-1"), group("GT_MACROEVENT", "gt-inventiva")],
     });
-    const conGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
-    const criterion = computePerson(termFacts, conGt, IN_WINDOW).general[0];
+    const withGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
+    const criterion = computePerson(termFacts, withGt, IN_WINDOW).general[0];
     expect(criterion).toMatchObject({ achieved: 5, remaining: 0 });
     // El desglose dice por qué cuenta un grupo que no es un GAP.
     expect(criterion?.detail).toMatchObject({
@@ -927,24 +931,24 @@ describe("lo que aún es posible", () => {
       rules: [gapRule({ groupKind: "GAP", mode: "FIXED", alsoCounts: ["GT_MACROEVENT"] })],
       groups: [group("GAP", "gap-1"), group("GT_MACROEVENT", "gt-inventiva")],
     });
-    const pendiente = person({ groupMemberships: [joined("gt-inventiva", "PENDING")] });
-    expect(computePerson(termFacts, pendiente, IN_WINDOW).general[0]).toMatchObject({
+    const pending = person({ groupMemberships: [joined("gt-inventiva", "PENDING")] });
+    expect(computePerson(termFacts, pending, IN_WINDOW).general[0]).toMatchObject({
       achieved: 0,
       remaining: 5,
     });
-    const cerrado = facts({
+    const closed = facts({
       ...termFacts,
       term: { ...TERM, permanenceClosedAt: new Date("2026-12-20T00:00:00Z") },
     });
-    expect(computePerson(cerrado, pendiente, IN_WINDOW).general[0]).toMatchObject({
+    expect(computePerson(closed, pending, IN_WINDOW).general[0]).toMatchObject({
       achieved: 0,
       remaining: 0,
     });
     // Insuficiente en el GT no impide cumplir por el propio GAP.
-    const mixto = person({
+    const mixed = person({
       groupMemberships: [joined("gt-inventiva", "INSUFFICIENT"), joined("gap-1", "GOOD")],
     });
-    expect(computePerson(termFacts, mixto, IN_WINDOW).general[0]?.achieved).toBe(5);
+    expect(computePerson(termFacts, mixed, IN_WINDOW).general[0]?.achieved).toBe(5);
   });
 
   it("el GT y el GAP del mismo macroevento cuentan una vez", () => {
@@ -985,15 +989,15 @@ describe("lo que aún es posible", () => {
       ],
       groups,
     });
-    const unMacroevento = person({
+    const oneMacroevent = person({
       groupMemberships: [joined("gt", "GOOD"), joined("gap", "GOOD")],
     });
-    expect(computePerson(termFacts, unMacroevento, IN_WINDOW).general[0]).toMatchObject({
+    expect(computePerson(termFacts, oneMacroevent, IN_WINDOW).general[0]).toMatchObject({
       achieved: 5,
       detail: { goodCount: 1 },
     });
-    const dos = person({ groupMemberships: [joined("gt", "GOOD"), joined("gap-dias", "GOOD")] });
-    expect(computePerson(termFacts, dos, IN_WINDOW).general[0]?.detail).toMatchObject({
+    const two = person({ groupMemberships: [joined("gt", "GOOD"), joined("gap-dias", "GOOD")] });
+    expect(computePerson(termFacts, two, IN_WINDOW).general[0]?.detail).toMatchObject({
       goodCount: 2,
     });
   });
@@ -1013,8 +1017,8 @@ describe("lo que aún es posible", () => {
         group("GT_MACROEVENT", "gt-inventiva"),
       ],
     });
-    const soloGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
-    expect(computePerson(termFacts, soloGt, IN_WINDOW).general[0]).toMatchObject({
+    const onlyGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
+    expect(computePerson(termFacts, onlyGt, IN_WINDOW).general[0]).toMatchObject({
       achieved: 0,
       remaining: 0,
     });
@@ -1025,8 +1029,8 @@ describe("lo que aún es posible", () => {
       rules: [gapRule({ groupKind: "GAP", mode: "FIXED" })],
       groups: [group("GAP", "gap-1"), group("GT_MACROEVENT", "gt-inventiva")],
     });
-    const soloGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
-    const criterion = computePerson(termFacts, soloGt, IN_WINDOW).general[0];
+    const onlyGt = person({ groupMemberships: [joined("gt-inventiva", "GOOD")] });
+    const criterion = computePerson(termFacts, onlyGt, IN_WINDOW).general[0];
     expect(criterion).toMatchObject({ achieved: 0, remaining: 0 });
     expect(criterion?.detail).toMatchObject({ type: "GROUP_EVALUATED", groups: [] });
   });
@@ -1162,18 +1166,18 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
     assemblyKind: "ORDINARY",
     startsAt: future(10),
   });
-  const eventos = eventosRule("a3");
+  const events = eventsRule("a3");
 
   /** El semestre cerrado, con sus dos obligatorias ya pasadas. */
   const closing = facts({
-    rules: [eventos],
+    rules: [events],
     occasions: [ordinary, election],
     term: CLOSED_TERM,
   });
 
   it("segundo semestre: una ordinaria más la elección; la elección perdida no tiene reemplazo", () => {
     const result = computePerson(
-      facts({ rules: [eventos], occasions: [ordinary, election, nextOrdinary] }),
+      facts({ rules: [events], occasions: [ordinary, election, nextOrdinary] }),
       person({ committees: [committee("a3")], attended: new Set(["ord"]) }),
       NOW,
     );
@@ -1194,7 +1198,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         committees: [committee("a3")],
         attended: new Set(["ord", "elec"]),
         expulsionWarning: true,
-        credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
+        credits: [{ ruleId: events.id, value: 60, reason: "" }],
       }),
       NOW,
     );
@@ -1213,7 +1217,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         committees: [committee("a3")],
         attended: new Set(["ord"]),
         expulsionWarning: true,
-        credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
+        credits: [{ ruleId: events.id, value: 60, reason: "" }],
       }),
       NOW,
     );
@@ -1225,7 +1229,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         committees: [committee("a3")],
         attended: new Set(["ord", "elec"]),
         expulsionWarning: true,
-        credits: [{ ruleId: eventos.id, value: 10, reason: "" }],
+        credits: [{ ruleId: events.id, value: 10, reason: "" }],
       }),
       NOW,
     );
@@ -1243,7 +1247,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
           committees: [committee("a3")],
           attended: new Set(attended),
           expulsionWarning,
-          credits: [{ ruleId: eventos.id, value: credit, reason: "" }],
+          credits: [{ ruleId: events.id, value: credit, reason: "" }],
         }),
         NOW,
       );
@@ -1456,7 +1460,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       committees: [committee("a3")],
       attended: new Set(["ord"]),
       excused: new Set(["elec"]),
-      credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
+      credits: [{ ruleId: events.id, value: 60, reason: "" }],
     });
     const result = computePerson(closing, excusedFromElection, NOW);
     expect(result.mandatory).toMatchObject({
@@ -1478,7 +1482,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
 
   it("una obligatoria sin programar todavía no se da por perdida", () => {
     const result = computePerson(
-      facts({ rules: [eventos], occasions: [ordinary] }),
+      facts({ rules: [events], occasions: [ordinary] }),
       person({ committees: [committee("a3")], attended: new Set(["ord"]) }),
       NOW,
     );
@@ -1487,7 +1491,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
 
   it("primer semestre: solo la ordinaria, y una futura la mantiene pendiente sin perderla", () => {
     const result = computePerson(
-      facts({ rules: [eventos], occasions: [nextOrdinary], term: { ...TERM, semester: 1 } }),
+      facts({ rules: [events], occasions: [nextOrdinary], term: { ...TERM, semester: 1 } }),
       person({
         committees: [committee("a3")],
         assemblyRequirement: {
@@ -1502,9 +1506,9 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
   });
 
   it("propone salir del comité, de la OE cuando no queda otro y por faltar a una obligatoria", () => {
-    const pixel = eventosRule("pixel");
+    const pixel = eventsRule("pixel");
     const termFacts = facts({
-      rules: [eventos, pixel],
+      rules: [events, pixel],
       occasions: [ordinary, election],
       term: CLOSED_TERM,
     });
@@ -1514,7 +1518,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
         committees: [committee("a3"), committee("pixel")],
         attended: new Set(["ord", "elec"]),
         credits: [
-          { ruleId: eventos.id, value: 30, reason: "" },
+          { ruleId: events.id, value: 30, reason: "" },
           { ruleId: pixel.id, value: 55, reason: "" },
         ],
       }),
@@ -1532,7 +1536,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       person({
         committees: [committee("a3")],
         attended: new Set(["ord", "elec"]),
-        credits: [{ ruleId: eventos.id, value: 10, reason: "" }],
+        credits: [{ ruleId: events.id, value: 10, reason: "" }],
       }),
       NOW,
     );
@@ -1542,7 +1546,7 @@ describe("asambleas obligatorias y propuestas del cierre", () => {
       person({
         committees: [committee("a3")],
         attended: new Set(["ord"]),
-        credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
+        credits: [{ ruleId: events.id, value: 60, reason: "" }],
       }),
       NOW,
     );
@@ -1590,19 +1594,19 @@ describe("ventana, avisos y distribución", () => {
   });
 
   it("avisa a mitad de semestre, tres semanas antes si va por debajo, cuando no alcanza y antes de una obligatoria", () => {
-    const eventos = eventosRule("a3");
+    const events = eventsRule("a3");
     const soon = occ({
       id: "asm-soon",
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
       startsAt: new Date(NOW.getTime() + 3_600_000),
     });
-    const termFacts = facts({ rules: [eventos], occasions: [soon] });
+    const termFacts = facts({ rules: [events], occasions: [soon] });
     const mid = computePerson(
       termFacts,
       person({
         committees: [committee("a3")],
-        credits: [{ ruleId: eventos.id, value: 20, reason: "" }],
+        credits: [{ ruleId: events.id, value: 20, reason: "" }],
       }),
       NOW,
     );
@@ -1623,25 +1627,25 @@ describe("ventana, avisos y distribución", () => {
       termFacts,
       person({
         committees: [committee("a3")],
-        credits: [{ ruleId: eventos.id, value: 30, reason: "" }],
+        credits: [{ ruleId: events.id, value: 30, reason: "" }],
       }),
       late,
     );
     expect(noticesFor(TERM, below, CONFIG, late).map((item) => item.kind)).toEqual([
       "CLOSING_WARNING",
     ]);
-    const closedFacts = facts({ rules: [eventos], occasions: [] });
+    const closedFacts = facts({ rules: [events], occasions: [] });
     const hopeless = computePerson(
       closedFacts,
       person({
         committees: [committee("a3")],
-        credits: [{ ruleId: eventos.id, value: 0, reason: "" }],
+        credits: [{ ruleId: events.id, value: 0, reason: "" }],
       }),
       late,
     );
     // Sin tabla general y con el manual abierto todo sigue posible: en camino. No alcanza exige una tasa sin reuniones futuras.
     expect(hopeless.results[0]?.state).toBe("EN_CAMINO");
-    const reuniones = rule(
+    const meetingsRule = rule(
       { key: "reuniones", label: "Reuniones", weight: 60, computation: "CHECKIN_RATE", params: {} },
       "COMMITTEE",
       "a3",
@@ -1649,12 +1653,12 @@ describe("ventana, avisos y distribución", () => {
     const meetings = [1, 2].map((i) =>
       occ({ category: "COMMITTEE_MEETING", committeeId: "a3", startsAt: past(i) }),
     );
-    const noAlcanza = computePerson(
-      facts({ rules: [reuniones], occasions: meetings }),
+    const outOfReach = computePerson(
+      facts({ rules: [meetingsRule], occasions: meetings }),
       person({ committees: [committee("a3")] }),
       NOW,
     );
-    expect(noticesFor(TERM, noAlcanza, CONFIG, NOW).map((item) => item.kind)).toEqual([
+    expect(noticesFor(TERM, outOfReach, CONFIG, NOW).map((item) => item.kind)).toEqual([
       "NO_ALCANZA",
     ]);
     const evaluator = noticesFor(TERM, mid, CONFIG, NOW, {
@@ -1710,11 +1714,11 @@ describe("ventana, avisos y distribución", () => {
   });
 
   it("los avisos cambian con el día de Colombia, no con el de UTC", () => {
-    const eventos = eventosRule("a3");
-    const termFacts = facts({ rules: [eventos] });
+    const events = eventsRule("a3");
+    const termFacts = facts({ rules: [events] });
     const below = person({
       committees: [committee("a3")],
-      credits: [{ ruleId: eventos.id, value: 30, reason: "" }],
+      credits: [{ ruleId: events.id, value: 30, reason: "" }],
     });
     const kindsAt = (
       iso: string,
@@ -1785,7 +1789,7 @@ describe("ventana, avisos y distribución", () => {
 });
 
 describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", () => {
-  const eventos = eventosRule("a3");
+  const events = eventsRule("a3");
   const ordinary = occ({
     id: "ord-sv",
     kind: "ASSEMBLY",
@@ -1804,7 +1808,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
     person({
       committees: [committee("a3")],
       attended: new Set(["ord-sv", "elec-sv"]),
-      credits: [{ ruleId: eventos.id, value: 60, reason: "" }],
+      credits: [{ ruleId: events.id, value: 60, reason: "" }],
       assemblyRequirement: {
         requiredOrdinary: 1,
         requiresBoardElection: true,
@@ -1813,7 +1817,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
       ...overrides,
     });
   const mandatoryOf = (occasions: OccasionFact[], who: PersonFacts) =>
-    computePerson(facts({ rules: [eventos], occasions }), who, NOW);
+    computePerson(facts({ rules: [events], occasions }), who, NOW);
 
   it("quien la debía y no fue la pierde: el cierre propone la salida de la OE", () => {
     const result = mandatoryOf([ordinary, election, runoff], voter());
@@ -1953,7 +1957,7 @@ describe("segunda vuelta de la elección de junta (ADR-028, ADR-060 regla 3)", (
 });
 
 describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23)", () => {
-  const reuniones = rule(
+  const meetingsRule = rule(
     {
       key: "reuniones",
       label: "Reuniones",
@@ -1967,7 +1971,8 @@ describe("tasa de reuniones: borradores y ninguna exigible (decisión abierta 23
   const meeting = (id: string, overrides: Partial<OccasionFact> = {}) =>
     occ({ id, category: "COMMITTEE_MEETING", committeeId: "a3", startsAt: past(7), ...overrides });
   const rateOf = (occasions: OccasionFact[], who: PersonFacts, term: TermFacts["term"] = TERM) =>
-    computePerson(facts({ rules: [reuniones], occasions, term }), who, NOW).results[0]?.criteria[0];
+    computePerson(facts({ rules: [meetingsRule], occasions, term }), who, NOW).results[0]
+      ?.criteria[0];
 
   // Decisión abierta 23, primera pregunta: ¿una ocasión en borrador con fecha pasada cuenta como
   // celebrada? Hoy sí: entra al denominador y le baja la tasa a todo el comité. Esta prueba fija la
@@ -2038,14 +2043,14 @@ describe("tasa de reuniones en la tabla general", () => {
 });
 
 describe("lo que queda al congelar (ADR-116 regla 6)", () => {
-  const eventos = eventosRule("a3");
+  const events = eventsRule("a3");
 
   it("el estado pasa a ser el final, no queda nada posible y el margen se mide sobre lo logrado", () => {
     const open = computePerson(
-      facts({ rules: [eventos], occasions: [] }),
+      facts({ rules: [events], occasions: [] }),
       person({
         committees: [committee("a3")],
-        credits: [{ ruleId: eventos.id, value: 45, reason: "" }],
+        credits: [{ ruleId: events.id, value: 45, reason: "" }],
       }),
       NOW,
     );

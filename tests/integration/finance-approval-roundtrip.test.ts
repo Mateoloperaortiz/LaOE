@@ -21,9 +21,9 @@ import { truncateAll } from "./db";
 // aval con comentarios sin decidirlo, y el comité envía una versión nueva; la Presidencia también
 // cambia el semáforo, con su motivo. Todo queda en la historia del aval y en la auditoría.
 
-const presidencia = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
+const presidency = tLabels("T-444", APPOINTMENT_KINDS).PRESIDENT;
 const guard = (index: number) => tList("T-5113")[index] ?? "";
-const VERDE = {
+const GREEN = {
   riskLevel: "GREEN" as const,
   riskJustification: "Actividad de rutina, sin publicaciones sensibles",
 };
@@ -31,7 +31,7 @@ const VERDE = {
 async function setup() {
   const termId = await seedTerm();
   const pixel = await seedCommittee("pixel", "PIXEL");
-  const otro = await seedCommittee("otro", "Otro comité");
+  const other = await seedCommittee("otro", "Otro comité");
   const requesterId = await seedMember("pide.vuelta@eafit.edu.co");
   const editorId = await seedMember("corrige.vuelta@eafit.edu.co");
   const presidentId = await seedMember("presidencia.vuelta@eafit.edu.co");
@@ -48,7 +48,7 @@ async function setup() {
   );
   return {
     pixel,
-    otro,
+    other,
     aval,
     requester: { personId: requesterId, ip: null },
     editor: { personId: editorId, ip: null },
@@ -126,7 +126,7 @@ describe("devolver con comentarios", () => {
 
     await expect(
       returnEventApprovalAs(f.requester, f.aval, { note: "Ajusten el plan" }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidencia }));
+    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(returnEventApprovalAs(f.president, f.aval, { note: " " })).rejects.toThrow(
       guard(2),
     );
@@ -167,11 +167,11 @@ describe("devolver con comentarios", () => {
 
     await returnEventApprovalAs(f.president, f.aval, { note: "Falta el plan de seguridad" });
 
-    const devuelto = (await requestedNotices()).find(
+    const returned = (await requestedNotices()).find(
       (row) => row.dedupeKey === `aval-evento-devuelto:${f.aval}:v1`,
     );
-    expect(devuelto?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
-    expect(devuelto?.body).toContain("Falta el plan de seguridad");
+    expect(returned?.recipients).toEqual([expect.objectContaining({ personId: f.requesterId })]);
+    expect(returned?.body).toContain("Falta el plan de seguridad");
   });
 });
 
@@ -221,17 +221,17 @@ describe("la versión nueva", () => {
 
     // Y la Presidencia decide la versión nueva; el aviso llega a quien lo pidió y a quien lo corrigió.
     await decideEventApprovalAs(f.president, f.aval, { decision: "APPROVED" });
-    const decidido = (await requestedNotices()).find(
+    const decided = (await requestedNotices()).find(
       (row) => row.dedupeKey === `aval-evento-decidido:${f.aval}`,
     );
-    expect(decidido?.recipients.map((item) => item.personId).sort()).toEqual(
+    expect(decided?.recipients.map((item) => item.personId).sort()).toEqual(
       [f.requesterId, f.editorId].sort(),
     );
   });
 
   it("solo se reenvía un aval devuelto, y desde su propio comité", async () => {
     const f = await setup();
-    const version = { title: "Noche sintética", eventOn: "2099-11-20", ...VERDE };
+    const version = { title: "Noche sintética", eventOn: "2099-11-20", ...GREEN };
 
     await expect(
       resubmitEventApprovalAs(f.editor, f.aval, version, { committeeId: f.pixel }),
@@ -239,7 +239,7 @@ describe("la versión nueva", () => {
 
     await returnEventApprovalAs(f.president, f.aval, { note: "Ajusten" });
     await expect(
-      resubmitEventApprovalAs(f.editor, f.aval, version, { committeeId: f.otro }),
+      resubmitEventApprovalAs(f.editor, f.aval, version, { committeeId: f.other }),
     ).rejects.toThrow(t("T-032"));
     expect((await approvalOf(f.aval))?.status).toBe("RETURNED");
   });
@@ -254,7 +254,7 @@ describe("cambiar el semáforo", () => {
 
     await expect(
       changeEventApprovalRiskAs(f.requester, f.aval, { riskLevel: "RED", note: "Por si acaso" }),
-    ).rejects.toThrow(t("T-5088", { cargo: presidencia }));
+    ).rejects.toThrow(t("T-5088", { cargo: presidency }));
     await expect(
       changeEventApprovalRiskAs(f.president, f.aval, { riskLevel: "RED", note: "" }),
     ).rejects.toThrow(guard(3));
@@ -292,18 +292,18 @@ describe("cambiar el semáforo", () => {
     });
     expect((await approvalOf(f.aval))?.riskLevel).toBe("RED");
 
-    const { id: rechazado } = await requestEventApprovalAs(f.requester, {
+    const { id: rejected } = await requestEventApprovalAs(f.requester, {
       committeeId: f.pixel,
       title: "Otro evento",
       eventOn: "2099-11-21",
-      ...VERDE,
+      ...GREEN,
     });
-    await decideEventApprovalAs(f.president, rechazado, {
+    await decideEventApprovalAs(f.president, rejected, {
       decision: "REJECTED",
       note: "Se cruza con la asamblea",
     });
     await expect(
-      changeEventApprovalRiskAs(f.president, rechazado, { riskLevel: "RED", note: "Tarde" }),
+      changeEventApprovalRiskAs(f.president, rejected, { riskLevel: "RED", note: "Tarde" }),
     ).rejects.toThrow(guard(4));
   });
 });

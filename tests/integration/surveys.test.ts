@@ -65,14 +65,14 @@ describe("encuesta tras la ocasión", () => {
     });
     const ana = await seedMember("ana.enc@eafit.edu.co");
     const bruno = await seedMember("bruno.enc@eafit.edu.co");
-    const pendiente = await seedMember("pendiente.enc@eafit.edu.co");
+    const pending = await seedMember("pendiente.enc@eafit.edu.co");
     await seedCommitteeMembership(ana, committeeId, termId);
     await subscribeDevice(ana, fcmEndpoint("ana"));
     const { id } = await seedOccasion(termId, { title: "Integración", committeeId, points: 10 });
     await db().update(occasion).set({ surveyFormId: formId }).where(eq(occasion.id, id));
     await seedCheckIn(id, ana, "APPROVED");
     await seedCheckIn(id, bruno, "APPROVED");
-    await seedCheckIn(id, pendiente, "PENDING");
+    await seedCheckIn(id, pending, "PENDING");
     await closeOccasionAs(SYSTEM_ACTOR, id);
     // El cierre encola la invitación y esta encola el push.
     await drainOutbox();
@@ -104,7 +104,7 @@ describe("encuesta tras la ocasión", () => {
       actions: { createPerson: false },
     });
     const ana = await seedMember("ana.resp@eafit.edu.co");
-    const otra = await seedMember("otra.resp@eafit.edu.co");
+    const other = await seedMember("otra.resp@eafit.edu.co");
     const { id: created } = await createOccasionAs(SYSTEM_ACTOR, {
       title: "Charla",
       kind: "ACTIVITY",
@@ -126,7 +126,7 @@ describe("encuesta tras la ocasión", () => {
     const token = invites.find((item) => item.personId === ana)?.token ?? "";
     expect(token).not.toBe("");
 
-    expect((await getSurveyInviteForActor(otra, token)).state).toBe("NOT_FOUND");
+    expect((await getSurveyInviteForActor(other, token)).state).toBe("NOT_FOUND");
     const open = await getSurveyInviteForActor(ana, token);
     expect(open.state).toBe("OPEN");
     const invalid = await answerSurveyAs({ personId: ana, ip: null }, token, { calif: "9" });

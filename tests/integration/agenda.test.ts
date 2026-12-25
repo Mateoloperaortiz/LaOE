@@ -103,25 +103,28 @@ describe("agenda de una persona", () => {
     const ana = await seedMember("ana.agenda@eafit.edu.co");
     await seedCommitteeMembership(ana, pixel, termId);
     const general = await seedOccasion(termId, { title: "Integración general" });
-    const dePixel = await seedOccasion(termId, { title: "Reunión de Pixel", committeeId: pixel });
+    const pixelOnly = await seedOccasion(termId, { title: "Reunión de Pixel", committeeId: pixel });
     await seedOccasion(termId, { title: "Reunión de A3", committeeId: a3 });
-    const soloNuevos = await seedOccasion(termId, { title: "Solo nuevos", newMembersOnly: true });
+    const newcomersOnly = await seedOccasion(termId, {
+      title: "Solo nuevos",
+      newMembersOnly: true,
+    });
     await seedOccasion(termId, { title: "Borrador", status: "DRAFT" });
     await seedOccasion(termId, { title: "Cancelada", status: "CANCELLED" });
-    const asamblea = await seedOccasion(termId, {
+    const meeting = await seedOccasion(termId, {
       title: "Asamblea",
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
       category: "OTHER",
       points: 0,
     });
-    const nueva = await listAgendaForPerson({ personId: ana, termId, isNew: true });
-    expect(nueva.map((row) => row.id).sort()).toEqual(
-      [general.id, dePixel.id, soloNuevos.id, asamblea.id].sort(),
+    const newcomer = await listAgendaForPerson({ personId: ana, termId, isNew: true });
+    expect(newcomer.map((row) => row.id).sort()).toEqual(
+      [general.id, pixelOnly.id, newcomersOnly.id, meeting.id].sort(),
     );
-    const veterana = await listAgendaForPerson({ personId: ana, termId, isNew: false });
-    expect(veterana.map((row) => row.id).sort()).toEqual(
-      [general.id, dePixel.id, asamblea.id].sort(),
+    const veteran = await listAgendaForPerson({ personId: ana, termId, isNew: false });
+    expect(veteran.map((row) => row.id).sort()).toEqual(
+      [general.id, pixelOnly.id, meeting.id].sort(),
     );
   });
 });

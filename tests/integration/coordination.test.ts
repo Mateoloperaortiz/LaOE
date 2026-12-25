@@ -309,12 +309,12 @@ it("quien pidió retira o cancela, quien decide revoca con motivo, y la franja q
   await decideSpaceAs(actor(vp), waiting, { decision: "APPROVED" });
 
   // Revocar: lo decide la VP (no ADMIN), con motivo; quien pidió recibe el aviso con el motivo.
-  const cargo = tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN;
+  const position = tLabels("T-444", APPOINTMENT_KINDS).VP_ADMIN;
   await expect(revokeSpaceAs(actor(admin), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
-    t("T-5088", { cargo }),
+    t("T-5088", { cargo: position }),
   );
   await expect(revokeSpaceAs(actor(dir), waiting, "Se cruzó con mantenimiento")).rejects.toThrow(
-    t("T-5088", { cargo }),
+    t("T-5088", { cargo: position }),
   );
   expect(() => revokeSpaceAs(actor(vp), waiting, " ")).toThrow(noteRequired);
   await revokeSpaceAs(actor(vp), waiting, "Se cruzó con mantenimiento");

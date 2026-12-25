@@ -44,7 +44,7 @@ import { truncateAll } from "./db";
 const admin = { personId: null, ip: null };
 
 /** La Presidencia decide los avales por su cargo (ADR-195); aquí la tiene en los dos semestres del año. */
-async function presidencia(): Promise<{ personId: string; ip: null }> {
+async function presidency(): Promise<{ personId: string; ip: null }> {
   const personId = await seedMember("presidencia.finanzas@eafit.edu.co");
   for (const code of ["2026-1", "2026-2"]) {
     await seedAppointment(personId, await seedTerm(code), "PRESIDENT");
@@ -66,11 +66,11 @@ async function openBudgetFor(committeeId: string, year = 2026): Promise<string> 
   return id;
 }
 
-async function lineIds(budgetId: string): Promise<{ logistica: string; alimentacion: string }> {
+async function lineIds(budgetId: string): Promise<{ logistics: string; catering: string }> {
   const summary = await getBudgetSummary(budgetId);
-  const logistica = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
-  const alimentacion = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
-  return { logistica, alimentacion };
+  const logistics = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
+  const catering = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
+  return { logistics, catering };
 }
 
 /** Un evento de rutina en noviembre: lo que pide su aval, salvo el comité y el título. */
@@ -88,27 +88,30 @@ async function openDesk() {
   const a3 = await seedCommittee("a3", "A3");
   const actor = { personId: await seedMember("fin@eafit.edu.co"), ip: null };
   const id = await openBudgetFor(a3);
-  const { logistica, alimentacion } = await lineIds(id);
+  const { logistics, catering } = await lineIds(id);
   const page = { committeeId: a3 };
   const buy = (purchase: Omit<Purchase, "budgetId" | "lineId" | "plannedOn"> & Partial<Purchase>) =>
     requestPurchaseAs(
       actor,
-      { budgetId: id, lineId: logistica, plannedOn: "2026-09-13", ...purchase },
+      { budgetId: id, lineId: logistics, plannedOn: "2026-09-13", ...purchase },
       page,
     );
   const move = (transfer: Omit<Transfer, "budgetId" | "fromLineId" | "toLineId">) =>
     requestTransferAs(
       actor,
-      { budgetId: id, fromLineId: logistica, toLineId: alimentacion, ...transfer },
+      { budgetId: id, fromLineId: logistics, toLineId: catering, ...transfer },
       page,
     );
-  return { a3, actor, id, logistica, alimentacion, buy, move };
+  return { a3, actor, id, logistics, catering, buy, move };
 }
 
 /** Se aprueban todas a la vez: cuántas entraron y con qué error quedaron las demás. */
-async function approveAtOnce(presi: { personId: string; ip: null }, requests: { id: string }[]) {
+async function approveAtOnce(
+  presiding: { personId: string; ip: null },
+  requests: { id: string }[],
+) {
   const outcomes = await Promise.allSettled(
-    requests.map(({ id }) => decideFinancialApprovalAs(presi, id, { decision: "APPROVED" })),
+    requests.map(({ id }) => decideFinancialApprovalAs(presiding, id, { decision: "APPROVED" })),
   );
   const rejections = rejectionsOf(outcomes);
   return { accepted: outcomes.length - rejections.length, rejections };
@@ -160,7 +163,7 @@ describe("presupuesto del comité", () => {
   });
 
   it("presolicitud del mes, gasto y traslado sin superar el disponible; nada se borra con movimientos", async () => {
-    const { a3, actor, id, logistica, buy, move } = await openDesk();
+    const { a3, actor, id, logistics, buy, move } = await openDesk();
 
     // Sin presolicitud del mes no hay acceso a los recursos (Est. art. 38.3).
     await expect(buy({ amount: 100, description: "Carpas" })).rejects.toThrow(
@@ -175,8 +178,8 @@ describe("presupuesto del comité", () => {
       description: "Carpas",
       supplier: "Carpas del Valle",
     });
-    const presi = await presidencia();
-    await decideFinancialApprovalAs(presi, purchase.id, { decision: "APPROVED" });
+    const presiding = await presidency();
+    await decideFinancialApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
     await recordPurchasePaymentAs(
       actor,
       { budgetId: id, purchaseId: purchase.id, paidOn: "2026-09-13" },
@@ -190,8 +193,8 @@ describe("presupuesto del comité", () => {
         actor,
         {
           budgetId: id,
-          fromLineId: logistica,
-          toLineId: logistica,
+          fromLineId: logistics,
+          toLineId: logistics,
           amount: 10,
           reason: "Mismo rubro",
         },
@@ -205,10 +208,10 @@ describe("presupuesto del comité", () => {
       title: "Evento sintético",
       ...ROUTINE,
     });
-    await decideEventApprovalAs(presi, approvedId, { decision: "APPROVED" });
+    await decideEventApprovalAs(presiding, approvedId, { decision: "APPROVED" });
     const asked = await move({ amount: 400, approvalId: approvedId, reason: "Sobró logística" });
     expect((await getBudgetSummary(id))?.transfers).toHaveLength(0);
-    await decideFinancialApprovalAs(presi, asked.id, { decision: "APPROVED" });
+    await decideFinancialApprovalAs(presiding, asked.id, { decision: "APPROVED" });
     const summary = await getBudgetSummary(id);
     expect(summary?.lines.map((line) => [line.name, line.available])).toEqual([
       ["Logística", 500],
@@ -223,7 +226,7 @@ describe("presupuesto del comité", () => {
     // Un rubro con movimientos no se borra.
     await expect(
       setBudgetLinesAs(admin, id, {
-        lines: [{ id: logistica, name: "Logística", assigned: 1000 }],
+        lines: [{ id: logistics, name: "Logística", assigned: 1000 }],
       }),
     ).rejects.toThrow(t("T-2289", { rubro: "Alimentación" }));
 
@@ -234,10 +237,10 @@ describe("presupuesto del comité", () => {
     await expect(
       submitPrerequestAs(actor, { budgetId: id, month: "2026-10" }, { committeeId: a3 }),
     ).rejects.toThrow(t("T-2204", { año: 2026 }));
-    const acciones = (await getDb().select().from(auditLog).where(eq(auditLog.entityId, id))).map(
+    const actions = (await getDb().select().from(auditLog).where(eq(auditLog.entityId, id))).map(
       (row) => row.action,
     );
-    expect(acciones).toEqual(
+    expect(actions).toEqual(
       expect.arrayContaining([
         "budget.created",
         "budget.lines-set",
@@ -286,13 +289,13 @@ describe("presupuesto del comité", () => {
       title: "Noche de talentos",
       ...ROUTINE,
     });
-    const { id: pasado } = await requestEventApprovalAs(actor, {
+    const { id: past } = await requestEventApprovalAs(actor, {
       committeeId: a3,
       title: "Ya pasó",
       ...ROUTINE,
       eventOn: "2026-01-15",
     });
-    const { id: ajeno } = await requestEventApprovalAs(actor, {
+    const { id: foreign } = await requestEventApprovalAs(actor, {
       committeeId: pixel,
       title: "De otro comité",
       ...ROUTINE,
@@ -301,20 +304,23 @@ describe("presupuesto del comité", () => {
     await expect(buy({ amount: 50, description: "Sonido", approvalId: aval })).rejects.toThrow(
       t("T-2294"),
     );
-    const presi = await presidencia();
-    await expect(decideEventApprovalAs(presi, pasado, { decision: "APPROVED" })).rejects.toThrow(
+    const presiding = await presidency();
+    await expect(decideEventApprovalAs(presiding, past, { decision: "APPROVED" })).rejects.toThrow(
       t("T-2330"),
     );
     // Un aval histórico se aprobó antes de su evento; hoy ya no permite traslados.
-    await runCommand(presi, (ctx) =>
-      decideEventApproval(ctx, pasado, { decision: "APPROVED" }, new Date("2026-01-10T12:00:00Z")),
+    await runCommand(presiding, (ctx) =>
+      decideEventApproval(ctx, past, { decision: "APPROVED" }, new Date("2026-01-10T12:00:00Z")),
     );
     // La Presidencia decide los avales de todos los comités, tengan o no presupuesto.
-    for (const approvalId of [aval, ajeno]) {
-      await decideEventApprovalAs(presi, approvalId, { decision: "APPROVED", note: "Adelante" });
+    for (const approvalId of [aval, foreign]) {
+      await decideEventApprovalAs(presiding, approvalId, {
+        decision: "APPROVED",
+        note: "Adelante",
+      });
     }
     await expect(
-      decideEventApprovalAs(presi, aval, { decision: "REJECTED", note: "Tarde" }),
+      decideEventApprovalAs(presiding, aval, { decision: "REJECTED", note: "Tarde" }),
     ).rejects.toThrow(t("T-2296"));
     await expect(
       buy({
@@ -325,28 +331,28 @@ describe("presupuesto del comité", () => {
       }),
     ).rejects.toThrow(t("T-2330"));
     const purchase = await buy({ amount: 50, description: "Sonido", approvalId: aval });
-    await decideFinancialApprovalAs(presi, purchase.id, { decision: "APPROVED" });
+    await decideFinancialApprovalAs(presiding, purchase.id, { decision: "APPROVED" });
     await recordPurchasePaymentAs(
       actor,
       { budgetId: id, purchaseId: purchase.id, paidOn: "2026-09-13" },
       { committeeId: a3 },
     );
-    await expect(buy({ amount: 50, description: "Ajeno", approvalId: ajeno })).rejects.toThrow(
+    await expect(buy({ amount: 50, description: "Ajeno", approvalId: foreign })).rejects.toThrow(
       t("T-2294"),
     );
     // Las reasignaciones se presentan antes del evento (Est. art. 38 par. 2).
-    await expect(move({ amount: 10, reason: "Tarde", approvalId: pasado })).rejects.toThrow(
+    await expect(move({ amount: 10, reason: "Tarde", approvalId: past })).rejects.toThrow(
       copyPattern("T-2295"),
     );
     const asked = await move({ amount: 10, reason: "A tiempo", approvalId: aval });
-    await decideFinancialApprovalAs(presi, asked.id, { decision: "APPROVED" });
+    await decideFinancialApprovalAs(presiding, asked.id, { decision: "APPROVED" });
     const summary = await getBudgetSummary(id);
     expect(summary?.expenses[0]?.approvalTitle).toBe("Noche de talentos");
     expect(summary?.transfers[0]?.approvalTitle).toBe("Noche de talentos");
     expect(
       (await listEventApprovals({ committeeId: a3, status: "APPROVED" })).map((r) => r.title),
     ).toEqual(["Ya pasó", "Noche de talentos"]);
-    const error = await decideEventApprovalAs(presi, "no-existe-000", {
+    const error = await decideEventApprovalAs(presiding, "no-existe-000", {
       decision: "APPROVED",
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DomainError);
@@ -361,9 +367,9 @@ describe("presupuesto del comité", () => {
 
     // Logística tiene 1000: cada compra de 600 cabe sola, las dos juntas no. Pendientes no apartan.
     await warmPool();
-    const presi = await presidencia();
+    const presiding = await presidency();
     const purchases = await Promise.all([ask("Carpas"), ask("Sonido")]);
-    const { accepted, rejections } = await approveAtOnce(presi, purchases);
+    const { accepted, rejections } = await approveAtOnce(presiding, purchases);
 
     expect(accepted).toBe(1);
     // La que esperó el candado del presupuesto ya vio lo apartado por la otra: el error dice lo que queda.
@@ -403,8 +409,8 @@ describe("presupuesto del comité", () => {
       title: "Noche de talentos",
       ...ROUTINE,
     });
-    const presi = await presidencia();
-    await decideEventApprovalAs(presi, aval, {
+    const presiding = await presidency();
+    await decideEventApprovalAs(presiding, aval, {
       decision: "APPROVED",
       note: "Adelante",
     });
@@ -413,7 +419,7 @@ describe("presupuesto del comité", () => {
     // Logística tiene 1000: cada traslado de 600 cabe solo, los dos juntos no.
     await warmPool();
     const requests = await Promise.all([moveFor("Refrigerios"), moveFor("Almuerzos")]);
-    const { accepted, rejections } = await approveAtOnce(presi, requests);
+    const { accepted, rejections } = await approveAtOnce(presiding, requests);
 
     expect(accepted).toBe(1);
     // El que esperó el candado del presupuesto ya vio el traslado del otro: el error dice lo que queda.
@@ -432,21 +438,23 @@ describe("presupuesto del comité", () => {
 
   it("una aprobación y una negación a la vez del mismo aval: vale una sola, la otra recibe que ya fue decidido y queda lo que dijo la que valió", async () => {
     const a3 = await seedCommittee("a3", "A3");
-    const financiero = await seedMember("fin@eafit.edu.co");
+    const financial = await seedMember("fin@eafit.edu.co");
     const { id: aval } = await requestEventApprovalAs(
-      { personId: financiero, ip: null },
+      { personId: financial, ip: null },
       {
         committeeId: a3,
         title: "Noche de talentos",
         ...ROUTINE,
       },
     );
-    const presi = await presidencia();
+    const presiding = await presidency();
     const decisions = ["APPROVED", "REJECTED"] as const;
 
     await warmPool();
     const outcomes = await Promise.allSettled(
-      decisions.map((decision) => decideEventApprovalAs(presi, aval, { decision, note: decision })),
+      decisions.map((decision) =>
+        decideEventApprovalAs(presiding, aval, { decision, note: decision }),
+      ),
     );
 
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);

@@ -170,12 +170,12 @@ describe("regresiones de la revisión normativa", () => {
      * preside la junta del semestre vigente, en el que no tiene fila. El reloj se le pasa al comando.
      */
     async function onLeave(email: string, probation: boolean, entryTermCode = "2026-1") {
-      const previo = await seedTerm("2026-1");
+      const previous = await seedTerm("2026-1");
       const termId = await seedTerm();
       const personId = await seedMember(email, { entryTermCode });
       const committeeId = await seedCommittee("sintetico");
       await seedAppointment(personId, termId, "PRESIDENT");
-      await seedMembershipTerm(personId, previo, probation);
+      await seedMembershipTerm(personId, previous, probation);
       await runCommand(SYSTEM_ACTOR, (ctx) =>
         changeMembershipStatus(
           ctx,
@@ -245,22 +245,22 @@ describe("regresiones de la revisión normativa", () => {
         true,
         "2025-2",
       );
-      const anterior = await seedTerm("2025-2");
-      const activo = await seedMember("activo-en-prueba@eafit.edu.co", { entryTermCode: "2025-2" });
-      await seedMembershipTerm(activo, termId, true);
+      const previousTerm = await seedTerm("2025-2");
+      const active = await seedMember("activo-en-prueba@eafit.edu.co", { entryTermCode: "2025-2" });
+      await seedMembershipTerm(active, termId, true);
 
       // En licencia con la prueba guardada: ni el del semestre vigente ni el de uno anterior a su prueba.
       await expect(
-        grantRecognitionAs(SYSTEM_ACTOR, { ...award, termId: anterior }),
+        grantRecognitionAs(SYSTEM_ACTOR, { ...award, termId: previousTerm }),
       ).rejects.toThrow(t("T-2331"));
       // Activo y en prueba en el semestre vigente: el del vigente no, el del anterior sí.
       await expect(
-        grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: activo }),
+        grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: active }),
       ).rejects.toThrow(t("T-2331"));
-      await grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: activo, termId: anterior });
+      await grantRecognitionAs(SYSTEM_ACTOR, { ...award, personId: active, termId: previousTerm });
 
       expect(await listRecognitionsFor(personId)).toEqual([]);
-      expect((await listRecognitionsFor(activo)).map((row) => row.termId)).toEqual([anterior]);
+      expect((await listRecognitionsFor(active)).map((row) => row.termId)).toEqual([previousTerm]);
     });
   });
 });

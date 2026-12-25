@@ -68,16 +68,16 @@ describe("push", () => {
   // de T-195: quien alargue uno de esos textos se entera acá.
   it("el aviso de una solicitud respondida llega sin recortar con cualquier tipo de solicitud: el título dice la decisión entera y el aviso nombra el tipo", () => {
     const cut: string[] = [];
-    for (const tipo of tList("T-894")) {
-      for (const decisión of tList("T-195")) {
-        const whole = splitPush(t("T-189", { tipo, decisión }));
+    for (const kind of tList("T-894")) {
+      for (const decision of tList("T-195")) {
+        const whole = splitPush(t("T-189", { tipo: kind, decisión: decision }));
         const received = buildPushPayload({ ...whole, url: "/app/solicitudes" });
         const text = `${received.title} · ${received.body}`;
         if (
           received.title !== whole.title ||
           received.body !== whole.body ||
-          !received.title.includes(decisión) ||
-          !text.includes(tipo) ||
+          !received.title.includes(decision) ||
+          !text.includes(kind) ||
           /[{}]/.test(text)
         ) {
           cut.push(text);

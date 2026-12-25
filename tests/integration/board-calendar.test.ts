@@ -243,17 +243,17 @@ describe("la sincronización con Google Calendar", () => {
     });
 
     expect(await pullBoardCalendar()).toEqual({ read: 1, queued: 0 });
-    const [llegado] = await getDb()
+    const [arrived] = await getDb()
       .select()
       .from(boardCalendarEvent)
       .where(eq(boardCalendarEvent.googleEventId, "externo1"));
-    expect(llegado).toMatchObject({
+    expect(arrived).toMatchObject({
       origin: "GOOGLE",
       area: "BOARD",
       title: "Visita de Desarrollo Estudiantil",
       startsAt: new Date("2099-03-03T19:00:00Z"),
     });
-    await expect(updateBoardEventAs(f.president, llegado?.id ?? "", week)).rejects.toThrow(
+    await expect(updateBoardEventAs(f.president, arrived?.id ?? "", week)).rejects.toThrow(
       guard(2),
     );
 
@@ -262,11 +262,11 @@ describe("la sincronización con Google Calendar", () => {
       summary: "Visita aplazada",
     });
     await pullBoardCalendar();
-    expect((await rowOf(llegado?.id ?? ""))?.title).toBe("Visita aplazada");
+    expect((await rowOf(arrived?.id ?? ""))?.title).toBe("Visita aplazada");
 
     google.put({ ...(google.events.get("externo1") as GoogleCalendarEvent), status: "cancelled" });
     await pullBoardCalendar();
-    expect((await rowOf(llegado?.id ?? ""))?.cancelledAt).toBeInstanceOf(Date);
+    expect((await rowOf(arrived?.id ?? ""))?.cancelledAt).toBeInstanceOf(Date);
   });
 
   it("lo que nació en la casa y cambiaron o borraron en Google se vuelve a escribir como está aquí", async () => {

@@ -81,44 +81,44 @@ describe("la pantalla del cupo de correo dice cuándo vuelve a empezar la cuenta
       provider: "resend",
       sentAt: new Date(PROVIDER_DAY.getTime() - 1_000),
     });
-    const proveedor = quotaProviderLabel("resend");
-    const [dtProveedor, , dtEnviados] = tList("T-3229");
+    const provider = quotaProviderLabel("resend");
+    const [dtProvider, , dtSent] = tList("T-3229");
 
     const { data, texts } = await shownAt(PAST_LOCAL_MIDNIGHT);
 
-    expect(data.get(dtProveedor)).toBe(proveedor);
-    expect(data.get(dtEnviados)).toBe(4);
+    expect(data.get(dtProvider)).toBe(provider);
+    expect(data.get(dtSent)).toBe(4);
     // La hora que escribe es la del 10 a las siete de la noche, no la medianoche de Colombia.
-    const fecha = formatDateTime(NEXT_PROVIDER_DAY);
-    expect(fecha).toMatch(/10.*7:00\sp\.\sm\./);
-    expect(texts).toContain(t("T-3259", { proveedor, fecha }));
-    expect(texts).not.toContain(t("T-3230", { proveedor }));
+    const date = formatDateTime(NEXT_PROVIDER_DAY);
+    expect(date).toMatch(/10.*7:00\sp\.\sm\./);
+    expect(texts).toContain(t("T-3259", { proveedor: provider, fecha: date }));
+    expect(texts).not.toContain(t("T-3230", { proveedor: provider }));
   });
 
   it("a las 7:00 p. m. en punto la cuenta ya es la del día nuevo y la hora que dice es la del otro día", async () => {
     useProvider("resend");
     const ana = await seedMember("ana@eafit.edu.co", { firstName: "Ana" });
     await seedSentEmails(ana, 4, { provider: "resend", sentAt: PROVIDER_DAY });
-    const [, , dtEnviados] = tList("T-3229");
+    const [, , dtSent] = tList("T-3229");
 
     const { data, texts } = await shownAt(NEXT_PROVIDER_DAY);
 
-    expect(data.get(dtEnviados)).toBe(0);
-    const fecha = formatDateTime(new Date("2031-03-12T00:00:00.000Z"));
-    expect(fecha).toMatch(/11.*7:00\sp\.\sm\./);
-    expect(texts).toContain(t("T-3259", { proveedor: quotaProviderLabel("resend"), fecha }));
+    expect(data.get(dtSent)).toBe(0);
+    const date = formatDateTime(new Date("2031-03-12T00:00:00.000Z"));
+    expect(date).toMatch(/11.*7:00\sp\.\sm\./);
+    expect(texts).toContain(t("T-3259", { proveedor: quotaProviderLabel("resend"), fecha: date }));
   });
 
   it("con un proveedor que no lleva cupo del día no promete ninguna hora: dice que el margen no frena las campañas", async () => {
     useProvider("ses");
-    const proveedor = quotaProviderLabel("ses");
-    const [dtProveedor, , dtEnviados] = tList("T-3229");
+    const provider = quotaProviderLabel("ses");
+    const [dtProvider, , dtSent] = tList("T-3229");
 
     const { data, texts } = await shownAt(PAST_LOCAL_MIDNIGHT);
 
-    expect(data.get(dtProveedor)).toBe(proveedor);
-    expect(data.has(dtEnviados)).toBe(false);
-    expect(texts).toContain(t("T-3230", { proveedor }));
+    expect(data.get(dtProvider)).toBe(provider);
+    expect(data.has(dtSent)).toBe(false);
+    expect(texts).toContain(t("T-3230", { proveedor: provider }));
     expect(texts.some((text) => text.includes(formatDateTime(NEXT_PROVIDER_DAY)))).toBe(false);
   });
 });

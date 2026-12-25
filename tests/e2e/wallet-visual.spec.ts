@@ -1,7 +1,7 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedSentEmails } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { downloadOwnData } from "./own-data";
 
@@ -87,7 +87,7 @@ for (const width of [375, 768, 1440]) {
       expect.soft(focus.outlineStyle).not.toBe("none");
       expect.soft(focus.outlineWidth).toBeGreaterThanOrEqual(2);
       await expectNoOverflow(page);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
 
       // Fixture visual sintético y local al DOM. No cambia la identidad persistida
       // ni envía formularios; su nombre largo permite revisar cortes y reflujo.
@@ -144,7 +144,7 @@ for (const width of [375, 768, 1440]) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         ),
       ).toBeLessThanOrEqual(1);
-      await sinViolaciones(adminPage);
+      await expectNoViolations(adminPage);
     });
   }
 }

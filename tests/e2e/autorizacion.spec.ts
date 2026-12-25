@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { consent } from "@/modules/people/schema";
 import { t } from "@/shared/copy";
 import { seedConfig, seedPage } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
@@ -12,12 +12,12 @@ import { memberPerson } from "./identities";
 // leyendo la política publicada.
 test.use({ storageState: "tests/e2e/.auth/member.json" });
 
-const CUERPO = "Texto sintético de la política para la suite e2e.";
+const BODY = "Texto sintético de la política para la suite e2e.";
 let memberId: string;
 
-async function publicar(status: "PUBLISHED" | "DRAFT"): Promise<void> {
+async function publish(status: "PUBLISHED" | "DRAFT"): Promise<void> {
   await seedPage("privacidad", "Tratamiento de datos personales", {
-    body: CUERPO,
+    body: BODY,
     status,
     audience: "PUBLIC",
   });
@@ -34,17 +34,17 @@ test.beforeEach(async () => {
 test("sin autorización, Mi OE lleva a la pantalla y aceptar la registra como propia", async ({
   page,
 }) => {
-  await publicar("PUBLISHED");
+  await publish("PUBLISHED");
   await page.goto("/app");
   await expect(page).toHaveURL(/\/autorizacion$/);
   await expect(page.getByRole("heading", { level: 1, name: t("T-2085") })).toBeVisible();
-  await expect(page.getByText(CUERPO)).toBeVisible();
-  await sinViolaciones(page);
+  await expect(page.getByText(BODY)).toBeVisible();
+  await expectNoViolations(page);
 
   await page.getByRole("button", { name: t("T-2087") }).click();
   await expect(page).toHaveURL(/\/app$/);
 
-  const vivos = await getDb()
+  const live = await getDb()
     .select({ source: consent.source, policyVersion: consent.policyVersion })
     .from(consent)
     .where(
@@ -54,11 +54,11 @@ test("sin autorización, Mi OE lleva a la pantalla y aceptar la registra como pr
         isNull(consent.revokedAt),
       ),
     );
-  expect(vivos).toEqual([{ source: "SELF", policyVersion: "prueba-v1" }]);
+  expect(live).toEqual([{ source: "SELF", policyVersion: "prueba-v1" }]);
 });
 
 test("con la política sin publicar avisa y no ofrece aceptar", async ({ page }) => {
-  await publicar("DRAFT");
+  await publish("DRAFT");
   await page.goto("/app");
   await expect(page).toHaveURL(/\/autorizacion$/);
   await expect(page.getByText(t("T-2088"))).toBeVisible();

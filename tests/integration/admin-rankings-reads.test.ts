@@ -64,8 +64,8 @@ function shown(tree: Awaited<ReturnType<typeof render>>) {
 
 interface Cast {
   termId: string;
-  nuevas: [string, string, string];
-  veterana: string;
+  newcomers: [string, string, string];
+  veteran: string;
 }
 
 /**
@@ -81,26 +81,26 @@ async function seedBoards(): Promise<Cast> {
       { personId: adminId, ip: null },
       { personId, termId, points, reason: "bono de prueba" },
     );
-  const nuevaA = await seedMember("nueva.a@test.dev", { firstName: "Nueva", lastName: "A" });
-  const nuevaB = await seedMember("nueva.b@test.dev", { firstName: "Nueva", lastName: "B" });
-  const nuevaC = await seedMember("nueva.c@test.dev", { firstName: "Nueva", lastName: "C" });
-  const veterana = await seedVeteran("veterana.a@test.dev", {
+  const newcomerA = await seedMember("nueva.a@test.dev", { firstName: "Nueva", lastName: "A" });
+  const newcomerB = await seedMember("nueva.b@test.dev", { firstName: "Nueva", lastName: "B" });
+  const newcomerC = await seedMember("nueva.c@test.dev", { firstName: "Nueva", lastName: "C" });
+  const veteran = await seedVeteran("veterana.a@test.dev", {
     firstName: "Veterana",
     lastName: "A",
   });
-  const anonima = await seedVeteran("veterana.b@test.dev", {
+  const anonymous = await seedVeteran("veterana.b@test.dev", {
     firstName: "Veterana",
     lastName: "B",
   });
-  await give(nuevaA, 40);
-  await give(nuevaB, 40);
-  await give(veterana, 80);
-  await give(anonima, 20);
-  await getDb().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, anonima));
-  return { termId, nuevas: [nuevaA, nuevaB, nuevaC], veterana };
+  await give(newcomerA, 40);
+  await give(newcomerB, 40);
+  await give(veteran, 80);
+  await give(anonymous, 20);
+  await getDb().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, anonymous));
+  return { termId, newcomers: [newcomerA, newcomerB, newcomerC], veteran };
 }
 
-const [tabNuevos = "", tabVeteranos = "", tabComites = ""] = tList("T-083");
+const [newcomersTab = "", veteransTab = "", committeesTab = ""] = tList("T-083");
 const VETERAN_TERM = "2025-1";
 
 describe("rankings del admin: lo que muestra la pantalla y lo que trae el exporte", () => {
@@ -108,23 +108,23 @@ describe("rankings del admin: lo que muestra la pantalla y lo que trae el export
   afterAll(closeDb);
 
   it("la pantalla muestra el tablero de nuevos y el de veteranos completos: puesto, nombre con su enlace, semestre de ingreso y puntos", async () => {
-    const { termId, nuevas, veterana } = await seedBoards();
+    const { termId, newcomers, veteran } = await seedBoards();
     const code = currentTermCode();
 
     const boards = shown(await render({ termId }));
 
     expect(boards).toEqual({
-      [tabNuevos]: [
-        ["1", "Nueva A", `/admin/personas/${nuevas[0]}`, code, "40"],
-        ["1", "Nueva B", `/admin/personas/${nuevas[1]}`, code, "40"],
-        ["3", "Nueva C", `/admin/personas/${nuevas[2]}`, code, "0"],
+      [newcomersTab]: [
+        ["1", "Nueva A", `/admin/personas/${newcomers[0]}`, code, "40"],
+        ["1", "Nueva B", `/admin/personas/${newcomers[1]}`, code, "40"],
+        ["3", "Nueva C", `/admin/personas/${newcomers[2]}`, code, "0"],
       ],
-      [tabVeteranos]: [
-        ["1", "Veterana A", `/admin/personas/${veterana}`, VETERAN_TERM, "80"],
+      [veteransTab]: [
+        ["1", "Veterana A", `/admin/personas/${veteran}`, VETERAN_TERM, "80"],
         ["2", t("T-223"), null, VETERAN_TERM, "20"],
         ["3", "Admin Veterano", `/admin/personas/${adminId}`, VETERAN_TERM, "0"],
       ],
-      [tabComites]: [],
+      [committeesTab]: [],
     });
   });
 
@@ -141,26 +141,38 @@ describe("rankings del admin: lo que muestra la pantalla y lo que trae el export
 
     expect(listed.total).toBe(6);
     expect(listed.rows.map((row) => rankingsResource.exportRow(row))).toEqual([
-      { puesto: 1, tablero: tabNuevos, nombre: "Nueva A", semestre_de_ingreso: code, puntos: 40 },
-      { puesto: 1, tablero: tabNuevos, nombre: "Nueva B", semestre_de_ingreso: code, puntos: 40 },
-      { puesto: 3, tablero: tabNuevos, nombre: "Nueva C", semestre_de_ingreso: code, puntos: 0 },
       {
         puesto: 1,
-        tablero: tabVeteranos,
+        tablero: newcomersTab,
+        nombre: "Nueva A",
+        semestre_de_ingreso: code,
+        puntos: 40,
+      },
+      {
+        puesto: 1,
+        tablero: newcomersTab,
+        nombre: "Nueva B",
+        semestre_de_ingreso: code,
+        puntos: 40,
+      },
+      { puesto: 3, tablero: newcomersTab, nombre: "Nueva C", semestre_de_ingreso: code, puntos: 0 },
+      {
+        puesto: 1,
+        tablero: veteransTab,
         nombre: "Veterana A",
         semestre_de_ingreso: VETERAN_TERM,
         puntos: 80,
       },
       {
         puesto: 2,
-        tablero: tabVeteranos,
+        tablero: veteransTab,
         nombre: t("T-223"),
         semestre_de_ingreso: VETERAN_TERM,
         puntos: 20,
       },
       {
         puesto: 3,
-        tablero: tabVeteranos,
+        tablero: veteransTab,
         nombre: "Admin Veterano",
         semestre_de_ingreso: VETERAN_TERM,
         puntos: 0,
@@ -172,18 +184,18 @@ describe("rankings del admin: lo que muestra la pantalla y lo que trae el export
     const { termId } = await seedBoards();
     const params = { q: "", page: 1, pageSize: 100 };
 
-    const nuevos = await rankingsResource.list({ ...params, filters: { termId, board: "NEW" } });
-    const veteranos = await rankingsResource.list({
+    const newcomers = await rankingsResource.list({ ...params, filters: { termId, board: "NEW" } });
+    const veterans = await rankingsResource.list({
       ...params,
       filters: { termId, board: "VETERAN" },
     });
 
-    expect(nuevos.rows.map((row) => [row.board, row.rank, row.name])).toEqual([
+    expect(newcomers.rows.map((row) => [row.board, row.rank, row.name])).toEqual([
       ["NEW", 1, "Nueva A"],
       ["NEW", 1, "Nueva B"],
       ["NEW", 3, "Nueva C"],
     ]);
-    expect(veteranos.rows.map((row) => [row.board, row.rank, row.name])).toEqual([
+    expect(veterans.rows.map((row) => [row.board, row.rank, row.name])).toEqual([
       ["VETERAN", 1, "Veterana A"],
       ["VETERAN", 2, t("T-223")],
       ["VETERAN", 3, "Admin Veterano"],

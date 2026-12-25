@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { t, tList } from "@/shared/copy";
 import { test } from "./fixtures";
 import { E2E_EMAIL } from "./identities";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 // Sesión de ADMIN guardada por auth.setup.ts: una sola entrada para toda la suite del admin.
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -215,7 +215,7 @@ test("otorgar un permiso exige step-up y queda en la lista", async ({ page }) =>
   await page.goto("/admin/permisos");
   await page.getByRole("link", { name: t("T-251") }).click();
   await expect(page).toHaveURL(/\/ingresar\/paso/);
-  await pasarStepUp(page);
+  await passStepUp(page);
   await expect(page).toHaveURL(/\/admin\/permisos/);
 
   const again = page.getByRole("dialog");

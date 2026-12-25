@@ -35,21 +35,22 @@ describe("exportes de gamificación", () => {
     });
     await seedParticipation(challengeId, personId, { status: "COMPLETED" });
 
-    const retos = await challengeParticipationsResource.list({
+    const challenges = await challengeParticipationsResource.list({
       q: "",
       filters: {},
       page: 1,
       pageSize: 10,
     });
-    expect(retos.total).toBe(1);
-    expect(retos.rows[0]).toMatchObject({
+    expect(challenges.total).toBe(1);
+    expect(challenges.rows[0]).toMatchObject({
       challengeTitle: "Misión de prueba",
       personName: "Ada Sintética",
       email: "exportes@test.dev",
       status: "COMPLETED",
     });
-    const exportada = retos.rows[0] && challengeParticipationsResource.exportRow(retos.rows[0]);
-    expect(exportada).toMatchObject({
+    const exported =
+      challenges.rows[0] && challengeParticipationsResource.exportRow(challenges.rows[0]);
+    expect(exported).toMatchObject({
       reto: "Misión de prueba",
       persona: "Ada Sintética",
       correo: "exportes@test.dev",
@@ -66,14 +67,14 @@ describe("exportes de gamificación", () => {
       unlockedAt: new Date("2023-03-10T15:00:00Z"),
     });
 
-    const insignias = await achievementsResource.list({
+    const badges = await achievementsResource.list({
       q: "",
       filters: {},
       page: 1,
       pageSize: 10,
     });
-    expect(insignias.total).toBe(1);
-    expect(insignias.rows[0]).toMatchObject({
+    expect(badges.total).toBe(1);
+    expect(badges.rows[0]).toMatchObject({
       personName: "Ada Sintética",
       email: "exportes@test.dev",
       badgeCode: "EN_PARCHE_1",
@@ -82,8 +83,8 @@ describe("exportes de gamificación", () => {
       historical: true,
       revokedAt: null,
     });
-    const fila = insignias.rows[0] && achievementsResource.exportRow(insignias.rows[0]);
-    expect(fila).toMatchObject({
+    const row = badges.rows[0] && achievementsResource.exportRow(badges.rows[0]);
+    expect(row).toMatchObject({
       persona: "Ada Sintética",
       correo: "exportes@test.dev",
       insignia: "En parche",

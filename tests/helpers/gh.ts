@@ -30,7 +30,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
   const personId =
     existing?.id ??
     (await seedMember(GH_EMAIL, { firstName: "Vicepresidencia", lastName: "de Gestión Humana" }));
-  const [cargo] = await getDb()
+  const [position] = await getDb()
     .select({ id: appointment.id })
     .from(appointment)
     .where(
@@ -40,7 +40,7 @@ export async function ghActor(): Promise<{ personId: string; ip: null }> {
         eq(appointment.kind, "VP_GH"),
       ),
     );
-  if (!cargo) await seedAppointment(personId, term.id, "VP_GH");
+  if (!position) await seedAppointment(personId, term.id, "VP_GH");
   return { personId, ip: null };
 }
 

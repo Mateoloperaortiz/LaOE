@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 
 // «Hoy» por urgencia (ADR-160): lo que sigue va primero, después lo que le toca a la persona, y
@@ -12,17 +12,17 @@ test("«Hoy» abre con lo que sigue y lo que te toca, y un pendiente lleva a su 
   page,
 }) => {
   await page.goto("/app");
-  const [loQueSigue, teToca] = tList("T-4890");
-  const titulos = await page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
-  expect(titulos.indexOf(loQueSigue)).toBe(0);
-  expect(titulos.indexOf(teToca)).toBe(1);
+  const [whatsNext, yourTurn] = tList("T-4890");
+  const titles = await page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
+  expect(titles.indexOf(whatsNext)).toBe(0);
+  expect(titles.indexOf(yourTurn)).toBe(1);
 
-  const pendientes = page.getByRole("region", { name: teToca, exact: true });
-  const [, disponibilidad] = tList("T-4891");
-  const marcar = pendientes.getByRole("link", { name: disponibilidad, exact: true });
-  await expect(marcar).toBeVisible();
-  await sinViolaciones(page);
-  await marcar.click();
+  const pending = page.getByRole("region", { name: yourTurn, exact: true });
+  const [, availability] = tList("T-4891");
+  const markLink = pending.getByRole("link", { name: availability, exact: true });
+  await expect(markLink).toBeVisible();
+  await expectNoViolations(page);
+  await markLink.click();
   await expect(page).toHaveURL(/\/app\/disponibilidad$/);
   expect(t("T-4892", { fecha: "x" })).toContain("x");
 });

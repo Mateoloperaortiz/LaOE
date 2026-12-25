@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { boardCalendarEvent } from "@/modules/people/schema";
 import { tList } from "@/shared/copy";
 import { seedAppointment } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
@@ -14,14 +14,14 @@ import { currentTerm, memberPerson } from "./identities";
 // se marca como cruce. Sin Google configurado, la pantalla lo dice y todo queda en la casa. ADMIN
 // lo ve sin agendar. El miembro de pruebas es Presidencia solo durante la prueba.
 
-const marca = randomBytes(3).toString("hex");
+const stamp = randomBytes(3).toString("hex");
 // Un día dentro de cinco semanas: la pantalla muestra lo de los próximos meses.
-const dia = new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const diaVisible = new Intl.DateTimeFormat("es-CO", {
+const day = new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const visibleDay = new Intl.DateTimeFormat("es-CO", {
   timeZone: "UTC",
   day: "numeric",
   month: "long",
-}).format(new Date(`${dia}T12:00:00Z`));
+}).format(new Date(`${day}T12:00:00Z`));
 
 test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
@@ -33,55 +33,55 @@ test.describe("la Presidencia", () => {
     const member = await memberPerson();
     await seedAppointment(member.id, current.id, "PRESIDENT");
 
-    const [titulo] = tList("T-5115");
-    const [que, area, empieza, termina, lugar] = tList("T-5116");
-    const [agregar, , , , listo] = tList("T-5117");
-    const [, , apagada] = tList("T-5119");
+    const [title] = tList("T-5115");
+    const [what, area, starts, ends, place] = tList("T-5116");
+    const [add, , , , done] = tList("T-5117");
+    const [, , off] = tList("T-5119");
 
     await page.goto("/admin/calendario/junta");
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    await expect(page.getByText(apagada)).toBeVisible();
-    await sinViolaciones(page);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByText(off)).toBeVisible();
+    await expectNoViolations(page);
 
-    const agendar = async (nombre: string, cargo: string, desde: string, hasta: string) => {
-      await page.getByLabel(que, { exact: true }).fill(nombre);
-      await page.getByLabel(area, { exact: true }).selectOption(cargo);
-      await page.getByLabel(empieza, { exact: true }).fill(desde);
-      await page.getByLabel(termina, { exact: true }).fill(hasta);
-      await page.getByLabel(lugar, { exact: true }).fill("Bloque 29");
-      await page.getByRole("button", { name: agregar, exact: true }).click();
+    const schedule = async (name: string, position: string, from: string, until: string) => {
+      await page.getByLabel(what, { exact: true }).fill(name);
+      await page.getByLabel(area, { exact: true }).selectOption(position);
+      await page.getByLabel(starts, { exact: true }).fill(from);
+      await page.getByLabel(ends, { exact: true }).fill(until);
+      await page.getByLabel(place, { exact: true }).fill("Bloque 29");
+      await page.getByRole("button", { name: add, exact: true }).click();
       // El aviso de la fecha anterior sigue en pantalla: se espera a ver la nueva en la lista.
-      await expect(page.getByRole("listitem").filter({ hasText: nombre })).toBeVisible();
-      await expect(page.getByText(listo, { exact: true })).toBeVisible();
+      await expect(page.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+      await expect(page.getByText(done, { exact: true })).toBeVisible();
     };
-    await agendar(`e2e-Reunión de junta ${marca}`, "BOARD", `${dia}T18:00`, `${dia}T20:00`);
-    await agendar(
-      `e2e-Cierre de presupuesto ${marca}`,
+    await schedule(`e2e-Reunión de junta ${stamp}`, "BOARD", `${day}T18:00`, `${day}T20:00`);
+    await schedule(
+      `e2e-Cierre de presupuesto ${stamp}`,
       "PRESIDENT",
-      `${dia}T19:00`,
-      `${dia}T21:00`,
+      `${day}T19:00`,
+      `${day}T21:00`,
     );
 
-    const [guardada] = await getDb()
+    const [saved] = await getDb()
       .select()
       .from(boardCalendarEvent)
-      .where(eq(boardCalendarEvent.title, `e2e-Reunión de junta ${marca}`));
-    expect(guardada).toMatchObject({
+      .where(eq(boardCalendarEvent.title, `e2e-Reunión de junta ${stamp}`));
+    expect(saved).toMatchObject({
       area: "BOARD",
       origin: "CASA",
       createdById: member.id,
-      startsAt: new Date(`${dia}T23:00:00Z`),
+      startsAt: new Date(`${day}T23:00:00Z`),
     });
 
-    await page.goto(`/admin/calendario?vista=semana&fecha=${dia}`);
-    const region = page.getByRole("region", { name: new RegExp(diaVisible) });
-    const [cruce] = tList("T-5122");
-    for (const nombre of [`e2e-Reunión de junta ${marca}`, `e2e-Cierre de presupuesto ${marca}`]) {
-      const enlace = region.getByRole("link", { name: new RegExp(nombre) });
-      await expect(enlace).toBeVisible();
-      await expect(enlace.getByText(cruce, { exact: true })).toBeVisible();
+    await page.goto(`/admin/calendario?vista=semana&fecha=${day}`);
+    const region = page.getByRole("region", { name: new RegExp(visibleDay) });
+    const [conflictLabel] = tList("T-5122");
+    for (const name of [`e2e-Reunión de junta ${stamp}`, `e2e-Cierre de presupuesto ${stamp}`]) {
+      const link = region.getByRole("link", { name: new RegExp(name) });
+      await expect(link).toBeVisible();
+      await expect(link.getByText(conflictLabel, { exact: true })).toBeVisible();
     }
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -92,9 +92,9 @@ test.describe("ADMIN", () => {
     page,
   }) => {
     await page.goto("/admin/calendario/junta");
-    const [titulo] = tList("T-5115");
-    const [agregar] = tList("T-5117");
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    await expect(page.getByRole("button", { name: agregar, exact: true })).toHaveCount(0);
+    const [title] = tList("T-5115");
+    const [add] = tList("T-5117");
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole("button", { name: add, exact: true })).toHaveCount(0);
   });
 });

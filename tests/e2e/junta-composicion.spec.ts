@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { APPOINTMENT_KINDS } from "@/modules/people";
 import { tLabels, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
@@ -10,7 +10,7 @@ import { memberPerson } from "./identities";
 // Estatutos con su comité de trabajo; quien solo tiene BOARD sigue viendo el panel de agregados y
 // no entra acá, porque esta vista lleva nombres (ADR-036).
 
-const [titulo] = tList("T-5078");
+const [title] = tList("T-5078");
 const SEATS = [
   "PRESIDENT",
   "VP_ADMIN",
@@ -25,16 +25,16 @@ test.describe("como ADMIN", () => {
 
   test("muestra los seis cargos de la junta con su comité de trabajo", async ({ page }) => {
     await page.goto("/admin/junta/composicion");
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
-    const tabla = page.getByRole("region", { name: titulo });
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    const table = page.getByRole("region", { name: title });
     const kinds = tLabels("T-444", APPOINTMENT_KINDS);
-    await expect(tabla.getByRole("rowheader")).toHaveText(SEATS.map((kind) => kinds[kind]));
-    const ccm = tabla.getByRole("row", { name: new RegExp(kinds.VP_COMMUNICATIONS) });
+    await expect(table.getByRole("rowheader")).toHaveText(SEATS.map((kind) => kinds[kind]));
+    const ccm = table.getByRole("row", { name: new RegExp(kinds.VP_COMMUNICATIONS) });
     await expect(ccm).toContainText("(CCM)");
     await expect(
-      tabla.getByRole("row", { name: new RegExp(kinds.VP_PUBLIC_RELATIONS) }),
+      table.getByRole("row", { name: new RegExp(kinds.VP_PUBLIC_RELATIONS) }),
     ).toContainText("(CAE)");
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -46,6 +46,6 @@ test.describe("con BOARD y sin ADMIN", () => {
     await seedPermission(member.id, "BOARD");
     await page.goto("/admin/junta/composicion");
     await expect(page).toHaveURL(/\/app$/);
-    await expect(page.getByRole("heading", { name: titulo })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
   });
 });

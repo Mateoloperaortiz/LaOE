@@ -9,7 +9,7 @@ import { recordSanctionAs } from "@/modules/people";
 import { sanction } from "@/modules/people/schema";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedAppointment, seedCommittee, seedCommitteeMembership, seedMember } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm, memberPerson } from "./identities";
 
@@ -19,26 +19,26 @@ import { currentTerm, memberPerson } from "./identities";
 // (ADR-197), la Presidencia devuelve con comentarios y cambia el semáforo, el comité envía la
 // versión nueva, y el aval se imprime o se guarda en PDF.
 
-const marca = randomBytes(3).toString("hex");
-const enUnMes = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-let pedidos = 0;
+const stamp = randomBytes(3).toString("hex");
+const inOneMonth = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+let requestCount = 0;
 
-async function avalPedido(titulo: string) {
+async function requestedApproval(title: string) {
   const current = await currentTerm();
-  const n = ++pedidos;
-  const slug = `e2e-avales-${marca}-${n}`;
-  const comite = await seedCommittee(slug, `Comité Avales ${marca} ${n}`);
-  const pide = await seedMember(`e2e-avales-${marca}-${n}@eafit.edu.co`, {
+  const n = ++requestCount;
+  const slug = `e2e-avales-${stamp}-${n}`;
+  const committee = await seedCommittee(slug, `Comité Avales ${stamp} ${n}`);
+  const requester = await seedMember(`e2e-avales-${stamp}-${n}@eafit.edu.co`, {
     firstName: "Dirección",
-    lastName: `General ${marca}`,
+    lastName: `General ${stamp}`,
     source: "E2E",
   });
   const { id } = await requestEventApprovalAs(
-    { personId: pide, ip: null },
+    { personId: requester, ip: null },
     {
-      committeeId: comite,
-      title: titulo,
-      eventOn: enUnMes(),
+      committeeId: committee,
+      title,
+      eventOn: inOneMonth(),
       riskLevel: "GREEN" as const,
       riskJustification: "Actividad de rutina, sin publicaciones sensibles",
     },
@@ -50,31 +50,31 @@ test.describe("la Presidencia", () => {
   test.use({ storageState: "tests/e2e/.auth/member.json" });
 
   test("ve el aval en su Mesa, lo abre y lo rechaza con su motivo", async ({ page }) => {
-    const titulo = `Feria de talentos ${marca}`;
-    const aval = await avalPedido(titulo);
+    const title = `Feria de talentos ${stamp}`;
+    const aval = await requestedApproval(title);
     const member = await memberPerson();
     await seedAppointment(member.id, aval.termId, "PRESIDENT");
 
     await page.goto("/admin/mesa");
-    const porDecidir = tLabels("T-5046", DESK_SECTIONS).avales;
-    const seccion = page.getByRole("region", { name: new RegExp(`^${porDecidir}`) });
-    await seccion.getByRole("link", { name: new RegExp(titulo) }).click();
+    const toDecide = tLabels("T-5046", DESK_SECTIONS).avales;
+    const section = page.getByRole("region", { name: new RegExp(`^${toDecide}`) });
+    await section.getByRole("link", { name: new RegExp(title) }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/avales\\?aval=${aval.id}`));
-    await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
-    await sinViolaciones(page);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expectNoViolations(page);
 
-    const [, rechazar, motivo] = tList("T-5086");
-    await page.getByRole("button", { name: rechazar, exact: true }).click();
+    const [, reject, reason] = tList("T-5086");
+    await page.getByRole("button", { name: reject, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-5087"))).toBeVisible();
 
-    await page.getByLabel(motivo, { exact: true }).fill("Se cruza con la asamblea");
-    await page.getByRole("button", { name: rechazar, exact: true }).click();
+    await page.getByLabel(reason, { exact: true }).fill("Se cruza con la asamblea");
+    await page.getByRole("button", { name: reject, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
-    const [decidido] = await getDb()
+    const [decided] = await getDb()
       .select()
       .from(eventApproval)
       .where(eq(eventApproval.id, aval.id));
-    expect(decidido).toMatchObject({
+    expect(decided).toMatchObject({
       status: "REJECTED",
       decidedById: member.id,
       decisionNote: "Se cruza con la asamblea",
@@ -88,38 +88,38 @@ test.describe("la Presidencia, con la ida y vuelta", () => {
   test("devuelve el aval con comentarios, lo sube a rojo y lo abre para imprimir", async ({
     page,
   }) => {
-    const titulo = `Concierto al aire libre ${marca}`;
-    const aval = await avalPedido(titulo);
+    const title = `Concierto al aire libre ${stamp}`;
+    const aval = await requestedApproval(title);
     const member = await memberPerson();
     await seedAppointment(member.id, aval.termId, "PRESIDENT");
 
     await page.goto(`/admin/avales?aval=${aval.id}`);
-    const [devolver, comentarios] = tList("T-5106");
-    await page.getByLabel(comentarios, { exact: true }).fill("Falta el plan de la tarima");
-    await page.getByRole("button", { name: devolver, exact: true }).click();
+    const [sendBack, comments] = tList("T-5106");
+    await page.getByLabel(comments, { exact: true }).fill("Falta el plan de la tarima");
+    await page.getByRole("button", { name: sendBack, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
 
-    const [, nivel, porQue, cambiar] = tList("T-5107");
-    await page.getByLabel(nivel, { exact: true }).selectOption("RED");
-    await page.getByLabel(porQue, { exact: true }).fill("Se publica en redes con un tema sensible");
-    await page.getByRole("button", { name: cambiar, exact: true }).click();
+    const [, level, why, change] = tList("T-5107");
+    await page.getByLabel(level, { exact: true }).selectOption("RED");
+    await page.getByLabel(why, { exact: true }).fill("Se publica en redes con un tema sensible");
+    await page.getByRole("button", { name: change, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
-    const [riesgoRojo] = tList("T-5105");
-    await expect(page.getByText(riesgoRojo, { exact: true })).toBeVisible();
-    await sinViolaciones(page);
+    const [redRisk] = tList("T-5105");
+    await expect(page.getByText(redRisk, { exact: true })).toBeVisible();
+    await expectNoViolations(page);
 
-    const [devuelto] = await getDb()
+    const [returned] = await getDb()
       .select()
       .from(eventApproval)
       .where(eq(eventApproval.id, aval.id));
-    expect(devuelto).toMatchObject({ status: "RETURNED", riskLevel: "RED", decidedAt: null });
+    expect(returned).toMatchObject({ status: "RETURNED", riskLevel: "RED", decidedAt: null });
 
-    const [imprimir] = tList("T-5114");
-    await page.getByRole("link", { name: imprimir, exact: true }).click();
+    const [print] = tList("T-5114");
+    await page.getByRole("link", { name: print, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/avales/${aval.id}/imprimir$`));
-    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByText("Falta el plan de la tarima")).toBeVisible();
-    await sinViolaciones(page);
+    await expectNoViolations(page);
   });
 });
 
@@ -127,8 +127,8 @@ test.describe("ADMIN", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
   test("corrige desde el comité un aval devuelto y envía la versión nueva", async ({ page }) => {
-    const titulo = `Cine foro ${marca}`;
-    const aval = await avalPedido(titulo);
+    const title = `Cine foro ${stamp}`;
+    const aval = await requestedApproval(title);
     const member = await memberPerson();
     await seedAppointment(member.id, aval.termId, "PRESIDENT");
     await returnEventApprovalAs({ personId: member.id, ip: null }, aval.id, {
@@ -136,24 +136,27 @@ test.describe("ADMIN", () => {
     });
 
     await page.goto(`/admin/comites/${aval.slug}?area=finanzas`);
-    const item = page.getByRole("listitem").filter({ hasText: titulo });
+    const item = page.getByRole("listitem").filter({ hasText: title });
     await expect(item.getByText("Cambien la fecha: se cruza con parciales")).toBeVisible();
-    const [, enviar, enviada, corregir] = tList("T-5109");
-    await item.getByText(corregir, { exact: true }).click();
-    const [, evento] = tList("T-2299");
-    await item.getByLabel(evento, { exact: true }).fill(`${titulo} (corregido)`);
-    const [riesgo, porQue] = tList("T-5103");
-    await item.getByLabel(riesgo, { exact: true }).selectOption("YELLOW");
-    await item.getByLabel(porQue, { exact: true }).fill("Se proyecta una película con público");
-    await sinViolaciones(page);
-    await item.getByRole("button", { name: enviar, exact: true }).click();
-    await expect(page.getByText(enviada, { exact: true })).toBeVisible();
+    const [, send, sentLabel, correct] = tList("T-5109");
+    await item.getByText(correct, { exact: true }).click();
+    const [, eventLabel] = tList("T-2299");
+    await item.getByLabel(eventLabel, { exact: true }).fill(`${title} (corregido)`);
+    const [risk, why] = tList("T-5103");
+    await item.getByLabel(risk, { exact: true }).selectOption("YELLOW");
+    await item.getByLabel(why, { exact: true }).fill("Se proyecta una película con público");
+    await expectNoViolations(page);
+    await item.getByRole("button", { name: send, exact: true }).click();
+    await expect(page.getByText(sentLabel, { exact: true })).toBeVisible();
 
-    const [nueva] = await getDb().select().from(eventApproval).where(eq(eventApproval.id, aval.id));
-    expect(nueva).toMatchObject({
+    const [newcomer] = await getDb()
+      .select()
+      .from(eventApproval)
+      .where(eq(eventApproval.id, aval.id));
+    expect(newcomer).toMatchObject({
       status: "PENDING",
       version: 2,
-      title: `${titulo} (corregido)`,
+      title: `${title} (corregido)`,
       riskLevel: "YELLOW",
     });
   });
@@ -161,15 +164,15 @@ test.describe("ADMIN", () => {
   test("ve los avales pendientes, pero no los decide: los decide la Presidencia", async ({
     page,
   }) => {
-    const titulo = `Torneo de debate ${marca}`;
-    const aval = await avalPedido(titulo);
+    const title = `Torneo de debate ${stamp}`;
+    const aval = await requestedApproval(title);
 
     await page.goto(`/admin/avales?aval=${aval.id}`);
-    await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
-    const [aprobar, , , loDecide] = tList("T-5086");
-    await expect(page.getByRole("button", { name: aprobar, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    const [approve, , , decidedBy] = tList("T-5086");
+    await expect(page.getByRole("button", { name: approve, exact: true })).toHaveCount(0);
     await expect(
-      page.getByText(loDecide.replace("{cargo}", "Presidencia"), { exact: true }),
+      page.getByText(decidedBy.replace("{cargo}", "Presidencia"), { exact: true }),
     ).toBeVisible();
   });
 });
@@ -180,39 +183,39 @@ test.describe("la VP de Gestión Humana", () => {
   test("ve en su Mesa la falta que anotó un comité y la avala", async ({ page }) => {
     const current = await currentTerm();
     const member = await memberPerson();
-    const comite = await seedCommittee(`e2e-faltas-gh-${marca}`, `Comité Faltas GH ${marca}`);
-    const direccion = await seedMember(`e2e-direccion-gh-${marca}@eafit.edu.co`, { source: "E2E" });
-    const anotada = await seedMember(`e2e-anotada-${marca}@eafit.edu.co`, {
+    const committee = await seedCommittee(`e2e-faltas-gh-${stamp}`, `Comité Faltas GH ${stamp}`);
+    const direction = await seedMember(`e2e-direccion-gh-${stamp}@eafit.edu.co`, { source: "E2E" });
+    const recorded = await seedMember(`e2e-anotada-${stamp}@eafit.edu.co`, {
       firstName: "Persona",
-      lastName: `Anotada ${marca}`,
+      lastName: `Anotada ${stamp}`,
       source: "E2E",
     });
-    await seedCommitteeMembership(anotada, comite, current.id);
+    await seedCommitteeMembership(recorded, committee, current.id);
     await seedAppointment(member.id, current.id, "VP_GH");
     const { id } = await recordSanctionAs(
-      { personId: direccion, ip: null },
-      anotada,
+      { personId: direction, ip: null },
+      recorded,
       {
         termId: current.id,
         kind: "WARNING",
         cause: "Faltó a la reunión sin excusa; en descargos reconoció la falta",
         occurredOn: new Date().toISOString().slice(0, 10),
       },
-      { by: "COMMITTEE", committeeId: comite, termId: current.id },
+      { by: "COMMITTEE", committeeId: committee, termId: current.id },
     );
 
     await page.goto("/admin/mesa");
-    const seccion = page.getByRole("region", {
+    const section = page.getByRole("region", {
       name: new RegExp(`^${tLabels("T-5046", DESK_SECTIONS).avales}`),
     });
-    await seccion.getByRole("link", { name: new RegExp(`Persona Anotada ${marca}`) }).click();
+    await section.getByRole("link", { name: new RegExp(`Persona Anotada ${stamp}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/avales\\?falta=${id}`));
-    await sinViolaciones(page);
-    const [aprobar] = tList("T-5086");
-    await page.getByRole("button", { name: aprobar, exact: true }).click();
+    await expectNoViolations(page);
+    const [approve] = tList("T-5086");
+    await page.getByRole("button", { name: approve, exact: true }).click();
     await expect(page.getByRole("main").getByText(t("T-4302"))).toBeVisible();
 
-    const [avalada] = await getDb().select().from(sanction).where(eq(sanction.id, id));
-    expect(avalada).toMatchObject({ status: "APPROVED", decidedById: member.id });
+    const [endorsed] = await getDb().select().from(sanction).where(eq(sanction.id, id));
+    expect(endorsed).toMatchObject({ status: "APPROVED", decidedById: member.id });
   });
 });

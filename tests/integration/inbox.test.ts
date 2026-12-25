@@ -94,7 +94,7 @@ describe("centro de avisos", () => {
   it("filtra por tipo, abre solo lo propio y marca leído", async () => {
     const ana = await seedMember("ana.filtro@oe-sintetica.example");
     const beto = await seedMember("beto.filtro@oe-sintetica.example");
-    const juego = await seedInboxItem(ana, {
+    const game = await seedInboxItem(ana, {
       kind: "WORDLE",
       title: "Juego",
       href: "/app/juegos",
@@ -103,9 +103,9 @@ describe("centro de avisos", () => {
     await seedInboxItem(ana, { kind: "CAMPAIGN", title: "Campaña", dedupeKey: "c" });
     expect((await listInbox(ana, "campanas")).map((item) => item.title)).toEqual(["Campaña"]);
     expect(await countUnreadInbox(ana)).toBe(2);
-    expect(await openInboxItem(beto, juego)).toBeNull();
+    expect(await openInboxItem(beto, game)).toBeNull();
     expect(await countUnreadInbox(ana)).toBe(2);
-    expect(await openInboxItem(ana, juego)).toEqual({ href: "/app/juegos" });
+    expect(await openInboxItem(ana, game)).toEqual({ href: "/app/juegos" });
     expect(await countUnreadInbox(ana)).toBe(1);
     expect(await markInboxRead(ana)).toBe(1);
     expect(await countUnreadInbox(ana)).toBe(0);

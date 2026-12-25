@@ -10,21 +10,21 @@ import {
   seedPerson,
 } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { openAs } from "./sessions";
-import { pasarStepUpSiHaceFalta } from "./stepup";
+import { passStepUpIfNeeded } from "./stepup";
 
 // Acceso sin correo (ADR-051): la junta emite el enlace, la persona elige su contraseña, entra y
 // después la cambia desde Ajustes. Todo con una persona desechable.
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const marca = randomBytes(4).toString("hex");
-const prefix = `e2e-acceso-${marca}`;
-const CLAVE = "caracol de tinta 91";
-const OTRA = "bulevar sin nombre 77";
+const stamp = randomBytes(4).toString("hex");
+const prefix = `e2e-acceso-${stamp}`;
+const PASSWORD = "caracol de tinta 91";
+const OTHER = "bulevar sin nombre 77";
 let personId: string;
 let committeeId: string;
 
@@ -43,23 +43,23 @@ test.beforeEach(async () => {
 
   // Dos pertenencias del término que la lista del comité no muestra: quien se cambió de comité y
   // quien salió de la OE con la pertenencia abierta. Tampoco pueden contar en su chip.
-  const cambioId = await seedMember(`${prefix}-cambio@eafit.edu.co`, {
+  const changeId = await seedMember(`${prefix}-cambio@eafit.edu.co`, {
     firstName: "Cambio",
     lastName: "Sintético",
     source: "E2E",
   });
-  const bajaId = await seedPerson(`${prefix}-baja@eafit.edu.co`, {
+  const departedId = await seedPerson(`${prefix}-baja@eafit.edu.co`, {
     firstName: "Baja",
     lastName: "Sintética",
     stage: "ALUMNI",
     source: "E2E",
   });
-  await seedMembership(bajaId, current.id, "INACTIVE", { endReason: "RESIGNATION" });
-  await seedCommitteeMembership(cambioId, committeeId, current.id, "MIEMBRO", {
+  await seedMembership(departedId, current.id, "INACTIVE", { endReason: "RESIGNATION" });
+  await seedCommitteeMembership(changeId, committeeId, current.id, "MIEMBRO", {
     joinedAt: null,
     leftAt: new Date(),
   });
-  await seedCommitteeMembership(bajaId, committeeId, current.id, "MIEMBRO", { joinedAt: null });
+  await seedCommitteeMembership(departedId, committeeId, current.id, "MIEMBRO", { joinedAt: null });
 });
 
 test("la junta emite el enlace, la persona elige su contraseña y después la cambia", async ({
@@ -68,63 +68,63 @@ test("la junta emite el enlace, la persona elige su contraseña y después la ca
 }) => {
   await page.goto(`/admin/personas/activacion?comite=${prefix}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-2128"));
-  const enLista = page.getByRole("listitem").filter({ hasText: "Acceso Sintético" });
-  await expect(enLista.getByText(t("T-2137"))).toBeVisible();
+  const listed = page.getByRole("listitem").filter({ hasText: "Acceso Sintético" });
+  await expect(listed.getByText(t("T-2137"))).toBeVisible();
   // El chip cuenta a las mismas personas que la lista, no las pertenencias cerradas ni las bajas.
   await expect(page.getByRole("listitem").filter({ hasText: "Sintétic" })).toHaveCount(1);
   await expect(page.locator(`#avance-${committeeId}`)).toHaveText("0/1");
-  await enLista.getByRole("link").click();
-  await sinViolaciones(page);
+  await listed.getByRole("link").click();
+  await expectNoViolations(page);
 
   await page.getByRole("button", { name: t("T-2119") }).click();
-  await pasarStepUpSiHaceFalta(page);
+  await passStepUpIfNeeded(page);
   if (!page.url().includes("/activacion")) {
     await page.goto(`/admin/personas/activacion?comite=${prefix}&persona=${personId}`);
     await page.getByRole("button", { name: t("T-2119") }).click();
   }
   await expect(page.getByText(copyPattern("T-2122"))).toBeVisible();
-  const enlace = (await page.locator("code").first().textContent())?.trim() ?? "";
-  expect(enlace).toContain("/activar/");
+  const link = (await page.locator("code").first().textContent())?.trim() ?? "";
+  expect(link).toContain("/activar/");
 
   // Contexto nuevo: quien recibe el enlace no tiene sesión.
-  const suya = await openAs(browser, "visitor");
-  await suya.goto(enlace);
-  await expect(suya.getByRole("heading", { level: 1 })).toHaveText(t("T-2101"));
-  await expect(suya.getByText(t("T-2102", { nombre: "Acceso" }))).toBeVisible();
-  await sinViolaciones(suya);
+  const own = await openAs(browser, "visitor");
+  await own.goto(link);
+  await expect(own.getByRole("heading", { level: 1 })).toHaveText(t("T-2101"));
+  await expect(own.getByText(t("T-2102", { nombre: "Acceso" }))).toBeVisible();
+  await expectNoViolations(own);
 
   // Las reglas de contraseña se aplican antes de consumir el enlace.
-  await suya.getByLabel(t("T-2103")).fill("corta");
-  await suya.getByLabel(t("T-2104")).fill("corta");
-  await suya.getByRole("button", { name: t("T-2106") }).click();
-  await expect(suya.locator("#activar-error")).toContainText(t("T-2108"));
+  await own.getByLabel(t("T-2103")).fill("corta");
+  await own.getByLabel(t("T-2104")).fill("corta");
+  await own.getByRole("button", { name: t("T-2106") }).click();
+  await expect(own.locator("#activar-error")).toContainText(t("T-2108"));
 
-  await suya.getByLabel(t("T-2103")).fill(CLAVE);
-  await suya.getByLabel(t("T-2104")).fill(CLAVE);
-  await suya.getByRole("button", { name: t("T-2106") }).click();
-  await expect(suya).toHaveURL(/\/app$/);
-  await expect(suya.getByRole("heading", { level: 1 })).toContainText(
+  await own.getByLabel(t("T-2103")).fill(PASSWORD);
+  await own.getByLabel(t("T-2104")).fill(PASSWORD);
+  await own.getByRole("button", { name: t("T-2106") }).click();
+  await expect(own).toHaveURL(/\/app$/);
+  await expect(own.getByRole("heading", { level: 1 })).toContainText(
     t("T-060", { "nombre preferido": "Acceso" }),
   );
 
   // El enlace ya no sirve.
-  const otra = await suya.context().newPage();
-  await otra.goto(enlace);
-  await expect(otra.getByText(t("T-2107"))).toBeVisible();
-  await otra.close();
+  const other = await own.context().newPage();
+  await other.goto(link);
+  await expect(other.getByText(t("T-2107"))).toBeVisible();
+  await other.close();
 
   // Y la contraseña se cambia desde Ajustes, que cierra las demás sesiones.
-  await suya.goto("/app/ajustes#sesiones");
-  await suya.getByLabel(t("T-2114")).fill(CLAVE);
-  await suya.getByLabel(t("T-2103")).fill(OTRA);
-  await suya.getByLabel(t("T-2104")).fill(OTRA);
-  await suya.getByRole("button", { name: t("T-253"), exact: true }).click();
-  await expect(suya.getByText(t("T-2116"))).toBeVisible();
+  await own.goto("/app/ajustes#sesiones");
+  await own.getByLabel(t("T-2114")).fill(PASSWORD);
+  await own.getByLabel(t("T-2103")).fill(OTHER);
+  await own.getByLabel(t("T-2104")).fill(OTHER);
+  await own.getByRole("button", { name: t("T-253"), exact: true }).click();
+  await expect(own.getByText(t("T-2116"))).toBeVisible();
 
-  await suya.context().close();
+  await own.context().close();
 
   // De vuelta en la jornada, la persona ya no lleva la insignia y su comité queda completo.
   await page.goto(`/admin/personas/activacion?comite=${prefix}`);
   await expect(page.locator(`#avance-${committeeId}`)).toHaveText("1/1");
-  await expect(enLista.getByText(t("T-2137"))).toHaveCount(0);
+  await expect(listed.getByText(t("T-2137"))).toHaveCount(0);
 });

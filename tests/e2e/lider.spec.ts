@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { homeCommittee, memberPerson } from "./identities";
 
@@ -32,7 +32,7 @@ test("el líder entra a su comité, crea la serie semanal y no ve el resto del a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.getByText(tList("T-651")[0])).toBeVisible();
   await expect(page.locator("main")).not.toContainText("@eafit.edu.co");
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   // Las ocasiones viven en el área Actividades de la vista por áreas (ADR-058).
   await page.getByRole("link", { name: tList("T-2174")[1] }).click();
@@ -52,7 +52,7 @@ test("el líder entra a su comité, crea la serie semanal y no ve el resto del a
   );
   await expect(page.getByRole("link", { name: t("T-607") })).toBeVisible();
   await expect(page.getByRole("button", { name: t("T-593") })).toHaveCount(0);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page.goto("/admin/personas");
   await expect(page).toHaveURL(/\/app$/);

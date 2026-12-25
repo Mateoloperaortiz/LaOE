@@ -81,33 +81,33 @@ async function fixture() {
     const membershipId = await seedCommitteeMembership(personId, committeeId, termId);
     return { personId, membershipId };
   };
-  const autora = (await member("autora", pixel)).personId;
-  const dentro = await member("dentro", pixel);
-  const honoraria = await seedPerson("honoraria@eafit.edu.co");
-  await seedMembership(honoraria, termId, "HONORARY");
-  await seedCommitteeMembership(honoraria, pixel, termId);
-  const sinDispositivo = (await member("sin.dispositivo", pixel)).personId;
-  const silenciada = (await member("silenciada", pixel)).personId;
+  const author = (await member("autora", pixel)).personId;
+  const inside = await member("dentro", pixel);
+  const honorary = await seedPerson("honoraria@eafit.edu.co");
+  await seedMembership(honorary, termId, "HONORARY");
+  await seedCommitteeMembership(honorary, pixel, termId);
+  const withoutDevice = (await member("sin.dispositivo", pixel)).personId;
+  const muted = (await member("silenciada", pixel)).personId;
   const ex = await member("ex", pixel);
-  const enLicencia = await seedPerson("licencia@eafit.edu.co");
-  await seedMembership(enLicencia, termId, "ON_LEAVE");
-  await seedCommitteeMembership(enLicencia, pixel, termId);
-  const anonimizada = (await member("anonimizada", pixel)).personId;
-  const deOtro = (await member("de.otro", ius)).personId;
+  const onLeave = await seedPerson("licencia@eafit.edu.co");
+  await seedMembership(onLeave, termId, "ON_LEAVE");
+  await seedCommitteeMembership(onLeave, pixel, termId);
+  const anonymized = (await member("anonimizada", pixel)).personId;
+  const fromOther = (await member("de.otro", ius)).personId;
 
   for (const [personId, name] of [
-    [autora, "autora"],
-    [dentro.personId, "dentro"],
-    [honoraria, "honoraria"],
-    [silenciada, "silenciada"],
+    [author, "autora"],
+    [inside.personId, "dentro"],
+    [honorary, "honoraria"],
+    [muted, "silenciada"],
     [ex.personId, "ex"],
-    [enLicencia, "licencia"],
-    [anonimizada, "anonimizada"],
-    [deOtro, "de-otro"],
+    [onLeave, "licencia"],
+    [anonymized, "anonimizada"],
+    [fromOther, "de-otro"],
   ] as const) {
     await withDevice(personId, name);
   }
-  await updatePreferencesAs(actor(silenciada), {
+  await updatePreferencesAs(actor(muted), {
     emailCampaigns: true,
     pushAnnouncements: false,
     pushPoints: true,
@@ -119,23 +119,23 @@ async function fixture() {
     .update(committeeMembership)
     .set({ leftAt: new Date() })
     .where(eq(committeeMembership.id, ex.membershipId));
-  await anonymize(anonimizada);
+  await anonymize(anonymized);
   // Lo que dejó el armado (la limpieza de la anonimizada) se procesa antes de publicar.
   await drainOutbox();
   return {
     termId,
     pixel,
     ius,
-    autora,
-    dentro: dentro.personId,
-    dentroMembershipId: dentro.membershipId,
-    honoraria,
-    sinDispositivo,
-    silenciada,
+    author,
+    inside: inside.personId,
+    insideMembershipId: inside.membershipId,
+    honorary,
+    withoutDevice,
+    muted,
     ex: ex.personId,
-    enLicencia,
-    anonimizada,
-    deOtro,
+    onLeave,
+    anonymized,
+    fromOther,
   };
 }
 
@@ -156,7 +156,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     delivered.length = 0;
 
     const { id } = await createCommitteeAnnouncementAs(
-      actor(f.autora),
+      actor(f.author),
       f.pixel,
       committeeAnnouncementSchema.parse({
         title: "  Reunión del jueves  ",
@@ -171,7 +171,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
       audience: "MEMBERS",
       pinned: false,
       committeeId: f.pixel,
-      createdById: f.autora,
+      createdById: f.author,
       pushRequestedAt: null,
       pushSentAt: null,
     });
@@ -180,7 +180,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
       {
         action: "announcement.created",
         entityType: "announcement",
-        actorId: f.autora,
+        actorId: f.author,
         before: null,
         after: {
           title: "Reunión del jueves",
@@ -193,7 +193,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
       {
         action: "announcement.published",
         entityType: "announcement",
-        actorId: f.autora,
+        actorId: f.author,
         before: { publishedAt: null },
         after: { publishedAt: row?.publishedAt?.toISOString() },
       },
@@ -202,7 +202,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
 
     await drainOutbox();
     expect(delivered).toEqual([]);
-    expect(await pushesOf(f.dentro)).toEqual([]);
+    expect(await pushesOf(f.inside)).toEqual([]);
     expect((await getAnnouncement(id))?.pushSentAt).toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     const f = await fixture();
     delivered.length = 0;
 
-    const { id } = await createCommitteeAnnouncementAs(actor(f.autora), f.pixel, {
+    const { id } = await createCommitteeAnnouncementAs(actor(f.author), f.pixel, {
       title: "Destacado de Pixel",
       body: "Primera línea del anuncio.\n\nSegunda.",
       push: true,
@@ -220,7 +220,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     expect(published).toMatchObject({
       audience: "MEMBERS",
       committeeId: f.pixel,
-      createdById: f.autora,
+      createdById: f.author,
       pushSentAt: null,
     });
     expect(published?.publishedAt).toBeInstanceOf(Date);
@@ -229,7 +229,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     expect((await auditsOf(id)).map((row) => [row.action, row.actorId, row.after])).toEqual([
       [
         "announcement.created",
-        f.autora,
+        f.author,
         {
           title: "Destacado de Pixel",
           body: "Primera línea del anuncio.\n\nSegunda.",
@@ -238,10 +238,10 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
           committeeId: f.pixel,
         },
       ],
-      ["announcement.published", f.autora, { publishedAt: published?.publishedAt?.toISOString() }],
+      ["announcement.published", f.author, { publishedAt: published?.publishedAt?.toISOString() }],
       [
         "announcement.push-requested",
-        f.autora,
+        f.author,
         { pushRequestedAt: published?.publishedAt?.toISOString() },
       ],
     ]);
@@ -256,7 +256,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
           audience: "MEMBERS",
           committeeId: f.pixel,
           url: `/app/cartelera/${id}`,
-          actorId: f.autora,
+          actorId: f.author,
         },
       },
     ]);
@@ -273,19 +273,12 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
       subject: "Destacado de Pixel",
       status: "SENT",
     };
-    expect(await pushesOf(f.autora)).toEqual([push]);
-    expect(await pushesOf(f.dentro)).toEqual([push]);
-    expect(await pushesOf(f.honoraria)).toEqual([push]);
+    expect(await pushesOf(f.author)).toEqual([push]);
+    expect(await pushesOf(f.inside)).toEqual([push]);
+    expect(await pushesOf(f.honorary)).toEqual([push]);
     // Ni aviso ni registro: sin dispositivo, con los anuncios apagados, ex miembro, en licencia,
     // anonimizada y de otro comité.
-    for (const personId of [
-      f.sinDispositivo,
-      f.silenciada,
-      f.ex,
-      f.enLicencia,
-      f.anonimizada,
-      f.deOtro,
-    ]) {
+    for (const personId of [f.withoutDevice, f.muted, f.ex, f.onLeave, f.anonymized, f.fromOther]) {
       expect(await pushesOf(personId)).toEqual([]);
     }
     const sent = await getAnnouncement(id);
@@ -302,7 +295,7 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     const f = await fixture();
     delivered.length = 0;
 
-    const { id } = await createCommitteeAnnouncementAs(actor(f.autora), f.pixel, {
+    const { id } = await createCommitteeAnnouncementAs(actor(f.author), f.pixel, {
       title: "Cambio de salón",
       body: "",
       push: true,
@@ -310,22 +303,22 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
     await db()
       .update(committeeMembership)
       .set({ leftAt: new Date() })
-      .where(eq(committeeMembership.id, f.dentroMembershipId));
-    await seedCommitteeMembership(f.deOtro, f.pixel, f.termId);
+      .where(eq(committeeMembership.id, f.insideMembershipId));
+    await seedCommitteeMembership(f.fromOther, f.pixel, f.termId);
 
     await drainOutbox();
 
     expect([...delivered].sort()).toEqual(
       [fcmEndpoint("autora"), fcmEndpoint("de-otro"), fcmEndpoint("honoraria")].sort(),
     );
-    expect(await pushesOf(f.dentro)).toEqual([]);
+    expect(await pushesOf(f.inside)).toEqual([]);
     expect((await getAnnouncement(id))?.pushCount).toBe(3);
   });
 
   it("el comando no comprueba quién llama: la capacidad de cartelera la exige la acción (ADR-082 regla 5) y el anuncio queda a nombre de quien llegó", async () => {
     const f = await fixture();
 
-    const { id } = await createCommitteeAnnouncementAs(actor(f.deOtro), f.pixel, {
+    const { id } = await createCommitteeAnnouncementAs(actor(f.fromOther), f.pixel, {
       title: "Anuncio de alguien de otro comité",
       body: "",
       push: false,
@@ -333,9 +326,9 @@ describe("el anuncio de un comité (createCommitteeAnnouncementAs)", () => {
 
     expect(await getAnnouncement(id)).toMatchObject({
       committeeId: f.pixel,
-      createdById: f.deOtro,
+      createdById: f.fromOther,
     });
-    expect((await auditsOf(id)).map((row) => row.actorId)).toEqual([f.deOtro, f.deOtro]);
+    expect((await auditsOf(id)).map((row) => row.actorId)).toEqual([f.fromOther, f.fromOther]);
   });
 
   it("un comité que no existe no deja anuncio, auditoría ni evento, tampoco pidiendo el push", async () => {

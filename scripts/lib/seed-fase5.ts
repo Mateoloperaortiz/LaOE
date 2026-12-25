@@ -279,13 +279,13 @@ async function upsertCard(
 }
 
 const APPLICANTS = [
-  { firstName: "Valeria", lastName: "Zuluaga", stage: "recibida", days: 1 },
-  { firstName: "Samuel", lastName: "Vélez", stage: "recibida", days: 2 },
-  { firstName: "Laura", lastName: "Montoya", stage: "recibida", days: 4 },
-  { firstName: "Andrés", lastName: "Correa", stage: "entrevista", days: 6 },
-  { firstName: "Manuela", lastName: "Bedoya", stage: "entrevista", days: 8 },
-  { firstName: "Santiago", lastName: "Ríos", stage: "admitida", days: 12 },
-  { firstName: "Juliana", lastName: "Salazar", stage: "noAdmitida", days: 20 },
+  { firstName: "Valeria", lastName: "Zuluaga", stage: "received", days: 1 },
+  { firstName: "Samuel", lastName: "Vélez", stage: "received", days: 2 },
+  { firstName: "Laura", lastName: "Montoya", stage: "received", days: 4 },
+  { firstName: "Andrés", lastName: "Correa", stage: "interview", days: 6 },
+  { firstName: "Manuela", lastName: "Bedoya", stage: "interview", days: 8 },
+  { firstName: "Santiago", lastName: "Ríos", stage: "admitted", days: 12 },
+  { firstName: "Juliana", lastName: "Salazar", stage: "notAdmitted", days: 20 },
 ] as const;
 
 // Dos que solo pidieron información.
@@ -296,9 +296,9 @@ const PROSPECTS = [
 
 // Postulantes sintéticos: respuesta al formulario público y tarjeta en el pipeline.
 async function seedApplicants(db: Db, admin: string, admission: Pipe, formId: string) {
-  const [recibida, entrevista, admitida, , noAdmitida] = admission.stages;
-  if (!recibida || !entrevista || !admitida || !noAdmitida) throw new Error("faltan etapas");
-  const stages = { recibida, entrevista, admitida, noAdmitida };
+  const [received, interview, admitted, , notAdmitted] = admission.stages;
+  if (!received || !interview || !admitted || !notAdmitted) throw new Error("faltan etapas");
+  const stages = { received, interview, admitted, notAdmitted };
   for (const [index, { firstName, lastName, stage, days }] of APPLICANTS.entries()) {
     const n = index + 1;
     const program = PROGRAMS[n % 4] ?? "Derecho";
@@ -326,7 +326,7 @@ async function seedApplicants(db: Db, admin: string, admission: Pipe, formId: st
       {
         title: `${who.firstName} ${who.lastName}`,
         submissionId,
-        ownerId: stage === "entrevista" ? admin : null,
+        ownerId: stage === "interview" ? admin : null,
       },
       daysAgo(days),
     );
@@ -375,7 +375,7 @@ const ORGANIZATIONS = [
       { n: 1, firstName: "Patricia", lastName: "Gómez", role: "Gerente de mercadeo" },
       { n: 2, firstName: "Jorge", lastName: "Álvarez", role: "Analista" },
     ],
-    stage: "negociacion",
+    stage: "negotiation",
     amount: 2_500_000,
     fields: { counterpart: "Logo en la camiseta y mención en redes" },
     days: 5,
@@ -386,7 +386,7 @@ const ORGANIZATIONS = [
     website: null,
     notes: "Dependencia de la universidad, sintética.",
     contacts: [{ n: 3, firstName: "Marta", lastName: "Suárez", role: "Coordinadora" }],
-    stage: "cerrado",
+    stage: "closed",
     amount: 800_000,
     fields: { counterpart: "Préstamo del auditorio" },
     days: 15,
@@ -397,7 +397,7 @@ const ORGANIZATIONS = [
     website: null,
     notes: "",
     contacts: [{ n: 4, firstName: "Diego", lastName: "Pérez", role: "Representante" }],
-    stage: "contacto",
+    stage: "contact",
     amount: null,
     fields: {},
     days: 1,
@@ -411,9 +411,9 @@ async function seedOrganizations(
   sponsorship: Pipe,
   editionId: string | null,
 ): Promise<void> {
-  const [contacto, propuesta, negociacion, cerrado] = sponsorship.stages;
-  if (!contacto || !propuesta || !negociacion || !cerrado) throw new Error("faltan etapas");
-  const stages = { contacto, negociacion, cerrado };
+  const [contact, proposal, negotiation, closed] = sponsorship.stages;
+  if (!contact || !proposal || !negotiation || !closed) throw new Error("faltan etapas");
+  const stages = { contact, negotiation, closed };
   for (const item of ORGANIZATIONS) {
     const [found] = await db
       .select({ id: organization.id })

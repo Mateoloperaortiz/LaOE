@@ -5,7 +5,7 @@ import { seedAppointment, seedCommittee, seedMember } from "../factories";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 import { seedAccount } from "./sessions";
-import { pasarStepUp } from "./stepup";
+import { passStepUp } from "./stepup";
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
 
@@ -27,7 +27,7 @@ test("GH prepara una consulta y contrasta una respuesta sin decidir la postulaci
   const target = `/admin/avales?postulacion=${id}`;
   await page.goto(`/ingresar?next=${encodeURIComponent(target)}`);
   await page.getByLabel(t("T-042")).fill(vp.email);
-  await pasarStepUp(page, vp.password);
+  await passStepUp(page, vp.password);
   await page.getByText(t("T-5760"), { exact: true }).click();
   const field = page.getByLabel(t("T-5763"), { exact: true });
   await field.fill("Correo de alguien@ensayo.example");
@@ -46,9 +46,9 @@ test("GH prepara una consulta y contrasta una respuesta sin decidir la postulaci
   await expect(copy).toBeDisabled();
   await page.getByLabel(t("T-5779")).check();
   await expect(copy).toBeEnabled();
-  const { codigo } = JSON.parse(packet.slice(packet.indexOf("{")));
+  const { codigo: code } = JSON.parse(packet.slice(packet.indexOf("{")));
   const answer = JSON.stringify({
-    codigo,
+    codigo: code,
     resumen: "Resumen de prueba",
     recomendacion: "APROBAR",
     fundamento: "C1 tiene respaldo directo.",

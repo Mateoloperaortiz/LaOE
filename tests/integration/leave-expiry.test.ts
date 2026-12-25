@@ -19,48 +19,48 @@ describe("licencias vencidas", () => {
   afterAll(() => closeDb());
 
   it("abre una tarea a GH por licencia vencida y no la repite mientras siga abierta", async () => {
-    const vencida = await seedMember("vencida@eafit.edu.co", {
+    const expired = await seedMember("vencida@eafit.edu.co", {
       firstName: "Vera",
       lastName: "Vencida",
     });
-    const vigente = await seedMember("vigente@eafit.edu.co");
+    const current = await seedMember("vigente@eafit.edu.co");
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE", leaveUntil: "2026-01-31" })
-      .where(eq(membership.personId, vencida));
+      .where(eq(membership.personId, expired));
     await getDb()
       .update(membership)
       .set({ status: "ON_LEAVE", leaveUntil: "2099-01-31" })
-      .where(eq(membership.personId, vigente));
+      .where(eq(membership.personId, current));
 
-    expect((await listExpiredLeaves("2026-09-13")).map((row) => row.personId)).toEqual([vencida]);
+    expect((await listExpiredLeaves("2026-09-13")).map((row) => row.personId)).toEqual([expired]);
 
     await deliver({ type: "membership.leave-check", payload: {} });
-    const abiertas = () =>
+    const openLeaves = () =>
       getDb()
         .select()
         .from(task)
         .where(and(eq(task.kind, "LEAVE_EXPIRED"), eq(task.status, "OPEN")));
-    const [tarea] = await abiertas();
-    expect(tarea).toMatchObject({
-      personId: vencida,
+    const [expiryTask] = await openLeaves();
+    expect(expiryTask).toMatchObject({
+      personId: expired,
       assigneeId: null,
       title: t("T-2277", { nombre: "Vera Vencida", fecha: "31 de enero de 2026" }),
     });
 
     await deliver({ type: "membership.leave-check", payload: {} });
-    expect(await abiertas()).toHaveLength(1);
+    expect(await openLeaves()).toHaveLength(1);
   });
 
   // ADR-118. La prórroga no existe: si debe existir es la decisión abierta 35.
   it("pedir licencia a quien ya está en licencia responde un error y no mueve su regreso (decisión abierta 35)", async () => {
     const gh = { personId: await seedMember("gh@eafit.edu.co"), ip: null };
     const personId = await seedMember("sigue@eafit.edu.co");
-    const regreso = leaveUntilSoon(30);
+    const returnDate = leaveUntilSoon(30);
     await changeMembershipStatusAs(gh, personId, {
       to: "ON_LEAVE",
       reason: "Intercambio",
-      leaveUntil: regreso,
+      leaveUntil: returnDate,
     });
 
     await expect(
@@ -71,16 +71,16 @@ describe("licencias vencidas", () => {
       }),
     ).rejects.toThrow(new DomainError(t("T-3245"), "to"));
 
-    const [fila] = await getDb()
+    const [row] = await getDb()
       .select({ status: membership.status, leaveUntil: membership.leaveUntil })
       .from(membership)
       .where(eq(membership.personId, personId));
-    expect(fila).toEqual({ status: "ON_LEAVE", leaveUntil: regreso });
-    const eventos = await getDb()
+    expect(row).toEqual({ status: "ON_LEAVE", leaveUntil: returnDate });
+    const events = await getDb()
       .select({ toStatus: membershipEvent.toStatus })
       .from(membershipEvent)
       .where(eq(membershipEvent.membershipId, (await membershipId(personId)) ?? ""));
-    expect(eventos).toEqual([{ toStatus: "ON_LEAVE" }]);
+    expect(events).toEqual([{ toStatus: "ON_LEAVE" }]);
   });
 
   it("pedir el estado que la persona ya tiene responde un error en vez de «guardado»", async () => {

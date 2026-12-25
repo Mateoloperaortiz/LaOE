@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { prepareBoardScenarios } from "../review/board-scenarios";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { signIn } from "./board-sign-in";
 import { test } from "./fixtures";
 
@@ -23,7 +23,7 @@ async function review(page: Page, outcome: "CHANGES" | "REVIEWED", note: string)
 async function fits(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 }
 
 test("el CAF asignado observa una cotización, el comité corrige y ambos revisan sin decidir el pago", async ({

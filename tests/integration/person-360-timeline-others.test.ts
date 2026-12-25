@@ -39,10 +39,10 @@ async function seedInteractions(
 }
 
 /** Lo que la pestaña «Línea de tiempo» recibe para pintar con ese filtro en la URL. */
-async function timelineShown(personId: string, tipo?: string): Promise<InteractionView[]> {
+async function timelineShown(personId: string, kind?: string): Promise<InteractionView[]> {
   const tree = await PersonaPage({
     params: Promise.resolve({ id: personId }),
-    searchParams: Promise.resolve({ pestana: "linea", ...(tipo ? { tipo } : {}) }),
+    searchParams: Promise.resolve({ pestana: "linea", ...(kind ? { tipo: kind } : {}) }),
   });
   const tab = elements(tree).find((element) => element.type === TabLinea);
   if (!tab) {

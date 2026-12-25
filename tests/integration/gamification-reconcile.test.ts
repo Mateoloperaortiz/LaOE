@@ -39,16 +39,16 @@ async function seedWordleWin(personId: string, termId: string, at: Date) {
 async function seedUniverse() {
   const termId = await seedTerm();
   const oldTermId = await seedTerm("2023-1");
-  const asistente = await seedMember("rec.asistente@test.dev", { entryTermCode: "2023-1" });
+  const attendee = await seedMember("rec.asistente@test.dev", { entryTermCode: "2023-1" });
   const voluntary = await seedOccasion(oldTermId, { points: 10 });
   const meeting = await seedOccasion(oldTermId, { category: "COMMITTEE_MEETING", points: 0 });
-  const fact = await seedImportedCheckIn(voluntary.id, asistente, new Date("2023-03-10T15:00:00Z"));
-  await seedImportedCheckIn(meeting.id, asistente, new Date("2023-03-11T15:00:00Z"));
-  const wordlero = await seedMember("rec.wordle@test.dev");
+  const fact = await seedImportedCheckIn(voluntary.id, attendee, new Date("2023-03-10T15:00:00Z"));
+  await seedImportedCheckIn(meeting.id, attendee, new Date("2023-03-11T15:00:00Z"));
+  const wordlePlayer = await seedMember("rec.wordle@test.dev");
   const wordleAt = new Date("2024-05-10T20:00:00Z");
-  await seedWordleWin(wordlero, termId, wordleAt);
-  const sinHechos = await seedMember("rec.nada@test.dev");
-  return { asistente, wordlero, sinHechos, fact, wordleAt };
+  await seedWordleWin(wordlePlayer, termId, wordleAt);
+  const withoutFacts = await seedMember("rec.nada@test.dev");
+  return { attendee, wordlePlayer, withoutFacts, fact, wordleAt };
 }
 
 describe("conciliación histórica", () => {
@@ -70,7 +70,7 @@ describe("conciliación histórica", () => {
   });
 
   it("APPLY inserta logros históricos sin booster, sin push y sin línea de tiempo", async () => {
-    const { asistente, wordlero, fact, wordleAt } = await seedUniverse();
+    const { attendee, wordlePlayer, fact, wordleAt } = await seedUniverse();
     const runId = await startRun("APPLY");
     await drainOutbox();
 
@@ -81,12 +81,12 @@ describe("conciliación histórica", () => {
     const rows = await db().select().from(achievement);
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.historical)).toBe(true);
-    const porAsistencia = rows.find((row) => row.personId === asistente);
-    const porWordle = rows.find((row) => row.personId === wordlero);
-    expect(porAsistencia?.unlockedAt).toEqual(fact.at);
-    expect(porAsistencia?.sourceKind).toBe("CHECKIN");
-    expect(porWordle?.unlockedAt).toEqual(wordleAt);
-    expect(porWordle?.sourceKind).toBe("WORDLE");
+    const byAttendance = rows.find((row) => row.personId === attendee);
+    const byWordle = rows.find((row) => row.personId === wordlePlayer);
+    expect(byAttendance?.unlockedAt).toEqual(fact.at);
+    expect(byAttendance?.sourceKind).toBe("CHECKIN");
+    expect(byWordle?.unlockedAt).toEqual(wordleAt);
+    expect(byWordle?.sourceKind).toBe("WORDLE");
 
     // Histórico: ni booster_item, ni message de comms, ni interaction de crm.
     expect(await db().select().from(boosterItem)).toEqual([]);
@@ -98,10 +98,10 @@ describe("conciliación histórica", () => {
     await seedUniverse();
     await startRun("APPLY");
     await drainOutbox();
-    const segundo = await startRun("APPLY");
+    const second = await startRun("APPLY");
     await drainOutbox();
 
-    const run = await getReconciliationRun(segundo);
+    const run = await getReconciliationRun(second);
     expect(run?.status).toBe("DONE");
     expect(run?.unlocked).toBe(0);
     expect(run?.revoked).toBe(0);
@@ -109,7 +109,7 @@ describe("conciliación histórica", () => {
   });
 
   it("revoca el logro cuando el hecho desaparece", async () => {
-    const { asistente, fact } = await seedUniverse();
+    const { attendee, fact } = await seedUniverse();
     await startRun("APPLY");
     await drainOutbox();
 
@@ -123,7 +123,7 @@ describe("conciliación histórica", () => {
     const live = await db()
       .select()
       .from(achievement)
-      .where(and(eq(achievement.personId, asistente), isNull(achievement.revokedAt)));
+      .where(and(eq(achievement.personId, attendee), isNull(achievement.revokedAt)));
     expect(live).toEqual([]);
   });
 
@@ -195,7 +195,7 @@ describe("conciliación histórica", () => {
   });
 
   it("un error deja la corrida FAILED y reanudarla la termina", async () => {
-    const { wordlero } = await seedUniverse();
+    const { wordlePlayer } = await seedUniverse();
     const runId = await startRun("APPLY");
 
     // Fallo determinístico en el primer recompute del lote: la corrida queda FAILED sin
@@ -220,10 +220,10 @@ describe("conciliación histórica", () => {
     expect(run?.unlocked).toBe(2);
     expect(await db().select().from(achievement)).toHaveLength(2);
     // El logro del wordlero quedó histórico aunque se desbloqueó en la reanudación.
-    const delWordlero = await db()
+    const wordlePlayerRows = await db()
       .select()
       .from(achievement)
-      .where(eq(achievement.personId, wordlero));
-    expect(delWordlero[0]?.historical).toBe(true);
+      .where(eq(achievement.personId, wordlePlayer));
+    expect(wordlePlayerRows[0]?.historical).toBe(true);
   });
 });

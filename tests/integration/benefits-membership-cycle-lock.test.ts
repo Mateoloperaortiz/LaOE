@@ -239,7 +239,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  const requestAval = (f: Scenario): Promise<unknown> =>
+  const requestApproval = (f: Scenario): Promise<unknown> =>
     requestEventApprovalAs(
       { personId: f.personId, ip: null },
       {
@@ -250,7 +250,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
         riskJustification: "Actividad de rutina, sin publicaciones sensibles",
       },
     );
-  const avales = async (f: Scenario): Promise<number> =>
+  const approvals = async (f: Scenario): Promise<number> =>
     (
       await db()
         .select({ id: eventApproval.id })
@@ -264,11 +264,11 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const results = await firstThenSecond(
       await holdPerson(f.personId),
       () => suspension(f),
-      () => requestAval(f),
+      () => requestApproval(f),
     );
 
     expect(results.map(outcome)).toEqual(["ok", t("T-5089")]);
-    expect(await avales(f)).toBe(0);
+    expect(await approvals(f)).toBe(0);
   });
 
   it("mientras le fijan el periodo de prueba, el aval se crea: la prueba no lo impide", async () => {
@@ -277,11 +277,11 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     const results = await firstThenSecond(
       await holdPerson(f.personId),
       () => putOnProbation(f.admin, f.personId, f.termId),
-      () => requestAval(f),
+      () => requestApproval(f),
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
-    expect(await avales(f)).toBe(1);
+    expect(await approvals(f)).toBe(1);
   });
 
   it("sin semestre vigente, la suspensión, que va por fechas, también lo impide", async () => {
@@ -304,7 +304,7 @@ describe("el aval de evento pedido mientras cambia la condición de la persona",
     });
     expect((await getCurrentTerm()) ?? null).toBeNull();
 
-    await expect(requestAval(f)).rejects.toThrow(t("T-5089"));
-    expect(await avales(f)).toBe(0);
+    await expect(requestApproval(f)).rejects.toThrow(t("T-5089"));
+    expect(await approvals(f)).toBe(0);
   });
 });

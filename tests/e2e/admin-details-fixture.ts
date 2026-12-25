@@ -18,7 +18,7 @@ import {
   seedSegment,
   seedWorkGroup,
 } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm } from "./identities";
 
@@ -140,7 +140,7 @@ export async function checkAdminDetails(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         href,
       ).toBe(true);
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       if (/\/(pipelines|formularios|ocasiones)\/[^/]+$/.test(href)) {
         await page.screenshot({
           path: testInfo.outputPath(`${href.split("/")[2]}-${width}-${colorScheme}.png`),

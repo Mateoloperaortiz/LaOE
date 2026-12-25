@@ -276,8 +276,8 @@ describe("contrato del hub de capitanes en la API pública v1 (ADR-096)", () => 
         [{ marketId, pick: 99, stake: 100 }, t("T-2784")],
         [{ marketId, pick: 2, stake: 5000 }, t("T-2782", { saldo: 1000 })],
       ];
-      for (const [body, motivo] of rejected) {
-        await expectAnswer(await postBet(body, cookie), 400, { error: motivo });
+      for (const [body, reason] of rejected) {
+        await expectAnswer(await postBet(body, cookie), 400, { error: reason });
       }
 
       // Nada de eso gastó saldo ni cerró la sesión: la apuesta buena entra y devuelve el estado.

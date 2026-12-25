@@ -212,30 +212,33 @@ describe("economía de la gamificación (ADR-067)", () => {
   });
 
   it("evalúa el público congelado contra la membresía elegible", () => {
-    const reto = { termId: "term-actual", audience: "ALL" as const, audienceCommitteeIds: [] };
-    const activa = { status: "ACTIVE" as const, firstTermId: "term-actual", committeeIds: [] };
-    const honoraria = { ...activa, status: "HONORARY" as const };
-    expect(audienceIncludes(reto, activa)).toBe(true);
-    expect(audienceIncludes(reto, honoraria)).toBe(true);
-    expect(audienceIncludes(reto, null)).toBe(false);
+    const challenge = { termId: "term-actual", audience: "ALL" as const, audienceCommitteeIds: [] };
+    const active = { status: "ACTIVE" as const, firstTermId: "term-actual", committeeIds: [] };
+    const honorary = { ...active, status: "HONORARY" as const };
+    expect(audienceIncludes(challenge, active)).toBe(true);
+    expect(audienceIncludes(challenge, honorary)).toBe(true);
+    expect(audienceIncludes(challenge, null)).toBe(false);
     for (const status of ["ON_LEAVE", "INACTIVE"] as const) {
-      expect(audienceIncludes(reto, { ...activa, status })).toBe(false);
+      expect(audienceIncludes(challenge, { ...active, status })).toBe(false);
     }
-    expect(audienceIncludes({ ...reto, audience: "NEW" }, activa)).toBe(true);
+    expect(audienceIncludes({ ...challenge, audience: "NEW" }, active)).toBe(true);
     expect(
-      audienceIncludes({ ...reto, audience: "NEW" }, { ...activa, firstTermId: "term-viejo" }),
+      audienceIncludes({ ...challenge, audience: "NEW" }, { ...active, firstTermId: "term-viejo" }),
     ).toBe(false);
     expect(
-      audienceIncludes({ ...reto, audience: "VETERAN" }, { ...activa, firstTermId: "term-viejo" }),
+      audienceIncludes(
+        { ...challenge, audience: "VETERAN" },
+        { ...active, firstTermId: "term-viejo" },
+      ),
     ).toBe(true);
-    expect(audienceIncludes({ ...reto, audience: "VETERAN" }, activa)).toBe(false);
-    const porComites = {
-      ...reto,
+    expect(audienceIncludes({ ...challenge, audience: "VETERAN" }, active)).toBe(false);
+    const byCommittees = {
+      ...challenge,
       audience: "COMMITTEES" as const,
       audienceCommitteeIds: ["c1", "c2"],
     };
-    expect(audienceIncludes(porComites, { ...activa, committeeIds: ["c9"] })).toBe(false);
-    expect(audienceIncludes(porComites, { ...activa, committeeIds: ["c2", "c9"] })).toBe(true);
+    expect(audienceIncludes(byCommittees, { ...active, committeeIds: ["c9"] })).toBe(false);
+    expect(audienceIncludes(byCommittees, { ...active, committeeIds: ["c2", "c9"] })).toBe(true);
   });
 
   it("califica la trivia sin flotantes y exige el umbral", () => {

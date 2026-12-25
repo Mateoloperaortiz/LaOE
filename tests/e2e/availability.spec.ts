@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { todayKey } from "@/shared/lib/dates";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { openAs } from "./sessions";
 import { switchTheme } from "./theme";
@@ -95,7 +95,7 @@ async function inspectLayouts(page: Page, surface: string) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
-      await sinViolaciones(page);
+      await expectNoViolations(page);
       if (dir)
         await page.screenshot({
           path: `${dir}/${surface}-${width}-${theme}.png`,

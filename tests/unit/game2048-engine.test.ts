@@ -68,41 +68,41 @@ describe("tablero del 2048", () => {
   });
 
   it("mueve en las cuatro direcciones contra el borde que corresponde", () => {
-    const fila = [0, 0, 0, 2, ...new Array(12).fill(0)];
-    expect(applyGame2048Move(boardOf(fila), "L")?.board[0]).toBe(2);
-    const columna = [2, ...new Array(15).fill(0)];
-    expect(applyGame2048Move(boardOf(columna), "D")?.board[12]).toBe(2);
+    const row = [0, 0, 0, 2, ...new Array(12).fill(0)];
+    expect(applyGame2048Move(boardOf(row), "L")?.board[0]).toBe(2);
+    const column = [2, ...new Array(15).fill(0)];
+    expect(applyGame2048Move(boardOf(column), "D")?.board[12]).toBe(2);
   });
 
   it("devuelve null cuando el movimiento no mueve nada", () => {
     // Fila llena arriba y una ficha suelta pegada a la izquierda: nada se mueve hacia la izquierda.
-    const pegado = boardOf([2, 4, 8, 16, 2, 0, 0, 0, ...new Array(8).fill(0)]);
-    expect(applyGame2048Move(pegado, "L")).toBeNull();
-    expect(applyGame2048Move(pegado, "R")).not.toBeNull();
+    const stuck = boardOf([2, 4, 8, 16, 2, 0, 0, 0, ...new Array(8).fill(0)]);
+    expect(applyGame2048Move(stuck, "L")).toBeNull();
+    expect(applyGame2048Move(stuck, "R")).not.toBeNull();
   });
 
   it("termina cuando no queda ninguna jugada", () => {
-    const lleno = boardOf([2, 4, 8, 16, 4, 8, 16, 2, 8, 16, 2, 4, 16, 2, 4, 8]);
-    expect(ORDER.every((move) => applyGame2048Move(lleno, move) === null)).toBe(true);
+    const full = boardOf([2, 4, 8, 16, 4, 8, 16, 2, 8, 16, 2, 4, 16, 2, 4, 8]);
+    expect(ORDER.every((move) => applyGame2048Move(full, move) === null)).toBe(true);
   });
 
   it("agrega exactamente una ficha por movimiento", () => {
     const start = newGame2048(SEED);
     const moved = ORDER.map((move) => applyGame2048Move(start, move)).find((next) => next !== null);
-    const antes = start.board.filter((value) => value !== 0).length;
-    const despues = moved?.board.filter((value) => value !== 0).length ?? 0;
+    const before = start.board.filter((value) => value !== 0).length;
+    const after = moved?.board.filter((value) => value !== 0).length ?? 0;
     // Sin fusión el conteo sube en uno; con fusión se mantiene, porque dos fichas se volvieron una.
-    expect([antes, antes + 1]).toContain(despues);
+    expect([before, before + 1]).toContain(after);
   });
 });
 
 describe("determinismo del 2048", () => {
   it("la misma semilla produce siempre la misma partida", () => {
-    const uno = playOut(SEED);
-    const dos = playOut(SEED);
-    expect(dos.moves).toBe(uno.moves);
-    expect(dos.state.board).toEqual(uno.state.board);
-    expect(dos.state.score).toBe(uno.state.score);
+    const one = playOut(SEED);
+    const two = playOut(SEED);
+    expect(two.moves).toBe(one.moves);
+    expect(two.state.board).toEqual(one.state.board);
+    expect(two.state.score).toBe(one.state.score);
   });
 
   it("dos semillas distintas divergen", () => {
@@ -117,21 +117,21 @@ describe("determinismo del 2048", () => {
   });
 
   it("reparte fichas de 4 alrededor de una de cada diez veces", () => {
-    let cuatros = 0;
+    let fours = 0;
     let total = 0;
-    for (let partida = 0; partida < 400; partida += 1) {
-      const start = newGame2048(partida.toString(16).padStart(16, "0"));
+    for (let run = 0; run < 400; run += 1) {
+      const start = newGame2048(run.toString(16).padStart(16, "0"));
       for (const value of start.board) {
         if (value !== 0) {
           total += 1;
           if (value === 4) {
-            cuatros += 1;
+            fours += 1;
           }
         }
       }
     }
-    expect(cuatros / total).toBeGreaterThan(0.05);
-    expect(cuatros / total).toBeLessThan(0.16);
+    expect(fours / total).toBeGreaterThan(0.05);
+    expect(fours / total).toBeLessThan(0.16);
   });
 });
 
@@ -152,8 +152,8 @@ describe("replay verificado del 2048", () => {
 
   it("la misma lista con otra semilla no reproduce el puntaje", () => {
     const { state, moves } = playOut(SEED);
-    const ajeno = replayGame2048(OTHER, moves);
-    expect(ajeno === null || ajeno.score !== state.score).toBe(true);
+    const foreign = replayGame2048(OTHER, moves);
+    expect(foreign === null || foreign.score !== state.score).toBe(true);
   });
 
   it("rechaza la lista entera si contiene un movimiento inerte", () => {
@@ -195,17 +195,17 @@ describe("premios del 2048", () => {
   });
 
   it("los umbrales están ordenados de mayor a menor y caben en el check del ledger", () => {
-    const puntajes = GAME2048_REWARDS.map(([score]) => score);
-    expect([...puntajes].sort((a, b) => b - a)).toEqual(puntajes);
+    const scores = GAME2048_REWARDS.map(([score]) => score);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
     expect(GAME2048_REWARDS.every(([, points]) => points >= 1 && points <= 6)).toBe(true);
   });
 
   it("cada umbral queda por debajo del costo de la ficha que representa", () => {
     // Llegar a la ficha 2^n cuesta (n-1)·2^n puntos de fusiones.
-    const costo = (n: number) => (n - 1) * 2 ** n;
-    expect(game2048Reward(costo(11))).toBe(6); // 2048 → 20.480
-    expect(game2048Reward(costo(10))).toBe(4); // 1024 → 9.216
-    expect(game2048Reward(costo(9))).toBe(2); // 512 → 4.096
+    const cost = (n: number) => (n - 1) * 2 ** n;
+    expect(game2048Reward(cost(11))).toBe(6); // 2048 → 20.480
+    expect(game2048Reward(cost(10))).toBe(4); // 1024 → 9.216
+    expect(game2048Reward(cost(9))).toBe(2); // 512 → 4.096
   });
 });
 

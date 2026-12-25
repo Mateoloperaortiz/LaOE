@@ -67,15 +67,15 @@ async function fixture({ withVp = true } = {}) {
   await openBudgetAs(finance, budgetId);
   await submitPrerequestAs(finance, { budgetId, month: "2026-09" }, scope);
   const summary = await getBudgetSummary(budgetId);
-  const logistica = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
-  const alimentacion = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
+  const logistics = summary?.rawLines.find((line) => line.name === "Logística")?.id ?? "";
+  const catering = summary?.rawLines.find((line) => line.name === "Alimentación")?.id ?? "";
   const purchase = (amount: number, description: string) =>
     requestPurchaseAs(
       finance,
       {
         requestId: createId(),
         budgetId,
-        lineId: logistica,
+        lineId: logistics,
         plannedOn: "2026-09-13",
         amount,
         description,
@@ -95,8 +95,8 @@ async function fixture({ withVp = true } = {}) {
     adminMember,
     scope,
     budgetId,
-    logistica,
-    alimentacion,
+    logistics,
+    catering,
     purchase,
     approve,
   };
@@ -176,8 +176,8 @@ describe("lo comprometido por las compras aprobadas", () => {
       f.finance,
       {
         budgetId: f.budgetId,
-        fromLineId: f.logistica,
-        toLineId: f.alimentacion,
+        fromLineId: f.logistics,
+        toLineId: f.catering,
         amount: 100,
         reason: "Refrigerios de la obra",
         approvalId: event.id,

@@ -71,7 +71,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
 
   it("respeta la preferencia del tipo, no registra a quien no tiene dispositivo y lo transaccional llega siempre", async () => {
     const ana = await seedMember("ana.pref@eafit.edu.co");
-    const sinDispositivo = await seedMember("sin.dispositivo@eafit.edu.co");
+    const withoutDevice = await seedMember("sin.dispositivo@eafit.edu.co");
     await subscribe(ana, fcmEndpoint("ana"));
     await updatePreferencesAs(
       { personId: ana, ip: null },
@@ -86,7 +86,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
     );
     expect((await getPreferences(ana)).pushAnnouncements).toBe(false);
     setPushSenderForTests(async () => ({ ok: true, statusCode: 201 }));
-    const stats = await deliverNotification(request([ana, sinDispositivo]));
+    const stats = await deliverNotification(request([ana, withoutDevice]));
     expect(stats).toMatchObject({ sent: 0, skippedByPreference: 1, withoutDevice: 1 });
     expect(await db().select().from(message)).toHaveLength(0);
     const transactional = await deliverNotification(
@@ -185,7 +185,7 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
   it("un reto con una audiencia que comms no conoce no le llega a nadie; con ALL llega a los miembros", async () => {
     const ana = await seedMember("ana.audiencia@eafit.edu.co");
     await subscribe(ana, fcmEndpoint("audiencia"));
-    const reto = {
+    const challenge = {
       challengeId: "reto-1",
       termId: "termino-1",
       title: "Reto de prueba",
@@ -194,12 +194,15 @@ describe("bus de notificaciones (ADR-038 regla 2)", () => {
       audienceCommitteeIds: [],
       basePoints: 10,
     };
-    const desconocida = await pushChallengePublished({ ...reto, audience: "AUDIENCIA_FUTURA" });
-    expect(desconocida.sent).toBe(0);
+    const unknownAudience = await pushChallengePublished({
+      ...challenge,
+      audience: "AUDIENCIA_FUTURA",
+    });
+    expect(unknownAudience.sent).toBe(0);
     expect(await db().select().from(message)).toHaveLength(0);
 
-    const todos = await pushChallengePublished({ ...reto, audience: "ALL" });
-    expect(todos.sent).toBe(1);
+    const everyone = await pushChallengePublished({ ...challenge, audience: "ALL" });
+    expect(everyone.sent).toBe(1);
   });
 
   it("el endpoint de otra persona no se reasigna y salir de la OE borra suscripciones y preferencias", async () => {

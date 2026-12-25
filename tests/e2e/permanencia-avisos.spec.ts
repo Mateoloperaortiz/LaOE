@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { t } from "@/shared/copy";
 import { seedOccasion } from "../factories";
 import { copyPattern, itemPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { currentTerm } from "./identities";
 
@@ -33,14 +33,14 @@ test("el miembro ve el aviso de la asamblea obligatoria en el inicio y en su per
   page,
 }) => {
   // En Mi OE el aviso une título y cuerpo con un punto (noticeText en src/app/app/_ui/avisos.ts).
-  const aviso = itemPattern(t("T-183", { lugar: "Auditorio e2e" }).replace(" · ", ". "));
+  const notice = itemPattern(t("T-183", { lugar: "Auditorio e2e" }).replace(" · ", ". "));
   await page.goto("/app");
   const barra = page.getByRole("region", { name: t("T-110") });
-  await expect(barra.getByText(aviso)).toBeVisible();
-  await sinViolaciones(page);
+  await expect(barra.getByText(notice)).toBeVisible();
+  await expectNoViolations(page);
 
   await page.goto("/app/permanencia");
-  await expect(page.getByText(aviso)).toBeVisible();
+  await expect(page.getByText(notice)).toBeVisible();
   await expect(page.getByText(copyPattern("T-124"))).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

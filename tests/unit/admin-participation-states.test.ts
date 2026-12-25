@@ -146,7 +146,7 @@ function props<P>(params: P) {
 
 const screens = {
   /** La bandeja: el estado cierra la línea del reto, después de la fecha de la entrega. */
-  bandeja: async (): Promise<Record<string, string>> => {
+  reviewTray: async (): Promise<Record<string, string>> => {
     const tree = elements(await RevisionPage(props({})));
     const prefix = `${fake.challenge.title} · ${formatDateTime(fake.at)} · `;
     return Object.fromEntries(
@@ -163,7 +163,7 @@ const screens = {
     );
   },
   /** El detalle del reto: la celda de la columna «Estado» de la tabla de participantes. */
-  reto: async (): Promise<Record<string, string>> => {
+  challenge: async (): Promise<Record<string, string>> => {
     const tree = elements(await RetoPage(props({ id: fake.challenge.id })));
     const column = tList("T-2518")[1];
     return Object.fromEntries(
@@ -182,8 +182,8 @@ const screens = {
 
 describe("el estado de una entrega de reto en las tablas del admin (DT-344, decisión abierta 75)", () => {
   it.each([
-    ["la bandeja de revisión", screens.bandeja],
-    ["el detalle de un reto", screens.reto],
+    ["la bandeja de revisión", screens.reviewTray],
+    ["el detalle de un reto", screens.challenge],
   ])("%s nombra la entrega pendiente, la completada y la rechazada con la lista del miembro, y la anulada sale con su código", async (_name, shown) => {
     fake.statuses.splice(0, fake.statuses.length, ...challengeParticipationStatus.enumValues);
     expect(await shown()).toEqual(SHOWN);

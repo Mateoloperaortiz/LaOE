@@ -28,14 +28,14 @@ import { db, truncateAll } from "./db";
 // después fila, las dos se quedaban esperándose.
 
 const EMAIL = "prueba.sale@eafit.edu.co";
-const OTRA = "prueba.sigue@eafit.edu.co";
+const OTHER = "prueba.sigue@eafit.edu.co";
 
-async function escenario(lines: string[]) {
+async function scenario(lines: string[]) {
   const termId = await seedTerm();
   const admin = { personId: await seedMember("admin.roster@eafit.edu.co"), ip: null };
-  const sale = await seedMember(EMAIL);
-  const sigue = await seedMember(OTRA);
-  await requestDeletionAs({ personId: sale, ip: null });
+  const leaving = await seedMember(EMAIL);
+  const staying = await seedMember(OTHER);
+  await requestDeletionAs({ personId: leaving, ip: null });
   const bytes = new TextEncoder().encode(`${["CORREO;ESTADO", ...lines].join("\r\n")}\r\n`);
   const { jobId } = await createRosterPreviewAs(admin, {
     filename: "estados.csv",
@@ -43,10 +43,10 @@ async function escenario(lines: string[]) {
     bytes,
     termId,
   });
-  return { admin, sale, sigue, jobId };
+  return { admin, leaving, staying, jobId };
 }
 
-async function comoQuedo(personId: string) {
+async function stateAfter(personId: string) {
   const [row] = await db()
     .select({
       anonymizedAt: person.anonymizedAt,
@@ -55,30 +55,30 @@ async function comoQuedo(personId: string) {
     .from(person)
     .innerJoin(membership, eq(membership.personId, person.id))
     .where(eq(person.id, personId));
-  return { anonimizada: row?.anonymizedAt != null, estado: row?.status };
+  return { anonymized: row?.anonymizedAt != null, status: row?.status };
 }
 
-const conEseCorreo = () =>
+const withThatEmail = () =>
   db().select({ id: person.id }).from(person).where(eq(person.email, EMAIL));
 
-const hacenCola = (pid: number, cuantas: number) =>
-  vi.waitFor(async () => expect(await waitingOn(pid)).toBe(cuantas), { timeout: 5_000 });
+const queued = (pid: number, expected: number) =>
+  vi.waitFor(async () => expect(await waitingOn(pid)).toBe(expected), { timeout: 5_000 });
 
 describe("importar el roster y anonimizar a la misma persona", () => {
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
   it("cruzadas, la anonimización primera en la cola del candado del ciclo y el roster ya en esa persona, terminan las dos", async () => {
-    const { admin, sale, jobId } = await escenario([`${EMAIL};Retirado`]);
+    const { admin, leaving, jobId } = await scenario([`${EMAIL};Retirado`]);
     // Alguien retiene el candado del ciclo de membresía de la persona: detrás hace cola primero la
     // anonimización y después el roster, que con el orden viejo ya traía tomada la fila de `person`.
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, sale));
+    const held = await holdTransaction((tx) => lockMembershipCycle(tx, leaving));
     let results: PromiseSettledResult<unknown>[];
     try {
-      const anonymizing = anonymizePersonAs(admin, sale);
-      await hacenCola(held.pid, 1);
+      const anonymizing = anonymizePersonAs(admin, leaving);
+      await queued(held.pid, 1);
       const importing = applyRosterImportAs(admin, jobId);
-      await hacenCola(held.pid, 2);
+      await queued(held.pid, 2);
       held.release();
       results = await Promise.allSettled([anonymizing, importing]);
     } finally {
@@ -88,35 +88,38 @@ describe("importar el roster y anonimizar a la misma persona", () => {
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     // Entró primero la anonimización: el roster ya no encuentra a nadie con ese correo y no la recrea.
-    expect(await comoQuedo(sale)).toEqual({ anonimizada: true, estado: "INACTIVE" });
-    expect(await conEseCorreo()).toEqual([]);
+    expect(await stateAfter(leaving)).toEqual({ anonymized: true, status: "INACTIVE" });
+    expect(await withThatEmail()).toEqual([]);
   });
 
   it("si el roster ya pasó por la persona, la anonimización espera a que la importación confirme y la anonimiza", async () => {
-    const { admin, sale, sigue, jobId } = await escenario([`${EMAIL};Retirado`, `${OTRA};Activo`]);
+    const { admin, leaving, staying, jobId } = await scenario([
+      `${EMAIL};Retirado`,
+      `${OTHER};Activo`,
+    ]);
     // El roster da de baja a la primera persona y se queda esperando la fila de la segunda, que
     // alguien retiene: la importación es una sola transacción y conserva lo que ya tomó.
     const results = await firstThenSecond(
-      await holdPerson(sigue),
+      await holdPerson(staying),
       () => applyRosterImportAs(admin, jobId),
-      () => anonymizePersonAs(admin, sale),
+      () => anonymizePersonAs(admin, leaving),
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     // A quien sigue activa el roster le escribe por primera vez la fila del término: esa fila
     // también se cuenta por lo que escribió (ADR-120).
     expect(results[0]).toMatchObject({ value: { updated: 2, unchanged: 0 } });
-    expect(await comoQuedo(sale)).toEqual({ anonimizada: true, estado: "INACTIVE" });
-    expect(await comoQuedo(sigue)).toEqual({ anonimizada: false, estado: "ACTIVE" });
+    expect(await stateAfter(leaving)).toEqual({ anonymized: true, status: "INACTIVE" });
+    expect(await stateAfter(staying)).toEqual({ anonymized: false, status: "ACTIVE" });
   });
 
   it("si la anonimización ya está escrita, el roster espera a que confirme, no encuentra a nadie con ese correo y no la recrea", async () => {
-    const { admin, sale, jobId } = await escenario([`${EMAIL};Retirado`]);
-    const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, sale));
+    const { admin, leaving, jobId } = await scenario([`${EMAIL};Retirado`]);
+    const held = await holdCommand(admin, (ctx) => anonymizePerson(ctx, leaving));
     let result: PromiseSettledResult<unknown>;
     try {
       const importing = applyRosterImportAs(admin, jobId);
-      await hacenCola(held.pid, 1);
+      await queued(held.pid, 1);
       held.release();
       [result] = await Promise.allSettled([importing]);
     } finally {
@@ -130,8 +133,8 @@ describe("importar el roster y anonimizar a la misma persona", () => {
     expect(result).toMatchObject({
       value: { created: 0, updated: 0, unchanged: 0, skipped: 1 },
     });
-    expect(await comoQuedo(sale)).toEqual({ anonimizada: true, estado: "INACTIVE" });
-    expect(await conEseCorreo()).toEqual([]);
+    expect(await stateAfter(leaving)).toEqual({ anonymized: true, status: "INACTIVE" });
+    expect(await withThatEmail()).toEqual([]);
   });
 });
 
@@ -144,43 +147,43 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
   beforeEach(truncateAll);
   afterAll(() => closeDb());
 
-  const IMPORTA = "prueba.importa@eafit.edu.co";
-  const ACTUA = "prueba.actua@eafit.edu.co";
+  const IMPORTING_EMAIL = "prueba.importa@eafit.edu.co";
+  const ACTING_EMAIL = "prueba.actua@eafit.edu.co";
 
   /** Quien importa, quien actúa y la persona sobre la que actúa, en ese orden en el archivo. */
-  async function conQuienActuaAdentro(header: string, cell: (email: string) => string) {
+  async function withActingPersonInside(header: string, cell: (email: string) => string) {
     const termId = await seedTerm();
-    const importa = { personId: await seedMember(IMPORTA), ip: null };
-    const actua = { personId: await seedMember(ACTUA), ip: null };
-    const sale = await seedMember(EMAIL);
-    await requestDeletionAs({ personId: sale, ip: null });
-    const lines = [IMPORTA, ACTUA, EMAIL].map((email) => `${email};${cell(email)}`);
+    const importer = { personId: await seedMember(IMPORTING_EMAIL), ip: null };
+    const acting = { personId: await seedMember(ACTING_EMAIL), ip: null };
+    const leaving = await seedMember(EMAIL);
+    await requestDeletionAs({ personId: leaving, ip: null });
+    const lines = [IMPORTING_EMAIL, ACTING_EMAIL, EMAIL].map((email) => `${email};${cell(email)}`);
     const bytes = new TextEncoder().encode(`${[header, ...lines].join("\r\n")}\r\n`);
-    const { jobId } = await createRosterPreviewAs(importa, {
+    const { jobId } = await createRosterPreviewAs(importer, {
       filename: "todos.csv",
       contentType: "text/csv",
       bytes,
       termId,
     });
-    return { importa, actua, sale, jobId };
+    return { importer, acting, leaving, jobId };
   }
 
   /**
    * Alguien retiene el consultivo de la persona: detrás hace cola primero el comando de quien actúa
    * y después el roster, que ya pasó por la fila de quien actúa. Al soltarlo entra el comando.
    */
-  async function cruzadas(
-    sale: string,
+  async function crossed(
+    leaving: string,
     command: () => Promise<unknown>,
     jobId: string,
-    importa: { personId: string; ip: null },
+    importer: { personId: string; ip: null },
   ) {
-    const held = await holdTransaction((tx) => lockMembershipCycle(tx, sale));
+    const held = await holdTransaction((tx) => lockMembershipCycle(tx, leaving));
     try {
       const acting = command();
-      await hacenCola(held.pid, 1);
-      const importing = applyRosterImportAs(importa, jobId);
-      await hacenCola(held.pid, 2);
+      await queued(held.pid, 1);
+      const importing = applyRosterImportAs(importer, jobId);
+      await queued(held.pid, 2);
       held.release();
       return await Promise.allSettled([acting, importing]);
     } finally {
@@ -191,31 +194,40 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
 
   it("dar de baja a la persona siguiente no se cruza con la importación: terminan las dos", async () => {
     // Sin ESTADO el roster no le toca el estado a nadie: la baja queda como la dejó el comando.
-    const { importa, actua, sale, jobId } = await conQuienActuaAdentro("CORREO;PREGRADO", () => "");
+    const { importer, acting, leaving, jobId } = await withActingPersonInside(
+      "CORREO;PREGRADO",
+      () => "",
+    );
 
-    const results = await cruzadas(
-      sale,
+    const results = await crossed(
+      leaving,
       () =>
-        endMembershipAs(actua, sale, {
+        endMembershipAs(acting, leaving, {
           endReason: "RESIGNATION",
           memorialConsent: false,
           contactConsent: false,
         }),
       jobId,
-      importa,
+      importer,
     );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     expect(results[1]).toMatchObject({ value: { created: 0, updated: 0, unchanged: 3 } });
-    expect(await comoQuedo(sale)).toEqual({ anonimizada: false, estado: "INACTIVE" });
+    expect(await stateAfter(leaving)).toEqual({ anonymized: false, status: "INACTIVE" });
   });
 
   it("anonimizar a la persona siguiente no se cruza con la importación: terminan las dos", async () => {
-    const { importa, actua, sale, jobId } = await conQuienActuaAdentro("CORREO;ESTADO", (email) =>
-      email === EMAIL ? "Retirado" : "Activo",
+    const { importer, acting, leaving, jobId } = await withActingPersonInside(
+      "CORREO;ESTADO",
+      (email) => (email === EMAIL ? "Retirado" : "Activo"),
     );
 
-    const results = await cruzadas(sale, () => anonymizePersonAs(actua, sale), jobId, importa);
+    const results = await crossed(
+      leaving,
+      () => anonymizePersonAs(acting, leaving),
+      jobId,
+      importer,
+    );
 
     expect(results.map(outcome)).toEqual(["ok", "ok"]);
     // Entró primero la anonimización: el roster ya no encuentra a nadie con ese correo y, al
@@ -224,7 +236,7 @@ describe("importar el roster mientras actúa alguien que figura antes en el arch
     expect(results[1]).toMatchObject({
       value: { created: 0, updated: 2, unchanged: 0, skipped: 1 },
     });
-    expect(await comoQuedo(sale)).toEqual({ anonimizada: true, estado: "INACTIVE" });
-    expect(await conEseCorreo()).toEqual([]);
+    expect(await stateAfter(leaving)).toEqual({ anonymized: true, status: "INACTIVE" });
+    expect(await withThatEmail()).toEqual([]);
   });
 });

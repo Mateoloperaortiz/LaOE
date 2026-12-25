@@ -44,7 +44,7 @@ import {
 } from "./lib/seed-common";
 import { seedFase5 } from "./lib/seed-fase5";
 import { seedFase6 } from "./lib/seed-fase6";
-import { seedGamificacion } from "./lib/seed-gamificacion";
+import { seedGamification } from "./lib/seed-gamificacion";
 import { seedTheGames } from "./lib/seed-the-games";
 
 // Datos sintéticos para desarrollo y staging: nombres inventados, correos oe.demo.NN@eafit.edu.co,
@@ -695,13 +695,13 @@ async function seedRecognition(current: string, committees: Committee[]): Promis
     .orderBy(person.email)
     .limit(1);
   if (!who) return;
-  const nombre = `${who.firstName} ${who.lastName}`;
-  const title = `Destacado de agosto: ${nombre}`;
+  const name = `${who.firstName} ${who.lastName}`;
+  const title = `Destacado de agosto: ${name}`;
   const [ann] = await db
     .insert(announcement)
     .values({
       title,
-      body: `A3 reconoce a ${nombre} como destacado del mes de agosto. ¡OE OE OE!`,
+      body: `A3 reconoce a ${name} como destacado del mes de agosto. ¡OE OE OE!`,
       audience: "MEMBERS",
       committeeId: a3.id,
       publishedAt: new Date(),
@@ -919,7 +919,7 @@ try {
   await seedOccasions(current, committees);
   await seedFase5(db, current);
   await seedFase6(db, current);
-  await seedGamificacion(db, current);
+  await seedGamification(db, current);
   await seedTheGames(db);
   const [people] = await db.select({ n: count() }).from(person).where(eq(person.source, "SEED"));
   const [admins] = await db

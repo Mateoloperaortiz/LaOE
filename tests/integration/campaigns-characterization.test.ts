@@ -360,11 +360,11 @@ describe("el lote de una campaña, tal como es hoy", () => {
     expect(result).toEqual({ started: 1, sent: 0 });
     expect(await getCampaign(id)).toMatchObject({ totalCount: 1, failedCount: 1 });
     expectNoEmail(lines, email);
-    const avisos = recordsOf(lines, "correo de campaña no enviado");
-    expect(avisos).toEqual([
+    const notices = recordsOf(lines, "correo de campaña no enviado");
+    expect(notices).toEqual([
       expect.objectContaining({ personId, provider: "resend", error: "550 buzón inexistente" }),
     ]);
-    expect(avisos[0]).not.toHaveProperty("to");
+    expect(notices[0]).not.toHaveProperty("to");
   });
 
   it("dos ticks a la vez arrancan la campaña una sola vez y no le mandan dos veces a nadie", async () => {

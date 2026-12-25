@@ -233,8 +233,8 @@ describe("áreas y acreditación de GT/GAP", () => {
     });
     // Sin participación acreditada el criterio está en cero.
     await recomputeSnapshots(termId);
-    const antes = await getSnapshot(personId, termId);
-    expect(antes?.general.find((item) => item.key === "gap")).toMatchObject({ achieved: 0 });
+    const before = await getSnapshot(personId, termId);
+    expect(before?.general.find((item) => item.key === "gap")).toMatchObject({ achieved: 0 });
 
     await saveMacroeventMemberAs(
       actor,
@@ -243,11 +243,11 @@ describe("áreas y acreditación de GT/GAP", () => {
       admin,
     );
     await recomputeSnapshots(termId);
-    const despues = await getSnapshot(personId, termId);
-    const criterio = despues?.general.find((item) => item.key === "gap");
-    expect(criterio).toMatchObject({ achieved: 5, remaining: 0 });
+    const after = await getSnapshot(personId, termId);
+    const criterion = after?.general.find((item) => item.key === "gap");
+    expect(criterion).toMatchObject({ achieved: 5, remaining: 0 });
     // El desglose explica que cuenta por el GT, sin pertenencia GAP.
-    expect(criterio?.detail).toMatchObject({
+    expect(criterion?.detail).toMatchObject({
       type: "GROUP_EVALUATED",
       goodCount: 1,
       groups: [{ groupId: gt, equivalentKind: "GT_MACROEVENT" }],
@@ -255,27 +255,27 @@ describe("áreas y acreditación de GT/GAP", () => {
   });
 
   it("la migración 0033 activa la equivalencia solo en semestres abiertos y respeta lo que GH ya fijó", async () => {
-    const abierto = await seedTerm();
-    const cerrado = await seedTerm("2026-1");
+    const openTerm = await seedTerm();
+    const closed = await seedTerm("2026-1");
     await getDb()
       .update(term)
       .set({ permanenceClosedAt: new Date("2026-06-20T00:00:00Z") })
-      .where(eq(term.id, cerrado));
+      .where(eq(term.id, closed));
     const gap = { computation: "GROUP_EVALUATED" as const, weight: 5 };
-    const abiertoGap = await seedRule(abierto, "gap", {
+    const openGap = await seedRule(openTerm, "gap", {
       ...gap,
       params: { groupKind: "GAP", mode: "FIXED" },
     });
     // GH ya quitó la equivalencia en esta fila: la migración no la vuelve a poner.
-    const abiertoSinGt = await seedRule(abierto, "gap-sin-gt", {
+    const openWithoutGt = await seedRule(openTerm, "gap-sin-gt", {
       ...gap,
       params: { groupKind: "GAP", mode: "FIXED", alsoCounts: [] },
     });
-    const abiertoOe = await seedRule(abierto, "gap-oe", {
+    const openGapOe = await seedRule(openTerm, "gap-oe", {
       ...gap,
       params: { groupKind: "GAP_OE", mode: "PER_GROUP", perGroup: 3 },
     });
-    const cerradoGap = await seedRule(cerrado, "gap", {
+    const closedGap = await seedRule(closed, "gap", {
       ...gap,
       params: { groupKind: "GAP", mode: "FIXED" },
     });
@@ -291,13 +291,13 @@ describe("áreas y acreditación de GT/GAP", () => {
 
     const params = async (id: string) =>
       (await getDb().select().from(permanenceRule).where(eq(permanenceRule.id, id)))[0]?.params;
-    expect(await params(abiertoGap)).toMatchObject({ alsoCounts: ["GT_MACROEVENT"] });
-    expect(await params(abiertoSinGt)).toMatchObject({ alsoCounts: [] });
-    expect(await params(abiertoOe)).not.toHaveProperty("alsoCounts");
-    expect(await params(cerradoGap)).not.toHaveProperty("alsoCounts");
-    const recalculos = (await getDb().select().from(outbox)).filter(
+    expect(await params(openGap)).toMatchObject({ alsoCounts: ["GT_MACROEVENT"] });
+    expect(await params(openWithoutGt)).toMatchObject({ alsoCounts: [] });
+    expect(await params(openGapOe)).not.toHaveProperty("alsoCounts");
+    expect(await params(closedGap)).not.toHaveProperty("alsoCounts");
+    const recalculations = (await getDb().select().from(outbox)).filter(
       (row) => row.eventType === "permanence.recompute",
     );
-    expect(recalculos.map((row) => row.payload)).toEqual([{ termId: abierto }]);
+    expect(recalculations.map((row) => row.payload)).toEqual([{ termId: openTerm }]);
   });
 });

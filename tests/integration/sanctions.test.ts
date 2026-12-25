@@ -266,13 +266,13 @@ describe("faltas y sanciones", () => {
     await seedMembership(gh, previous);
     await seedAppointment(gh, await seedTerm(), "VP_GH");
     const personId = await member("grave@eafit.edu.co", termId, a3);
-    const eventos = await seedRule(termId, "eventos", {
+    const events = await seedRule(termId, "eventos", {
       committeeId: a3,
       weight: 60,
       computation: "MANUAL",
       params: {},
     });
-    await seedManualCredit(termId, eventos, personId, 60, { reason: "seed", grantedById: gh });
+    await seedManualCredit(termId, events, personId, 60, { reason: "seed", grantedById: gh });
     const assembly = await seedOccasion(termId, {
       kind: "ASSEMBLY",
       assemblyKind: "ORDINARY",
@@ -782,7 +782,7 @@ describe("las faltas por avalar", () => {
   beforeEach(truncateAll);
   afterAll(closeDb);
 
-  async function anotada() {
+  async function recordedSanction() {
     const termId = await seedTerm();
     const a3 = await seedCommittee("a3", "A3");
     const director = await seedPerson("direccion.gh@eafit.edu.co");
@@ -809,7 +809,7 @@ describe("las faltas por avalar", () => {
 
   it("la falta de un comité queda por avalar, sin efecto, y le avisa a quien decide por la VP de GH", async () => {
     const gh = await ghActor();
-    const f = await anotada();
+    const f = await recordedSanction();
 
     expect(await listSanctionsForPerson(f.personId)).toMatchObject([
       { id: f.id, state: "PENDING", status: "PENDING" },
@@ -826,7 +826,7 @@ describe("las faltas por avalar", () => {
 
   it("al avalarla, la suspensión y el año de vigencia empiezan ese día, y quien la anotó recibe el aviso", async () => {
     const gh = await ghActor();
-    const f = await anotada();
+    const f = await recordedSanction();
 
     await runCommand(gh, (ctx) =>
       decideSanction(ctx, f.id, { decision: "APPROVED" }, new Date("2026-09-10T15:00:00Z")),
@@ -844,7 +844,7 @@ describe("las faltas por avalar", () => {
     });
     expect(await recorded(f.id)).toBe(1);
     expect(
-      (await requestedNotices()).find((aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`),
+      (await requestedNotices()).find((notice) => notice.dedupeKey === `falta-decidida:${f.id}`),
     ).toMatchObject({
       recipients: [expect.objectContaining({ personId: f.director })],
     });
@@ -853,7 +853,7 @@ describe("las faltas por avalar", () => {
 
   it("rechazarla exige el motivo y la deja sin efecto", async () => {
     const gh = await ghActor();
-    const f = await anotada();
+    const f = await recordedSanction();
 
     await expect(decideSanctionAs(gh, f.id, { decision: "REJECTED", note: " " })).rejects.toThrow(
       t("T-5087"),
@@ -868,32 +868,32 @@ describe("las faltas por avalar", () => {
     ]);
     expect(await sanctionStateFor(f.personId)).toMatchObject({ suspendedUntil: null });
     expect(await recorded(f.id)).toBe(0);
-    const decidida = (await requestedNotices()).find(
-      (aviso) => aviso.dedupeKey === `falta-decidida:${f.id}`,
+    const decided = (await requestedNotices()).find(
+      (notice) => notice.dedupeKey === `falta-decidida:${f.id}`,
     );
-    expect(decidida?.body).toContain("No hubo citación a descargos");
+    expect(decided?.body).toContain("No hubo citación a descargos");
   });
 
   it("ni ADMIN ni la dirección del comité la avalan; sin VP de GH, la avala la Presidencia", async () => {
-    const f = await anotada();
-    const sinCargo = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
+    const f = await recordedSanction();
+    const withoutPosition = t("T-5088", { cargo: tLabels("T-444", APPOINTMENT_KINDS).VP_GH });
 
     for (const actor of [
       { personId: null, ip: null },
       { personId: f.director, ip: null },
     ]) {
       await expect(decideSanctionAs(actor, f.id, { decision: "APPROVED" })).rejects.toThrow(
-        sinCargo,
+        withoutPosition,
       );
     }
-    const presidencia = await seedPerson("presidencia.faltas@eafit.edu.co");
-    await seedMembership(presidencia, f.termId);
-    await seedAppointment(presidencia, f.termId, "PRESIDENT");
+    const presidency = await seedPerson("presidencia.faltas@eafit.edu.co");
+    await seedMembership(presidency, f.termId);
+    await seedAppointment(presidency, f.termId, "PRESIDENT");
 
-    await decideSanctionAs({ personId: presidencia, ip: null }, f.id, { decision: "APPROVED" });
+    await decideSanctionAs({ personId: presidency, ip: null }, f.id, { decision: "APPROVED" });
 
     expect(await listSanctionsForPerson(f.personId)).toMatchObject([
-      { id: f.id, status: "APPROVED", decidedAs: "PRESIDENCY", decidedById: presidencia },
+      { id: f.id, status: "APPROVED", decidedAs: "PRESIDENCY", decidedById: presidency },
     ]);
   });
 

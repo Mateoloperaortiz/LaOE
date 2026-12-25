@@ -5,7 +5,7 @@ import { buttonClass } from "@/shared/ui/Button";
 import { chipClass } from "@/shared/ui/Chip";
 import { seedCommittee } from "../factories";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { switchTheme } from "./theme";
 
@@ -83,7 +83,7 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (screenshotDir) {
       await page.screenshot({
         path: `${screenshotDir}/${name}.png`,
@@ -100,7 +100,7 @@ test("directorio legible en escritorio, móvil y ambos temas", async ({ page }) 
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole("searchbox")).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devuelve después", async ({
@@ -195,7 +195,7 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
     expect(probe.durationMs).toBeGreaterThan(0);
     expect(probe.backgroundColor).not.toBe(light[name]?.backgroundColor);
   }
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await switchTheme(page, "light");
   const restored = await readProbes();
@@ -210,7 +210,7 @@ test("cambiar de tema suspende transiciones en botones, Chip y Choice y las devu
     expect(probe.durationMs).toBeGreaterThan(0);
     expect(probe.backgroundColor).toBe(light[name]?.backgroundColor);
   }
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });
 
 test("nombres extensos y presentaciones largas conservan la acción y el contenido accesible", async ({
@@ -235,7 +235,7 @@ test("nombres extensos y presentaciones largas conservan la acción y el conteni
     const bounds = await card.boundingBox();
     expect(bounds).not.toBeNull();
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
-    await sinViolaciones(page);
+    await expectNoViolations(page);
     if (process.env.COMMITTEES_REVIEW_DIR)
       await page.screenshot({
         path: `${process.env.COMMITTEES_REVIEW_DIR}/long-content-${width}.png`,

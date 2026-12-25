@@ -60,16 +60,18 @@ describe("campañas", () => {
 
   it("congela la audiencia con la elegibilidad de cada persona y manda por SES con el enlace de baja", async () => {
     const termId = await seedTerm();
-    const activa = await seedMember("activa@eafit.edu.co", { firstName: "Ana" });
-    const baja = await seedMember("baja@eafit.edu.co");
-    const egresadoSin = await seedPerson("egresado.sin@eafit.edu.co", { stage: "ALUMNI" });
-    const egresadoCon = await seedPerson("egresado.con@eafit.edu.co", {
+    const active = await seedMember("activa@eafit.edu.co", { firstName: "Ana" });
+    const departed = await seedMember("baja@eafit.edu.co");
+    const alumnusWithoutConsent = await seedPerson("egresado.sin@eafit.edu.co", {
+      stage: "ALUMNI",
+    });
+    const alumnusWithConsent = await seedPerson("egresado.con@eafit.edu.co", {
       stage: "ALUMNI",
       personalEmail: "egresado@gmail.com",
     });
-    await seedMemberships([egresadoSin, egresadoCon], termId, "INACTIVE");
-    await recordConsentAs(SYSTEM_ACTOR, egresadoCon, "COMMUNICATIONS", "SELF");
-    await optOutOfCampaigns(baja);
+    await seedMemberships([alumnusWithoutConsent, alumnusWithConsent], termId, "INACTIVE");
+    await recordConsentAs(SYSTEM_ACTOR, alumnusWithConsent, "COMMUNICATIONS", "SELF");
+    await optOutOfCampaigns(departed);
     const segmentId = await seedSegment("todos");
     const templateId = await seedTemplate();
     const { id } = await createCampaignAs(SYSTEM_ACTOR, {
@@ -93,13 +95,13 @@ describe("campañas", () => {
     });
     const { rows } = await listRecipients(id);
     const byPerson = new Map(rows.map((row) => [row.personId, row]));
-    expect(byPerson.get(activa)).toMatchObject({ status: "SENT" });
-    expect(byPerson.get(baja)).toMatchObject({ status: "SKIPPED", skipReason: "OPTED_OUT" });
-    expect(byPerson.get(egresadoSin)).toMatchObject({
+    expect(byPerson.get(active)).toMatchObject({ status: "SENT" });
+    expect(byPerson.get(departed)).toMatchObject({ status: "SKIPPED", skipReason: "OPTED_OUT" });
+    expect(byPerson.get(alumnusWithoutConsent)).toMatchObject({
       status: "SKIPPED",
       skipReason: "NO_CONSENT",
     });
-    expect(byPerson.get(egresadoCon)).toMatchObject({ status: "SENT" });
+    expect(byPerson.get(alumnusWithConsent)).toMatchObject({ status: "SENT" });
 
     expect(primary).toHaveLength(0);
     expect(overflow).toHaveLength(2);

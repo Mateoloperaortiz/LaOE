@@ -184,17 +184,17 @@ describe("el PDF de normativa y la evidencia de un reto vuelven a la pantalla qu
   });
 
   it("la evidencia sin sesión vuelve a la pantalla del admin que la pidió: la bandeja con su búsqueda o el detalle del reto", async () => {
-    const bandeja = "/admin/gamificacion/revision?termId=terminosintetico&todas=1";
-    const reto = "/admin/gamificacion/retos/retosintetico";
-    expect(gate(await evidenceRequest(bandeja))).toEqual({
+    const tray = "/admin/gamificacion/revision?termId=terminosintetico&todas=1";
+    const challenge = "/admin/gamificacion/retos/retosintetico";
+    expect(gate(await evidenceRequest(tray))).toEqual({
       path: "/ingresar",
-      next: `${bandeja}&descarga=1`,
+      next: `${tray}&descarga=1`,
     });
-    expect(gate(await evidenceRequest(reto))).toEqual({
+    expect(gate(await evidenceRequest(challenge))).toEqual({
       path: "/ingresar",
-      next: `${reto}?descarga=1`,
+      next: `${challenge}?descarga=1`,
     });
-    expect(safeNextPath(`${bandeja}&descarga=1`)).toBe(`${bandeja}&descarga=1`);
+    expect(safeNextPath(`${tray}&descarga=1`)).toBe(`${tray}&descarga=1`);
   });
 
   it("la evidencia sin pantalla, o con una que no es de la revisión de retos, vuelve a la bandeja de revisión", async () => {

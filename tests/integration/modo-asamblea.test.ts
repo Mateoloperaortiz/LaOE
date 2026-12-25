@@ -37,7 +37,7 @@ describe("modo asamblea", () => {
   it("quien está presente vota una vez; quien no, no; y los resultados se ven en una consultiva", async () => {
     const ana = await seedMember("ana.asamblea@eafit.edu.co");
     const beto = await seedMember("beto.asamblea@eafit.edu.co");
-    const ausente = await seedMember("ausente.asamblea@eafit.edu.co");
+    const absent = await seedMember("ausente.asamblea@eafit.edu.co");
     const occasionId = await assemblyWith([ana, beto]);
     const { id: pollId } = await createPollAs(actor(ana), {
       occasionId,
@@ -60,7 +60,7 @@ describe("modo asamblea", () => {
     await votePollAs(actor(ana), pollId, 0);
     await votePollAs(actor(beto), pollId, 1);
     await expect(votePollAs(actor(ana), pollId, 1)).rejects.toThrow(t("T-4996"));
-    await expect(votePollAs(actor(ausente), pollId, 0)).rejects.toThrow(t("T-4995"));
+    await expect(votePollAs(actor(absent), pollId, 0)).rejects.toThrow(t("T-4995"));
 
     const [poll] = await listPolls(occasionId);
     expect(poll?.voters).toBe(2);

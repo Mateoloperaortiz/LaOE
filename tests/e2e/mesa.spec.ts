@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { DESK_SECTIONS } from "@/app/admin/_kit/desk-items";
 import { t, tLabels, tList } from "@/shared/copy";
 import { seedPerson, seedTask, seedWorkGroup, seedWorkGroupMembership } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { adminPerson, currentTerm, memberPerson } from "./identities";
 
@@ -10,10 +10,10 @@ import { adminPerson, currentTerm, memberPerson } from "./identities";
 // y suma sus pendientes en el contador de la barra superior.
 
 // Por valor y no por posición (ADR-126): la Mesa suma grupos, como «Avales por decidir» (ADR-195).
-const secciones = tLabels("T-5046", DESK_SECTIONS);
-const [tusTareas, evaluacionesTitulo] = [secciones.tasks, secciones.evaluations];
-const [, vencio] = tList("T-5051");
-const contador = /^Mesa: \d+ pendientes?$/;
+const sections = tLabels("T-5046", DESK_SECTIONS);
+const [yourTasks, evaluationsTitle] = [sections.tasks, sections.evaluations];
+const [, overdue] = tList("T-5051");
+const counter = /^Mesa: \d+ pendientes?$/;
 
 test.describe("ADMIN", () => {
   test.use({ storageState: "tests/e2e/.auth/admin.json" });
@@ -28,14 +28,12 @@ test.describe("ADMIN", () => {
     await expect(
       page.locator(".admin-sidebar nav").getByRole("link", { name: t("T-5044"), exact: true }),
     ).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".admin-topbar a[href='/admin/mesa']")).toHaveAccessibleName(
-      contador,
-    );
-    const tareas = page.getByRole("region", { name: new RegExp(`^${tusTareas}`) });
-    const fila = tareas.getByRole("link", { name: /e2e-Mesa: tarea vencida/ });
-    await expect(fila).toContainText(vencio?.split(" {fecha}")[0] ?? "");
-    await sinViolaciones(page);
-    await fila.click();
+    await expect(page.locator(".admin-topbar a[href='/admin/mesa']")).toHaveAccessibleName(counter);
+    const tasks = page.getByRole("region", { name: new RegExp(`^${yourTasks}`) });
+    const row = tasks.getByRole("link", { name: /e2e-Mesa: tarea vencida/ });
+    await expect(row).toContainText(overdue?.split(" {fecha}")[0] ?? "");
+    await expectNoViolations(page);
+    await row.click();
     await expect(page).toHaveURL(/\/admin\/tareas$/);
   });
 });
@@ -45,23 +43,21 @@ test.describe("evaluador de un grupo", () => {
 
   test("ve solo sus evaluaciones pendientes, que llevan a su bandeja", async ({ page }) => {
     const current = await currentTerm();
-    const evaluado = await seedPerson("e2e-mesa-evaluado@eafit.edu.co");
+    const evaluated = await seedPerson("e2e-mesa-evaluado@eafit.edu.co");
     const group = await seedWorkGroup(current.id, "e2e-Mesa del evaluador", {
       evaluatorIds: [(await memberPerson()).id],
     });
-    await seedWorkGroupMembership(group, evaluado);
+    await seedWorkGroupMembership(group, evaluated);
     await page.goto("/admin/mesa");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("T-5044"));
-    await expect(page.getByRole("region", { name: new RegExp(`^${tusTareas}`) })).toHaveCount(0);
-    const evaluaciones = page.getByRole("region", {
-      name: new RegExp(`^${evaluacionesTitulo}`),
+    await expect(page.getByRole("region", { name: new RegExp(`^${yourTasks}`) })).toHaveCount(0);
+    const evaluations = page.getByRole("region", {
+      name: new RegExp(`^${evaluationsTitle}`),
     });
     await expect(
-      evaluaciones.getByRole("link", { name: tList("T-5050")[0].replace("{n}", "1") }),
+      evaluations.getByRole("link", { name: tList("T-5050")[0].replace("{n}", "1") }),
     ).toHaveAttribute("href", "/admin/permanencia/evaluaciones");
-    await expect(page.locator(".admin-topbar a[href='/admin/mesa']")).toHaveAccessibleName(
-      contador,
-    );
-    await sinViolaciones(page);
+    await expect(page.locator(".admin-topbar a[href='/admin/mesa']")).toHaveAccessibleName(counter);
+    await expectNoViolations(page);
   });
 });

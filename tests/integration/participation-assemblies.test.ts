@@ -317,19 +317,22 @@ describe("asambleas", () => {
     const termId = await seedTerm(currentTermCode());
     const oldTermId = await seedTerm("2019-1");
     const admin = await seedMember("admin@eafit.edu.co", { firstName: "Admin", lastName: "GH" });
-    const nueva = await seedMember("nueva@eafit.edu.co", { firstName: "Nueva", lastName: "Uno" });
-    const veterano = await seedMember("vet@eafit.edu.co", { firstName: "Vete", lastName: "Rano" });
+    const newcomer = await seedMember("nueva@eafit.edu.co", {
+      firstName: "Nueva",
+      lastName: "Uno",
+    });
+    const veteran = await seedMember("vet@eafit.edu.co", { firstName: "Vete", lastName: "Rano" });
     await db()
       .update(membership)
       .set({ firstTermId: oldTermId })
-      .where(eq(membership.personId, veterano));
+      .where(eq(membership.personId, veteran));
     const committeeId = await seedCommittee("c1");
-    await seedCommitteeMembership(nueva, committeeId, termId);
+    await seedCommitteeMembership(newcomer, committeeId, termId);
     const open = await seedOccasion(termId, { points: 10, title: "Abierta" });
-    await checkInSelfAs({ personId: nueva, ip: null }, { publicId: open.publicId });
+    await checkInSelfAs({ personId: newcomer, ip: null }, { publicId: open.publicId });
     await adjustPointsAs(
       { personId: admin, ip: null },
-      { personId: veterano, termId, points: 25, reason: "bono" },
+      { personId: veteran, termId, points: 25, reason: "bono" },
     );
 
     await expect(closeTermPointsAs({ personId: admin, ip: null }, termId)).rejects.toThrow(
@@ -374,16 +377,16 @@ describe("asambleas", () => {
     await expect(
       adjustPointsAs(
         { personId: admin, ip: null },
-        { personId: nueva, termId, points: 5, reason: "tarde" },
+        { personId: newcomer, termId, points: 5, reason: "tarde" },
       ),
     ).rejects.toThrow(t("T-629"));
     const closedOccasion = await getOccasion(open.id);
     expect(closedOccasion?.status).toBe("CLOSED");
 
     // Al anonimizar, el nombre congelado pasa a "Egresado" por el handler de participation.
-    await db().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, nueva));
+    await db().update(person).set({ anonymizedAt: new Date() }).where(eq(person.id, newcomer));
     await runCommand(SYSTEM_ACTOR, (ctx) =>
-      ctx.emit(eventOf(personAnonymized, { actorId: null, personId: nueva })),
+      ctx.emit(eventOf(personAnonymized, { actorId: null, personId: newcomer })),
     );
     await drainOutbox();
     const scrubbed = await getTermStanding(termId);

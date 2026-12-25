@@ -878,14 +878,14 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte que entrega la fila entera no pasa hasta que alguien declare a quién, y lo que esa función lee cuenta como suyo", () => {
-    const quien = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
-    const copia = (row: ProbedRow) => ({ ...row });
+    const who = (row: ProbedRow) => (row.kind === "PERSON" ? row.name : row.slug);
+    const copy = (row: ProbedRow) => ({ ...row });
     const field = "phone";
     const resources = [
-      unmarked("entrega", (row) => ({ quien: quien(row) })),
-      unmarked("entrega-declarada", (row) => ({ quien: quien(row) })),
+      unmarked("entrega", (row) => ({ quien: who(row) })),
+      unmarked("entrega-declarada", (row) => ({ quien: who(row) })),
       unmarked("entrega-a-dos", (row) => ({
-        quien: quien(row),
+        quien: who(row),
         cuantos: String(Object.keys(row).length),
       })),
       unmarked("clave-calculada", (row) => ({ valor: String(row[field]) })),
@@ -894,15 +894,15 @@ describe("marca de datos personales en el registro del admin", () => {
         return { titulo: title };
       }),
       unmarked("ya-no-entrega", (row) => ({ titulo: row.title })),
-      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copia(row)) })),
-      { ...unmarked("ya-marcado", (row) => ({ quien: quien(row) })), personalData: true },
+      unmarked("entrega-en-cadena", (row) => ({ titulo: row.title, filas: String(copy(row)) })),
+      { ...unmarked("ya-marcado", (row) => ({ quien: who(row) })), personalData: true },
     ];
     const handedTo = {
-      "entrega-declarada": [quien as RowReader],
-      "entrega-a-dos": [quien as RowReader],
-      "ya-no-entrega": [quien as RowReader],
-      "entrega-en-cadena": [copia as RowReader],
-      "ya-marcado": [quien as RowReader],
+      "entrega-declarada": [who as RowReader],
+      "entrega-a-dos": [who as RowReader],
+      "ya-no-entrega": [who as RowReader],
+      "entrega-en-cadena": [copy as RowReader],
+      "ya-marcado": [who as RowReader],
     };
     const drift = reviewDrift(
       resources,
@@ -1017,11 +1017,11 @@ describe("marca de datos personales en el registro del admin", () => {
   });
 
   it("un exporte cuyo texto no deja ver cómo llama a su fila no pasa", () => {
-    const sinTexto = unmarked(
+    const withoutText = unmarked(
       "sin-texto",
       ((row: ProbedRow) => ({ titulo: row.title })).bind(null),
     );
-    const desarmado = {
+    const unassembled = {
       key: "desarmado",
       personalData: false,
       exportRow: (({ title }: ProbedRow) => ({
@@ -1029,7 +1029,7 @@ describe("marca de datos personales en el registro del admin", () => {
       })) as unknown as Exportable["exportRow"],
     };
 
-    expect(() => reviewDrift([sinTexto], {})).toThrow(/no deja leer cómo llama a su fila/);
-    expect(() => unmarkedPersonColumns([desarmado])).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => reviewDrift([withoutText], {})).toThrow(/no deja leer cómo llama a su fila/);
+    expect(() => unmarkedPersonColumns([unassembled])).toThrow(/no deja leer cómo llama a su fila/);
   });
 });

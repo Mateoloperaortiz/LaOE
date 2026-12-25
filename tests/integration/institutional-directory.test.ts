@@ -52,8 +52,8 @@ describe("el directorio institucional", () => {
       role: "Coordinadora de grupos estudiantiles",
     });
 
-    const [todo] = await listInstitutionalDirectory({ publishedOnly: false });
-    expect(todo?.people).toEqual([
+    const [everything] = await listInstitutionalDirectory({ publishedOnly: false });
+    expect(everything?.people).toEqual([
       expect.objectContaining({ fullName: "Ana Sintética", published: false }),
     ]);
     // Sin publicar, Mi OE no la ve.
@@ -91,9 +91,9 @@ describe("el directorio institucional", () => {
       photoAuthorized: true,
     });
 
-    const [publicado] = await listInstitutionalDirectory();
-    expect(publicado).toMatchObject({ name: "Bienestar Universitario" });
-    expect(publicado?.people[0]).toEqual({
+    const [published] = await listInstitutionalDirectory();
+    expect(published).toMatchObject({ name: "Bienestar Universitario" });
+    expect(published?.people[0]).toEqual({
       contactId: contact,
       fullName: "Luis Sintético",
       role: "Profesional de bienestar",
@@ -103,7 +103,7 @@ describe("el directorio institucional", () => {
       photoAssetId: photo,
       photoAuthorized: true,
     });
-    expect(JSON.stringify(publicado)).not.toContain("example.org");
+    expect(JSON.stringify(published)).not.toContain("example.org");
 
     // Quitar la autorización quita la foto.
     await saveDirectoryEntryAs(f.president, contact, {

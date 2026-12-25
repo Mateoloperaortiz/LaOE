@@ -450,9 +450,9 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
       .where(eq(committeeRoleAssignment.personId, personId))
       .orderBy(asc(committeeRoleAssignment.roleCode));
     return {
-      pertenencia: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
+      membership: without(seats[0], "id", "personId", "committeeId", "joinedAt", "createdAt"),
       // La hora del cierre es propia de cada fila; que el cargo esté cerrado o vivo, no.
-      cargos: roles.map((row) => ({
+      roles: roles.map((row) => ({
         ...without(
           row,
           "id",
@@ -463,7 +463,7 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
           "endedAt",
           "createdAt",
         ),
-        cerrado: row.endedAt !== null,
+        closed: row.endedAt !== null,
       })),
     };
   }
@@ -523,8 +523,8 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     }
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: principal });
-    expect(named.cargos).toHaveLength(roles.length);
+    expect(named.membership).toMatchObject({ roleCode: principal });
+    expect(named.roles).toHaveLength(roles.length);
     expect(await seatOf(byFactory)).toEqual(named);
   });
 
@@ -555,10 +555,10 @@ describe("la fábrica y el cargo de quien ya está en un comité", () => {
     await seedCommitteeRole(seat, "GESTION_HUMANA");
 
     const named = await seatOf(byCommand);
-    expect(named.pertenencia).toMatchObject({ roleCode: "GESTION_HUMANA" });
-    expect(named.cargos).toMatchObject([
-      { roleCode: "GESTION_HUMANA", cerrado: false },
-      { roleCode: "LOGISTICA", cerrado: true },
+    expect(named.membership).toMatchObject({ roleCode: "GESTION_HUMANA" });
+    expect(named.roles).toMatchObject([
+      { roleCode: "GESTION_HUMANA", closed: false },
+      { roleCode: "LOGISTICA", closed: true },
     ]);
     expect(await seatOf(byFactory)).toEqual(named);
   });

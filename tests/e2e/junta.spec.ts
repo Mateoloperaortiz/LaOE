@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { seedPermission } from "../factories";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
 
@@ -30,12 +30,12 @@ test("la junta ve agregados sin nombres, exporta el CSV y no entra al resto del 
   await expect(page.getByRole("link", { name: tList("T-509")[0], exact: true })).toHaveCount(0);
   // La junta sí emite enlaces de acceso, y su superficie es la jornada (ADR-051): la ficha de la
   // persona exige ADMIN. Los grupos de la navegación nacen plegados.
-  const navegacion = page.locator(".admin-sidebar nav");
-  while (await navegacion.getByRole("button", { expanded: false }).count()) {
-    await navegacion.getByRole("button", { expanded: false }).first().click();
+  const navigation = page.locator(".admin-sidebar nav");
+  while (await navigation.getByRole("button", { expanded: false }).count()) {
+    await navigation.getByRole("button", { expanded: false }).first().click();
   }
-  await expect(navegacion.getByRole("link", { name: t("T-2128") })).toBeVisible();
-  await sinViolaciones(page);
+  await expect(navigation.getByRole("link", { name: t("T-2128") })).toBeVisible();
+  await expectNoViolations(page);
 
   const csv = await page.request.get("/api/export/junta");
   expect(csv.status()).toBe(200);

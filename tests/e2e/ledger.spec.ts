@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { t, tList } from "@/shared/copy";
 import { copyPattern } from "../helpers/copy";
-import { sinViolaciones } from "./axe";
+import { expectNoViolations } from "./axe";
 import { E2E_TERM } from "./calendar";
 import { test } from "./fixtures";
 import { memberPerson } from "./identities";
@@ -21,7 +21,7 @@ test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el rank
 }) => {
   await page.goto(`/admin/personas/${memberId}?pestana=participacion`);
   await expect(page.getByRole("heading", { name: tList("T-668")[1] })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
   await page
     .getByRole("link", { name: t("T-625") })
     .first()
@@ -32,7 +32,7 @@ test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el rank
   await page.getByRole("button", { name: t("T-253") }).click();
   await expect(page.getByText(t("T-259"))).toBeVisible();
   await expect(page.getByText("e2e-Ajuste desde el ledger")).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 
   await page
     .getByRole("row")
@@ -52,5 +52,5 @@ test("GH ajusta puntos desde la 360, los ve en el ledger, los revierte y el rank
     t("T-635", { término: E2E_TERM.code }),
   );
   await expect(page.getByRole("heading", { name: tList("T-083")[0] })).toBeVisible();
-  await sinViolaciones(page);
+  await expectNoViolations(page);
 });

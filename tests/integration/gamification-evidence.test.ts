@@ -479,11 +479,11 @@ describe("evidencias de retos", () => {
         .from(challengeEvidenceFile)
         .where(inArray(challengeEvidenceFile.participationId, [participationId])),
     ).toEqual([]);
-    const [entrega] = await db()
+    const [delivery] = await db()
       .select({ evidenceText: challengeParticipation.evidenceText })
       .from(challengeParticipation)
       .where(eq(challengeParticipation.id, participationId));
-    expect(entrega?.evidenceText).toBeNull();
+    expect(delivery?.evidenceText).toBeNull();
     // El objeto salió del bucket (deleteObject): headObject ya no lo encuentra.
     expect(await headObject(key)).toBeNull();
   });

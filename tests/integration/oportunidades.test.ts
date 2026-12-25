@@ -18,7 +18,7 @@ beforeEach(truncateAll);
 afterAll(() => closeDb());
 
 const admin = { personId: null, ip: null };
-const HOY = "2026-11-13";
+const TODAY = "2026-11-13";
 
 function create(input: Partial<OpportunityInput> & { organizationId: string; title: string }) {
   return runCommand(admin, (ctx) =>
@@ -34,33 +34,33 @@ function create(input: Partial<OpportunityInput> & { organizationId: string; tit
 
 describe("oportunidades de los aliados", () => {
   it("cada público ve lo suyo, sin borradores ni cerradas, y lo que cierra antes va primero", async () => {
-    const aliado = await seedOrganization("Aliado de prueba");
-    await create({ organizationId: aliado, title: "Para todos, sin fecha" });
-    await create({ organizationId: aliado, title: "Para todos, cierra pronto", closesOn: HOY });
-    await create({ organizationId: aliado, title: "Solo miembros", audience: "MEMBERS" });
-    await create({ organizationId: aliado, title: "Solo egresados", audience: "ALUMNI" });
-    await create({ organizationId: aliado, title: "Ya cerró", closesOn: "2026-11-12" });
-    await create({ organizationId: aliado, title: "Borrador", status: "DRAFT" });
+    const ally = await seedOrganization("Aliado de prueba");
+    await create({ organizationId: ally, title: "Para todos, sin fecha" });
+    await create({ organizationId: ally, title: "Para todos, cierra pronto", closesOn: TODAY });
+    await create({ organizationId: ally, title: "Solo miembros", audience: "MEMBERS" });
+    await create({ organizationId: ally, title: "Solo egresados", audience: "ALUMNI" });
+    await create({ organizationId: ally, title: "Ya cerró", closesOn: "2026-11-12" });
+    await create({ organizationId: ally, title: "Borrador", status: "DRAFT" });
 
-    const miembros = await listOpenOpportunitiesFor("MEMBER", HOY);
-    expect(miembros.map((item) => item.title)).toEqual([
+    const members = await listOpenOpportunitiesFor("MEMBER", TODAY);
+    expect(members.map((item) => item.title)).toEqual([
       "Para todos, cierra pronto",
       "Solo miembros",
       "Para todos, sin fecha",
     ]);
-    expect(miembros[0]?.organizationName).toBe("Aliado de prueba");
-    const egresados = await listOpenOpportunitiesFor("ALUMNI", HOY);
-    expect(egresados.map((item) => item.title).sort()).toEqual(
+    expect(members[0]?.organizationName).toBe("Aliado de prueba");
+    const alumni = await listOpenOpportunitiesFor("ALUMNI", TODAY);
+    expect(alumni.map((item) => item.title).sort()).toEqual(
       ["Para todos, cierra pronto", "Para todos, sin fecha", "Solo egresados"].sort(),
     );
   });
 
   it("una oportunidad es de una organización que existe, también al editarla", async () => {
-    const aliado = await seedOrganization("Otro aliado");
+    const ally = await seedOrganization("Otro aliado");
     await expect(create({ organizationId: "no-existe-0000", title: "Huérfana" })).rejects.toThrow(
       t("T-5019"),
     );
-    const { id } = await create({ organizationId: aliado, title: "Práctica de verano" });
+    const { id } = await create({ organizationId: ally, title: "Práctica de verano" });
     await expect(
       runCommand(admin, (ctx) =>
         updateOpportunity(ctx, id, {
