@@ -9,6 +9,7 @@ const GENERATED_ID = /^[a-z0-9]{10,40}$/;
 export const isRecordId = (value: string) => RECORD_ID.test(value);
 export const recordIdSchema = z.string().regex(RECORD_ID);
 
-/** Uno que solo pudo generar la app: archivos, retos, competencias. */
+/** El de una tabla que ninguna migración sembró: archivos, documentos, anuncios, campañas, plantillas,
+ *  retos, competencias. */
 export const isGeneratedId = (value: string) => GENERATED_ID.test(value);
 export const generatedIdSchema = z.string().regex(GENERATED_ID);

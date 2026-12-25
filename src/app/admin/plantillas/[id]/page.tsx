@@ -5,7 +5,7 @@ import { getTemplate, previewTemplateFor } from "@/modules/comms";
 import { requireAdminActor } from "@/modules/identity";
 import { BarraTitulo } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
-import { isRecordId } from "@/shared/lib/record-id";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { sendTestAction } from "./actions";
 
@@ -18,14 +18,14 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/plantillas/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const template = isRecordId(id) ? await getTemplate(id) : null;
+  const template = isGeneratedId(id) ? await getTemplate(id) : null;
   return { title: template?.name ?? t("T-1115") };
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/admin/plantillas/[id]">) {
   const { id } = await params;
   const actor = await requireAdminActor(`/admin/plantillas/${id}`);
-  const template = isRecordId(id) ? await getTemplate(id) : null;
+  const template = isGeneratedId(id) ? await getTemplate(id) : null;
   if (!template) {
     notFound();
   }

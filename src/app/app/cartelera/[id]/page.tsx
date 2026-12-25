@@ -8,14 +8,14 @@ import { listCommitteesByIds } from "@/modules/people";
 import { BarraTitulo, Insignia } from "@/shared/brand";
 import { t, tList } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { isRecordId } from "@/shared/lib/record-id";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
 
 // Un anuncio de miembros o de comité dentro de Mi OE (ADR-038): la URL que abre su push.
 
 const cargar = cache(async (id: string) => {
-  const row = isRecordId(id) ? await getMemberAnnouncement(id) : null;
+  const row = isGeneratedId(id) ? await getMemberAnnouncement(id) : null;
   if (!row?.creativeApprovalId) return row;
   const actor = await getActor();
   return actor && row.committeeId && (await canReadCreativeBoard(actor, row.committeeId))

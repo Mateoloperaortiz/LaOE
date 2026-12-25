@@ -8,14 +8,14 @@ import { DocumentReader } from "@/modules/content/components/DocumentReader";
 import { recordOnboardingEvidence } from "@/modules/crm";
 import { requireActor } from "@/modules/identity";
 import { t } from "@/shared/copy";
-import { isRecordId } from "@/shared/lib/record-id";
+import { isGeneratedId } from "@/shared/lib/record-id";
 
 // Lector de un documento (ADR-034): índice por capítulo, artículos con ancla y el PDF original por
 // enlace prefirmado. Abrirlo cuenta como evidencia del onboarding, que se audita con la IP de este
 // request: se lee antes de `after()`, que corre cuando la página ya respondió (ADR-123).
 
 async function cargar(id: string) {
-  return isRecordId(id) ? getPublishedDocumentWithArticles(id) : null;
+  return isGeneratedId(id) ? getPublishedDocumentWithArticles(id) : null;
 }
 
 export async function generateMetadata({

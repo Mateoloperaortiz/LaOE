@@ -137,15 +137,15 @@ export const accountActions: Record<string, MobileCommand> = {
     },
   },
   "settings.photo": commandAt(data, async (who, v) => {
-    const assetId = cuidSchema.safeParse(v.assetId);
-    if (!assetId.success) throw invalid();
-    await setOwnPhotoAs(who, assetId.data);
+    const assetId = cuidSchema.safeParse(v.assetId).data;
+    if (!assetId) throw invalid();
+    await setOwnPhotoAs(who, assetId);
   }),
   "settings.photo.remove": commandAt(data, (who) => setOwnPhotoAs(who, null)),
   "settings.device.remove": commandAt(notifications, async (who, v) => {
-    const id = cuidSchema.safeParse(v.id);
-    if (!id.success) throw invalid();
-    await removeSubscriptionAs(who, { id: id.data });
+    const id = cuidSchema.safeParse(v.id).data;
+    if (!id) throw invalid();
+    await removeSubscriptionAs(who, { id });
   }),
   "settings.preferences": commandAt(notifications, (who, v) =>
     updatePreferencesAs(who, {

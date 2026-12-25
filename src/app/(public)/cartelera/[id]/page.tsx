@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { excerpt, getPublicAnnouncement } from "@/modules/content";
 import { t } from "@/shared/copy";
 import { formatDate } from "@/shared/lib/dates";
-import { isRecordId } from "@/shared/lib/record-id";
+import { isGeneratedId } from "@/shared/lib/record-id";
 import { paginaMetadata } from "@/shared/lib/seo";
 import { AppLink as Link } from "@/shared/ui/AppLink";
 import { Markdown } from "@/shared/ui/Markdown";
@@ -12,7 +12,7 @@ import { Afiche } from "../../_ui/Afiche";
 // Un anuncio de la cartelera: la URL que se comparte (y que usará el push de la fase 6).
 
 async function cargar(id: string) {
-  return isRecordId(id) ? getPublicAnnouncement(id) : null;
+  return isGeneratedId(id) ? getPublicAnnouncement(id) : null;
 }
 
 export async function generateMetadata({

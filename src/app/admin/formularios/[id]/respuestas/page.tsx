@@ -38,7 +38,7 @@ export default async function Page({
   const search = await searchParams;
   const ver = single(search.ver);
   const basePath = `/admin/formularios/${view.id}/respuestas`;
-  const submission = ver && isRecordId(ver) ? await getSubmission(ver) : null;
+  const submission = isRecordId(ver) ? await getSubmission(ver) : null;
   const [fecha, nombre, correo, , , consentimiento] = tList("T-936");
   return (
     <>

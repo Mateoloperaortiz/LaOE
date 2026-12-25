@@ -82,7 +82,7 @@ export default async function Page({ params, searchParams }: PageProps<"/admin/p
 
   const policy = await getPrivacyPolicyState();
   const board = await getBoard(id);
-  const card = tarjetaId && isRecordId(tarjetaId) ? await getCard(tarjetaId) : null;
+  const card = isRecordId(tarjetaId) ? await getCard(tarjetaId) : null;
   const [assignees, detail, admissionChoices] = await Promise.all([
     card || nueva ? assigneeOptions() : [],
     card ? loadCardDetail(card) : null,
