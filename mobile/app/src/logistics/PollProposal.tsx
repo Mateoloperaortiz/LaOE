@@ -1,6 +1,6 @@
 import { t } from "../copy";
 import { Button, Card, Label } from "../theme";
-import { type AvailabilityProps, confirmed, Step } from "./availabilityControls";
+import { type AvailabilityProps, confirmAction, Step } from "./availabilityControls";
 import { DateField, Field } from "./controls";
 
 function PollForm({ data, state: { poll, busy } }: AvailabilityProps) {
@@ -60,7 +60,7 @@ export function PollProposal({ data, state }: AvailabilityProps) {
           secondary
           label={t("T-4638")}
           disabled={state.busy}
-          onPress={() => confirmed(t("T-4666"), t("T-4638"), state.closePoll)}
+          onPress={() => confirmAction(t("T-4666"), t("T-4638"), state.closePoll)}
         />
       )}
       {data.group && !data.pollId && <NewPoll data={data} state={state} />}

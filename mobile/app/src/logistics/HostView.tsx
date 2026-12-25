@@ -12,7 +12,7 @@ import { countText, useHostReader } from "./useHostReader";
 
 function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => void }) {
   const reader = useHostReader(data, reload);
-  const { connect, feedback, pending, working, rejected } = reader;
+  const { feedback, pending, working, rejected } = reader;
   return (
     <Card>
       {isTabletDevice && <Label kind="section">{tList("T-616")[0]}</Label>}
@@ -27,11 +27,7 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
             noCode: t("T-618"),
             invalid: t("T-618"),
           }}
-          accept={(token) => {
-            if (!looksLikeCarnet(token) || !connect.current) return false;
-            void connect.current.scan(token);
-            return true;
-          }}
+          accept={(token) => looksLikeCarnet(token) && reader.scan(token)}
         />
       ) : (
         <Label>{t("T-620")}</Label>
@@ -48,7 +44,7 @@ function CarnetReader({ data, reload }: { data: HostPanelData; reload: () => voi
             secondary
             busy={working}
             label={tList("T-5221")[working ? 1 : 0]}
-            onPress={() => void connect.current?.flush()}
+            onPress={reader.flush}
           />
         </>
       )}

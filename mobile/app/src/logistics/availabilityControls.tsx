@@ -46,8 +46,8 @@ export function Step({
   );
 }
 
-export function confirmed(title: string, label: string, action: () => void) {
-  Alert.alert(label, title, [
+export function confirmAction(message: string, label: string, action: () => void) {
+  Alert.alert(label, message, [
     { text: t("T-254"), style: "cancel" },
     { text: label, style: "destructive", onPress: action },
   ]);
