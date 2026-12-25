@@ -1,5 +1,6 @@
 import { getEnv } from "@/env";
 import { corsHeaders } from "@/shared/lib/cors";
+import { logUnavailable } from "../unavailable";
 
 // Las cabeceras de las dos lecturas públicas de The Games para DÍAS, la vitrina y el recorrido de
 // un equipo: el CORS de solo lectura (ADR-090) y la caché de cada respuesta. Son contrato de la API
@@ -14,12 +15,36 @@ const CACHE = {
   preflight: "public, max-age=86400",
 } as const;
 
-export function showcaseHeaders(
-  request: Request,
-  response: keyof typeof CACHE,
-): Record<string, string> {
+function showcaseHeaders(request: Request, response: keyof typeof CACHE): Record<string, string> {
   return {
     ...corsHeaders(getEnv().PUBLIC_API_ORIGINS, request.headers.get("origin")),
     "cache-control": CACHE[response],
   };
+}
+
+/** Una lectura pública: lo que encuentre, 404 si no hay nada y 503, con su registro, si falla. */
+export async function answerShowcase(
+  request: Request,
+  route: string,
+  read: () => Promise<unknown> | null,
+): Promise<Response> {
+  try {
+    const found = await read();
+    return found
+      ? Response.json(found, { headers: showcaseHeaders(request, "found") })
+      : Response.json(
+          { error: "no existe" },
+          { status: 404, headers: showcaseHeaders(request, "notFound") },
+        );
+  } catch (error) {
+    logUnavailable(route, error);
+    return Response.json(
+      { error: "no disponible" },
+      { status: 503, headers: showcaseHeaders(request, "unavailable") },
+    );
+  }
+}
+
+export function showcasePreflight(request: Request): Response {
+  return new Response(null, { status: 204, headers: showcaseHeaders(request, "preflight") });
 }

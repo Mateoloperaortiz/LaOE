@@ -1,6 +1,5 @@
-import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
-import { getActor } from "@/modules/identity";
+import { adminActor, answerCommand } from "@/app/api/_lib/command";
 import { createRosterPreviewAs, ROSTER_MAX_BYTES } from "@/modules/people";
 import { t } from "@/shared/copy";
 
@@ -10,13 +9,8 @@ import { t } from "@/shared/copy";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
-  if (!actor.isAdmin) {
-    return Response.json({ error: "Solo ADMIN" }, { status: 403 });
-  }
+  const actor = await adminActor();
+  if (actor instanceof Response) return actor;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   const termId = form?.get("termId");
@@ -26,15 +20,14 @@ export async function POST(request: Request) {
   if (file.size === 0 || file.size > ROSTER_MAX_BYTES) {
     return Response.json({ error: t("T-488") }, { status: 400 });
   }
-  try {
-    const result = await createRosterPreviewAs(await actorContext(actor), {
-      filename: file.name,
-      contentType: file.type,
-      bytes: new Uint8Array(await file.arrayBuffer()),
-      termId,
-    });
-    return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
-  } catch (error) {
-    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
-  }
+  return answerCommand(
+    async () =>
+      createRosterPreviewAs(await actorContext(actor), {
+        filename: file.name,
+        contentType: file.type,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        termId,
+      }),
+    201,
+  );
 }

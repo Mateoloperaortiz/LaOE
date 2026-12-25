@@ -1,4 +1,5 @@
 import { namedScreen, redirectFromDownload } from "@/app/_lib/download";
+import { FILE_ID, signedFileResponse } from "@/app/api/_lib/signed-file";
 import { resolveDocumentRedirect } from "@/modules/content";
 import { getActor } from "@/modules/identity";
 
@@ -7,11 +8,9 @@ import { getActor } from "@/modules/identity";
 
 export const dynamic = "force-dynamic";
 
-const ID = /^[a-z0-9]{10,40}$/;
-
 export async function GET(request: Request, { params }: RouteContext<"/api/documentos/[id]/pdf">) {
   const { id } = await params;
-  if (!ID.test(id)) {
+  if (!FILE_ID.test(id)) {
     return new Response("No existe", { status: 404 });
   }
   const url = new URL(request.url);
@@ -32,17 +31,5 @@ export async function GET(request: Request, { params }: RouteContext<"/api/docum
     authenticated: true,
     isAdmin: actor.isAdmin,
   });
-  if (result.status === 404) {
-    return new Response("No existe", { status: 404, headers: { "cache-control": "no-store" } });
-  }
-  if (result.status === 403) {
-    return new Response("Solo con sesión", {
-      status: 403,
-      headers: { "cache-control": "no-store" },
-    });
-  }
-  return new Response(null, {
-    status: 302,
-    headers: { location: result.url, "cache-control": result.cacheControl },
-  });
+  return signedFileResponse(result, "Solo con sesión");
 }

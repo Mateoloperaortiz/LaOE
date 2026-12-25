@@ -3,7 +3,7 @@ import { sessionActorContext } from "@/app/_lib/actor";
 import { registerSportSurface, removeSportSurface, sportDeviceInput } from "@/modules/comms";
 import { nativePushConfigured } from "@/shared/adapters/native-push";
 import { t } from "@/shared/copy";
-import { mobileActor, mobileJson, mobileWriteAllowed } from "../../_lib/access";
+import { mobileActor, mobileJson, mobileWriteAllowed, mobileWriter } from "../../_lib/access";
 
 export async function POST(req: Request) {
   if (!mobileWriteAllowed(req)) return mobileJson({ error: t("T-412") }, 403);
@@ -26,8 +26,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  if (!mobileWriteAllowed(req)) return mobileJson({ error: t("T-412") }, 403);
-  const actor = await mobileActor("/app/deportes");
+  const actor = await mobileWriter(req, "/app/deportes");
   if (actor instanceof Response) return actor;
   const body = await req.json().catch(() => null);
   if (typeof body?.matchId !== "string" || !/^[a-z0-9]{1,64}$/.test(body.matchId))

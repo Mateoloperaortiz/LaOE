@@ -1,27 +1,14 @@
-import { rejectionMessage } from "@/app/_lib/action";
+import { adminActor, answerCommand, readBody } from "@/app/api/_lib/command";
 import { prepareDocumentSchema, prepareDocumentUpload } from "@/modules/content";
-import { getActor } from "@/modules/identity";
 
 // Paso 1 de la subida de un PDF de normativa (ADR-034): ADMIN pide un POST prefirmado.
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
-  if (!actor.isAdmin) {
-    return Response.json({ error: "Solo ADMIN" }, { status: 403 });
-  }
-  const parsed = prepareDocumentSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: "Petición inválida" }, { status: 400 });
-  }
-  try {
-    const upload = await prepareDocumentUpload(parsed.data);
-    return Response.json(upload, { headers: { "cache-control": "no-store" } });
-  } catch (error) {
-    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
-  }
+  const actor = await adminActor();
+  if (actor instanceof Response) return actor;
+  const input = await readBody(request, prepareDocumentSchema);
+  if (input instanceof Response) return input;
+  return answerCommand(() => prepareDocumentUpload(input));
 }

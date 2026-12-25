@@ -32,18 +32,14 @@ export type ErrorTextRow = RowSite &
     | { class: "passed"; expression: string }
   );
 
-const MEDIA_UPLOADERS =
-  "Lo toma `houseMessage` (`src/shared/ui/bucket-upload.ts`) como el mensaje del rechazo y lo muestran `MediaUploader` en /admin/medios y `PhotoUploader` en la foto de perfil de /app/ajustes.";
-const DOCUMENT_UPLOADER =
-  "Lo toma `houseMessage` (`src/shared/ui/bucket-upload.ts`) como el mensaje del rechazo y lo muestra `DocumentUploader` en /admin/documentos.";
-const ROSTER_UPLOADER =
-  "Lo muestra `RosterUploader` en /admin/personas/importar, que pone `body.error` en pantalla cuando la casa rechaza el archivo.";
-const EVIDENCE_UPLOADER =
-  "El subidor de evidencias (`EvidenceUploader`) muestra su propio texto ante cualquier fallo y no repite lo que diga la casa.";
+const BROWSER_COMMANDS =
+  "Lo muestran `MediaUploader`, `PhotoUploader` y `DocumentUploader`, que lo toman con `houseMessage` (`src/shared/ui/bucket-upload.ts`), y `RosterUploader`; los clientes de evidencias y de push no lo leen.";
+const SIGNED_FILES =
+  "Los archivos de /admin/medios, los documentos y las evidencias se abren por enlace y el navegador pinta el cuerpo; un `<img>` no lo muestra.";
 const PUSH_CLIENT =
   "El cliente de push (`push-client.ts`) mira solo `response.ok` y el 409 al guardar, y no lee la respuesta al borrar.";
-const LIVE_CONSOLE =
-  "La consola en vivo (`ConsolaEnVivo`) mira solo `response.ok` y pasa a su estado de rechazo sin leer el cuerpo.";
+const LIVE_OCCASION =
+  "Ni la consola en vivo (`ConsolaEnVivo`) ni los flujos en vivo (`EventSource`) leen el cuerpo de un error: solo ven que la conexión falló.";
 /** Los flujos en vivo (ADR-179): `EventSource` no lee el cuerpo de un error, solo que falló. */
 const LIVE_STREAM =
   "Los flujos en vivo (`EventSource`) no leen el cuerpo de un error: solo ven que la conexión falló y se cierran.";
@@ -63,9 +59,7 @@ const EXPORT_LINKS =
 const PERSONAL_DATA_LINKS =
   "Los enlaces de /app/ajustes y de /autorizacion abren esta ruta y el navegador pinta el cuerpo.";
 const SHOWCASE_LINK =
-  "El enlace «Ver la vitrina pública» (T-2809) de /admin/the-games/[id] abre esta ruta y el navegador pinta el JSON; DÍAS (`src/lib/use-the-games.ts` del repo `dias`) mira solo el status.";
-const DIAS_TEAM_ROUTE =
-  "La pide DÍAS (`src/ui/the-games/Recorrido.tsx` del repo `dias`), que mira solo `response.ok`, y ninguna pantalla de la casa enlaza a esta ruta.";
+  "El enlace «Ver la vitrina pública» (T-2809) de /admin/the-games/[id] abre la vitrina y el navegador pinta el JSON; DÍAS (`src/lib/use-the-games.ts` y `src/ui/the-games/Recorrido.tsx` del repo `dias`) mira solo el status.";
 const DIAS_HUB_4XX =
   "La pide DÍAS (`src/lib/hub.ts` del repo `dias`), que toma `body.error` como el mensaje de un 4xx y lo muestra en el hub de capitanes; a un origen que no está permitido el navegador no le deja leerlo.";
 const DIAS_HUB_5XX =
@@ -75,11 +69,32 @@ const EDITION_API =
 
 /** Por archivo, con la ruta desde `src/app/api`. */
 export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
-  "admin/importaciones/roster/route.ts": [
-    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: ROSTER_UPLOADER },
-    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: ROSTER_UPLOADER },
-    { status: 400, via: "error", class: "catalog", code: "T-488", count: 2 },
+  "_lib/command.ts": [
+    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: BROWSER_COMMANDS },
+    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: BROWSER_COMMANDS },
+    {
+      status: 400,
+      via: "error",
+      class: "shown",
+      text: "Petición inválida",
+      reader: BROWSER_COMMANDS,
+    },
     { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
+  ],
+  "_lib/signed-file.ts": [
+    { status: 404, via: "body", class: "shown", text: "No existe", reader: SIGNED_FILES },
+  ],
+  "ocasiones/[id]/operated.ts": [
+    { status: 401, via: "error", class: "unread", text: "sin sesión", reader: LIVE_OCCASION },
+    { status: 404, via: "error", class: "unread", text: "no existe", reader: LIVE_OCCASION },
+    { status: 403, via: "error", class: "unread", text: "sin permiso", reader: LIVE_OCCASION },
+  ],
+  "v1/the-games/[slug]/shared.ts": [
+    { status: 404, via: "error", class: "shown", text: "no existe", reader: SHOWCASE_LINK },
+    { status: 503, via: "error", class: "shown", text: "no disponible", reader: SHOWCASE_LINK },
+  ],
+  "admin/importaciones/roster/route.ts": [
+    { status: 400, via: "error", class: "catalog", code: "T-488", count: 2 },
   ],
   "mobile/_lib/access.ts": [
     { status: 401, via: "error", class: "catalog", code: "T-051" },
@@ -92,7 +107,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       reader:
         "El cliente nativo interpreta path como destino de navegación y presenta el mensaje del campo error.",
     },
-    { status: 403, via: "error", class: "catalog", code: "T-412" },
+    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
     {
       status: 403,
       via: "path",
@@ -131,28 +146,26 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
   ],
   "mobile/inventory/movement/route.ts": [
-    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
     { status: 422, via: "error", class: "catalog", code: "T-4357" },
     { status: 422, via: "error", class: "passed", expression: 'rejectionMessage(e, t("T-4357"))' },
   ],
   "mobile/sports/widget/route.ts": [
     { status: 401, via: "error", class: "catalog", code: "T-051" },
-    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
   ],
   "mobile/sports/route.ts": [
     { status: 400, via: "error", class: "catalog", code: "T-4357" },
-    { status: 403, via: "error", class: "catalog", code: "T-412" },
     { status: 404, via: "error", class: "catalog", code: "T-032" },
     { status: null, via: "error", class: "passed", expression: "error.message" },
   ],
   "mobile/sports/device/route.ts": [
-    { status: 403, via: "error", class: "catalog", code: "T-412", count: 2 },
+    { status: 403, via: "error", class: "catalog", code: "T-412" },
     { status: 400, via: "error", class: "catalog", code: "T-4357", count: 2 },
     { status: 503, via: "error", class: "catalog", code: "T-1069" },
     { status: 409, via: "error", class: "passed", expression: "rejectionMessage(e)" },
   ],
   "mobile/push/route.ts": [
-    { status: 403, via: "error", class: "catalog", code: "T-412" },
     { status: 400, via: "error", class: "catalog", code: "T-4357" },
     { status: 503, via: "error", class: "catalog", code: "T-1069" },
     { status: 409, via: "error", class: "passed", expression: "e.message" },
@@ -183,33 +196,8 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       class: "shown",
       text: "No existe",
       reader: DOCUMENT_LINKS,
-      count: 2,
     },
     { status: 403, via: "body", class: "shown", text: "Solo con sesión", reader: DOCUMENT_LINKS },
-  ],
-  "documentos/confirm/route.ts": [
-    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: DOCUMENT_UPLOADER },
-    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: DOCUMENT_UPLOADER },
-    {
-      status: 400,
-      via: "error",
-      class: "shown",
-      text: "Petición inválida",
-      reader: DOCUMENT_UPLOADER,
-    },
-    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
-  ],
-  "documentos/presign/route.ts": [
-    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: DOCUMENT_UPLOADER },
-    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: DOCUMENT_UPLOADER },
-    {
-      status: 400,
-      via: "error",
-      class: "shown",
-      text: "Petición inválida",
-      reader: DOCUMENT_UPLOADER,
-    },
-    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "export/[tipo]/route.ts": [
     { status: 404, via: "body", class: "shown", text: "No existe", reader: EXPORT_LINKS },
@@ -229,40 +217,11 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     },
   ],
   "media/[id]/route.ts": [
-    { status: 404, via: "body", class: "shown", text: "No existe", reader: MEDIA_LINK, count: 2 },
+    { status: 404, via: "body", class: "shown", text: "No existe", reader: MEDIA_LINK },
     { status: 403, via: "body", class: "shown", text: "Solo con sesión", reader: MEDIA_LINK },
-  ],
-  "media/confirm/route.ts": [
-    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: MEDIA_UPLOADERS },
-    {
-      status: 400,
-      via: "error",
-      class: "shown",
-      text: "Petición inválida",
-      reader: MEDIA_UPLOADERS,
-    },
-    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: MEDIA_UPLOADERS },
-    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
-  ],
-  "media/presign/route.ts": [
-    { status: 401, via: "error", class: "shown", text: "Sin sesión", reader: MEDIA_UPLOADERS },
-    {
-      status: 400,
-      via: "error",
-      class: "shown",
-      text: "Petición inválida",
-      reader: MEDIA_UPLOADERS,
-    },
-    { status: 403, via: "error", class: "shown", text: "Solo ADMIN", reader: MEDIA_UPLOADERS },
-    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "mis-datos/route.ts": [
     { status: 404, via: "body", class: "shown", text: "No existe", reader: PERSONAL_DATA_LINKS },
-  ],
-  "ocasiones/[id]/vivo/route.ts": [
-    { status: 401, via: "error", class: "unread", text: "sin sesión", reader: LIVE_STREAM },
-    { status: 404, via: "error", class: "unread", text: "no existe", reader: LIVE_STREAM },
-    { status: 403, via: "error", class: "unread", text: "sin permiso", reader: LIVE_STREAM },
   ],
   "asambleas/[id]/vivo/route.ts": [
     { status: 401, via: "error", class: "unread", text: "sin sesión", reader: LIVE_STREAM },
@@ -273,20 +232,7 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 404, via: "error", class: "unread", text: "no existe", reader: LIVE_STREAM },
     { status: 403, via: "error", class: "unread", text: "sin permiso", reader: LIVE_STREAM },
   ],
-  "ocasiones/[id]/live/route.ts": [
-    { status: 401, via: "error", class: "unread", text: "sin sesión", reader: LIVE_CONSOLE },
-    { status: 404, via: "error", class: "unread", text: "no existe", reader: LIVE_CONSOLE },
-    { status: 403, via: "error", class: "unread", text: "sin permiso", reader: LIVE_CONSOLE },
-  ],
   "push/subscribe/route.ts": [
-    {
-      status: 401,
-      via: "error",
-      class: "unread",
-      text: "Sin sesión",
-      reader: PUSH_CLIENT,
-      count: 2,
-    },
     {
       status: 400,
       via: "error",
@@ -294,7 +240,6 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       text: "Suscripción inválida",
       reader: PUSH_CLIENT,
     },
-    { status: 400, via: "error", class: "unread", text: "Petición inválida", reader: PUSH_CLIENT },
     { status: null, via: "error", class: "passed", expression: "error.message" },
   ],
   "retos/evidencia/[id]/route.ts": [
@@ -304,7 +249,6 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
       class: "shown",
       text: "No existe",
       reader: EVIDENCE_LINKS,
-      count: 2,
     },
     { status: 403, via: "body", class: "shown", text: "Solo el autor", reader: EVIDENCE_LINKS },
   ],
@@ -321,17 +265,8 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 400, via: "error", class: "catalog", code: "T-5180" },
   ],
   "retos/evidencia/presign/route.ts": [
-    { status: 401, via: "error", class: "unread", text: "Sin sesión", reader: EVIDENCE_UPLOADER },
-    {
-      status: 400,
-      via: "error",
-      class: "unread",
-      text: "Petición inválida",
-      reader: EVIDENCE_UPLOADER,
-    },
     { status: 403, via: "error", class: "catalog", code: "T-2442" },
     { status: 403, via: "error", class: "catalog", code: "T-2440" },
-    { status: 400, via: "error", class: "passed", expression: "rejectionMessage(error)" },
   ],
   "v1/ediciones/[id]/route.ts": [
     { status: 404, via: "error", class: "unread", text: "NOT_FOUND", reader: EDITION_API },
@@ -341,21 +276,6 @@ export const API_ERROR_TEXTS: Record<string, readonly ErrorTextRow[]> = {
     { status: 400, via: "error", class: "unread", text: "INVALID", reader: EDITION_API },
     // El código del rechazo de `submitFormAs`, con el status que le corresponde en `STATUS`.
     { status: null, via: "error", class: "passed", expression: "result.code" },
-  ],
-  "v1/the-games/[slug]/equipos/[numero]/route.ts": [
-    { status: 404, via: "error", class: "unread", text: "no existe", reader: DIAS_TEAM_ROUTE },
-    { status: 503, via: "error", class: "unread", text: "no disponible", reader: DIAS_TEAM_ROUTE },
-  ],
-  "v1/the-games/[slug]/route.ts": [
-    {
-      status: 404,
-      via: "error",
-      class: "shown",
-      text: "no existe",
-      reader: SHOWCASE_LINK,
-      count: 2,
-    },
-    { status: 503, via: "error", class: "shown", text: "no disponible", reader: SHOWCASE_LINK },
   ],
   "v1/the-games/hub/apuestas/route.ts": [
     {

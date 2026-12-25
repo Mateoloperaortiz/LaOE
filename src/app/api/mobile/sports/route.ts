@@ -7,7 +7,7 @@ import {
   sportMatchCommand,
 } from "@/modules/participation";
 import { t } from "@/shared/copy";
-import { mobileActor, mobileJson, mobileWriteAllowed } from "../_lib/access";
+import { mobileActor, mobileJson, mobileWriter } from "../_lib/access";
 
 export async function GET(request: Request) {
   const actor = await mobileActor("/app/deportes");
@@ -19,8 +19,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!mobileWriteAllowed(request)) return mobileJson({ error: t("T-412") }, 403);
-  const actor = await mobileActor("/app/deportes");
+  const actor = await mobileWriter(request, "/app/deportes");
   if (actor instanceof Response) return actor;
   const input = sportMatchCommand.safeParse(await request.json().catch(() => null));
   if (!input.success) return mobileJson({ error: t("T-4357") }, 400);

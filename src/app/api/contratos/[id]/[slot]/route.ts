@@ -1,4 +1,5 @@
 import { adminAreaRoles } from "@/app/_authz/admin-area";
+import { decidesAs } from "@/app/admin/_kit/seats";
 import { CONTRACT_FILE_SLOTS, contractFileUrl } from "@/modules/finance";
 import { getActor } from "@/modules/identity";
 
@@ -16,9 +17,7 @@ export async function GET(
   const roles = await adminAreaRoles(actor);
   const url = await contractFileUrl(id, field, {
     personId: actor.personId,
-    all:
-      roles.isAdmin ||
-      roles.boardSeats.some((s) => s.seat === "PRESIDENT" || s.seat === "VP_FINANCE"),
+    all: roles.isAdmin || decidesAs(roles, "PRESIDENT", "VP_FINANCE"),
     committees: roles.committees
       .filter((c) => c.capabilities.includes("FINANCE"))
       .map((c) => c.committee.id),

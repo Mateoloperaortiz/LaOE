@@ -1,7 +1,6 @@
-import { rejectionMessage } from "@/app/_lib/action";
 import { actorContext } from "@/app/_lib/actor";
+import { adminOnly, answerCommand, readBody, signedInActor } from "@/app/api/_lib/command";
 import { confirmUploadAs, confirmUploadSchema, type UploadScope } from "@/modules/content";
-import { getActor } from "@/modules/identity";
 import { lockPersonAnonymization } from "@/modules/people";
 
 // Paso 2 de la subida directa (ADR-022): comprueba el objeto, registra el medio y encola las
@@ -12,25 +11,18 @@ import { lockPersonAnonymization } from "@/modules/people";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const actor = await getActor();
-  if (!actor) {
-    return Response.json({ error: "Sin sesión" }, { status: 401 });
-  }
-  const parsed = confirmUploadSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: "Petición inválida" }, { status: 400 });
-  }
+  const actor = await signedInActor();
+  if (actor instanceof Response) return actor;
+  const input = await readBody(request, confirmUploadSchema);
+  if (input instanceof Response) return input;
   // Respuesta temprana para quien declara un medio sin ser ADMIN; la regla la aplica el comando.
-  if (!actor.isAdmin && parsed.data.purpose !== "photo") {
-    return Response.json({ error: "Solo ADMIN" }, { status: 403 });
-  }
+  if (!actor.isAdmin && input.purpose !== "photo") return adminOnly();
   const scope: UploadScope = actor.isAdmin ? { by: "ADMIN" } : { by: "SELF" };
-  try {
-    const result = await confirmUploadAs(await actorContext(actor), parsed.data, scope, {
-      lockOwner: lockPersonAnonymization,
-    });
-    return Response.json(result, { status: 201, headers: { "cache-control": "no-store" } });
-  } catch (error) {
-    return Response.json({ error: rejectionMessage(error) }, { status: 400 });
-  }
+  return answerCommand(
+    async () =>
+      confirmUploadAs(await actorContext(actor), input, scope, {
+        lockOwner: lockPersonAnonymization,
+      }),
+    201,
+  );
 }
