@@ -604,7 +604,7 @@ describe("la interfaz pública de los módulos, sobre el código de hoy", () => 
     expect(today.modules.filter((found) => found.exported.length === 0)).toEqual([]);
   });
 
-  it("de los index.ts, knip solo toma de entrada el de competition, que está quieto: los otros trece salieron con la poda y knip analiza sus exports", () => {
+  it("de los index.ts, knip solo toma de entrada el de competition, que está quieto: los demás no entran y knip analiza sus exports", () => {
     expect(
       entryMismatches(
         knipConfig,

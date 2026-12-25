@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SettingsSections } from "@/app/app/ajustes/SettingsSections";
 
 describe("secciones disponibles en Ajustes", () => {
-  it("renderiza los datos propios cuando se omite la sección de calendario", () => {
+  it("con una sección omitida deja a la vista solo la inicial", () => {
     const props = {
       label: "Ajustes",
       initialSection: "mis-datos",
@@ -19,8 +19,7 @@ describe("secciones disponibles en Ajustes", () => {
       ],
     };
     const html = renderToStaticMarkup(createElement(SettingsSections, props));
-    expect(html).toContain("Datos registrados");
-    expect(html).toContain('id="privacidad"');
-    expect(html).not.toContain("calendario");
+    expect(html).toContain('<div><section id="mis-datos">Datos registrados');
+    expect(html).toContain('<div hidden=""><section id="privacidad">Privacidad propia');
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-/** Corre `code`, con el logger ya importado, en un proceso aparte y sin terminal. */
+/** Corre `code`, con el logger ya importado, en un proceso aparte, sin terminal y con el nivel por defecto. */
 function runScript(code: string, env: Partial<NodeJS.ProcessEnv>) {
   return spawnSync(
     process.execPath,
@@ -18,7 +18,7 @@ function runScript(code: string, env: Partial<NodeJS.ProcessEnv>) {
     ],
     {
       cwd: root,
-      env: { ...process.env, ...env },
+      env: { ...process.env, LOG_LEVEL: "", ...env },
       encoding: "utf8",
       timeout: 4_000,
       killSignal: "SIGKILL",
