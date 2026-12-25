@@ -36,13 +36,13 @@ export { INVENTORY_MODES } from "./domain/catalog";
 export { INVENTORY_INCIDENT_STATUSES } from "./domain/incidents";
 export {
   exportOwnInventoryData,
-  getAvailability,
   getIncidentForReview,
   listIncidents,
   listMyLiveReservations,
   listReservations,
   readCatalog,
 } from "./domain/reads";
+export { getAvailability } from "./domain/stock";
 export const createItemAs = (actor: Actor, input: CreateItemInput) =>
   runCommand(actor, (ctx) => createItem(ctx, input));
 export const updateItemAs = (actor: Actor, input: UpdateItemInput) =>

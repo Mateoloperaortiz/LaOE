@@ -18,8 +18,8 @@ import {
 import { assertNotAnonymized, idInput, lockManager, lockOperator } from "./access";
 import { outstanding } from "./availability-pure";
 import { type Item, lockItem, lockItems } from "./catalog";
-import { allocationsFor, unitsStillOut } from "./reads";
 import { assertCollector, lockReservation, reservationLines } from "./reservations";
+import { allocationsFor, unitsStillOut } from "./stock";
 
 const checkoutSchema = z.object({
   reservationId: idInput,

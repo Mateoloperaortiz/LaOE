@@ -16,13 +16,11 @@ import {
   inventoryReservation,
   inventoryReservationLine,
   inventoryReservationUnit,
-  inventoryUnit,
 } from "../schema";
 import { assertManager, getInventoryContext, grantedSource, idInput, lockActors } from "./access";
-import { type Period, peakReserved } from "./availability-pure";
-import { type Item, lockItems } from "./catalog";
+import { lockItems } from "./catalog";
 import { assertWithinLoan, lockApprovedLoan, orderedLines } from "./loan-approvals";
-import { allocationsFor, busyUnitIds } from "./reads";
+import { pickUnits } from "./stock";
 import { INVENTORY_SOURCE_KINDS } from "./types";
 
 const sourceSchema = z.object({
@@ -142,27 +140,6 @@ export async function setReservationGrant(
   });
 }
 
-/** Comprueba que el material alcance en la franja y elige sus unidades, si se llevan por unidad. */
-async function freeUnits(
-  tx: Tx,
-  item: Item,
-  quantity: number,
-  { startsAt, endsAt }: Period,
-): Promise<string[]> {
-  const allocations = await allocationsFor(item.id, tx);
-  if (peakReserved(allocations, startsAt, endsAt) + quantity > item.total - item.quarantined)
-    throw new DomainError(t("T-4203"));
-  if (item.mode !== "UNIT") return [];
-  const busy = await busyUnitIds(item.id, startsAt, endsAt, tx);
-  const units = await tx
-    .select()
-    .from(inventoryUnit)
-    .where(and(eq(inventoryUnit.itemId, item.id), eq(inventoryUnit.state, "AVAILABLE")));
-  const free = units.filter((unit) => !busy.has(unit.id)).slice(0, quantity);
-  if (free.length !== quantity) throw new DomainError(t("T-4203"));
-  return free.map((unit) => unit.id);
-}
-
 /** El reenvío de una reserva ya confirmada: su id, o `null` si es la primera vez. */
 async function confirmedBefore(
   ctx: CommandContext,
@@ -227,7 +204,7 @@ export async function reserve(ctx: CommandContext, raw: ReserveInput): Promise<{
   for (const line of input.lines) {
     const item = items.find((entry) => entry.id === line.itemId);
     if (!item?.active) throw new DomainError(t("T-4203"));
-    unitsByItem.set(item.id, await freeUnits(ctx.tx, item, line.quantity, { startsAt, endsAt }));
+    unitsByItem.set(item.id, await pickUnits(ctx.tx, item, line.quantity, { startsAt, endsAt }));
   }
   const reservation = await writtenRow(
     ctx.tx

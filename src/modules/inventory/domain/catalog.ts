@@ -8,7 +8,7 @@ import { DomainError } from "@/shared/lib/errors";
 import { inventoryItem, inventoryMode, inventoryUnit } from "../schema";
 import { idInput, lockManager } from "./access";
 import { FOREVER, peakReserved } from "./availability-pure";
-import { allocationsFor, busyUnitIds } from "./reads";
+import { allocationsFor, busyUnitIds } from "./stock";
 
 export const INVENTORY_MODES = inventoryMode.enumValues;
 
