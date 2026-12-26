@@ -78,7 +78,7 @@ La evidencia de activación y las mediciones están en [la implementación del 2
 
 ## Salida del rediseño (ADR-164): migraciones 0065 a 0097
 
-Preparado el 2026-12-25; **no ejecutado todavía**. La promoción sigue el camino de arriba. Esto es lo propio de esta salida.
+Preparado y **ejecutado el 2026-12-25** (registro al final de esta sección). La promoción sigue el camino de arriba. Esto es lo propio de esta salida.
 
 **Antes de promover**
 
@@ -104,6 +104,23 @@ Preparado el 2026-12-25; **no ejecutado todavía**. La promoción sigue el camin
 3. Al volver a la versión nueva, quitarles la anulación a las guardadas.
 
 El código viejo tampoco devuelve los puntos de un partido cancelado: antes de volver atrás no debe quedar ningún pronóstico en juego.
+
+### Publicación verificada, 2026-12-25
+
+[PR #439](https://github.com/Mateoloperaortiz/LaOE/pull/439), SHA `ac2ffe55d880b9ca70ffc8948ee725fd1db6c518`, publicado con la autorización de Mateo.
+
+| Comprobación | Evidencia | Resultado |
+| --- | --- | --- |
+| Staging | Deployment `d26ac4d8-31b8-4f92-8bce-3ec6d2273b33`, sobre su base habitual y `canal-staging` | SUCCESS a las 02:24 UTC del 26; 98 migraciones, 217 índices exigidos y `pg_trgm`; smoke 6/6 |
+| Producción | [Promoción 51883688977](https://github.com/Mateoloperaortiz/LaOE/actions/runs/51883688977), aprobada por Mateo; deployment `28472fa6-ef59-4305-82a6-0cc461b8b864` | SUCCESS; migraciones aplicadas a las 02:30:20 UTC; mismo SHA; smoke 6/6 en el workflow y otra vez a mano |
+| Registro | Primeros minutos de los dos despliegues | Poller y scheduler activos; sin errores ni avisos |
+| Respaldo previo | Copia diaria del volumen del 2026-12-25 a las 15:44 UTC y PITR activo | Disponibles. La sonda de cobertura de PITR no respondió: no se comprobó hasta qué minuto alcanza |
+
+Para restaurar al momento anterior, usar una hora previa a las **02:30:00 UTC del 2026-12-26**.
+
+Quedó sin hacer: comparar las marcas de producción contra el diario con la consulta de «Migraciones que `db:release` no aplicó» (pide entrar a la base de producción), revisar las vacantes de la junta en `/admin/junta/composicion`, publicar la política de datos aprobada en noviembre y probar la cámara con sesión y en teléfonos reales.
+
+La demo de la Junta 2027 dejó de servirse en staging; su base `junta_b5c1e6ffd2_20261216` y las demás se conservaron. `IMAGE_DEPLOY_STAGING` sigue en `false`.
 
 ## Migraciones que encolan trabajo
 
