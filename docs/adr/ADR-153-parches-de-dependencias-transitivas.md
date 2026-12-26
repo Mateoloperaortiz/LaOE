@@ -1,6 +1,6 @@
 # ADR-153: Parches acotados de dependencias transitivas
 
-- Estado: Aceptada
+- Estado: Aceptada (enmendada por ADR-225)
 - Fecha: 2026-10-29
 - Relacionadas: ADR-145, ADR-151
 
