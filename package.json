@@ -93,7 +93,7 @@
     "@types/web-push": "^3.6.4",
     "@zxing/library": "^0.23.0",
     "babel-plugin-react-compiler": "1.0.0",
-    "dependency-cruiser": "^18.2.0",
+    "dependency-cruiser": "^18.7.2",
     "drizzle-kit": "^0.31.10",
     "esbuild": "0.28.2",
     "knip": "^6.34.0",
@@ -108,13 +108,14 @@
   },
   "overrides": {
     "passkit-generator": {
-      "joi": "^17.13.8"
+      "joi": "^17.13.9"
     },
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     },
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
     }
   },
   "description": "Casa digital de la Organización Estudiantil de la Universidad EAFIT: portal, Mi OE, Participación y GH Points, CRM de comunidad.",

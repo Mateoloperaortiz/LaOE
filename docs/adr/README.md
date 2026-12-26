@@ -19,6 +19,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-221](ADR-221-revision-asistida-de-avales-de-gh.md) | Revisión asistida de avales de GH | Propuesta |
 | [ADR-222](ADR-222-formacion-de-mercadeo.md) | Formación de Mercadeo | Propuesta |
 | [ADR-223](ADR-223-avales-por-edicion.md) | Avales por edición de macroevento | Propuesta |
+| [ADR-225](ADR-225-parches-de-dependencias-del-26-de-diciembre.md) | Parches de dependencias del 26 de diciembre de 2026 | Propuesta |
 | [ADR-224](ADR-224-un-solo-lugar-para-cada-cosa.md) | Un solo lugar para cada cosa: las reglas que deja la limpieza general del código | Propuesta |
 | [ADR-217](ADR-217-todas-las-pantallas-de-tableta.md) | Todas las pantallas de Mi OE en tabletas | Aceptada |
 | [ADR-216](ADR-216-diseno-exclusivo-de-tableta.md) | Diseño exclusivo de iPad y tabletas Android | Aceptada (enmendada por ADR-217) |
@@ -84,7 +85,7 @@ Cada archivo es una decisión: qué se decidió, por qué y qué consecuencias a
 | [ADR-156](ADR-156-disponibilidad-privada-de-grupos.md) | Disponibilidad privada de grupos | Aceptada; implementada y verificada localmente |
 | [ADR-155](ADR-155-conservar-la-posicion-al-cambiar-la-vista.md) | Conservar la posición al cambiar la vista | Aceptada; publicada |
 | [ADR-154](ADR-154-conservar-la-posicion-al-guardar.md) | Conservar la posición de la página al guardar | Aceptada (enmendada por ADR-155); publicada |
-| [ADR-153](ADR-153-parches-de-dependencias-transitivas.md) | Parches acotados de esbuild y uuid transitivos | Aceptada |
+| [ADR-153](ADR-153-parches-de-dependencias-transitivas.md) | Parches acotados de esbuild y uuid transitivos | Aceptada (enmendada por ADR-225) |
 | [ADR-151](ADR-151-repositorio-publico-y-colaboracion-protegida.md) | Repositorio público y colaboración protegida | Aceptada |
 | [ADR-150](ADR-150-inventario-reservas-y-operacion-logistica.md) | Inventario, reservas y operación logística de la OE | Aceptada (enmendada por ADR-191 y ADR-193) |
 | [ADR-148](ADR-148-ci-en-runners-linux-locales.md) | CI completo en runners Linux locales del repositorio privado | Reemplazada por ADR-151 |
